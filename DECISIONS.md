@@ -1,0 +1,142 @@
+# Anvil — Decision Log
+
+Append-only log of design and engineering decisions, with rationale. Newest entries at
+the bottom. Each entry has a status: **accepted** (binding until explicitly superseded)
+or **directional** (a chosen direction whose details will be finalized in a later phase;
+noted with the phase that finalizes it).
+
+---
+
+## D-0001 — Keep the working names: Anvil, `.anv`, `anvilc` (2026-07-19)
+
+**Status:** accepted
+
+The project charter uses "Anvil" / `.anv` / `anvilc` as concrete placeholder names and
+permits renaming. Renaming buys nothing; consistency and momentum matter more. The names
+are kept everywhere: repo docs, C++ namespace `anvil::`, binary `anvilc`, file extension
+`.anv`. The repository directory happens to be named `ai-language`; that is cosmetic and
+does not affect any tooling.
+
+## D-0002 — Pin LLVM 22.1.5 (official windows-msvc release archive) (2026-07-19)
+
+**Status:** accepted
+
+- The Stage 0 compiler builds against **LLVM 22.1.5** exactly, using the official
+  `clang+llvm-22.1.5-x86_64-pc-windows-msvc.tar.xz` development distribution
+  (headers, static `.lib`s, `lib/cmake/llvm` CMake package). LLVM's C++ API is not
+  stable across majors, so the pin is recorded here and in ARCHITECTURE.md, and API
+  usage is verified against 22.x headers.
+- Rationale for 22.1.5 specifically: it is the current stable series named by the
+  charter, and the host machine's installed LLVM toolchain (`clang-cl`) is the very
+  same version, so compiler and libraries stay coherent.
+- **Containment rule:** all use of LLVM's C++ API lives under
+  `compiler/{include,src}/**/backend/llvm/`. Nothing in diagnostics, lexer, parser,
+  AST, sema, MIR, or the driver may include an LLVM header. This is the portability
+  boundary from the charter, and it is also what keeps a future self-hosted compiler
+  able to drive LLVM through the stable `llvm-c` C API without redesign.
+
+## D-0003 — Host toolchain: clang-cl + Ninja + MSVC environment, /MT, RelWithDebInfo, no RTTI (2026-07-19)
+
+**Status:** accepted
+
+- The Stage 0 compiler is built with **clang-cl 22.1.5** (MSVC ABI) and **Ninja**,
+  inside the Visual Studio x64 developer environment (imported by `tools/build.ps1`,
+  which locates VS via `vswhere`). Using the same clang version as the LLVM libraries
+  eliminates header/compiler compatibility risk.
+- The official LLVM Windows release libraries are **Release, static CRT (/MT), RTTI
+  off, assertions off**. To link them cleanly, the whole project builds with
+  `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded` (/MT) and `/GR-` (RTTI disabled).
+  Verified against the archive's `.lib` linker directives (`/DEFAULTLIB:libcmt`).
+  Consequence: a Debug (`/MTd`) configuration cannot link against these LLVM libs;
+  the standard dev configuration is **RelWithDebInfo** (optimized, with symbols).
+  This mirrors how LLVM itself is usually developed.
+- We do not use RTTI or exceptions in the compiler codebase (LLVM's own convention,
+  and required for safe linking against no-RTTI LLVM). `/EHsc` stays on for standard
+  library correctness, but compiler code must not throw.
+
+## D-0004 — Unit test framework: Catch2 v3, vendored amalgamated (2026-07-19)
+
+**Status:** accepted
+
+Catch2 v3.8.0's two amalgamated files are vendored at `tests/vendor/catch2/`. Rationale:
+the charter offers Catch2 or GoogleTest; vendoring two files means zero
+network/`FetchContent` dependency at configure time, no submodules, and identical
+behavior on any machine. Golden (end-to-end) tests are a separate harness introduced in
+Phase 4 and do not use Catch2.
+
+## D-0005 — Lexical identity: `#` comments, newline-terminated statements, ASCII identifiers (2026-07-19)
+
+**Status:** accepted (binding for the Phase 1 lexer)
+
+- **Comments:** `#` to end of line. No block comments in v1 (fewer lexer edge cases;
+  revisit only if a real need appears).
+- **Statement termination:** statements end at newline. The lexer performs Go-style
+  terminator insertion: a newline yields a `Terminator` token only when the previous
+  token can legally end a statement (identifier, literal, `)`, `}`, `]`, `^`, `return`,
+  `break`, `continue`, `true`, `false`, and the primitive type keywords). Otherwise the
+  newline is whitespace, which gives natural line continuation after operators, commas,
+  and opening brackets. `;` is also accepted as an explicit terminator (useful for
+  one-liners) but is not idiomatic.
+- **Source encoding:** UTF-8. Identifiers are ASCII (`[A-Za-z_][A-Za-z0-9_]*`) in v1;
+  arbitrary UTF-8 is allowed in comments and string literals. Simplicity now; Unicode
+  identifiers are a possible future extension.
+
+## D-0006 — Declaration syntax: the name-first `:` / `:=` / `::` family (2026-07-19)
+
+**Status:** accepted
+
+All declarations lead with the name, and the second token tells you what kind of
+declaration it is:
+
+```anvil
+count: i32 = 10      # typed variable
+count := 10          # type-inferred variable
+LIMIT :: 512         # compile-time constant
+Point :: struct { }  # type definition (a constant binding to a type)
+main  :: fn() { }    # function definition (a constant binding to a function)
+```
+
+Rationale: one coherent scheme covers variables, constants, types, and functions;
+it is genuinely distinct from C (charter requirement); and it is proven parseable
+(Odin/Jai lineage — `name` `:` … forms need only two tokens of lookahead). This choice
+is the backbone of Anvil's syntactic identity; per-construct grammar details are
+specified in LANGUAGE_REFERENCE.md as they are implemented.
+
+## D-0007 — Mutability and initialization: mutable variables, `::` constants, zero-init by default (2026-07-19)
+
+**Status:** accepted
+
+- Variables (`:` / `:=` declarations) are **mutable**, as in C. There is no `let`/`mut`
+  split in v1: the simplicity of one variable kind outweighs the safety of
+  immutable-by-default at this language's level, and `::` already provides immutable
+  compile-time constants. Revisit (as a non-breaking extension) after self-hosting.
+- A variable declared without an initializer (`buf: [64]u8`) is **zero-initialized**.
+  Predictable-by-default beats C's undefined reads; the cost is trivial on modern
+  targets. An explicit opt-out for hot paths (e.g. `= ---`) is a possible future
+  extension, considered only if profiling ever justifies it.
+
+## D-0008 — Core type syntax: `^T` pointers with postfix deref, `[N]T` arrays, `[]T` slices, `~` for xor (2026-07-19)
+
+**Status:** accepted
+
+- Pointer type: `^T`. Address-of: `&x`. Dereference: **postfix** `p^`, so member access
+  chains without parentheses: `p^.next^.value` (vs C's `(*(*p).next).value`).
+- Array type: `[N]T` (fixed size N, a value type). Slice type: `[]T` — pointer + length,
+  the building block for strings (`str` is byte-slice-like; exact definition lands with
+  the string design in Phase 5).
+- Function type (function pointers): `fn(T, U) -> R`.
+- Because `^` is taken by pointers, bitwise **xor is `~`** (binary), and `~` is also
+  bitwise complement (unary) — same resolution Odin uses. `&`/`|` remain and/or;
+  shifts are `<<`/`>>`. Logical operators stay `&&`, `||`, `!` and comparisons stay
+  `==`, `!=`, `<`, `<=`, `>`, `>=`: familiarity there pays, distinctiveness is spent
+  where it buys real ergonomics. No `++`/`--`.
+
+## D-0009 — Error handling direction: no exceptions; `choice`-based results (2026-07-19)
+
+**Status:** directional (finalized in Phase 5 with the stdlib I/O design)
+
+The language has no exceptions/unwinding (charter). Tagged unions (`choice`) are a v1
+feature, so the idiomatic error convention will be result-style `choice` return types
+for fallible operations, with plain integer codes at FFI boundaries. The concrete
+stdlib shape (and any sugar) is decided when file I/O lands in Phase 5 and will be
+logged as its own entry.

@@ -1,0 +1,322 @@
+# The Anvil Language Reference
+
+> **Status.** This document describes the Anvil language as designed and, where marked,
+> as implemented. During early phases it is partly a design specification: each section
+> carries an *Implemented since:* marker once the compiler actually accepts the
+> construct. Grammar productions are EBNF. Decisions and rationale live in
+> [DECISIONS.md](DECISIONS.md); this document states only the rules.
+>
+> Current implementation status: **nothing implemented yet (Phase 0 — scaffolding).**
+
+---
+
+## 1. Source files and modules
+
+An Anvil source file uses the `.anv` extension and is UTF-8 encoded. A file begins with
+a `module` declaration naming the module it belongs to, optionally followed by `use`
+imports, followed by top-level declarations:
+
+```anvil
+module geometry
+
+use std.io
+
+# ... declarations ...
+```
+
+The module system replaces C's textual `#include`; its full semantics (multi-file
+modules, visibility, name lookup through `use`) are specified in §8 when implemented
+(Phase 5).
+
+## 2. Lexical structure
+
+*(Binding for the Phase 1 lexer; see D-0005, D-0006, D-0008.)*
+
+### 2.1 Character set
+
+Source is UTF-8. Outside of comments and string literals, only ASCII is significant.
+The whitespace characters are space (U+0020), horizontal tab, carriage return, and
+newline. Newlines are significant (§2.3); other whitespace only separates tokens.
+
+### 2.2 Comments
+
+A comment starts with `#` and runs to the end of the line. There are no block comments.
+
+```anvil
+# this is a comment
+x := 1   # so is this
+```
+
+### 2.3 Statement termination
+
+Statements are terminated by newlines. A newline produces a statement terminator token
+if and only if the token immediately before it can end a statement:
+
+- an identifier or literal (integer, float, string, character, `true`, `false`)
+- a closing bracket: `)`, `]`, `}`
+- the postfix dereference operator `^`
+- the keywords `return`, `break`, `continue`
+- a primitive type name (e.g. in `x: i32` at end of line)
+
+Otherwise the newline is ordinary whitespace. This gives natural line continuation
+after binary operators, commas, and opening brackets:
+
+```anvil
+total := first_part +
+         second_part          # continuation: line ends with '+'
+
+values := make_list(1, 2,
+                    3, 4)     # continuation: line ends with ','
+```
+
+A semicolon `;` is an explicit statement terminator with identical meaning; it is legal
+anywhere a newline terminator is, but not idiomatic Anvil.
+
+### 2.4 Identifiers
+
+```ebnf
+identifier = ( letter | "_" ) { letter | digit | "_" } ;
+letter     = "A"…"Z" | "a"…"z" ;
+digit      = "0"…"9" ;
+```
+
+Identifiers are case-sensitive. Keywords (§2.5) may not be used as identifiers.
+
+### 2.5 Keywords
+
+```
+module  use     fn      struct  choice  extern
+return  if      else    while   for     in
+match   break   continue
+true    false
+```
+
+Primitive type names (§3.1) are also reserved:
+
+```
+i8  i16  i32  i64  u8  u16  u32  u64  f32  f64  bool  usize  isize
+```
+
+### 2.6 Literals
+
+**Integer literals.** Decimal by default; `0x` hexadecimal, `0o` octal, `0b` binary.
+Underscores may separate digits for readability (`1_000_000`, `0xFF_FF`). An underscore
+may not lead the digit string.
+
+**Float literals.** Decimal digits with a decimal point (`3.14`, `0.5`) and optional
+exponent (`1.5e10`, `2e-3`). A leading or trailing bare `.` is not a float
+(`.5` and `5.` are errors).
+
+**String literals.** Double-quoted, UTF-8, no implicit null terminator. Escapes:
+`\n` `\t` `\r` `\0` `\\` `\"` `\'` and `\xNN` (two hex digits).
+
+**Character literals.** Single-quoted, one character or escape (`'a'`, `'\n'`, `'\x41'`);
+the value is the code unit as a `u8`. Multi-byte characters in a char literal are an
+error in v1.
+
+```ebnf
+int_lit    = dec_lit | hex_lit | oct_lit | bin_lit ;
+dec_lit    = digit { digit | "_" } ;
+hex_lit    = "0x" hexdigit { hexdigit | "_" } ;
+oct_lit    = "0o" octdigit { octdigit | "_" } ;
+bin_lit    = ( "0b" ) bindigit { bindigit | "_" } ;
+float_lit  = dec_lit "." dec_lit [ exponent ] | dec_lit exponent ;
+exponent   = ( "e" | "E" ) [ "+" | "-" ] dec_lit ;
+string_lit = '"' { string_char | escape } '"' ;
+char_lit   = "'" ( char_char | escape ) "'" ;
+escape     = "\\" ( "n" | "t" | "r" | "0" | "\\" | '"' | "'" | "x" hexdigit hexdigit ) ;
+```
+
+### 2.7 Operators and punctuation
+
+```
+:   :=  ::  =   ->  ..
++   -   *   /   %
++=  -=  *=  /=  %=
+==  !=  <   <=  >   >=
+&&  ||  !
+&   |   ~   <<  >>
+&=  |=  ~=  <<= >>=
+^   .   ,   ;
+(   )   [   ]   {   }
+```
+
+Notes: `^` is the pointer type constructor and the *postfix* dereference operator;
+unary `&` is address-of; binary `~` is bitwise xor and unary `~` is bitwise complement
+(the `^` symbol being spent on pointers). There are no `++`/`--`.
+
+## 3. Types
+
+### 3.1 Primitive types
+
+Fixed-width integers `i8 i16 i32 i64` (signed, two's complement) and `u8 u16 u32 u64`
+(unsigned); `usize`/`isize` are the pointer-width unsigned/signed integers; IEEE-754
+`f32 f64`; `bool` with values `true`/`false`. There is no implicit numeric conversion;
+conversions are explicit (cast syntax specified with sema in Phase 3).
+
+### 3.2 Composite types
+
+```ebnf
+type = primitive_type
+     | identifier            (* named type: struct/choice *)
+     | "^" type              (* pointer *)
+     | "[" int_lit "]" type  (* fixed-size array, a value type *)
+     | "[" "]" type          (* slice: pointer + length *)
+     | "fn" "(" [ type { "," type } ] ")" [ "->" type ] ;  (* function pointer *)
+```
+
+Examples: `^i32`, `[16]u8`, `[]u8`, `^^Node`, `fn(i32, i32) -> i32`.
+
+### 3.3 Struct and choice types
+
+```anvil
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+Shape :: choice {
+    Circle(radius: f32)
+    Rect(w: f32, h: f32)
+    Empty
+}
+```
+
+`struct` is a nominal product type (C-struct layout rules, target ABI compatible).
+`choice` is a nominal tagged union: a discriminant plus payload storage; inspected with
+`match` (§6.4). Field/case lists are newline-separated; commas are accepted as
+separators in single-line forms.
+
+## 4. Declarations
+
+All declarations are name-first (D-0006):
+
+```ebnf
+var_decl   = identifier ":" type [ "=" expression ] terminator
+           | identifier ":=" expression terminator ;
+const_decl = identifier "::" ( expression | fn_def | struct_def | choice_def | extern_def ) ;
+```
+
+- `name: T = expr` — variable of type `T`, initialized with `expr`.
+- `name: T` — variable of type `T`, **zero-initialized** (D-0007).
+- `name := expr` — variable, type inferred from `expr`.
+- `name :: expr` — compile-time constant; also the form that defines functions, types,
+  and extern bindings. Constants are immutable and require no runtime storage.
+
+Variables are mutable. Assignment is `=`; compound assignment operators combine an
+arithmetic/bitwise operator with `=`.
+
+## 5. Functions
+
+```anvil
+distance_sq :: fn(a: Point, b: Point) -> i32 {
+    dx := a.x - b.x
+    dy := a.y - b.y
+    return dx * dx + dy * dy
+}
+
+log_line :: fn(level: i32) {      # no '->': returns nothing
+    ...
+}
+```
+
+```ebnf
+fn_def    = "fn" "(" [ param { "," param } ] ")" [ "->" type ] block ;
+param     = identifier ":" type ;
+```
+
+Functions are values only in the function-pointer sense (`f := distance_sq` yields a
+`fn(Point, Point) -> i32`); there are no closures in v1. Recursion is fully supported.
+`extern` bindings declare foreign functions with the platform C calling convention:
+
+```anvil
+puts :: extern fn(s: ^u8) -> i32
+```
+
+## 6. Statements and expressions
+
+### 6.1 Blocks and control flow
+
+Braces delimit blocks and are mandatory; conditions take no parentheses:
+
+```anvil
+if n <= 1 {
+    return 1
+} else if n == 2 {
+    return 2
+} else {
+    return fib(n - 1) + fib(n - 2)
+}
+
+while i < len {
+    i += 1
+}
+
+for i in 0..n {      # half-open range: 0, 1, …, n-1
+    total += data[i]
+}
+```
+
+`break` and `continue` operate on the innermost loop. Composite literals (§6.3) may not
+appear at the top level of a control-flow condition; parenthesize them
+(`if p == (Point{ x: 0, y: 0 }) { … }`) — this keeps the paren-free condition grammar
+unambiguous.
+
+### 6.2 Operators and precedence
+
+From loosest to tightest binding:
+
+| Level | Operators                          | Associativity |
+| ----- | ---------------------------------- | ------------- |
+| 1     | `\|\|`                             | left          |
+| 2     | `&&`                               | left          |
+| 3     | `==` `!=` `<` `<=` `>` `>=`        | left          |
+| 4     | `\|`                               | left          |
+| 5     | `~` (xor)                          | left          |
+| 6     | `&`                                | left          |
+| 7     | `<<` `>>`                          | left          |
+| 8     | `+` `-`                            | left          |
+| 9     | `*` `/` `%`                        | left          |
+| 10    | unary `-` `!` `~` `&` (address-of) | prefix        |
+| 11    | `^` (deref) `.` `[i]` `f(args)`    | postfix       |
+
+`..` (range) appears only in `for` headers in v1 and has no precedence interactions.
+
+### 6.3 Expressions
+
+Literals, identifiers, parenthesized expressions, function calls `f(a, b)`, member
+access `p.x`, indexing `a[i]`, composite literals `Point{ x: 1, y: 2 }`, address-of
+`&x`, dereference `p^`, and casts (syntax defined in Phase 3). Pointer arithmetic is
+permitted on `^T` with the usual C scaling semantics; details specified with sema.
+
+### 6.4 `match`
+
+`match` inspects a value — for `choice` types, exactly one arm per case (plus optional
+`_` default); for integers, constant arms. Grammar and exhaustiveness rules are
+specified when implemented (Phase 5).
+
+```anvil
+match shape {
+    Circle(r)  -> { area = 3 * r * r }
+    Rect(w, h) -> { area = w * h }
+    Empty      -> { area = 0 }
+}
+```
+
+## 7. Memory model
+
+Manual memory management; no GC. `alloc`/`free`-style primitives are provided by the
+minimal stdlib (initially wrapping libc `malloc`/`free` via FFI). Pointers are raw;
+dereferencing invalid pointers is undefined behavior exactly as in C. Zero-initialization
+of declared variables (D-0007) is the only defined-by-default concession.
+
+## 8. Modules and imports
+
+*(Design sketch; specified fully in Phase 5.)* `module a.b` declares membership;
+`use a.b` imports a module, whose exported names are accessed as `b.name`. One module
+may span multiple files. Cyclic imports are an error.
+
+---
+
+*Grammar productions in this document accumulate as phases land; the complete collected
+EBNF will be appended as Appendix A once the parser (Phase 2) exists to keep it honest.*
