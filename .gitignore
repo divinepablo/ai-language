@@ -1,0 +1,13 @@
+# Build output
+build/
+out/
+
+# Machine-local CMake configuration (carries the local LLVM_DIR)
+CMakeUserPresets.json
+
+# Tooling caches
+.cache/
+.vs/
+compile_commands.json
+__pycache__/
+*.user
