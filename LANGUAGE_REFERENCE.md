@@ -6,7 +6,8 @@
 > construct. Grammar productions are EBNF. Decisions and rationale live in
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
-> Current implementation status: **nothing implemented yet (Phase 0 — scaffolding).**
+> Current implementation status: **lexical structure (§2) implemented and tested
+> (Phase 1)**; §3 onward is design, pending the parser and later phases.
 
 ---
 
@@ -30,7 +31,7 @@ modules, visibility, name lookup through `use`) are specified in §8 when implem
 
 ## 2. Lexical structure
 
-*(Binding for the Phase 1 lexer; see D-0005, D-0006, D-0008.)*
+*Implemented since: Phase 1 (`compiler/src/lexer/`). See D-0005, D-0006, D-0008, D-0010.*
 
 ### 2.1 Character set
 
@@ -69,8 +70,15 @@ values := make_list(1, 2,
                     3, 4)     # continuation: line ends with ','
 ```
 
-A semicolon `;` is an explicit statement terminator with identical meaning; it is legal
-anywhere a newline terminator is, but not idiomatic Anvil.
+End of file also terminates a trailing statement, so a file need not end with a
+newline. A semicolon `;` is an explicit statement terminator with identical meaning;
+it is legal anywhere a newline terminator is, but not idiomatic Anvil. Consecutive
+terminators collapse: blank lines and `;` followed by a newline do not produce empty
+statements.
+
+One deliberate consequence: because identifiers and type names end statements, an
+opening brace must sit on the same line as its declaration or control-flow header
+(`main :: fn() -> i32 {` — never Allman-style braces on the next line).
 
 ### 2.4 Identifiers
 

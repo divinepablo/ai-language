@@ -6,14 +6,15 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 0 complete (2026-07-19).** Repository layout, CMake build against pinned LLVM
-22.1.5, unit-test harness, and an `anvilc` stub that links LLVM (verified by querying
-the host triple at runtime) are all green. Next: **Phase 1 — lexer**.
+**Phase 1 complete (2026-07-19).** Diagnostics infrastructure (SourceManager, byte-offset
+spans, caret-rendering DiagnosticEngine) and the full lexer are implemented with 48 unit
+test cases covering every token class, literal edge cases, terminator insertion, and
+located errors on malformed input. Next: **Phase 2 — parser & AST**.
 
 | Stage                  | Component                                   | State           |
 | ---------------------- | ------------------------------------------- | --------------- |
-| Source & diagnostics   | `SourceManager`, `Span`, diagnostics engine | not started (Phase 1) |
-| Lexer                  | `anvil::lexer`                              | not started (Phase 1) |
+| Source & diagnostics   | `SourceManager`, `Span`, diagnostics engine | **done** (Phase 1) |
+| Lexer                  | `Lexer`, `Token`, terminator insertion      | **done** (Phase 1) |
 | Parser / AST           | `anvil::parser`, `anvil::ast`               | not started (Phase 2) |
 | Sema                   | `anvil::sema`                               | not started (Phase 3) |
 | MIR                    | `anvil::mir`                                | not started (Phase 4) |
@@ -85,14 +86,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 
 | CMake target        | Kind       | Contents                                                     |
 | ------------------- | ---------- | ------------------------------------------------------------ |
+| `anvil_diagnostics` | static lib | `SourceManager`, `Span`, `DiagnosticEngine` + caret renderer (LLVM-free) |
+| `anvil_lexer`       | static lib | `Token`/`TokenKind`, pull `Lexer` with terminator insertion (LLVM-free) |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver; Phase 0: banner stub calling the backend's version query |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
-As stages land, each becomes its own static library (`anvil_diagnostics`, `anvil_lexer`,
-`anvil_parser`, `anvil_sema`, `anvil_mir`) so the dependency direction in invariant 1 is
-enforced by the link graph, not convention.
+As stages land, each becomes its own static library (next: `anvil_parser`, then
+`anvil_sema`, `anvil_mir`) so the dependency direction in invariant 1 is enforced by
+the link graph, not convention.
 
 ## Repository layout
 

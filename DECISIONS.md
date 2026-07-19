@@ -140,3 +140,22 @@ feature, so the idiomatic error convention will be result-style `choice` return 
 for fallible operations, with plain integer codes at FFI boundaries. The concrete
 stdlib shape (and any sugar) is decided when file I/O lands in Phase 5 and will be
 logged as its own entry.
+
+## D-0010 — Lexer mechanics (2026-07-19)
+
+**Status:** accepted (implemented in Phase 1)
+
+- **Pull lexer, one per file.** `Lexer::next()` over a `SourceManager` buffer; no
+  lexer-owned state survives a file, which keeps the door open for parallel per-file
+  lexing later.
+- **No error tokens.** Malformed input produces a located diagnostic plus best-effort
+  recovery (skip the bad character / finish the literal); the token stream stays clean
+  so the parser never has to handle an "error" kind. At most one diagnostic per numeric
+  literal to avoid cascades.
+- **`;` lexes to the same `Terminator` kind as an inserted newline terminator**, so the
+  parser has exactly one notion of "end of statement". Consecutive terminators collapse
+  at the lexer level (blank lines, `;` + newline).
+- **End of file inserts a final terminator** when the last token can end a statement,
+  so files without trailing newlines parse identically.
+- **Consequence documented in the reference:** opening braces must share a line with
+  their header (no Allman style), because identifiers/type names end statements.
