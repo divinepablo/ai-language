@@ -1,4 +1,19 @@
 # ---------------------------------------------------------------------------
+# Frontend stage libraries. Each stage is its own static library so the
+# dependency direction (ARCHITECTURE.md invariant 1) is enforced by the link
+# graph: diagnostics <- lexer <- parser <- sema <- mir. All LLVM-free.
+# ---------------------------------------------------------------------------
+add_library(anvil_diagnostics STATIC
+    src/diagnostics/source_manager.cpp
+    src/diagnostics/diagnostics.cpp)
+target_include_directories(anvil_diagnostics PUBLIC include)
+
+add_library(anvil_lexer STATIC
+    src/lexer/token.cpp
+    src/lexer/lexer.cpp)
+target_link_libraries(anvil_lexer PUBLIC anvil_diagnostics)
+
+# ---------------------------------------------------------------------------
 # anvil_backend_llvm — the ONLY target allowed to include LLVM headers.
 # Everything above the portability boundary (diagnostics/lexer/parser/ast/sema/
 # mir/driver) must stay LLVM-free; see ARCHITECTURE.md invariant 1.
