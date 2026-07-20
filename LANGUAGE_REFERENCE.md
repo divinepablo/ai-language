@@ -6,8 +6,9 @@
 > construct. Grammar productions are EBNF. Decisions and rationale live in
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
-> Current implementation status: **lexical structure (§2) implemented and tested
-> (Phase 1)**; §3 onward is design, pending the parser and later phases.
+> Current implementation status: **lexical structure (§2) implemented (Phase 1); the
+> full grammar (§3–§6, §8 syntax, Appendix A) parses to a verified AST (Phase 2).**
+> Semantic rules (types, name resolution, constness) are design until Phase 3.
 
 ---
 
@@ -299,9 +300,13 @@ permitted on `^T` with the usual C scaling semantics; details specified with sem
 
 ### 6.4 `match`
 
+*Parsing implemented since Phase 2; semantics (case checking, exhaustiveness) land in
+Phase 5 with `choice` support.*
+
 `match` inspects a value — for `choice` types, exactly one arm per case (plus optional
-`_` default); for integers, constant arms. Grammar and exhaustiveness rules are
-specified when implemented (Phase 5).
+`_` default); for integers, constant arms. An arm is `pattern -> block`. Patterns are:
+`_` (wildcard), an integer or character literal, a bare case name (`Empty`), or a case
+name with binders (`Circle(r)`).
 
 ```anvil
 match shape {
@@ -326,5 +331,77 @@ may span multiple files. Cyclic imports are an error.
 
 ---
 
-*Grammar productions in this document accumulate as phases land; the complete collected
-EBNF will be appended as Appendix A once the parser (Phase 2) exists to keep it honest.*
+## Appendix A — Collected grammar (EBNF)
+
+*Implemented since: Phase 2. This is the grammar the parser actually accepts; the
+lexical productions are in §2. `term` is the statement terminator of §2.3 (an inserted
+newline terminator, `;`, or end of file) and is optional immediately before a closing
+`}`. `sep` separates list items and is a comma or `term`; trailing separators are
+allowed everywhere they can appear.*
+
+```ebnf
+file         = [ module_decl ] { use_decl } { decl } ;
+module_decl  = "module" dotted_name term ;
+use_decl     = "use" dotted_name term ;
+dotted_name  = identifier { "." identifier } ;
+
+decl         = fn_decl | extern_decl | struct_decl | choice_decl | const_decl
+             | global_decl ;
+fn_decl      = identifier "::" "fn" "(" [ params ] ")" [ "->" type ] block ;
+extern_decl  = identifier "::" "extern" "fn" "(" [ params ] ")" [ "->" type ] term ;
+params       = param { "," param } [ "," ] ;
+param        = identifier ":" type ;
+struct_decl  = identifier "::" "struct" "{" { field sep } "}" ;
+choice_decl  = identifier "::" "choice" "{" { choice_case sep } "}" ;
+choice_case  = identifier [ "(" { field sep } ")" ] ;
+field        = identifier ":" type ;
+const_decl   = identifier "::" expr term ;
+global_decl  = var_decl ;
+
+var_decl     = identifier ":" type [ "=" expr ] term
+             | identifier ":=" expr term ;
+
+block        = "{" { stmt } "}" ;
+stmt         = var_decl | assign_stmt | expr_stmt | return_stmt | if_stmt
+             | while_stmt | for_stmt | match_stmt | "break" term | "continue" term ;
+assign_stmt  = expr assign_op expr term ;
+assign_op    = "=" | "+=" | "-=" | "*=" | "/=" | "%="
+             | "&=" | "|=" | "~=" | "<<=" | ">>=" ;
+expr_stmt    = expr term ;
+return_stmt  = "return" [ expr ] term ;
+if_stmt      = "if" expr block [ "else" ( if_stmt | block ) ] ;
+while_stmt   = "while" expr block ;
+for_stmt     = "for" identifier "in" expr ".." expr block ;
+match_stmt   = "match" expr "{" { match_arm } "}" ;
+match_arm    = pattern "->" block [ sep ] ;
+pattern      = int_lit | char_lit
+             | identifier [ "(" [ identifier { "," identifier } ] ")" ] ;
+               (* the identifier "_" is the wildcard pattern *)
+
+type         = primitive_type | identifier
+             | "^" type
+             | "[" expr "]" type
+             | "[" "]" type
+             | "fn" "(" [ type { "," type } [ "," ] ] ")" [ "->" type ] ;
+
+expr         = binary expression per the precedence table in §6.2 ;
+unary        = ( "-" | "!" | "~" | "&" ) unary | postfix ;
+postfix      = primary { call_tail | index_tail | field_tail | "^" | struct_lit_tail } ;
+call_tail    = "(" [ expr { "," expr } [ "," ] ] ")" ;
+index_tail   = "[" expr "]" ;
+field_tail   = "." identifier ;
+struct_lit_tail = "{" { struct_lit_field sep } "}" ;
+                  (* only when the postfix head is a plain identifier, and not at the
+                     top level of a control-flow condition — parenthesize there *)
+struct_lit_field = identifier ":" expr ;
+primary      = int_lit | float_lit | string_lit | char_lit | "true" | "false"
+             | identifier | "(" expr ")" ;
+sep          = "," | term ;
+```
+
+Notes tied to the implementation:
+
+- `else` must sit on the same line as the preceding `}` (a consequence of terminator
+  insertion; the parser gives a targeted diagnostic otherwise).
+- Constant declarations (`name :: expr`) are top-level only in v1.
+- `use` declarations must precede all other declarations.

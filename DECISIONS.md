@@ -159,3 +159,32 @@ logged as its own entry.
   so files without trailing newlines parse identically.
 - **Consequence documented in the reference:** opening braces must share a line with
   their header (no Allman style), because identifiers/type names end statements.
+
+## D-0011 — Parser & AST mechanics (2026-07-20)
+
+**Status:** accepted (implemented in Phase 2)
+
+- **Variant-based AST.** Nodes are plain structs grouped into four categories
+  (`TypeExpr`, `Expr`, `Stmt`, `Decl`), each a `Span` + `std::variant`, visited with
+  `std::visit`. Chosen over an OOP visitor hierarchy (charter offers either): no
+  virtual boilerplate, and exhaustive visitation is checked at compile time — adding a
+  node kind breaks every visitor that fails to handle it. Recursion goes through
+  `unique_ptr`; sema will annotate rather than rebuild.
+- **The S-expression pretty-printer is the test oracle.** Deterministic output (types
+  and expressions inline; blocks/control flow/declarations one child per line) compared
+  as exact strings in parser tests. This is the "verified against pretty-printed
+  expected output" mechanism the Phase 2 DoD requires.
+- **Error recovery:** expressions never fail hard (a diagnostic plus a placeholder
+  node); statements synchronize to the next `Terminator` (stopping at `}` for the
+  enclosing block); the top level additionally consumes stray `}` and guarantees
+  forward progress. Result: several independent, correctly located errors per file.
+- **Struct literals in conditions:** `if`/`while`/`for`/`match` headers parse with
+  struct literals disabled (re-enabled inside any parenthesized/bracketed
+  subexpression), resolving the `if x == T{...} {` ambiguity the same way Go does;
+  the reference tells users to parenthesize.
+- **Cuddled `else`.** `else` must share a line with the preceding `}` — the inserted
+  terminator after `}` would otherwise end the `if` statement. The parser emits a
+  targeted diagnostic for the Allman-style spelling.
+- Consciously deferred to Phase 3+: cast syntax (needs the type system), local `::`
+  constants, and all semantic validation (lvalue checks, pattern arity, const-ness of
+  array sizes).

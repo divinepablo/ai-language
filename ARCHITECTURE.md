@@ -6,16 +6,17 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 1 complete (2026-07-19).** Diagnostics infrastructure (SourceManager, byte-offset
-spans, caret-rendering DiagnosticEngine) and the full lexer are implemented with 48 unit
-test cases covering every token class, literal edge cases, terminator insertion, and
-located errors on malformed input. Next: **Phase 2 — parser & AST**.
+**Phase 2 complete (2026-07-20).** The full v1 grammar parses: variant-based AST
+(D-0011), recursive-descent declarations/statements + Pratt expressions, S-expression
+pretty-printer (the golden format for parser tests), and statement-level error recovery
+(multiple located diagnostics per file, verified by test). 80 unit test cases / 527
+assertions green. Next: **Phase 3 — semantic analysis**.
 
 | Stage                  | Component                                   | State           |
 | ---------------------- | ------------------------------------------- | --------------- |
 | Source & diagnostics   | `SourceManager`, `Span`, diagnostics engine | **done** (Phase 1) |
 | Lexer                  | `Lexer`, `Token`, terminator insertion      | **done** (Phase 1) |
-| Parser / AST           | `anvil::parser`, `anvil::ast`               | not started (Phase 2) |
+| Parser / AST           | `Parser`, `ast::` nodes + S-expr printer    | **done** (Phase 2) |
 | Sema                   | `anvil::sema`                               | not started (Phase 3) |
 | MIR                    | `anvil::mir`                                | not started (Phase 4) |
 | Backend interface      | `anvil::backend::CodegenBackend`            | not started (Phase 4) |
@@ -88,14 +89,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | ------------------- | ---------- | ------------------------------------------------------------ |
 | `anvil_diagnostics` | static lib | `SourceManager`, `Span`, `DiagnosticEngine` + caret renderer (LLVM-free) |
 | `anvil_lexer`       | static lib | `Token`/`TokenKind`, pull `Lexer` with terminator insertion (LLVM-free) |
+| `anvil_ast`         | static lib | `ast::` node set (variant-based) + S-expression printer (LLVM-free) |
+| `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver; Phase 0: banner stub calling the backend's version query |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
-As stages land, each becomes its own static library (next: `anvil_parser`, then
-`anvil_sema`, `anvil_mir`) so the dependency direction in invariant 1 is enforced by
-the link graph, not convention.
+As stages land, each becomes its own static library (next: `anvil_sema`, then
+`anvil_mir`) so the dependency direction in invariant 1 is enforced by the link graph,
+not convention.
 
 ## Repository layout
 
