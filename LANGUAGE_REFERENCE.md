@@ -6,9 +6,10 @@
 > construct. Grammar productions are EBNF. Decisions and rationale live in
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
-> Current implementation status: **lexical structure (§2) implemented (Phase 1); the
-> full grammar (§3–§6, §8 syntax, Appendix A) parses to a verified AST (Phase 2).**
-> Semantic rules (types, name resolution, constness) are design until Phase 3.
+> Current implementation status: **lexical structure (Phase 1), the full grammar
+> (Phase 2), and static semantics — name resolution, type checking per §6.5, constant
+> folding (Phase 3) — are implemented and tested.** Runtime behavior (codegen) arrives
+> in Phase 4; module semantics (§8) and `str` in Phase 5.
 
 ---
 
@@ -97,7 +98,7 @@ Identifiers are case-sensitive. Keywords (§2.5) may not be used as identifiers.
 module  use     fn      struct  choice  extern
 return  if      else    while   for     in
 match   break   continue
-true    false
+true    false   cast
 ```
 
 Primitive type names (§3.1) are also reserved:
@@ -160,8 +161,17 @@ unary `&` is address-of; binary `~` is bitwise xor and unary `~` is bitwise comp
 
 Fixed-width integers `i8 i16 i32 i64` (signed, two's complement) and `u8 u16 u32 u64`
 (unsigned); `usize`/`isize` are the pointer-width unsigned/signed integers; IEEE-754
-`f32 f64`; `bool` with values `true`/`false`. There is no implicit numeric conversion;
-conversions are explicit (cast syntax specified with sema in Phase 3).
+`f32 f64`; `bool` with values `true`/`false`. There is no implicit numeric conversion.
+The only conversion form is the builtin cast expression:
+
+```anvil
+n := cast(i64, count)      # numeric <-> numeric (also bool -> numeric)
+p := cast(^Node, raw)      # pointer <-> pointer
+a := cast(usize, p)        # pointer <-> usize/isize
+```
+
+Anything else (`int -> bool`, struct casts, …) is an error; use comparisons or field
+access instead.
 
 ### 3.2 Composite types
 
@@ -294,9 +304,10 @@ From loosest to tightest binding:
 ### 6.3 Expressions
 
 Literals, identifiers, parenthesized expressions, function calls `f(a, b)`, member
-access `p.x`, indexing `a[i]`, composite literals `Point{ x: 1, y: 2 }`, address-of
-`&x`, dereference `p^`, and casts (syntax defined in Phase 3). Pointer arithmetic is
-permitted on `^T` with the usual C scaling semantics; details specified with sema.
+access `p.x`, indexing `a[i]`, composite literals `Point{ x: 1, y: 2 }` (unmentioned
+fields are zero-initialized), address-of `&x`, dereference `p^`, and casts
+`cast(T, expr)` (§3.1). Pointer arithmetic: `p + n` / `p - n` scale by the pointee
+size, C-style; `p[i]` is `(p + i)^`.
 
 ### 6.4 `match`
 
@@ -315,6 +326,41 @@ match shape {
     Empty      -> { area = 0 }
 }
 ```
+
+### 6.5 Typing rules
+
+*Implemented since: Phase 3 (`compiler/src/sema/`).*
+
+- **No implicit conversions.** Operand types must match exactly; `i32 + i64` is an
+  error. The exceptions are *literals* (and named constants, which behave like
+  literals): an integer literal adapts to the expected integer or float type where one
+  exists and the value fits (`x: u8 = 255` is fine, `x: u8 = 300` is an error;
+  `-128` fits `i8`), otherwise it defaults to `i32` (`i64`/`u64` when too large);
+  float literals default to `f64`; character literals to `u8`.
+- Arithmetic `+ - * /` requires matching numeric operands; `%` matching integers.
+  `ptr + int` and `ptr - int` scale by pointee size. Comparisons require matching
+  operand types and yield `bool` (`==`/`!=` also work on `bool`; ordering does not).
+  `&& || !` are `bool`-only. `& | ~ << >>` are integer-only (shift counts may be any
+  integer type; the result takes the left operand's type).
+- Unary `-` applies to signed integers and floats only (negating unsigned values is an
+  error — cast first). `&x` requires an addressable expression; `p^` requires a
+  pointer.
+- Assignment targets must be lvalues: a variable/parameter, a dereference, an
+  element/field of an lvalue, or an element behind a pointer/slice. Constants and
+  functions are not assignable.
+- A function with a return type must return on all control-flow paths (conservative
+  analysis: `if` needs both branches, loops don't count, `match` counts when all arms
+  return).
+- `match` requires an integer or `choice` scrutinee. Integer matches need a `_` arm;
+  choice matches must cover every case or include `_`. A bare case pattern
+  (`Circle -> …`) ignores the payload; a parenthesized pattern must bind exactly the
+  payload arity. Duplicate arms are errors.
+- Array sizes, `::` constant initializers, and global initializers must be constant
+  expressions (integer folding is untyped u64 arithmetic with wraparound; float/bool
+  constants are literal-only in v1).
+- *Interim (until Phase 5):* a string literal has type `^u8` and codegen appends a
+  terminating NUL, so literals can flow directly to C functions. The proper
+  length-carrying `str` type replaces this in Phase 5.
 
 ## 7. Memory model
 
@@ -395,7 +441,8 @@ struct_lit_tail = "{" { struct_lit_field sep } "}" ;
                      top level of a control-flow condition — parenthesize there *)
 struct_lit_field = identifier ":" expr ;
 primary      = int_lit | float_lit | string_lit | char_lit | "true" | "false"
-             | identifier | "(" expr ")" ;
+             | identifier | "(" expr ")"
+             | "cast" "(" type "," expr ")" ;
 sep          = "," | term ;
 ```
 

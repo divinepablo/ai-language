@@ -6,18 +6,20 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 2 complete (2026-07-20).** The full v1 grammar parses: variant-based AST
-(D-0011), recursive-descent declarations/statements + Pratt expressions, S-expression
-pretty-printer (the golden format for parser tests), and statement-level error recovery
-(multiple located diagnostics per file, verified by test). 80 unit test cases / 527
-assertions green. Next: **Phase 3 — semantic analysis**.
+**Phase 3 complete (2026-07-20).** Full static semantics: scoped symbol tables, name
+resolution, exact-match type checking with literal adaptation and `cast(T, x)`
+conversions (D-0012), struct/choice member resolution with by-value cycle detection,
+lvalue and return-path analysis, match checking, and constant folding for array
+sizes/constants/globals. The typed AST is `SemaResult`'s side tables over the parse
+AST. 118 test cases / 692 assertions green. Sema is single-file for now; `use` is
+parsed but module semantics land in Phase 5. Next: **Phase 4 — MIR + LLVM backend**.
 
 | Stage                  | Component                                   | State           |
 | ---------------------- | ------------------------------------------- | --------------- |
 | Source & diagnostics   | `SourceManager`, `Span`, diagnostics engine | **done** (Phase 1) |
 | Lexer                  | `Lexer`, `Token`, terminator insertion      | **done** (Phase 1) |
 | Parser / AST           | `Parser`, `ast::` nodes + S-expr printer    | **done** (Phase 2) |
-| Sema                   | `anvil::sema`                               | not started (Phase 3) |
+| Sema                   | `sema::Sema` → `SemaResult` typed-AST tables | **done** (Phase 3, single-file) |
 | MIR                    | `anvil::mir`                                | not started (Phase 4) |
 | Backend interface      | `anvil::backend::CodegenBackend`            | not started (Phase 4) |
 | LLVM backend           | `anvil::backend` (llvm)                     | smoke stub only (proves LLVM links) |
@@ -91,14 +93,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_lexer`       | static lib | `Token`/`TokenKind`, pull `Lexer` with terminator insertion (LLVM-free) |
 | `anvil_ast`         | static lib | `ast::` node set (variant-based) + S-expression printer (LLVM-free) |
 | `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
+| `anvil_sema`        | static lib | interned `Type`s, symbol tables, checker producing `SemaResult` (LLVM-free) |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver; Phase 0: banner stub calling the backend's version query |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
-As stages land, each becomes its own static library (next: `anvil_sema`, then
-`anvil_mir`) so the dependency direction in invariant 1 is enforced by the link graph,
-not convention.
+As stages land, each becomes its own static library (next: `anvil_mir`) so the
+dependency direction in invariant 1 is enforced by the link graph, not convention.
 
 ## Repository layout
 

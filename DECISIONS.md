@@ -188,3 +188,33 @@ logged as its own entry.
 - Consciously deferred to Phase 3+: cast syntax (needs the type system), local `::`
   constants, and all semantic validation (lvalue checks, pattern arity, const-ness of
   array sizes).
+
+## D-0012 — Sema architecture: side-table typed AST, literal adaptation, `cast(T, x)` (2026-07-20)
+
+**Status:** accepted (implemented in Phase 3)
+
+- **The typed AST is the parse AST plus side tables.** `SemaResult` maps node
+  addresses (stable after parsing) to types, symbol references, and resolved type
+  annotations. Rationale: `ast::` stays free of sema types, so the dependency
+  direction (diagnostics ← lexer ← ast ← sema) holds in the include graph, and MIR
+  lowering consumes AST + `SemaResult` together. Types are interned in a
+  `TypeContext`, so type equality is pointer equality.
+- **No implicit conversions, with literal adaptation.** Operand and
+  assignment/argument/return types must match exactly. Integer/float literals (and
+  named `::` constants, which deliberately behave like literals) adapt to an expected
+  type when the value fits; defaults are `i32`, `f64`, `u8` (chars). This keeps
+  `x: u8 = 255` and `n * factorial(n - 1)` natural without opening the C promotion
+  trapdoor.
+- **`cast(T, expr)` is the only conversion.** Legal: numeric↔numeric (plus
+  bool→numeric), pointer↔pointer, pointer↔`usize`/`isize`. Chosen as a builtin call
+  form: unambiguous to parse, uniform for numeric and pointer casts, and greppable.
+- **Interim string typing.** Until the Phase 5 `str`/slice design, a string literal
+  types as `^u8` and codegen appends a NUL, so libc FFI works from Phase 4 on. This
+  entry is expected to be superseded in Phase 5.
+- **Match rules (v1):** integer scrutinees require a `_` arm; choice scrutinees need
+  all cases or `_`; a bare case pattern ignores the payload, a parenthesized one must
+  bind the exact arity; duplicates are errors. Return-path analysis is conservative
+  (documented in LANGUAGE_REFERENCE §6.5).
+- **Constant folding** is untyped u64 arithmetic with wraparound, used for array
+  sizes, `::` initializers, and global initializers (which must be constant
+  expressions — no static constructors, ever).
