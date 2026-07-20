@@ -5,8 +5,9 @@ target_include_directories(catch2 SYSTEM PUBLIC vendor/catch2)
 add_executable(anvil_unit_tests
     unit/smoke_test.cpp
     unit/diagnostics_test.cpp
-    unit/lexer_test.cpp)
+    unit/lexer_test.cpp
+    unit/parser_test.cpp)
 
-target_link_libraries(anvil_unit_tests PRIVATE catch2 anvil_backend_llvm anvil_lexer)
+target_link_libraries(anvil_unit_tests PRIVATE catch2 anvil_backend_llvm anvil_parser)
 
 add_test(NAME unit_tests COMMAND anvil_unit_tests)

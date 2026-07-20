@@ -13,6 +13,14 @@ add_library(anvil_lexer STATIC
     src/lexer/lexer.cpp)
 target_link_libraries(anvil_lexer PUBLIC anvil_diagnostics)
 
+add_library(anvil_ast STATIC
+    src/ast/print.cpp)
+target_link_libraries(anvil_ast PUBLIC anvil_lexer)
+
+add_library(anvil_parser STATIC
+    src/parser/parser.cpp)
+target_link_libraries(anvil_parser PUBLIC anvil_ast)
+
 # ---------------------------------------------------------------------------
 # anvil_backend_llvm — the ONLY target allowed to include LLVM headers.
 # Everything above the portability boundary (diagnostics/lexer/parser/ast/sema/
