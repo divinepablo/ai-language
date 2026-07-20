@@ -6,8 +6,10 @@ add_executable(anvil_unit_tests
     unit/smoke_test.cpp
     unit/diagnostics_test.cpp
     unit/lexer_test.cpp
-    unit/parser_test.cpp)
+    unit/parser_test.cpp
+    unit/sema_test.cpp)
 
-target_link_libraries(anvil_unit_tests PRIVATE catch2 anvil_backend_llvm anvil_parser)
+target_link_libraries(anvil_unit_tests PRIVATE catch2 anvil_backend_llvm anvil_parser
+                                               anvil_sema)
 
 add_test(NAME unit_tests COMMAND anvil_unit_tests)

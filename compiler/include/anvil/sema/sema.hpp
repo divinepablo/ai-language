@@ -1,0 +1,66 @@
+#pragma once
+
+// Semantic analysis: symbol tables and scoping, name resolution, full static
+// type checking with NO implicit conversions (conversions are spelled
+// cast(T, x)), and trivial constant folding for array sizes, constants, and
+// global initializers.
+//
+// The "typed AST" is the parse AST plus the side tables in SemaResult, keyed by
+// node address (AST nodes are stable in memory once parsing finishes). This
+// keeps ast:: free of sema types and the dependency direction intact (D-0012).
+
+#include "anvil/ast/ast.hpp"
+#include "anvil/diagnostics/diagnostics.hpp"
+#include "anvil/diagnostics/source_manager.hpp"
+#include "anvil/sema/type.hpp"
+
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+namespace anvil::sema {
+
+struct Symbol {
+    enum class Kind { Var, Param, Fn, Const, TypeName };
+
+    Kind kind = Kind::Var;
+    std::string name;
+    Span span; // declaration site
+    const Type* type = nullptr; // Var/Param/Fn/Const: value type; TypeName: the named type
+    bool isGlobal = false;
+    const ast::FnDecl* fnDecl = nullptr; // Kind::Fn
+
+    // Kind::Const payload (also used for constant-folded global initializers).
+    bool constIsFloat = false;
+    uint64_t constInt = 0;
+    double constFloat = 0.0;
+};
+
+struct SemaResult {
+    TypeContext types;
+    std::vector<std::unique_ptr<Symbol>> symbols;
+
+    /// Type of every checked expression.
+    std::unordered_map<const ast::Expr*, const Type*> exprTypes;
+    /// Resolution of every IdentExpr use.
+    std::unordered_map<const ast::Expr*, const Symbol*> identRefs;
+    /// Declaration nodes (VarDecl/Param/FnDecl/ConstDecl) to their symbols.
+    std::unordered_map<const void*, const Symbol*> declSymbols;
+    /// Resolution of every syntactic type annotation.
+    std::unordered_map<const ast::TypeExpr*, const Type*> typeRefs;
+};
+
+class Sema {
+public:
+    Sema(const SourceManager& sm, DiagnosticEngine& diags);
+
+    /// Analyzes one file. Always produces a result; on errors the affected nodes
+    /// carry the error type, and diags.hadError() reports failure.
+    SemaResult analyze(const ast::SourceFile& file);
+
+private:
+    const SourceManager& sm_;
+    DiagnosticEngine& diags_;
+};
+
+} // namespace anvil::sema
