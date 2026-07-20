@@ -985,6 +985,25 @@ ast::Expr Parser::parsePrimary() {
         expect(TokenKind::RParen, "')'");
         return inner;
     }
+    case TokenKind::KwCast: {
+        uint32_t begin = current().span.begin;
+        advance();
+        if (!expect(TokenKind::LParen, "'(' after 'cast'"))
+            return errorExpr();
+        auto target = parseType();
+        if (!target)
+            return errorExpr();
+        if (!expect(TokenKind::Comma, "',' between cast type and value"))
+            return errorExpr();
+        ast::Expr value = [&] {
+            StructLitGuard guard(*this, true);
+            return parseExpr();
+        }();
+        expect(TokenKind::RParen, "')' at end of cast");
+        auto targetPtr = std::make_unique<ast::TypeExpr>(std::move(*target));
+        return ast::Expr{spanFrom(begin),
+                         ast::CastExpr{std::move(targetPtr), box(std::move(value))}};
+    }
     default:
         errorAtCurrent("expected expression, found " + describe(current().kind));
         return errorExpr();

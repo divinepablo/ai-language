@@ -26,7 +26,7 @@ namespace anvil {
     X(KwChoice, "choice")  X(KwExtern, "extern")  X(KwReturn, "return") X(KwIf, "if")   \
     X(KwElse, "else")      X(KwWhile, "while")    X(KwFor, "for")       X(KwIn, "in")   \
     X(KwMatch, "match")    X(KwBreak, "break")    X(KwContinue, "continue")             \
-    X(KwTrue, "true")      X(KwFalse, "false")                                          \
+    X(KwTrue, "true")      X(KwFalse, "false")    X(KwCast, "cast")                     \
     /* primitive type keywords */                                                       \
     X(KwI8, "i8")   X(KwI16, "i16") X(KwI32, "i32")     X(KwI64, "i64")                 \
     X(KwU8, "u8")   X(KwU16, "u16") X(KwU32, "u32")     X(KwU64, "u64")                 \

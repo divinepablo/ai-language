@@ -85,6 +85,14 @@ TEST_CASE("postfix chains", "[parser]") {
             "(var x _ (deref (index (call (field (ident a) b) (ident c)) (ident d))))");
 }
 
+TEST_CASE("cast expressions", "[parser]") {
+    REQUIRE(stmtSexpr("x := cast(^u8, p)") == "(var x _ (cast (ptr (prim u8)) (ident p)))");
+    REQUIRE(stmtSexpr("y := cast(i64, 1 + 2)") ==
+            "(var y _ (cast (prim i64) (bin add (int 1) (int 2))))");
+    REQUIRE(stmtSexpr("z := cast(f64, n) * 0.5") ==
+            "(var z _ (bin mul (cast (prim f64) (ident n)) (float 0.5)))");
+}
+
 TEST_CASE("parentheses override precedence", "[parser]") {
     REQUIRE(stmtSexpr("x := (a + b) * c") ==
             "(var x _ (bin mul (bin add (ident a) (ident b)) (ident c)))");

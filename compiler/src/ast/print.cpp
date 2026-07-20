@@ -300,6 +300,9 @@ public:
                 [&](const DerefExpr& d) -> std::string {
                     return "(deref " + exprStr(*d.operand) + ")";
                 },
+                [&](const CastExpr& c) -> std::string {
+                    return "(cast " + typeStr(*c.target) + " " + exprStr(*c.value) + ")";
+                },
                 [&](const StructLitExpr& s) -> std::string {
                     std::string out = "(structlit " + s.typeName;
                     for (const StructLitField& f : s.fields)

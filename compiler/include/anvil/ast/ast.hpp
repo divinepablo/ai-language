@@ -117,6 +117,10 @@ struct FieldExpr {
 struct DerefExpr {
     ExprPtr operand; // p^
 };
+struct CastExpr {
+    TypeExprPtr target; // cast(T, expr) — the only conversion form (D-0012)
+    ExprPtr value;
+};
 struct StructLitField {
     std::string name;
     Span nameSpan;
@@ -131,7 +135,8 @@ struct StructLitExpr {
 struct Expr {
     Span span;
     std::variant<IntLitExpr, FloatLitExpr, StringLitExpr, CharLitExpr, BoolLitExpr, IdentExpr,
-                 UnaryExpr, BinaryExpr, CallExpr, IndexExpr, FieldExpr, DerefExpr, StructLitExpr>
+                 UnaryExpr, BinaryExpr, CallExpr, IndexExpr, FieldExpr, DerefExpr, CastExpr,
+                 StructLitExpr>
         node;
 };
 
