@@ -1,0 +1,248 @@
+#include "catch_amalgamated.hpp"
+
+#include "anvil/mir/lower.hpp"
+#include "anvil/mir/print.hpp"
+#include "anvil/parser/parser.hpp"
+#include "anvil/sema/sema.hpp"
+
+#include <string>
+
+using namespace anvil;
+
+namespace {
+
+struct Lowered {
+    SourceManager sm;
+    DiagnosticEngine diags{sm};
+    FileID file;
+    ast::SourceFile unit;
+    sema::SemaResult checked;
+    mir::Module module;
+
+    explicit Lowered(std::string src) {
+        file = sm.addFile("test.anv", std::move(src));
+        Parser parser(sm, file, diags);
+        unit = parser.parseFile();
+        REQUIRE_FALSE(diags.hadError());
+        sema::Sema sema(sm, diags);
+        checked = sema.analyze(unit);
+        REQUIRE_FALSE(diags.hadError());
+        module = mir::lower(unit, checked, diags);
+    }
+
+    std::string firstError() const {
+        for (const Diagnostic& d : diags.diagnostics())
+            if (d.severity == Severity::Error)
+                return d.message;
+        return "";
+    }
+};
+
+/// Lowers a function body and returns its MIR text.
+std::string mirOf(const std::string& body, const std::string& signature = "fn() -> i32") {
+    Lowered lowered("module t\nmain :: " + signature + " {\n" + body + "\n}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    REQUIRE(lowered.module.functions.size() == 1);
+    return mir::print(lowered.module.functions[0]);
+}
+
+} // namespace
+
+TEST_CASE("arithmetic lowers to three-address MIR", "[mir]") {
+    REQUIRE(mirOf("return 1 + 2 * 3") == "fn @main() -> i32 {\n"
+                                         "b0:\n"
+                                         "  v1 = const.i32 1\n"
+                                         "  v2 = const.i32 2\n"
+                                         "  v3 = const.i32 3\n"
+                                         "  v4 = imul.i32 v2, v3\n"
+                                         "  v5 = iadd.i32 v1, v4\n"
+                                         "  ret v5\n"
+                                         "}\n");
+}
+
+TEST_CASE("locals become zero-initialized slots", "[mir]") {
+    REQUIRE(mirOf("x: i32\nreturn x") == "fn @main() -> i32 {\n"
+                                         "  slot %0: i32 ; x\n"
+                                         "b0:\n"
+                                         "  v1 = slotaddr %0\n"
+                                         "  v2 = load.i32 v1\n"
+                                         "  ret v2\n"
+                                         "}\n");
+}
+
+TEST_CASE("signed and unsigned division pick different opcodes", "[mir]") {
+    REQUIRE(mirOf("a: i32 = 9\nb: i32 = 2\nreturn a / b").find("sdiv.i32") != std::string::npos);
+    REQUIRE(mirOf("a: u32 = 9\nb: u32 = 2\nc := a / b\nreturn 0").find("udiv.u32") !=
+            std::string::npos);
+}
+
+TEST_CASE("signed and unsigned comparisons pick different predicates", "[mir]") {
+    REQUIRE(mirOf("a: i32 = 1\nb := a < 2\nreturn 0").find("icmp.slt") != std::string::npos);
+    REQUIRE(mirOf("a: u32 = 1\nb := a < 2\nreturn 0").find("icmp.ult") != std::string::npos);
+}
+
+TEST_CASE("float arithmetic uses float opcodes", "[mir]") {
+    std::string text = mirOf("a: f64 = 1.5\nb := a * 2.0\nc := -b\nreturn 0");
+    REQUIRE(text.find("fmul.f64") != std::string::npos);
+    REQUIRE(text.find("fneg.f64") != std::string::npos);
+}
+
+TEST_CASE("if/else produces a diamond", "[mir]") {
+    REQUIRE(mirOf("if true {\nreturn 1\n} else {\nreturn 2\n}") ==
+            "fn @main() -> i32 {\n"
+            "b0:\n"
+            "  v1 = const.bool 1\n"
+            "  condbr v1, b1, b2\n"
+            "b1:\n"
+            "  v2 = const.i32 1\n"
+            "  ret v2\n"
+            "b2:\n"
+            "  v3 = const.i32 2\n"
+            "  ret v3\n"
+            "}\n");
+}
+
+TEST_CASE("unreachable blocks are pruned", "[mir]") {
+    // Both arms return, so the merge block is unreachable and must not survive.
+    std::string text = mirOf("if true {\nreturn 1\n} else {\nreturn 2\n}");
+    REQUIRE(text.find("unreachable") == std::string::npos);
+    REQUIRE(text.find("b3:") == std::string::npos);
+}
+
+TEST_CASE("while loops back-edge to the condition block", "[mir]") {
+    std::string text = mirOf("i := 0\nwhile i < 3 {\ni += 1\n}\nreturn i");
+    REQUIRE(text.find("icmp.slt") != std::string::npos);
+    REQUIRE(text.find("condbr") != std::string::npos);
+    REQUIRE(text.find("iadd.i32") != std::string::npos);
+}
+
+TEST_CASE("for loops evaluate the bound once, before the loop", "[mir]") {
+    std::string text = mirOf("total := 0\nfor i in 0..10 {\ntotal += i\n}\nreturn total");
+    // The bound constant is materialized in the entry block, not the condition
+    // block, so it is computed a single time.
+    size_t boundPos = text.find("const.i32 10");
+    size_t firstBlockAfterEntry = text.find("b1:");
+    REQUIRE(boundPos != std::string::npos);
+    REQUIRE(boundPos < firstBlockAfterEntry);
+}
+
+TEST_CASE("break and continue target the right blocks", "[mir]") {
+    std::string text =
+        mirOf("i := 0\nwhile true {\ni += 1\nif i > 2 {\nbreak\n}\ncontinue\n}\nreturn i");
+    REQUIRE(text.find("br b") != std::string::npos);
+    REQUIRE_FALSE(text.empty());
+}
+
+TEST_CASE("short-circuit operators branch around the right operand", "[mir]") {
+    std::string andText = mirOf("a := true\nb := a && false\nreturn 0");
+    REQUIRE(andText.find("and.tmp") != std::string::npos);
+    REQUIRE(andText.find("condbr") != std::string::npos);
+
+    std::string orText = mirOf("a := true\nb := a || false\nreturn 0");
+    REQUIRE(orText.find("or.tmp") != std::string::npos);
+}
+
+TEST_CASE("pointer arithmetic and dereference", "[mir]") {
+    std::string text = mirOf("x: i32 = 5\np := &x\nq := p + 1\nreturn q^");
+    REQUIRE(text.find("ptradd") != std::string::npos);
+    REQUIRE(text.find("load.i32") != std::string::npos);
+}
+
+TEST_CASE("indexing a pointer lowers to ptradd + load", "[mir]") {
+    std::string text = mirOf("x: i32 = 5\np := &x\nreturn p[0]");
+    REQUIRE(text.find("ptradd") != std::string::npos);
+}
+
+TEST_CASE("direct and indirect calls", "[mir]") {
+    Lowered lowered("module t\n"
+                    "add :: fn(a: i32, b: i32) -> i32 {\n"
+                    "    return a + b\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    direct := add(1, 2)\n"
+                    "    indirect := add\n"
+                    "    return indirect(3, 4)\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("call @add(") != std::string::npos);
+    REQUIRE(text.find("fnaddr @add") != std::string::npos);
+    REQUIRE(text.find("calli ") != std::string::npos);
+}
+
+TEST_CASE("extern functions declare without a body", "[mir]") {
+    Lowered lowered("module t\n"
+                    "puts :: extern fn(s: ^u8) -> i32\n"
+                    "main :: fn() -> i32 {\n"
+                    "    puts(\"hi\")\n"
+                    "    return 0\n"
+                    "}\n");
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("extern fn @puts(^u8) -> i32\n") != std::string::npos);
+    REQUIRE(text.find("str s0 = \"hi\"") != std::string::npos);
+    REQUIRE(text.find("v1 = str s0") != std::string::npos);
+}
+
+TEST_CASE("casts carry their kind", "[mir]") {
+    REQUIRE(mirOf("a: i32 = 1\nb := cast(i64, a)\nreturn 0").find("cast.int.i64") !=
+            std::string::npos);
+    REQUIRE(mirOf("a: i32 = 1\nb := cast(f64, a)\nreturn 0").find("cast.sitofp.f64") !=
+            std::string::npos);
+    REQUIRE(mirOf("a: u32 = 1\nb := cast(f64, a)\nreturn 0").find("cast.uitofp.f64") !=
+            std::string::npos);
+    REQUIRE(mirOf("a: f64 = 1.0\nb := cast(i32, a)\nreturn 0").find("cast.fptosi.i32") !=
+            std::string::npos);
+    REQUIRE(mirOf("a: f32 = 1.0\nb := cast(f64, a)\nreturn 0").find("cast.fpext.f64") !=
+            std::string::npos);
+    REQUIRE(mirOf("x: i32 = 1\np := &x\nn := cast(usize, p)\nreturn 0")
+                .find("cast.ptrtoint.usize") != std::string::npos);
+}
+
+TEST_CASE("globals and constants", "[mir]") {
+    Lowered lowered("module t\n"
+                    "LIMIT :: 64\n"
+                    "counter: i32 = 7\n"
+                    "main :: fn() -> i32 {\n"
+                    "    counter += LIMIT\n"
+                    "    return counter\n"
+                    "}\n");
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("global @counter: i32 = 7") != std::string::npos);
+    REQUIRE(text.find("globaladdr @counter") != std::string::npos);
+    // Constants are compile-time and never become globals.
+    REQUIRE(text.find("global @LIMIT") == std::string::npos);
+    REQUIRE(text.find("const.i32 64") != std::string::npos);
+}
+
+TEST_CASE("void functions end with a plain ret", "[mir]") {
+    REQUIRE(mirOf("x := 1", "fn()") == "fn @main() {\n"
+                                       "  slot %0: i32 ; x\n"
+                                       "b0:\n"
+                                       "  v1 = const.i32 1\n"
+                                       "  v2 = slotaddr %0\n"
+                                       "  store v2, v1\n"
+                                       "  ret\n"
+                                       "}\n");
+}
+
+TEST_CASE("aggregates are rejected until Phase 5", "[mir]") {
+    Lowered structs("module t\n"
+                    "Point :: struct {\n"
+                    "    x: i32\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    p := Point{ x: 1 }\n"
+                    "    return p.x\n"
+                    "}\n");
+    REQUIRE(structs.diags.hadError());
+    REQUIRE(structs.firstError() ==
+            "structs are not supported by code generation yet (Phase 5)");
+
+    Lowered arrays("module t\nmain :: fn() -> i32 {\nbuf: [4]i32\nreturn 0\n}\n");
+    REQUIRE(arrays.diags.hadError());
+    REQUIRE(arrays.firstError() == "arrays are not supported by code generation yet (Phase 5)");
+}

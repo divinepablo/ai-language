@@ -7,9 +7,36 @@ add_executable(anvil_unit_tests
     unit/diagnostics_test.cpp
     unit/lexer_test.cpp
     unit/parser_test.cpp
-    unit/sema_test.cpp)
+    unit/sema_test.cpp
+    unit/mir_test.cpp)
 
 target_link_libraries(anvil_unit_tests PRIVATE catch2 anvil_backend_llvm anvil_parser
-                                               anvil_sema)
+                                               anvil_sema anvil_mir)
 
 add_test(NAME unit_tests COMMAND anvil_unit_tests)
+
+# ---------------------------------------------------------------------------
+# Golden end-to-end tests: compile each .anv with anvilc, run it, and compare
+# stdout/exit code against the expectations embedded in its comments.
+# ---------------------------------------------------------------------------
+find_package(Python3 COMPONENTS Interpreter)
+
+if(Python3_Interpreter_FOUND)
+    file(GLOB ANVIL_GOLDEN_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.anv")
+    foreach(golden_test IN LISTS ANVIL_GOLDEN_TESTS)
+        get_filename_component(golden_name "${golden_test}" NAME_WE)
+        add_test(NAME "golden.${golden_name}"
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/golden/run_golden.py"
+                         --anvilc $<TARGET_FILE:anvilc>
+                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/golden/${golden_name}"
+                         "${golden_test}")
+    endforeach()
+    # Architectural guard: no LLVM header may appear outside backend/llvm/.
+    add_test(NAME layering
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_SOURCE_DIR}/tools/check_layering.py"
+                     "${CMAKE_SOURCE_DIR}")
+else()
+    message(WARNING "Python3 not found: golden end-to-end tests are disabled")
+endif()

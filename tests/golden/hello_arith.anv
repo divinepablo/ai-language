@@ -1,0 +1,44 @@
+module hello_arith
+
+# Phase 4 checkpoint: integer arithmetic, recursion, control flow, and a call
+# into libc for output.
+#
+# expect-stdout: hello from anvil
+# expect-exit: 76
+#   sum 1..10 = 55, factorial(10) = 3628800, gcd(1071, 462) = 21
+#   (55 + 3628800 + 21) % 256 = 76
+
+# puts is genuinely non-variadic, so a plain extern declaration matches the C
+# ABI exactly. (Variadic FFI is a later-phase feature.)
+puts :: extern fn(s: ^u8) -> i32
+
+factorial :: fn(n: i64) -> i64 {
+    if n <= 1 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
+gcd :: fn(a: i64, b: i64) -> i64 {
+    while b != 0 {
+        t := b
+        b = a % b
+        a = t
+    }
+    return a
+}
+
+main :: fn() -> i32 {
+    puts("hello from anvil")   # puts appends the newline
+
+    sum := 0
+    for i in 1..11 {
+        sum += i
+    }
+
+    f := factorial(10)
+    g := gcd(1071, 462)
+
+    total := cast(i64, sum) + f + g
+    return cast(i32, total % 256)
+}
