@@ -9,16 +9,30 @@ independent stages (lexer → parser → sema → MIR → backend), with LLVM as
 code-generation backend behind an abstract `CodegenBackend` interface. Self-hosting
 (an Anvil compiler written in Anvil) is an explicit long-term goal.
 
-**Status: Phase 0 — scaffolding.** See [ARCHITECTURE.md](ARCHITECTURE.md) for the
-current state of every pipeline stage, and [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md)
-for the full project charter and phase plan.
+**Status: Phase 4 complete — `anvilc` compiles and links real programs.** The whole
+pipeline runs: lexer → parser → sema → MIR → LLVM → object → executable. Codegen
+covers scalars, pointers, calls, control flow and C FFI; aggregates (structs, choices,
+arrays, slices) and `match` type-check but are not yet lowered — that is Phase 5. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for per-stage state and
+[docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) for the charter and phase plan.
+
+```console
+$ anvilc tests/golden/hello_arith.anv -o hello && ./hello
+hello from anvil
+$ echo $?
+76
+```
 
 ## A taste of Anvil
+
+Declarations are name-first (`name : type`, `name := value`, `name :: constant`),
+statements end at newlines, pointers are `^T` with postfix `p^` dereference, and
+conversions are always explicit:
 
 ```anvil
 module geometry
 
-use std.io
+puts :: extern fn(s: ^u8) -> i32
 
 Point :: struct {
     x: i32
@@ -31,13 +45,24 @@ distance_sq :: fn(a: Point, b: Point) -> i32 {
     return dx * dx + dy * dy
 }
 
+factorial :: fn(n: i64) -> i64 {
+    if n <= 1 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
 main :: fn() -> i32 {
-    origin := Point{ x: 0, y: 0 }
-    p      := Point{ x: 3, y: 4 }
-    io.print_i32(distance_sq(origin, p))
-    return 0
+    puts("hello from anvil")
+    total := 0
+    for i in 1..11 {
+        total += i
+    }
+    return cast(i32, factorial(10) % 256)
 }
 ```
+
+(The `struct` above parses and type-checks today; lowering structs to code is Phase 5.)
 
 The language is specified in [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md); design
 decisions and their rationale are logged in [DECISIONS.md](DECISIONS.md).
@@ -79,6 +104,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 cmake --pres
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 cmake --build --preset local
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --preset local
 ```
+
+Linking an executable shells out to a C toolchain driver (`clang`/`gcc`/`cc`, or
+whatever `ANVIL_CC` points at) — see D-0015. The other `--emit` modes need no linker.
+
+## Using the compiler
+
+```
+anvilc [options] <input.anv>
+  -o <path>          write output to <path>
+  --emit=<kind>      ast | mir | llvm-ir | asm | obj | exe   (default: exe)
+  --target=<triple>  target triple (default: host)
+  -O0 -O1 -O2 -O3    optimization level (default: -O0)
+  --keep-temps       keep the intermediate object file
+  --version          print version information
+```
+
+`--emit=ast` and `--emit=mir` print the compiler's own intermediate forms, which is
+the fastest way to see what a program actually means.
 
 ## Repository layout
 

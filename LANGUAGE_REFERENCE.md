@@ -7,9 +7,16 @@
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
 > Current implementation status: **lexical structure (Phase 1), the full grammar
-> (Phase 2), and static semantics — name resolution, type checking per §6.5, constant
-> folding (Phase 3) — are implemented and tested.** Runtime behavior (codegen) arrives
-> in Phase 4; module semantics (§8) and `str` in Phase 5.
+> (Phase 2), static semantics (Phase 3), and code generation for the scalar subset
+> (Phase 4) are implemented and tested.**
+>
+> Everything in this document parses and type-checks. What *runs* today: the
+> primitives of §3.1, pointers, functions and function pointers, all control flow
+> except `match`, `extern` C FFI, globals and constants, and `cast`. Aggregates
+> (structs, choices, arrays, slices) and `match` are checked but not yet lowered —
+> `anvilc` reports "not supported by code generation yet (Phase 5)" rather than
+> emitting wrong code. Module semantics (§8) and the real `str` type also land in
+> Phase 5.
 
 ---
 
@@ -246,11 +253,18 @@ param     = identifier ":" type ;
 
 Functions are values only in the function-pointer sense (`f := distance_sq` yields a
 `fn(Point, Point) -> i32`); there are no closures in v1. Recursion is fully supported.
-`extern` bindings declare foreign functions with the platform C calling convention:
+`extern` bindings declare foreign functions, which are called with the platform's
+standard C calling convention:
 
 ```anvil
 puts :: extern fn(s: ^u8) -> i32
 ```
+
+Anvil functions likewise use the C calling convention, so an Anvil function can be
+called from C without a shim. **Variadic C functions cannot be declared in v1** — an
+`extern` declaration describes a fixed parameter list, and calling a variadic function
+(such as `printf`) through one is an ABI mismatch. Use non-variadic entry points like
+`puts` for now; variadic FFI is a possible later extension.
 
 ## 6. Statements and expressions
 

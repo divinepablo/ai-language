@@ -6,13 +6,18 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 3 complete (2026-07-20).** Full static semantics: scoped symbol tables, name
-resolution, exact-match type checking with literal adaptation and `cast(T, x)`
-conversions (D-0012), struct/choice member resolution with by-value cycle detection,
-lvalue and return-path analysis, match checking, and constant folding for array
-sizes/constants/globals. The typed AST is `SemaResult`'s side tables over the parse
-AST. 118 test cases / 692 assertions green. Sema is single-file for now; `use` is
-parsed but module semantics land in Phase 5. Next: **Phase 4 — MIR + LLVM backend**.
+**Phase 4 complete (2026-07-20) — "it's a real compiler now".** The pipeline runs
+end to end: MIR (target-independent three-address IR, D-0013), lowering from the typed
+AST, the `CodegenBackend` interface, an `LLVMBackend` that verifies every module and
+emits through `TargetMachine`, linking via the system C driver, and a real `anvilc`
+CLI. `tests/golden/hello_arith.anv` — recursion, loops, `%`, casts and a libc `puts`
+— compiles and runs, printing its line and exiting 76 as computed. 5 CTest suites
+(unit + 3 golden programs + 1 negative + layering guard); 133 unit cases / 725
+assertions.
+
+Codegen currently covers scalars, pointers, calls, control flow and FFI; aggregates
+(structs, choices, arrays, slices) and `match` are diagnosed as unsupported and land
+in **Phase 5**, which is next.
 
 | Stage                  | Component                                   | State           |
 | ---------------------- | ------------------------------------------- | --------------- |
@@ -20,11 +25,11 @@ parsed but module semantics land in Phase 5. Next: **Phase 4 — MIR + LLVM back
 | Lexer                  | `Lexer`, `Token`, terminator insertion      | **done** (Phase 1) |
 | Parser / AST           | `Parser`, `ast::` nodes + S-expr printer    | **done** (Phase 2) |
 | Sema                   | `sema::Sema` → `SemaResult` typed-AST tables | **done** (Phase 3, single-file) |
-| MIR                    | `anvil::mir`                                | not started (Phase 4) |
-| Backend interface      | `anvil::backend::CodegenBackend`            | not started (Phase 4) |
-| LLVM backend           | `anvil::backend` (llvm)                     | smoke stub only (proves LLVM links) |
-| Linker integration     | `anvil::platform`                           | not started (Phase 4) |
-| Driver / CLI           | `anvilc`                                    | banner stub only |
+| MIR                    | `mir::Module` + `mir::lower` + text printer | **done** (Phase 4, scalars/pointers) |
+| Backend interface      | `backend::CodegenBackend`                   | **done** (Phase 4) |
+| LLVM backend           | `LLVMBackend` (verifier, new PM, TargetMachine) | **done** (Phase 4) |
+| Linker integration     | `platform::runProcess` + C driver discovery | **done** (Phase 4) |
+| Driver / CLI           | `anvilc` (`--emit`, `--target`, `-O`, `-o`) | **done** (Phase 4) |
 
 ## Pipeline
 
@@ -55,7 +60,9 @@ source (.anv files)
    backend-interface ← LLVM backend ← driver. Front-end code never includes anything
    from a backend. Concretely: **no LLVM header may be included outside
    `compiler/*/backend/llvm/`** (D-0002). The driver may depend on the backend
-   *interface* and on backend factory functions, never on LLVM types.
+   *interface* and on `createLLVMBackend()`, never on LLVM types. Enforced two ways:
+   CMake keeps `${LLVM_INCLUDE_DIRS}` PRIVATE to `anvil_backend_llvm`, and the
+   `layering` CTest (`tools/check_layering.py`) fails the suite on any stray include.
 2. **Spans from day one.** Every token, AST node, and diagnostic carries a
    `SourceLocation`/`Span`; error reporting is never bolted on later.
 3. **OS isolation.** OS-specific behavior (subprocess invocation for the linker, path
@@ -94,13 +101,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_ast`         | static lib | `ast::` node set (variant-based) + S-expression printer (LLVM-free) |
 | `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
 | `anvil_sema`        | static lib | interned `Type`s, symbol tables, checker producing `SemaResult` (LLVM-free) |
+| `anvil_mir`         | static lib | `mir::Module`, AST→MIR lowering, MIR text printer (LLVM-free) |
+| `anvil_platform`    | static lib | the only code that branches on OS: subprocess, exe path, linker discovery |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
-| `anvilc`            | executable | driver; Phase 0: banner stub calling the backend's version query |
+| `anvilc`            | executable | driver: parse → sema → MIR → backend → link                  |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
-As stages land, each becomes its own static library (next: `anvil_mir`) so the
-dependency direction in invariant 1 is enforced by the link graph, not convention.
+### Testing layers
+
+| CTest name        | What it covers                                                       |
+| ----------------- | -------------------------------------------------------------------- |
+| `unit_tests`      | Catch2: diagnostics, lexer, parser (S-expr golden ASTs), sema, MIR (golden MIR text) |
+| `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
+| `layering`        | The portability boundary (invariant 1)                               |
+
+### Toolchain fixup (Windows)
+
+The official LLVM Windows release hardcodes the DIA SDK path of the machine that
+built it (`.../Visual Studio/2022/Enterprise/DIA SDK/...`) into `LLVMDebugInfoPDB`'s
+link interface. The root `CMakeLists.txt` rewrites that stale entry to the local DIA
+SDK (found via `VSINSTALLDIR`) or drops it — see D-0014.
+
+Every stage is its own static library, so the dependency direction in invariant 1 is
+enforced by the link graph rather than by convention.
 
 ## Repository layout
 

@@ -218,3 +218,69 @@ logged as its own entry.
 - **Constant folding** is untyped u64 arithmetic with wraparound, used for array
   sizes, `::` initializers, and global initializers (which must be constant
   expressions — no static constructors, ever).
+
+## D-0013 — MIR shape: non-SSA three-address form over explicit stack slots (2026-07-20)
+
+**Status:** accepted (implemented in Phase 4)
+
+- **Register-based three-address instructions, but *not* SSA.** Every function owns
+  stack `Slot`s (locals and parameters) and all variable traffic goes through explicit
+  `Load`/`Store`; virtual registers are assigned once per instruction, so **there are
+  no phi nodes**. Rationale: phi construction is the single fiddliest part of a
+  from-scratch SSA builder, and it buys nothing here — LLVM's `mem2reg` (which runs
+  even in the O0 pipeline) reconstructs SSA perfectly. Verified: `--emit=llvm-ir -O2`
+  on the golden program shows every slot promoted and calls tail-called. A future
+  non-LLVM backend can either consume the memory form directly or run its own
+  promotion.
+- **Zero-initialized slots** implement D-0007 at one place: the backend stores a null
+  value into every slot at entry, then overwrites parameter slots with arguments.
+- **`usize`/`isize` stay symbolic in MIR.** Only the backend, holding a target triple
+  and data layout, turns them into a concrete width. Same for `Cast`/`IntCast`: MIR
+  records *what conversion was meant* plus the source type (`auxType`) for
+  signedness, and the backend picks trunc/sext/zext once widths are known. This is
+  what keeps one MIR module valid for every target.
+- **Short-circuit `&&`/`||` lower to a temp slot plus a branch**, not to a select:
+  it preserves the "don't evaluate the RHS" semantics exactly, and mem2reg turns it
+  back into a phi.
+- **Unreachable-block pruning.** Statement lowering opens a fresh block after every
+  terminator, which strands empty orphans. A reachability pass drops them and
+  renumbers (preserving order) so `--emit=mir` output is readable and golden MIR
+  tests are stable.
+- **Phase 4 scope is enforced, not assumed:** aggregates and `match` produce a real
+  diagnostic ("… not supported by code generation yet (Phase 5)") rather than wrong
+  code. Sema still type-checks them fully.
+
+## D-0014 — Windows toolchain: retarget the LLVM release's baked-in DIA SDK path (2026-07-20)
+
+**Status:** accepted
+
+The official `clang+llvm-22.1.5-x86_64-pc-windows-msvc` release embeds the absolute
+DIA SDK path of the machine that built it —
+`C:/Program Files/Microsoft Visual Studio/2022/Enterprise/DIA SDK/lib/amd64/diaguids.lib`
+— in `LLVMDebugInfoPDB`'s `INTERFACE_LINK_LIBRARIES`. That path does not exist on any
+other developer machine, and because it arrives as a raw absolute path (not a target),
+Ninja fails with "missing and no known rule to make it" as soon as anything pulls in
+`codegen`.
+
+The root `CMakeLists.txt` walks `LLVM_AVAILABLE_LIBS` after `find_package(LLVM)` and
+rewrites any nonexistent `diaguids.lib` entry to the local DIA SDK (located through
+`VSINSTALLDIR`, which `tools/build.ps1` sets), dropping it if the host has none.
+Chosen over the alternatives — patching files under `Program Files` (invasive, needs
+admin) or building LLVM from source (hours) — because it is local to our build, prints
+what it did, and degrades gracefully.
+
+## D-0015 — Linking by shelling out to a C toolchain driver (2026-07-20)
+
+**Status:** accepted (revisit in Phase 6+)
+
+`anvilc` links by running `clang`/`gcc`/`cc` (overridable with `ANVIL_CC`, and a
+`clang` sitting next to `anvilc` wins), passing `--target=` through for
+cross-compilation. This follows the charter's advice to start with the system linker:
+the C driver knows where the platform's CRT, startup objects, and default libraries
+live, which is exactly the knowledge we would otherwise have to hardcode per platform.
+Linking `lld` in directly stays open for later (it would make the toolchain
+self-contained, which matters most for bootstrapping on unusual hosts) — the seam is
+`platform::findLinkerDriver()` plus the single `link()` helper in the driver.
+
+Consequence recorded honestly: an Anvil *executable* currently requires a C toolchain
+on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do not.
