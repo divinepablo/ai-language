@@ -1,0 +1,32 @@
+#pragma once
+
+// OS-specific behavior lives here and nowhere else, so frontend/MIR/backend
+// code never branches on the host operating system.
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace anvil::platform {
+
+struct ProcessResult {
+    bool launched = false; // false: the executable could not be started
+    int exitCode = 0;
+    std::string output; // merged stdout/stderr
+};
+
+/// Runs `program` with `args`, waits, and captures its output.
+ProcessResult runProcess(const std::string& program, const std::vector<std::string>& args);
+
+/// Absolute path of the running executable (used to locate sibling tools).
+std::filesystem::path executablePath();
+
+/// The platform's conventional executable extension (".exe" on Windows, else "").
+std::string executableSuffix();
+
+/// Locates a C toolchain driver able to link objects into an executable.
+/// Tries, in order: the ANVIL_CC environment variable, a clang sitting next to
+/// anvilc, then clang/gcc/cc on PATH. Returns an empty string if none is found.
+std::string findLinkerDriver();
+
+} // namespace anvil::platform
