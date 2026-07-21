@@ -27,6 +27,46 @@ endif()
 find_package(LLVM 22.1 REQUIRED CONFIG)
 message(STATUS "Building against LLVM ${LLVM_PACKAGE_VERSION} (${LLVM_DIR})")
 
+# The official LLVM Windows release bakes the absolute path of the DIA SDK from
+# the machine that built it (a VS 2022 Enterprise install) into
+# LLVMDebugInfoPDB's link interface. On any other machine that path does not
+# exist and the link fails. Repoint it at the local DIA SDK, or drop it if this
+# host has none (see D-0014).
+if(WIN32)
+    find_library(ANVIL_DIAGUIDS_LIB diaguids
+        PATHS
+            "$ENV{VSINSTALLDIR}/DIA SDK/lib/amd64"
+            "$ENV{VSINSTALLDIR}/DIA SDK/lib"
+        NO_DEFAULT_PATH)
+    foreach(llvm_lib IN LISTS LLVM_AVAILABLE_LIBS)
+        if(NOT TARGET ${llvm_lib})
+            continue()
+        endif()
+        get_target_property(interface_libs ${llvm_lib} INTERFACE_LINK_LIBRARIES)
+        if(NOT interface_libs)
+            continue()
+        endif()
+        set(fixed_libs "")
+        set(changed FALSE)
+        foreach(entry IN LISTS interface_libs)
+            if(entry MATCHES "diaguids\\.lib$" AND NOT EXISTS "${entry}")
+                set(changed TRUE)
+                if(ANVIL_DIAGUIDS_LIB)
+                    list(APPEND fixed_libs "${ANVIL_DIAGUIDS_LIB}")
+                endif()
+            else()
+                list(APPEND fixed_libs "${entry}")
+            endif()
+        endforeach()
+        if(changed)
+            set_target_properties(${llvm_lib} PROPERTIES
+                INTERFACE_LINK_LIBRARIES "${fixed_libs}")
+            message(STATUS "Retargeted stale DIA SDK path in ${llvm_lib} -> "
+                           "${ANVIL_DIAGUIDS_LIB}")
+        endif()
+    endforeach()
+endif()
+
 enable_testing()
 
 add_subdirectory(compiler)
