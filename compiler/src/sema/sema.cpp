@@ -570,6 +570,7 @@ private:
         scopes_.emplace_back();
         Symbol* sym = declare(Symbol::Kind::Var, s.var, s.varSpan);
         sym->type = isInteger(bt) ? bt : ctx_.errorType();
+        r_.declSymbols[&s] = sym; // MIR lowering finds the loop variable here
         ++loopDepth_;
         for (const ast::Stmt& stmt : s.body.stmts)
             checkStmt(stmt);

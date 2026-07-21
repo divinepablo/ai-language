@@ -1,0 +1,899 @@
+#include "anvil/mir/lower.hpp"
+
+#include <cassert>
+#include <unordered_map>
+#include <variant>
+
+namespace anvil::mir {
+
+namespace {
+
+template <class... Ts> struct Overloaded : Ts... {
+    using Ts::operator()...;
+};
+template <class... Ts> Overloaded(Ts...) -> Overloaded<Ts...>;
+
+bool isTerminator(Op op) {
+    switch (op) {
+    case Op::Br:
+    case Op::CondBr:
+    case Op::Ret:
+    case Op::RetVoid:
+    case Op::Unreachable:
+        return true;
+    default:
+        return false;
+    }
+}
+
+class Lowerer {
+public:
+    Lowerer(Module& module, const sema::SemaResult& sema, DiagnosticEngine& diags)
+        : m_(module), sema_(sema), diags_(diags) {}
+
+    void run(const ast::SourceFile& file) {
+        m_.name = file.moduleName.empty() ? "main" : joined(file.moduleName);
+
+        for (const ast::Decl& decl : file.decls) {
+            if (const auto* g = std::get_if<ast::GlobalDecl>(&decl.node))
+                lowerGlobal(*g);
+        }
+        for (const ast::Decl& decl : file.decls) {
+            if (const auto* fn = std::get_if<ast::FnDecl>(&decl.node))
+                lowerFunction(*fn);
+        }
+    }
+
+private:
+    Module& m_;
+    const sema::SemaResult& sema_;
+    DiagnosticEngine& diags_;
+
+    Function* fn_ = nullptr;
+    BlockId cur_ = 0;
+    std::unordered_map<const sema::Symbol*, SlotId> slotOf_;
+    struct LoopTargets {
+        BlockId continueTo;
+        BlockId breakTo;
+    };
+    std::vector<LoopTargets> loops_;
+
+    static std::string joined(const std::vector<std::string>& parts) {
+        std::string out;
+        for (size_t i = 0; i < parts.size(); ++i) {
+            if (i > 0)
+                out += ".";
+            out += parts[i];
+        }
+        return out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 4 scope: scalars, pointers, calls, control flow, FFI. Aggregates
+    // and match lower in Phase 5; reject them here rather than emit wrong code.
+    // -----------------------------------------------------------------------
+
+    bool supported(TypeRef type, Span span) {
+        const char* what = nullptr;
+        switch (type->kind) {
+        case sema::Type::Kind::Struct: what = "structs"; break;
+        case sema::Type::Kind::Choice: what = "choice types"; break;
+        case sema::Type::Kind::Array: what = "arrays"; break;
+        case sema::Type::Kind::Slice: what = "slices"; break;
+        default: return true;
+        }
+        diags_.error(span, std::string(what) +
+                               " are not supported by code generation yet (Phase 5)");
+        return false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Emission helpers
+    // -----------------------------------------------------------------------
+
+    Block& block(BlockId id) { return fn_->blocks[id]; }
+
+    BlockId newBlock() {
+        BlockId id = static_cast<BlockId>(fn_->blocks.size());
+        fn_->blocks.push_back(Block{id, {}});
+        return id;
+    }
+
+    bool terminated() const {
+        const auto& insts = fn_->blocks[cur_].insts;
+        return !insts.empty() && isTerminator(insts.back().op);
+    }
+
+    ValueId newValue() { return fn_->numValues++; }
+
+    Inst& emit(Inst inst) {
+        block(cur_).insts.push_back(std::move(inst));
+        return block(cur_).insts.back();
+    }
+
+    /// Emits a terminator, then continues in a fresh block so later statements
+    /// always have somewhere to go (unreachable blocks are DCE'd downstream).
+    void emitTerminator(Inst inst) {
+        if (!terminated())
+            emit(std::move(inst));
+        cur_ = newBlock();
+    }
+
+    void emitBr(BlockId target, Span span) {
+        Inst inst;
+        inst.op = Op::Br;
+        inst.target0 = target;
+        inst.span = span;
+        emitTerminator(std::move(inst));
+    }
+
+    ValueId emitValue(Op op, TypeRef type, std::vector<ValueId> args, Span span) {
+        Inst inst;
+        inst.op = op;
+        inst.type = type;
+        inst.result = newValue();
+        inst.args = std::move(args);
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    ValueId constInt(TypeRef type, uint64_t value, Span span) {
+        Inst inst;
+        inst.op = Op::ConstInt;
+        inst.type = type;
+        inst.result = newValue();
+        inst.imm = value;
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    ValueId constFloat(TypeRef type, double value, Span span) {
+        Inst inst;
+        inst.op = Op::ConstFloat;
+        inst.type = type;
+        inst.result = newValue();
+        inst.fimm = value;
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    ValueId slotAddr(SlotId slot, Span span) {
+        Inst inst;
+        inst.op = Op::SlotAddr;
+        inst.type = types().pointerTo(fn_->slots[slot].type);
+        inst.result = newValue();
+        inst.imm = slot;
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    void store(ValueId addr, ValueId value, TypeRef valueType, Span span) {
+        Inst inst;
+        inst.op = Op::Store;
+        inst.type = valueType;
+        inst.args = {addr, value};
+        inst.span = span;
+        emit(std::move(inst));
+    }
+
+    ValueId load(ValueId addr, TypeRef type, Span span) {
+        return emitValue(Op::Load, type, {addr}, span);
+    }
+
+    /// TypeContext is logically const here, but interning creates types on demand.
+    sema::TypeContext& types() const {
+        return const_cast<sema::TypeContext&>(sema_.types);
+    }
+
+    SlotId addSlot(std::string name, TypeRef type) {
+        SlotId id = static_cast<SlotId>(fn_->slots.size());
+        fn_->slots.push_back(Slot{std::move(name), type});
+        return id;
+    }
+
+    TypeRef typeOf(const ast::Expr& expr) const {
+        auto it = sema_.exprTypes.find(&expr);
+        assert(it != sema_.exprTypes.end() && "expression was not type-checked");
+        return it->second;
+    }
+
+    const sema::Symbol* symbolOf(const ast::Expr& expr) const {
+        auto it = sema_.identRefs.find(&expr);
+        return it == sema_.identRefs.end() ? nullptr : it->second;
+    }
+
+    const sema::Symbol* declSymbol(const void* node) const {
+        auto it = sema_.declSymbols.find(node);
+        return it == sema_.declSymbols.end() ? nullptr : it->second;
+    }
+
+    // -----------------------------------------------------------------------
+    // Declarations
+    // -----------------------------------------------------------------------
+
+    void lowerGlobal(const ast::GlobalDecl& decl) {
+        const sema::Symbol* sym = declSymbol(&decl.decl);
+        if (!sym || !sym->type || !supported(sym->type, decl.decl.nameSpan))
+            return;
+        GlobalVar g;
+        g.name = sym->name;
+        g.symbol = sym;
+        g.type = sym->type;
+        g.initIsFloat = sym->constIsFloat;
+        g.initInt = sym->constInt;
+        g.initFloat = sym->constFloat;
+        m_.globals.push_back(std::move(g));
+    }
+
+    void lowerFunction(const ast::FnDecl& decl) {
+        const sema::Symbol* sym = declSymbol(&decl);
+        if (!sym || !sym->type)
+            return;
+
+        Function fn;
+        fn.name = decl.name;
+        fn.symbol = sym;
+        fn.type = sym->type;
+        fn.isExtern = decl.isExtern;
+        fn.numParams = static_cast<uint32_t>(decl.params.size());
+
+        bool ok = supported(sym->type->fnReturn, decl.nameSpan);
+        for (size_t i = 0; i < decl.params.size(); ++i)
+            ok &= supported(sym->type->fnParams[i], decl.params[i].nameSpan);
+        if (!ok)
+            return;
+
+        if (decl.isExtern) {
+            m_.functions.push_back(std::move(fn));
+            return;
+        }
+
+        m_.functions.push_back(std::move(fn));
+        fn_ = &m_.functions.back();
+        slotOf_.clear();
+        loops_.clear();
+        cur_ = newBlock();
+
+        for (size_t i = 0; i < decl.params.size(); ++i) {
+            const ast::Param& param = decl.params[i];
+            const sema::Symbol* psym = declSymbol(&param);
+            SlotId slot = addSlot(param.name, fn_->type->fnParams[i]);
+            if (psym)
+                slotOf_[psym] = slot;
+        }
+
+        for (const ast::Stmt& stmt : decl.body->stmts)
+            lowerStmt(stmt);
+
+        // Close every block: sema guarantees value-returning paths, so a
+        // fallthrough in such a function is genuinely unreachable.
+        for (Block& b : fn_->blocks) {
+            if (!b.insts.empty() && isTerminator(b.insts.back().op))
+                continue;
+            Inst inst;
+            inst.op = fn_->type->fnReturn->isVoid() ? Op::RetVoid : Op::Unreachable;
+            inst.span = decl.nameSpan;
+            b.insts.push_back(std::move(inst));
+        }
+        pruneUnreachableBlocks();
+        fn_ = nullptr;
+    }
+
+    /// Statement lowering opens a fresh block after every terminator, which
+    /// leaves empty orphans wherever nothing branched back. Drop everything
+    /// unreachable from entry and renumber, preserving relative order so MIR
+    /// dumps stay readable and stable.
+    void pruneUnreachableBlocks() {
+        std::vector<bool> reachable(fn_->blocks.size(), false);
+        std::vector<BlockId> worklist{0};
+        reachable[0] = true;
+        while (!worklist.empty()) {
+            BlockId id = worklist.back();
+            worklist.pop_back();
+            const Inst& terminator = fn_->blocks[id].insts.back();
+            auto visit = [&](BlockId target) {
+                if (target < reachable.size() && !reachable[target]) {
+                    reachable[target] = true;
+                    worklist.push_back(target);
+                }
+            };
+            if (terminator.op == Op::Br) {
+                visit(terminator.target0);
+            } else if (terminator.op == Op::CondBr) {
+                visit(terminator.target0);
+                visit(terminator.target1);
+            }
+        }
+
+        std::vector<BlockId> remap(fn_->blocks.size(), 0);
+        std::vector<Block> kept;
+        kept.reserve(fn_->blocks.size());
+        for (size_t i = 0; i < fn_->blocks.size(); ++i) {
+            if (!reachable[i])
+                continue;
+            remap[i] = static_cast<BlockId>(kept.size());
+            kept.push_back(std::move(fn_->blocks[i]));
+            kept.back().id = remap[i];
+        }
+        for (Block& b : kept) {
+            Inst& terminator = b.insts.back();
+            if (terminator.op == Op::Br) {
+                terminator.target0 = remap[terminator.target0];
+            } else if (terminator.op == Op::CondBr) {
+                terminator.target0 = remap[terminator.target0];
+                terminator.target1 = remap[terminator.target1];
+            }
+        }
+        fn_->blocks = std::move(kept);
+    }
+
+    // -----------------------------------------------------------------------
+    // Statements
+    // -----------------------------------------------------------------------
+
+    void lowerStmt(const ast::Stmt& stmt) {
+        std::visit(
+            Overloaded{
+                [&](const ast::ExprStmt& s) { (void)lowerExpr(s.expr); },
+                [&](const ast::VarDeclStmt& s) { lowerVarDecl(s.decl); },
+                [&](const ast::AssignStmt& s) { lowerAssign(s); },
+                [&](const ast::ReturnStmt& s) { lowerReturn(s, stmt.span); },
+                [&](const ast::IfStmt& s) { lowerIf(s, stmt.span); },
+                [&](const ast::WhileStmt& s) { lowerWhile(s, stmt.span); },
+                [&](const ast::ForStmt& s) { lowerFor(s, stmt.span); },
+                [&](const ast::BreakStmt&) {
+                    if (!loops_.empty())
+                        emitBr(loops_.back().breakTo, stmt.span);
+                },
+                [&](const ast::ContinueStmt&) {
+                    if (!loops_.empty())
+                        emitBr(loops_.back().continueTo, stmt.span);
+                },
+                [&](const ast::MatchStmt&) {
+                    diags_.error(stmt.span,
+                                 "match is not supported by code generation yet (Phase 5)");
+                },
+            },
+            stmt.node);
+    }
+
+    void lowerBlockStmts(const ast::Block& b) {
+        for (const ast::Stmt& stmt : b.stmts)
+            lowerStmt(stmt);
+    }
+
+    void lowerVarDecl(const ast::VarDecl& decl) {
+        const sema::Symbol* sym = declSymbol(&decl);
+        if (!sym || !sym->type || !supported(sym->type, decl.nameSpan))
+            return;
+        SlotId slot = addSlot(decl.name, sym->type);
+        slotOf_[sym] = slot;
+        if (!decl.init)
+            return; // slots are zero-initialized at entry (D-0007)
+        ValueId value = lowerExpr(*decl.init);
+        ValueId addr = slotAddr(slot, decl.nameSpan);
+        store(addr, value, sym->type, decl.nameSpan);
+    }
+
+    void lowerAssign(const ast::AssignStmt& s) {
+        TypeRef targetType = typeOf(s.target);
+        if (!supported(targetType, s.target.span))
+            return;
+        ValueId addr = lowerAddress(s.target);
+        if (s.op == TokenKind::Assign) {
+            ValueId value = lowerExpr(s.value);
+            store(addr, value, targetType, s.opSpan);
+            return;
+        }
+        ValueId oldValue = load(addr, targetType, s.opSpan);
+        ValueId rhs = lowerExpr(s.value);
+        ValueId newValue =
+            applyBinary(compoundOp(s.op), targetType, typeOf(s.value), oldValue, rhs, s.opSpan);
+        store(addr, newValue, targetType, s.opSpan);
+    }
+
+    static ast::BinaryOp compoundOp(TokenKind op) {
+        switch (op) {
+        case TokenKind::PlusEq: return ast::BinaryOp::Add;
+        case TokenKind::MinusEq: return ast::BinaryOp::Sub;
+        case TokenKind::StarEq: return ast::BinaryOp::Mul;
+        case TokenKind::SlashEq: return ast::BinaryOp::Div;
+        case TokenKind::PercentEq: return ast::BinaryOp::Rem;
+        case TokenKind::AmpEq: return ast::BinaryOp::BitAnd;
+        case TokenKind::PipeEq: return ast::BinaryOp::BitOr;
+        case TokenKind::TildeEq: return ast::BinaryOp::BitXor;
+        case TokenKind::ShlEq: return ast::BinaryOp::Shl;
+        case TokenKind::ShrEq: return ast::BinaryOp::Shr;
+        default: assert(false && "not a compound assignment"); return ast::BinaryOp::Add;
+        }
+    }
+
+    void lowerReturn(const ast::ReturnStmt& s, Span span) {
+        if (!s.value) {
+            Inst inst;
+            inst.op = Op::RetVoid;
+            inst.span = span;
+            emitTerminator(std::move(inst));
+            return;
+        }
+        ValueId value = lowerExpr(*s.value);
+        Inst inst;
+        inst.op = Op::Ret;
+        inst.type = typeOf(*s.value);
+        inst.args = {value};
+        inst.span = span;
+        emitTerminator(std::move(inst));
+    }
+
+    void lowerIf(const ast::IfStmt& s, Span span) {
+        ValueId cond = lowerExpr(s.cond);
+        BlockId thenBlock = newBlock();
+        BlockId elseBlock = newBlock();
+        BlockId mergeBlock = newBlock();
+
+        Inst branch;
+        branch.op = Op::CondBr;
+        branch.args = {cond};
+        branch.target0 = thenBlock;
+        branch.target1 = s.elseBranch ? elseBlock : mergeBlock;
+        branch.span = span;
+        emitTerminator(std::move(branch));
+
+        cur_ = thenBlock;
+        lowerBlockStmts(s.thenBlock);
+        emitBr(mergeBlock, span);
+
+        if (s.elseBranch) {
+            cur_ = elseBlock;
+            std::visit(Overloaded{
+                           [&](const ast::Block& b) { lowerBlockStmts(b); },
+                           [&](const std::unique_ptr<ast::IfStmt>& elif) {
+                               lowerIf(*elif, span);
+                           },
+                       },
+                       *s.elseBranch);
+            emitBr(mergeBlock, span);
+        }
+
+        cur_ = mergeBlock;
+    }
+
+    void lowerWhile(const ast::WhileStmt& s, Span span) {
+        BlockId condBlock = newBlock();
+        BlockId bodyBlock = newBlock();
+        BlockId exitBlock = newBlock();
+
+        emitBr(condBlock, span);
+
+        cur_ = condBlock;
+        ValueId cond = lowerExpr(s.cond);
+        Inst branch;
+        branch.op = Op::CondBr;
+        branch.args = {cond};
+        branch.target0 = bodyBlock;
+        branch.target1 = exitBlock;
+        branch.span = span;
+        emitTerminator(std::move(branch));
+
+        cur_ = bodyBlock;
+        loops_.push_back({condBlock, exitBlock});
+        lowerBlockStmts(s.body);
+        loops_.pop_back();
+        emitBr(condBlock, span);
+
+        cur_ = exitBlock;
+    }
+
+    void lowerFor(const ast::ForStmt& s, Span span) {
+        const sema::Symbol* sym = declSymbol(&s);
+        if (!sym || !sym->type || sym->type->isError())
+            return;
+        TypeRef indexType = sym->type;
+
+        SlotId slot = addSlot(s.var, indexType);
+        slotOf_[sym] = slot;
+
+        ValueId begin = lowerExpr(s.rangeBegin);
+        ValueId varAddr = slotAddr(slot, s.varSpan);
+        store(varAddr, begin, indexType, s.varSpan);
+        // The bound is evaluated once, in a block that dominates the loop.
+        ValueId end = lowerExpr(s.rangeEnd);
+
+        BlockId condBlock = newBlock();
+        BlockId bodyBlock = newBlock();
+        BlockId stepBlock = newBlock();
+        BlockId exitBlock = newBlock();
+
+        emitBr(condBlock, span);
+
+        cur_ = condBlock;
+        ValueId curAddr = slotAddr(slot, s.varSpan);
+        ValueId curValue = load(curAddr, indexType, s.varSpan);
+        Inst cmp;
+        cmp.op = Op::ICmp;
+        cmp.type = types().boolType();
+        cmp.result = newValue();
+        cmp.args = {curValue, end};
+        cmp.pred = sema::isSignedInteger(indexType) ? CmpPred::Slt : CmpPred::Ult;
+        cmp.span = span;
+        ValueId cond = emit(std::move(cmp)).result;
+
+        Inst branch;
+        branch.op = Op::CondBr;
+        branch.args = {cond};
+        branch.target0 = bodyBlock;
+        branch.target1 = exitBlock;
+        branch.span = span;
+        emitTerminator(std::move(branch));
+
+        cur_ = bodyBlock;
+        loops_.push_back({stepBlock, exitBlock});
+        lowerBlockStmts(s.body);
+        loops_.pop_back();
+        emitBr(stepBlock, span);
+
+        cur_ = stepBlock;
+        ValueId stepAddr = slotAddr(slot, s.varSpan);
+        ValueId stepValue = load(stepAddr, indexType, s.varSpan);
+        ValueId one = constInt(indexType, 1, s.varSpan);
+        ValueId next = emitValue(Op::IAdd, indexType, {stepValue, one}, s.varSpan);
+        store(stepAddr, next, indexType, s.varSpan);
+        emitBr(condBlock, span);
+
+        cur_ = exitBlock;
+    }
+
+    // -----------------------------------------------------------------------
+    // Expressions — rvalues
+    // -----------------------------------------------------------------------
+
+    ValueId lowerExpr(const ast::Expr& expr) {
+        TypeRef type = typeOf(expr);
+        if (type->isError() || !supported(type, expr.span))
+            return constInt(types().prim(sema::PrimKind::I32), 0, expr.span);
+
+        return std::visit(
+            Overloaded{
+                [&](const ast::IntLitExpr& e) { return constInt(type, e.value, expr.span); },
+                [&](const ast::FloatLitExpr& e) {
+                    return constFloat(type, e.value, expr.span);
+                },
+                [&](const ast::CharLitExpr& e) {
+                    return constInt(type, e.value, expr.span);
+                },
+                [&](const ast::BoolLitExpr& e) {
+                    return constInt(type, e.value ? 1 : 0, expr.span);
+                },
+                [&](const ast::StringLitExpr& e) {
+                    Inst inst;
+                    inst.op = Op::ConstString;
+                    inst.type = type;
+                    inst.result = newValue();
+                    inst.imm = internString(e.value);
+                    inst.span = expr.span;
+                    return emit(std::move(inst)).result;
+                },
+                [&](const ast::IdentExpr&) { return lowerIdentValue(expr, type); },
+                [&](const ast::UnaryExpr& e) { return lowerUnary(e, expr, type); },
+                [&](const ast::BinaryExpr& e) { return lowerBinary(e, expr, type); },
+                [&](const ast::CallExpr& e) { return lowerCall(e, expr, type); },
+                [&](const ast::IndexExpr&) {
+                    return load(lowerAddress(expr), type, expr.span);
+                },
+                [&](const ast::DerefExpr&) {
+                    return load(lowerAddress(expr), type, expr.span);
+                },
+                [&](const ast::FieldExpr&) {
+                    // Unreachable: field access implies a struct, rejected above.
+                    return constInt(type, 0, expr.span);
+                },
+                [&](const ast::CastExpr& e) { return lowerCast(e, expr, type); },
+                [&](const ast::StructLitExpr&) { return constInt(type, 0, expr.span); },
+            },
+            expr.node);
+    }
+
+    uint64_t internString(const std::string& value) {
+        for (size_t i = 0; i < m_.strings.size(); ++i)
+            if (m_.strings[i] == value)
+                return i;
+        m_.strings.push_back(value);
+        return m_.strings.size() - 1;
+    }
+
+    ValueId lowerIdentValue(const ast::Expr& expr, TypeRef type) {
+        const sema::Symbol* sym = symbolOf(expr);
+        if (!sym)
+            return constInt(type, 0, expr.span);
+
+        switch (sym->kind) {
+        case sema::Symbol::Kind::Const:
+            // Constants are compile-time values; materialize at each use.
+            if (sym->constIsFloat)
+                return constFloat(type, sym->constFloat, expr.span);
+            return constInt(type, sym->constInt, expr.span);
+        case sema::Symbol::Kind::Fn: {
+            Inst inst;
+            inst.op = Op::FnAddr;
+            inst.type = type;
+            inst.result = newValue();
+            inst.symbol = sym;
+            inst.span = expr.span;
+            return emit(std::move(inst)).result;
+        }
+        default:
+            return load(lowerAddress(expr), type, expr.span);
+        }
+    }
+
+    ValueId lowerUnary(const ast::UnaryExpr& e, const ast::Expr& expr, TypeRef type) {
+        switch (e.op) {
+        case ast::UnaryOp::AddrOf:
+            return lowerAddress(*e.operand);
+        case ast::UnaryOp::Neg: {
+            ValueId operand = lowerExpr(*e.operand);
+            if (sema::isFloat(type))
+                return emitValue(Op::FNeg, type, {operand}, expr.span);
+            ValueId zero = constInt(type, 0, expr.span);
+            return emitValue(Op::ISub, type, {zero, operand}, expr.span);
+        }
+        case ast::UnaryOp::Not: {
+            ValueId operand = lowerExpr(*e.operand);
+            ValueId one = constInt(type, 1, expr.span);
+            return emitValue(Op::Xor, type, {operand, one}, expr.span);
+        }
+        case ast::UnaryOp::BitNot: {
+            ValueId operand = lowerExpr(*e.operand);
+            ValueId allOnes = constInt(type, ~uint64_t(0), expr.span);
+            return emitValue(Op::Xor, type, {operand, allOnes}, expr.span);
+        }
+        }
+        return constInt(type, 0, expr.span);
+    }
+
+    ValueId lowerBinary(const ast::BinaryExpr& e, const ast::Expr& expr, TypeRef type) {
+        if (e.op == ast::BinaryOp::LogAnd || e.op == ast::BinaryOp::LogOr)
+            return lowerShortCircuit(e, expr, type);
+
+        ValueId lhs = lowerExpr(*e.lhs);
+        ValueId rhs = lowerExpr(*e.rhs);
+        return applyBinary(e.op, typeOf(*e.lhs), typeOf(*e.rhs), lhs, rhs, e.opSpan);
+    }
+
+    /// `&&` / `||` via a temporary slot: the short-circuit branch skips the RHS,
+    /// and mem2reg turns the slot back into a phi downstream.
+    ValueId lowerShortCircuit(const ast::BinaryExpr& e, const ast::Expr& expr, TypeRef type) {
+        bool isAnd = e.op == ast::BinaryOp::LogAnd;
+        SlotId slot = addSlot(isAnd ? "and.tmp" : "or.tmp", type);
+
+        ValueId lhs = lowerExpr(*e.lhs);
+        ValueId addr = slotAddr(slot, expr.span);
+        store(addr, lhs, type, expr.span);
+
+        BlockId rhsBlock = newBlock();
+        BlockId mergeBlock = newBlock();
+        Inst branch;
+        branch.op = Op::CondBr;
+        branch.args = {lhs};
+        branch.target0 = isAnd ? rhsBlock : mergeBlock;
+        branch.target1 = isAnd ? mergeBlock : rhsBlock;
+        branch.span = expr.span;
+        emitTerminator(std::move(branch));
+
+        cur_ = rhsBlock;
+        ValueId rhs = lowerExpr(*e.rhs);
+        ValueId rhsAddr = slotAddr(slot, expr.span);
+        store(rhsAddr, rhs, type, expr.span);
+        emitBr(mergeBlock, expr.span);
+
+        cur_ = mergeBlock;
+        ValueId mergeAddr = slotAddr(slot, expr.span);
+        return load(mergeAddr, type, expr.span);
+    }
+
+    ValueId applyBinary(ast::BinaryOp op, TypeRef lhsType, TypeRef rhsType, ValueId lhs,
+                        ValueId rhs, Span span) {
+        using B = ast::BinaryOp;
+
+        // Pointer arithmetic: p + n / p - n scale by the pointee size.
+        if (lhsType->kind == sema::Type::Kind::Pointer && (op == B::Add || op == B::Sub)) {
+            ValueId index = rhs;
+            if (op == B::Sub) {
+                ValueId zero = constInt(rhsType, 0, span);
+                index = emitValue(Op::ISub, rhsType, {zero, rhs}, span);
+            }
+            return emitValue(Op::PtrAdd, lhsType, {lhs, index}, span);
+        }
+
+        bool flt = sema::isFloat(lhsType);
+        bool signd = sema::isSignedInteger(lhsType);
+
+        switch (op) {
+        case B::Add:
+            return emitValue(flt ? Op::FAdd : Op::IAdd, lhsType, {lhs, rhs}, span);
+        case B::Sub:
+            return emitValue(flt ? Op::FSub : Op::ISub, lhsType, {lhs, rhs}, span);
+        case B::Mul:
+            return emitValue(flt ? Op::FMul : Op::IMul, lhsType, {lhs, rhs}, span);
+        case B::Div:
+            return emitValue(flt ? Op::FDiv : (signd ? Op::SDiv : Op::UDiv), lhsType,
+                             {lhs, rhs}, span);
+        case B::Rem:
+            return emitValue(signd ? Op::SRem : Op::URem, lhsType, {lhs, rhs}, span);
+        case B::BitAnd:
+            return emitValue(Op::And, lhsType, {lhs, rhs}, span);
+        case B::BitOr:
+            return emitValue(Op::Or, lhsType, {lhs, rhs}, span);
+        case B::BitXor:
+            return emitValue(Op::Xor, lhsType, {lhs, rhs}, span);
+        case B::Shl:
+            return emitValue(Op::Shl, lhsType, {lhs, rhs}, span);
+        case B::Shr:
+            return emitValue(signd ? Op::AShr : Op::LShr, lhsType, {lhs, rhs}, span);
+        case B::Eq:
+        case B::Ne:
+        case B::Lt:
+        case B::Le:
+        case B::Gt:
+        case B::Ge:
+            return emitCompare(op, lhsType, lhs, rhs, span);
+        default:
+            break;
+        }
+        return constInt(lhsType, 0, span);
+    }
+
+    ValueId emitCompare(ast::BinaryOp op, TypeRef operandType, ValueId lhs, ValueId rhs,
+                        Span span) {
+        using B = ast::BinaryOp;
+        bool flt = sema::isFloat(operandType);
+        bool signd = sema::isSignedInteger(operandType);
+
+        CmpPred pred;
+        switch (op) {
+        case B::Eq: pred = CmpPred::Eq; break;
+        case B::Ne: pred = CmpPred::Ne; break;
+        case B::Lt: pred = flt ? CmpPred::Slt : (signd ? CmpPred::Slt : CmpPred::Ult); break;
+        case B::Le: pred = flt ? CmpPred::Sle : (signd ? CmpPred::Sle : CmpPred::Ule); break;
+        case B::Gt: pred = flt ? CmpPred::Sgt : (signd ? CmpPred::Sgt : CmpPred::Ugt); break;
+        default: pred = flt ? CmpPred::Sge : (signd ? CmpPred::Sge : CmpPred::Uge); break;
+        }
+
+        Inst inst;
+        inst.op = flt ? Op::FCmp : Op::ICmp;
+        inst.type = types().boolType();
+        inst.result = newValue();
+        inst.args = {lhs, rhs};
+        inst.pred = pred;
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    ValueId lowerCall(const ast::CallExpr& e, const ast::Expr& expr, TypeRef type) {
+        const sema::Symbol* direct = nullptr;
+        if (std::holds_alternative<ast::IdentExpr>(e.callee->node)) {
+            const sema::Symbol* sym = symbolOf(*e.callee);
+            if (sym && sym->kind == sema::Symbol::Kind::Fn)
+                direct = sym;
+        }
+
+        std::vector<ValueId> args;
+        ValueId calleeValue = 0;
+        if (!direct)
+            calleeValue = lowerExpr(*e.callee);
+        for (const ast::Expr& arg : e.args)
+            args.push_back(lowerExpr(arg));
+
+        Inst inst;
+        inst.op = direct ? Op::CallDirect : Op::CallIndirect;
+        inst.type = type;
+        // The backend needs the whole signature to type an indirect call.
+        inst.auxType = direct ? nullptr : typeOf(*e.callee);
+        inst.result = type->isVoid() ? 0 : newValue();
+        inst.symbol = direct;
+        inst.span = expr.span;
+        if (!direct)
+            inst.args.push_back(calleeValue);
+        for (ValueId arg : args)
+            inst.args.push_back(arg);
+        // A void call yields ValueId 0 ("no value"); callers never read it.
+        return emit(std::move(inst)).result;
+    }
+
+    ValueId lowerCast(const ast::CastExpr& e, const ast::Expr& expr, TypeRef type) {
+        TypeRef from = typeOf(*e.value);
+        ValueId value = lowerExpr(*e.value);
+
+        Inst inst;
+        inst.op = Op::Cast;
+        inst.type = type;
+        inst.auxType = from;
+        inst.result = newValue();
+        inst.args = {value};
+        inst.castKind = castKindFor(from, type);
+        inst.span = expr.span;
+        return emit(std::move(inst)).result;
+    }
+
+    static CastKind castKindFor(TypeRef from, TypeRef to) {
+        using K = sema::Type::Kind;
+        if (from == to)
+            return CastKind::Same;
+
+        bool fromPtr = from->kind == K::Pointer;
+        bool toPtr = to->kind == K::Pointer;
+        if (fromPtr && toPtr)
+            return CastKind::PtrCast;
+        if (fromPtr)
+            return CastKind::PtrToInt;
+        if (toPtr)
+            return CastKind::IntToPtr;
+
+        bool fromFloat = sema::isFloat(from);
+        bool toFloat = sema::isFloat(to);
+        bool fromBool = sema::isBool(from);
+
+        if (fromFloat && toFloat)
+            return to->prim == sema::PrimKind::F64 ? CastKind::FPExt : CastKind::FPTrunc;
+        if (fromFloat)
+            return sema::isSignedInteger(to) ? CastKind::FPToSI : CastKind::FPToUI;
+        if (toFloat)
+            return (fromBool || !sema::isSignedInteger(from)) ? CastKind::UIToFP
+                                                              : CastKind::SIToFP;
+        if (fromBool)
+            return CastKind::BoolExt;
+        return CastKind::IntCast;
+    }
+
+    // -----------------------------------------------------------------------
+    // Expressions — addresses (lvalues)
+    // -----------------------------------------------------------------------
+
+    ValueId lowerAddress(const ast::Expr& expr) {
+        return std::visit(
+            Overloaded{
+                [&](const ast::IdentExpr&) -> ValueId {
+                    const sema::Symbol* sym = symbolOf(expr);
+                    if (!sym)
+                        return constInt(types().prim(sema::PrimKind::Usize), 0, expr.span);
+                    auto it = slotOf_.find(sym);
+                    if (it != slotOf_.end())
+                        return slotAddr(it->second, expr.span);
+                    Inst inst; // module-level variable
+                    inst.op = Op::GlobalAddr;
+                    inst.type = types().pointerTo(sym->type);
+                    inst.result = newValue();
+                    inst.symbol = sym;
+                    inst.span = expr.span;
+                    return emit(std::move(inst)).result;
+                },
+                [&](const ast::DerefExpr& e) -> ValueId {
+                    return lowerExpr(*e.operand); // the pointer value IS the address
+                },
+                [&](const ast::IndexExpr& e) -> ValueId {
+                    TypeRef baseType = typeOf(*e.base);
+                    ValueId base = lowerExpr(*e.base);
+                    ValueId index = lowerExpr(*e.index);
+                    return emitValue(Op::PtrAdd, baseType, {base, index}, expr.span);
+                },
+                [&](const auto&) -> ValueId {
+                    diags_.error(expr.span, "this expression is not addressable in code "
+                                            "generation yet (Phase 5)");
+                    return constInt(types().prim(sema::PrimKind::Usize), 0, expr.span);
+                },
+            },
+            expr.node);
+    }
+};
+
+} // namespace
+
+Module lower(const ast::SourceFile& file, const sema::SemaResult& sema,
+             DiagnosticEngine& diags) {
+    Module module;
+    Lowerer lowerer(module, sema, diags);
+    lowerer.run(file);
+    return module;
+}
+
+} // namespace anvil::mir
