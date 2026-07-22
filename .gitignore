@@ -11,3 +11,8 @@ CMakeUserPresets.json
 compile_commands.json
 __pycache__/
 *.user
+
+# VS Code extension build artifacts
+tools/vscode-anvil/node_modules/
+tools/vscode-anvil/out/
+*.vsix

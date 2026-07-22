@@ -1,0 +1,6 @@
+{
+    "anvil.compilerPath": "${workspaceFolder}/build/compiler/anvilc.exe",
+    "files.associations": {
+        "*.anv": "anvil"
+    }
+}
