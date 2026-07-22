@@ -1,6 +1,10 @@
 // anvilc — the driver: source -> tokens -> AST -> typed AST -> MIR -> object
 // -> executable. Depends on the backend *interface* and its factory only; no
 // LLVM type ever appears here (ARCHITECTURE.md invariant 1).
+//
+// Diagnostics are collected through the whole pipeline and printed exactly
+// once, as human-readable text (stderr) or as JSON (stdout, for tooling such
+// as the language server — D-0016).
 
 #include "anvil/ast/print.hpp"
 #include "anvil/backend/backend.hpp"
@@ -21,12 +25,15 @@
 namespace {
 
 enum class EmitOption { Ast, Mir, LlvmIr, Assembly, Object, Executable };
+enum class DiagFormat { Text, Json };
 
 struct Options {
     std::string inputPath;
     std::string outputPath;
     std::string targetTriple;
     EmitOption emit = EmitOption::Executable;
+    DiagFormat diagFormat = DiagFormat::Text;
+    bool checkOnly = false;
     int optLevel = 0;
     bool keepTemps = false;
 };
@@ -38,6 +45,8 @@ void printUsage() {
         "options:\n"
         "  -o <path>            write output to <path>\n"
         "  --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe  (default: exe)\n"
+        "  --check              parse and type-check only; no code generation\n"
+        "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
         "  --target=<triple>    target triple (default: host)\n"
         "  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n"
         "  --keep-temps         keep the intermediate object file\n"
@@ -77,6 +86,23 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
         }
         if (arg == "--keep-temps") {
             options.keepTemps = true;
+            continue;
+        }
+        if (arg == "--check") {
+            options.checkOnly = true;
+            continue;
+        }
+        if (startsWith(arg, "--diagnostics=")) {
+            std::string format = arg.substr(14);
+            if (format == "text")
+                options.diagFormat = DiagFormat::Text;
+            else if (format == "json")
+                options.diagFormat = DiagFormat::Json;
+            else {
+                std::fprintf(stderr, "anvilc: error: unknown diagnostics format '%s'\n",
+                             format.c_str());
+                return false;
+            }
             continue;
         }
         if (startsWith(arg, "--emit=")) {
@@ -158,95 +184,136 @@ bool writeTextOutput(const std::string& text, const std::string& path) {
     return true;
 }
 
-int reportDiagnostics(const anvil::DiagnosticEngine& diags) {
+std::string jsonEscape(std::string_view text) {
+    std::string out;
+    out.reserve(text.size() + 8);
+    for (unsigned char c : text) {
+        switch (c) {
+        case '"': out += "\\\""; break;
+        case '\\': out += "\\\\"; break;
+        case '\n': out += "\\n"; break;
+        case '\r': out += "\\r"; break;
+        case '\t': out += "\\t"; break;
+        default:
+            if (c < 0x20) {
+                char buf[8];
+                std::snprintf(buf, sizeof buf, "\\u%04X", c);
+                out += buf;
+            } else {
+                out += static_cast<char>(c); // UTF-8 passes through
+            }
+        }
+    }
+    return out;
+}
+
+/// {"version":1,"diagnostics":[{severity,message[,file,line,col,endLine,endCol]}]}
+/// Lines/columns are 1-based; end is exclusive. Span-less diagnostics (e.g.
+/// "cannot open file") omit the position fields.
+std::string diagnosticsToJson(const anvil::DiagnosticEngine& diags,
+                              const anvil::SourceManager& sources) {
+    std::string out = "{\"version\":1,\"diagnostics\":[";
+    bool first = true;
+    for (const anvil::Diagnostic& d : diags.diagnostics()) {
+        if (!first)
+            out += ",";
+        first = false;
+        out += "{\"severity\":\"";
+        out += anvil::severityName(d.severity);
+        out += "\",\"message\":\"" + jsonEscape(d.message) + "\"";
+        if (d.span.isValid()) {
+            anvil::LineCol begin = sources.lineCol(d.span.file, d.span.begin);
+            anvil::LineCol end = sources.lineCol(d.span.file, d.span.end);
+            out += ",\"file\":\"" + jsonEscape(sources.fileName(d.span.file)) + "\"";
+            out += ",\"line\":" + std::to_string(begin.line);
+            out += ",\"col\":" + std::to_string(begin.col);
+            out += ",\"endLine\":" + std::to_string(end.line);
+            out += ",\"endCol\":" + std::to_string(end.col);
+        }
+        out += "}";
+    }
+    out += "]}\n";
+    return out;
+}
+
+void printDiagnostics(const Options& options, const anvil::DiagnosticEngine& diags,
+                      const anvil::SourceManager& sources) {
+    if (options.diagFormat == DiagFormat::Json) {
+        std::string json = diagnosticsToJson(diags, sources);
+        std::fwrite(json.data(), 1, json.size(), stdout);
+        return;
+    }
     std::string text = diags.renderAll();
     std::fwrite(text.data(), 1, text.size(), stderr);
-    return diags.hadError() ? 1 : 0;
 }
 
 /// Links one object into an executable by shelling out to a C toolchain driver
-/// (charter §5: start with the system linker).
+/// (charter §5: start with the system linker). Failures are reported through
+/// `diags` so they reach JSON consumers too.
 bool link(const std::string& objectPath, const std::string& outputPath,
-          const std::string& targetTriple) {
+          const std::string& targetTriple, anvil::DiagnosticEngine& diags) {
     std::string driver = anvil::platform::findLinkerDriver();
     if (driver.empty()) {
-        std::fputs("anvilc: error: no C toolchain driver found for linking; set ANVIL_CC "
-                   "or put clang/gcc/cc on PATH\n",
-                   stderr);
+        diags.error({}, "no C toolchain driver found for linking; set ANVIL_CC or put "
+                        "clang/gcc/cc on PATH");
         return false;
     }
 
     std::vector<std::string> args{objectPath, "-o", outputPath};
-    if (!targetTriple.empty()) {
+    if (!targetTriple.empty())
         args.push_back("--target=" + targetTriple);
-    }
 
     anvil::platform::ProcessResult result = anvil::platform::runProcess(driver, args);
     if (!result.launched) {
-        std::fprintf(stderr, "anvilc: error: could not run the linker '%s'\n", driver.c_str());
+        diags.error({}, "could not run the linker '" + driver + "'");
         return false;
     }
     if (result.exitCode != 0) {
-        std::fprintf(stderr, "anvilc: error: linking failed (%s exited with %d)\n",
-                     driver.c_str(), result.exitCode);
         std::fwrite(result.output.data(), 1, result.output.size(), stderr);
+        diags.error({}, "linking failed (" + driver + " exited with " +
+                            std::to_string(result.exitCode) + ")");
         return false;
     }
     return true;
 }
 
-} // namespace
-
-int main(int argc, char** argv) {
-    Options options;
-    bool wantsExit = false;
-    if (!parseArgs(argc, argv, options, wantsExit))
-        return 2;
-    if (wantsExit)
-        return 0;
-
-    anvil::SourceManager sources;
-    anvil::DiagnosticEngine diags(sources);
-
+/// The pipeline. Reports everything through `diags`; the caller prints once.
+int compile(const Options& options, anvil::SourceManager& sources,
+            anvil::DiagnosticEngine& diags) {
     auto fileId = sources.addFileFromDisk(options.inputPath);
     if (!fileId) {
-        std::fprintf(stderr, "anvilc: error: cannot open '%s'\n", options.inputPath.c_str());
+        diags.error({}, "cannot open '" + options.inputPath + "'");
         return 1;
     }
 
     anvil::Parser parser(sources, *fileId, diags);
     anvil::ast::SourceFile unit = parser.parseFile();
     if (diags.hadError())
-        return reportDiagnostics(diags);
+        return 1;
 
-    if (options.emit == EmitOption::Ast) {
-        reportDiagnostics(diags);
-        return writeTextOutput(anvil::ast::print(unit) + "\n",
-                               options.outputPath.empty() ? defaultOutputPath(options)
-                                                          : options.outputPath)
-                   ? 0
-                   : 1;
+    if (!options.checkOnly && options.emit == EmitOption::Ast) {
+        std::string path =
+            options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+        return writeTextOutput(anvil::ast::print(unit) + "\n", path) ? 0 : 1;
     }
 
     anvil::sema::Sema sema(sources, diags);
     anvil::sema::SemaResult checked = sema.analyze(unit);
     if (diags.hadError())
-        return reportDiagnostics(diags);
+        return 1;
+
+    if (options.checkOnly)
+        return 0;
 
     anvil::mir::Module module = anvil::mir::lower(unit, checked, diags);
     if (diags.hadError())
-        return reportDiagnostics(diags);
+        return 1;
 
     if (options.emit == EmitOption::Mir) {
-        reportDiagnostics(diags);
-        return writeTextOutput(anvil::mir::print(module),
-                               options.outputPath.empty() ? defaultOutputPath(options)
-                                                          : options.outputPath)
-                   ? 0
-                   : 1;
+        std::string path =
+            options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+        return writeTextOutput(anvil::mir::print(module), path) ? 0 : 1;
     }
-
-    reportDiagnostics(diags); // warnings, if any, before codegen
 
     auto backend = anvil::backend::createLLVMBackend();
     anvil::backend::TargetOptions targetOptions;
@@ -277,7 +344,7 @@ int main(int argc, char** argv) {
 
     std::string error;
     if (!backend->emit(module, targetOptions, emitKind, emitTarget, error)) {
-        std::fprintf(stderr, "anvilc: error: %s\n", error.c_str());
+        diags.error({}, error);
         return 1;
     }
 
@@ -296,7 +363,7 @@ int main(int argc, char** argv) {
     }
 
     if (needsLink) {
-        bool linked = link(objectPath, outputPath, options.targetTriple);
+        bool linked = link(objectPath, outputPath, options.targetTriple, diags);
         if (!options.keepTemps) {
             std::error_code ec;
             std::filesystem::remove(objectPath, ec);
@@ -305,4 +372,22 @@ int main(int argc, char** argv) {
             return 1;
     }
     return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    Options options;
+    bool wantsExit = false;
+    if (!parseArgs(argc, argv, options, wantsExit))
+        return 2;
+    if (wantsExit)
+        return 0;
+
+    anvil::SourceManager sources;
+    anvil::DiagnosticEngine diags(sources);
+
+    int code = compile(options, sources, diags);
+    printDiagnostics(options, diags, sources);
+    return diags.hadError() ? (code == 0 ? 1 : code) : code;
 }

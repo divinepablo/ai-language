@@ -37,6 +37,14 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_SOURCE_DIR}/tools/check_layering.py"
                      "${CMAKE_SOURCE_DIR}")
+
+    # The machine-readable diagnostics interface the language server rides on.
+    add_test(NAME driver.check_json
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/check_json_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/driver")
 else()
     message(WARNING "Python3 not found: golden end-to-end tests are disabled")
 endif()
