@@ -112,16 +112,34 @@ whatever `ANVIL_CC` points at) — see D-0015. The other `--emit` modes need no 
 
 ```
 anvilc [options] <input.anv>
-  -o <path>          write output to <path>
-  --emit=<kind>      ast | mir | llvm-ir | asm | obj | exe   (default: exe)
-  --target=<triple>  target triple (default: host)
-  -O0 -O1 -O2 -O3    optimization level (default: -O0)
-  --keep-temps       keep the intermediate object file
-  --version          print version information
+  -o <path>            write output to <path>
+  --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe   (default: exe)
+  --check              parse and type-check only; no code generation
+  --diagnostics=<fmt>  text | json   (json is the interface editors use)
+  --target=<triple>    target triple (default: host)
+  -O0 -O1 -O2 -O3      optimization level (default: -O0)
+  --keep-temps         keep the intermediate object file
+  --version            print version information
 ```
 
 `--emit=ast` and `--emit=mir` print the compiler's own intermediate forms, which is
 the fastest way to see what a program actually means.
+
+## Editor support
+
+[`tools/vscode-anvil/`](tools/vscode-anvil/README.md) is a VS Code extension with
+TextMate syntax highlighting and a language server: diagnostics as you type
+(straight from `anvilc --check`), outline symbols, completion with snippets, and
+hover docs. Build it with `npm install && npm run compile` in that directory, or
+install the packaged `.vsix`:
+
+```console
+$ cd tools/vscode-anvil && npx @vscode/vsce package
+$ code --install-extension anvil-0.1.0.vsix
+```
+
+Opening this repository in VS Code picks up `.vscode/settings.json`, which points
+the extension at `build/compiler/anvilc.exe`.
 
 ## Repository layout
 

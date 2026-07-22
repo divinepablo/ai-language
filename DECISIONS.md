@@ -284,3 +284,32 @@ self-contained, which matters most for bootstrapping on unusual hosts) — the s
 
 Consequence recorded honestly: an Anvil *executable* currently requires a C toolchain
 on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do not.
+
+## D-0016 — Editor tooling: the compiler is the language server's brain (2026-07-22)
+
+**Status:** accepted
+
+- **`anvilc --check --diagnostics=json` is the machine interface for tools.**
+  `--check` runs parse + sema and stops *before* MIR lowering — deliberately, so
+  features that type-check but don't code-generate yet (structs, `match`, … until
+  Phase 5) never produce false errors in an editor. The JSON envelope is versioned
+  (`{"version":1,"diagnostics":[...]}`), goes to stdout, uses 1-based lines/columns
+  with exclusive ends, and span-less diagnostics simply omit the position fields.
+  Covered by the `driver.check_json` CTest. The driver was restructured so
+  diagnostics are collected through the whole pipeline (including linker failures)
+  and printed exactly once, in either format.
+- **The VS Code extension (`tools/vscode-anvil/`) keeps language smarts out of
+  TypeScript.** Diagnostics come from the real compiler over the JSON interface
+  (buffer → temp file → `--check`, debounced 250 ms). Only lexical conveniences are
+  computed in the server — document symbols (a scan of the name-first declaration
+  grammar, which makes this reliable), completion (keywords/types/snippets/document
+  words), and hover docs for keywords and primitive types. When the compiler later
+  grows a query mode (definitions, references), the server swaps to it without
+  changing its LSP surface.
+- **Syntax highlighting is a TextMate grammar** mirroring LANGUAGE_REFERENCE.md §2
+  exactly (same keyword set, escapes, numeric forms). Capitalized identifiers scope
+  as types and SCREAMING_CASE as constants — conventions the stdlib will follow.
+- **Tested at the protocol level:** `npm test` spawns the compiled server over
+  stdio and asserts real LSP traffic (diagnostics appear with correct ranges,
+  clear after an edit, symbols/completion/hover, `${workspaceFolder}` substitution
+  in `anvil.compilerPath`, clean shutdown) against the actual `anvilc` binary.

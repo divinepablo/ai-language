@@ -116,6 +116,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
 | `layering`        | The portability boundary (invariant 1)                               |
 
+### Developer tooling
+
+- **`anvilc --check --diagnostics=json`** — the machine-readable interface for
+  editors and tools (D-0016): parse + sema only (never lowering, so no false
+  "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
+- **`tools/vscode-anvil/`** — the VS Code extension: TextMate syntax highlighting
+  for `.anv`, plus an LSP server (TypeScript) that gets diagnostics from
+  `anvilc --check`, and computes outline symbols, completion, and hover locally.
+  `npm test` there runs a protocol-level test against the compiled server and the
+  real compiler. The repo's `.vscode/settings.json` points `anvil.compilerPath` at
+  `build/compiler/anvilc.exe`, so the extension works immediately in this checkout.
+
 ### Toolchain fixup (Windows)
 
 The official LLVM Windows release hardcodes the DIA SDK path of the machine that
