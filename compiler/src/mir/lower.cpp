@@ -600,13 +600,7 @@ private:
                     return constInt(type, e.value ? 1 : 0, expr.span);
                 },
                 [&](const ast::StringLitExpr& e) {
-                    Inst inst;
-                    inst.op = Op::ConstString;
-                    inst.type = type;
-                    inst.result = newValue();
-                    inst.imm = internString(e.value);
-                    inst.span = expr.span;
-                    return emit(std::move(inst)).result;
+                    return lowerStringLit(e, expr, type);
                 },
                 [&](const ast::IdentExpr&) { return lowerIdentValue(expr, type); },
                 [&](const ast::UnaryExpr& e) { return lowerUnary(e, expr, type); },
@@ -626,6 +620,30 @@ private:
     ValueId loadOrAddr(const ast::Expr& expr, TypeRef type) {
         ValueId addr = lowerAddress(expr);
         return isAggregate(type) ? addr : load(addr, type, expr.span);
+    }
+
+    /// String literals: a raw NUL-terminated ^u8 where FFI expects one, or a
+    /// full str header {ptr, len} otherwise (D-0017). Both share one global.
+    ValueId lowerStringLit(const ast::StringLitExpr& e, const ast::Expr& expr, TypeRef type) {
+        TypeRef bytePtr = types().pointerTo(types().prim(sema::PrimKind::U8));
+        Inst inst;
+        inst.op = Op::ConstString;
+        inst.type = bytePtr;
+        inst.result = newValue();
+        inst.imm = internString(e.value);
+        inst.span = expr.span;
+        ValueId dataPtr = emit(std::move(inst)).result;
+        if (type->kind == sema::Type::Kind::Pointer)
+            return dataPtr;
+
+        TypeRef usize = types().prim(sema::PrimKind::Usize);
+        SlotId slot = tempSlot("str.tmp", type);
+        ValueId base = slotAddr(slot, expr.span);
+        ValueId ptrField = fieldAddr(base, type, 0, bytePtr, expr.span);
+        store(ptrField, dataPtr, bytePtr, expr.span);
+        ValueId lenField = fieldAddr(base, type, 1, usize, expr.span);
+        store(lenField, constInt(usize, e.value.size(), expr.span), usize, expr.span);
+        return base;
     }
 
     uint64_t internString(const std::string& value) {
@@ -1105,6 +1123,13 @@ private:
                 [&](const ast::FieldExpr& e) -> ValueId {
                     TypeRef baseType = typeOf(*e.base);
                     ValueId base = lowerExpr(*e.base); // aggregate rvalue == address
+                    if (baseType->kind == sema::Type::Kind::Slice) {
+                        bool isPtr = e.field == "ptr";
+                        TypeRef fieldType = isPtr ? types().pointerTo(baseType->element)
+                                                  : types().prim(sema::PrimKind::Usize);
+                        return fieldAddr(base, baseType, isPtr ? 0 : 1, fieldType,
+                                         e.fieldSpan);
+                    }
                     const sema::Type::Field* info = baseType->findField(e.field);
                     if (!info)
                         return base;

@@ -80,6 +80,10 @@ public:
 
     void run(const ast::SourceFile& file) {
         scopes_.emplace_back(); // global scope
+        // `str` is the builtin name for []u8 — the length-carrying string type
+        // (D-0017). Predeclared, so user code can shadow-error on it normally.
+        Symbol* strSym = declare(Symbol::Kind::TypeName, "str", Span{});
+        strSym->type = ctx_.sliceOf(ctx_.prim(PrimKind::U8));
         collectTopLevel(file);
         resolveTypeDefs();
         checkStructCycles();
@@ -856,9 +860,13 @@ private:
                     return ctx_.prim(PrimKind::F64);
                 },
                 [&](const ast::StringLitExpr&) -> const Type* {
-                    // Interim v1 typing: ^u8, null-terminated by codegen (D-0012);
-                    // a proper slice-based string type arrives in Phase 5.
-                    return ctx_.pointerTo(ctx_.prim(PrimKind::U8));
+                    // A string literal is a `str` (slice of u8, D-0017). Like
+                    // integer literals, it adapts: where a ^u8 is expected it
+                    // becomes a NUL-terminated C string for FFI.
+                    const Type* cstr = ctx_.pointerTo(ctx_.prim(PrimKind::U8));
+                    if (expected == cstr)
+                        return cstr;
+                    return ctx_.sliceOf(ctx_.prim(PrimKind::U8));
                 },
                 [&](const ast::CharLitExpr& e) -> const Type* {
                     if (expected && isInteger(expected) &&
@@ -1243,6 +1251,16 @@ private:
         const Type* base = check(*e.base, nullptr);
         if (base->isError())
             return base;
+        if (base->kind == Type::Kind::Slice) {
+            // Slice headers expose their two members directly: writable, so a
+            // slice can be assembled by hand (s.ptr = p; s.len = n).
+            if (e.field == "ptr")
+                return ctx_.pointerTo(base->element);
+            if (e.field == "len")
+                return ctx_.prim(PrimKind::Usize);
+            error(e.fieldSpan, "type '" + typeToString(base) + "' has only '.ptr' and '.len'");
+            return ctx_.errorType();
+        }
         if (base->kind != Type::Kind::Struct) {
             error(e.fieldSpan,
                   "member access requires a struct, found '" + typeToString(base) + "'");

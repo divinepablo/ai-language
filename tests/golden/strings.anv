@@ -1,0 +1,50 @@
+module strings
+
+# str = []u8 with a real length (D-0017): literals carry len, bytes index,
+# slices pass to functions, headers can be built and re-sliced by hand, and
+# the same literal adapts to ^u8 at FFI boundaries.
+#
+# expect-stdout: hello, anvil
+# expect-stdout: hello, anvil
+# expect-exit: 50
+
+puts :: extern fn(s: ^u8) -> i32
+putchar :: extern fn(c: i32) -> i32
+
+count_l :: fn(s: str) -> i32 {
+    hits := 0
+    for i in cast(usize, 0)..s.len {
+        if s[i] == 'l' {
+            hits += 1
+        }
+    }
+    return hits
+}
+
+print_str :: fn(s: str) {
+    for i in cast(usize, 0)..s.len {
+        putchar(cast(i32, s[i]))
+    }
+    putchar(10)
+}
+
+main :: fn() -> i32 {
+    greeting := "hello, anvil"          # str: {ptr, len}
+    total := cast(i32, greeting.len)    # 12
+
+    total += count_l(greeting)          # +3 -> 15
+    total += cast(i32, greeting[0])     # +104 ('h') -> 119
+
+    # build a sub-slice by hand: "anvil" (offset 7, length 5)
+    tail: str
+    tail.ptr = greeting.ptr + 7
+    tail.len = greeting.len - 7
+    total += count_l(tail)              # +1 -> 120
+    total += cast(i32, tail.len)        # +5 -> 125
+
+    print_str(greeting)                 # prints "hello, anvil" byte by byte
+
+    puts("hello, anvil")                # same literal, adapted to ^u8 for C
+
+    return total % 256 - 75             # 125 - 75 = 50
+}
