@@ -229,20 +229,56 @@ TEST_CASE("void functions end with a plain ret", "[mir]") {
                                        "}\n");
 }
 
-TEST_CASE("aggregates are rejected until Phase 5", "[mir]") {
-    Lowered structs("module t\n"
+TEST_CASE("struct literals lower to zero + field stores", "[mir]") {
+    Lowered lowered("module t\n"
                     "Point :: struct {\n"
                     "    x: i32\n"
+                    "    y: i32\n"
                     "}\n"
                     "main :: fn() -> i32 {\n"
                     "    p := Point{ x: 1 }\n"
                     "    return p.x\n"
                     "}\n");
-    REQUIRE(structs.diags.hadError());
-    REQUIRE(structs.firstError() ==
-            "structs are not supported by code generation yet (Phase 5)");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module.functions[0]);
+    REQUIRE(text.find("memzero.Point") != std::string::npos);
+    REQUIRE(text.find("fieldaddr") != std::string::npos);
+    REQUIRE(text.find("memcopy.Point") != std::string::npos); // literal temp -> p
+    REQUIRE(text.find("Point.0") != std::string::npos);       // field index for x
+}
 
-    Lowered arrays("module t\nmain :: fn() -> i32 {\nbuf: [4]i32\nreturn 0\n}\n");
-    REQUIRE(arrays.diags.hadError());
-    REQUIRE(arrays.firstError() == "arrays are not supported by code generation yet (Phase 5)");
+TEST_CASE("struct params and returns move by copy", "[mir]") {
+    Lowered lowered("module t\n"
+                    "Point :: struct {\n"
+                    "    x: i32\n"
+                    "}\n"
+                    "id :: fn(p: Point) -> Point {\n"
+                    "    return p\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    a := Point{ x: 3 }\n"
+                    "    b := id(a)\n"
+                    "    return b.x\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("arg.tmp") != std::string::npos); // caller-copy before the call
+    REQUIRE(text.find("call @id(") != std::string::npos);
+}
+
+TEST_CASE("array indexing lowers through ptradd", "[mir]") {
+    std::string text = mirOf("buf: [4]i32\nbuf[2] = 9\nreturn buf[2]");
+    REQUIRE(text.find("slot %0: [4]i32") != std::string::npos);
+    REQUIRE(text.find("ptradd") != std::string::npos);
+}
+
+TEST_CASE("only choice and match remain gated for Phase 5", "[mir]") {
+    Lowered choices("module t\n"
+                    "C :: choice {\nA\nB\n}\n"
+                    "f :: fn(c: C) {\n}\n");
+    REQUIRE(choices.diags.hadError());
+    REQUIRE(choices.firstError() ==
+            "choice types are not supported by code generation yet (Phase 5)");
 }

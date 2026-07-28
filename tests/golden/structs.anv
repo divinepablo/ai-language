@@ -1,0 +1,64 @@
+module structs
+
+# Structs end to end: literals with zero-filled fields, nesting, by-value
+# params/returns, pointers to structs with p^.field access, arrays of structs,
+# and mutation through pointers.
+#
+# expect-stdout: structs work
+# expect-exit: 60
+
+puts :: extern fn(s: ^u8) -> i32
+
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+Rect :: struct {
+    min: Point
+    max: Point
+}
+
+area :: fn(r: Rect) -> i32 {
+    return (r.max.x - r.min.x) * (r.max.y - r.min.y)
+}
+
+# by-value return: the caller receives a copy
+make_rect :: fn(w: i32, h: i32) -> Rect {
+    return Rect{ max: Point{ x: w, y: h } }   # min is zero-initialized
+}
+
+# mutation through a pointer is visible to the caller
+translate :: fn(p: ^Point, dx: i32, dy: i32) {
+    p^.x += dx
+    p^.y += dy
+}
+
+# by-value param: callee mutation is NOT visible to the caller
+try_clobber :: fn(p: Point) {
+    p.x = 9999
+}
+
+main :: fn() -> i32 {
+    r := make_rect(6, 8)
+    a := area(r)              # 48
+
+    corner := Point{ x: 1, y: 2 }
+    translate(&corner, 4, 5)  # corner = (5, 7)
+
+    try_clobber(corner)       # must not change corner
+
+    grid: [3]Point
+    for i in 0..3 {
+        grid[i] = Point{ x: i, y: i * 2 }
+    }
+    g := grid[2].x + grid[2].y     # 2 + 4 = 6
+
+    copy := corner            # struct assignment copies
+    copy.x = 100              # must not change corner
+
+    if a == 48 && corner.x == 5 && corner.y == 7 && g == 6 {
+        puts("structs work")
+    }
+    return a + corner.x + corner.y  # 48 + 5 + 7 = 60
+}

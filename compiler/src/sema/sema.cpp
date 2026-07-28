@@ -266,6 +266,18 @@ private:
     // Pass 2: signatures, constants, globals
     // -----------------------------------------------------------------------
 
+    static bool isAggregateType(const Type* type) {
+        switch (type->kind) {
+        case Type::Kind::Struct:
+        case Type::Kind::Choice:
+        case Type::Kind::Array:
+        case Type::Kind::Slice:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     void resolveSignaturesAndConstants() {
         for (auto& [decl, sym] : fns_) {
             std::vector<const Type*> params;
@@ -273,10 +285,19 @@ private:
             for (const ast::Param& param : decl->params) {
                 if (!seen.insert(param.name).second)
                     error(param.nameSpan, "duplicate parameter '" + param.name + "'");
-                params.push_back(resolveType(param.type));
+                const Type* pt = resolveType(param.type);
+                // Anvil's internal aggregate passing is not the platform's C
+                // struct ABI (D-0017); at the FFI boundary, pass pointers.
+                if (decl->isExtern && isAggregateType(pt))
+                    error(param.nameSpan, "extern functions cannot take '" + typeToString(pt) +
+                                              "' by value; pass a pointer instead");
+                params.push_back(pt);
             }
             const Type* ret =
                 decl->returnType ? resolveType(*decl->returnType) : ctx_.voidType();
+            if (decl->isExtern && isAggregateType(ret))
+                error(decl->nameSpan, "extern functions cannot return '" + typeToString(ret) +
+                                          "' by value");
             sym->type = ctx_.fnType(std::move(params), ret);
         }
         for (auto& [decl, sym] : consts_) {

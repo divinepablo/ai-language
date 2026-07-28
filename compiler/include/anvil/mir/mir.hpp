@@ -10,6 +10,14 @@
 //
 // usize/isize stay symbolic here; only a backend, given a target triple,
 // decides their width.
+//
+// Aggregate value convention (D-0017): a virtual register whose type is an
+// aggregate (struct, choice, array, slice) holds a POINTER to storage, never
+// the bytes themselves. Aggregates move with MemCopy, are cleared with
+// MemZero, and their members are addressed with FieldAddr/PtrAdd. Calls follow
+// caller-copy semantics: the caller passes a pointer to a fresh copy the
+// callee then owns, and aggregate returns write through a hidden result
+// pointer supplied by the backend (sret-style).
 
 #include "anvil/sema/sema.hpp"
 #include "anvil/sema/type.hpp"
@@ -55,6 +63,11 @@ enum class Op : uint8_t {
     Store,      // args[0] = address, args[1] = value; no result
     PtrAdd,     // args[0] = pointer, args[1] = integer index (element-scaled);
                 // `type` = the pointer type; imm unused
+    FieldAddr,  // args[0] = aggregate address; imm = member index;
+                // auxType = the aggregate type (struct or slice);
+                // `type` = pointer to the member type
+    MemCopy,    // args[0] = dst, args[1] = src; `type` = the copied type
+    MemZero,    // args[0] = ptr; `type` = the type whose bytes are zeroed
 
     // Calls
     CallDirect,   // symbol = function; args = call args; type = return (Void => no result)

@@ -150,6 +150,16 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::PtrAdd:
         out += v(inst.result) + " = ptradd " + args();
         break;
+    case Op::FieldAddr:
+        out += v(inst.result) + " = fieldaddr " + args() + ", " +
+               sema::typeToString(inst.auxType) + "." + std::to_string(inst.imm);
+        break;
+    case Op::MemCopy:
+        out += "memcopy." + typeSuffix(inst.type) + " " + args();
+        break;
+    case Op::MemZero:
+        out += "memzero." + typeSuffix(inst.type) + " " + args();
+        break;
     case Op::CallDirect:
         if (inst.result)
             out += v(inst.result) + " = ";

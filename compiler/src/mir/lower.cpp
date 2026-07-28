@@ -26,6 +26,19 @@ bool isTerminator(Op op) {
     }
 }
 
+/// Aggregates live in memory; registers of these types hold pointers (D-0017).
+bool isAggregate(TypeRef type) {
+    switch (type->kind) {
+    case sema::Type::Kind::Struct:
+    case sema::Type::Kind::Choice:
+    case sema::Type::Kind::Array:
+    case sema::Type::Kind::Slice:
+        return true;
+    default:
+        return false;
+    }
+}
+
 class Lowerer {
 public:
     Lowerer(Module& module, const sema::SemaResult& sema, DiagnosticEngine& diags)
@@ -69,22 +82,16 @@ private:
     }
 
     // -----------------------------------------------------------------------
-    // Phase 4 scope: scalars, pointers, calls, control flow, FFI. Aggregates
-    // and match lower in Phase 5; reject them here rather than emit wrong code.
+    // Remaining Phase 5 gaps: choice values and match lower in the next step.
     // -----------------------------------------------------------------------
 
     bool supported(TypeRef type, Span span) {
-        const char* what = nullptr;
-        switch (type->kind) {
-        case sema::Type::Kind::Struct: what = "structs"; break;
-        case sema::Type::Kind::Choice: what = "choice types"; break;
-        case sema::Type::Kind::Array: what = "arrays"; break;
-        case sema::Type::Kind::Slice: what = "slices"; break;
-        default: return true;
+        if (type->kind == sema::Type::Kind::Choice) {
+            diags_.error(span,
+                         "choice types are not supported by code generation yet (Phase 5)");
+            return false;
         }
-        diags_.error(span, std::string(what) +
-                               " are not supported by code generation yet (Phase 5)");
-        return false;
+        return true;
     }
 
     // -----------------------------------------------------------------------
@@ -112,7 +119,7 @@ private:
     }
 
     /// Emits a terminator, then continues in a fresh block so later statements
-    /// always have somewhere to go (unreachable blocks are DCE'd downstream).
+    /// always have somewhere to go (unreachable blocks are pruned afterwards).
     void emitTerminator(Inst inst) {
         if (!terminated())
             emit(std::move(inst));
@@ -179,6 +186,41 @@ private:
     ValueId load(ValueId addr, TypeRef type, Span span) {
         return emitValue(Op::Load, type, {addr}, span);
     }
+
+    void memCopy(ValueId dst, ValueId src, TypeRef type, Span span) {
+        Inst inst;
+        inst.op = Op::MemCopy;
+        inst.type = type;
+        inst.args = {dst, src};
+        inst.span = span;
+        emit(std::move(inst));
+    }
+
+    void memZero(ValueId ptr, TypeRef type, Span span) {
+        Inst inst;
+        inst.op = Op::MemZero;
+        inst.type = type;
+        inst.args = {ptr};
+        inst.span = span;
+        emit(std::move(inst));
+    }
+
+    /// &aggregate.member — auxType names the aggregate, imm the member index.
+    ValueId fieldAddr(ValueId base, TypeRef aggregate, uint32_t index, TypeRef fieldType,
+                      Span span) {
+        Inst inst;
+        inst.op = Op::FieldAddr;
+        inst.type = types().pointerTo(fieldType);
+        inst.auxType = aggregate;
+        inst.result = newValue();
+        inst.args = {base};
+        inst.imm = index;
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    /// A fresh anonymous stack slot (aggregate temporaries).
+    SlotId tempSlot(const char* name, TypeRef type) { return addSlot(name, type); }
 
     /// TypeContext is logically const here, but interning creates types on demand.
     sema::TypeContext& types() const {
@@ -372,7 +414,10 @@ private:
             return; // slots are zero-initialized at entry (D-0007)
         ValueId value = lowerExpr(*decl.init);
         ValueId addr = slotAddr(slot, decl.nameSpan);
-        store(addr, value, sym->type, decl.nameSpan);
+        if (isAggregate(sym->type))
+            memCopy(addr, value, sym->type, decl.nameSpan);
+        else
+            store(addr, value, sym->type, decl.nameSpan);
     }
 
     void lowerAssign(const ast::AssignStmt& s) {
@@ -382,7 +427,10 @@ private:
         ValueId addr = lowerAddress(s.target);
         if (s.op == TokenKind::Assign) {
             ValueId value = lowerExpr(s.value);
-            store(addr, value, targetType, s.opSpan);
+            if (isAggregate(targetType))
+                memCopy(addr, value, targetType, s.opSpan);
+            else
+                store(addr, value, targetType, s.opSpan);
             return;
         }
         ValueId oldValue = load(addr, targetType, s.opSpan);
@@ -416,7 +464,7 @@ private:
             emitTerminator(std::move(inst));
             return;
         }
-        ValueId value = lowerExpr(*s.value);
+        ValueId value = lowerExpr(*s.value); // aggregates: a pointer (sret in backend)
         Inst inst;
         inst.op = Op::Ret;
         inst.type = typeOf(*s.value);
@@ -544,7 +592,7 @@ private:
     }
 
     // -----------------------------------------------------------------------
-    // Expressions — rvalues
+    // Expressions — rvalues (aggregate-typed results are storage pointers)
     // -----------------------------------------------------------------------
 
     ValueId lowerExpr(const ast::Expr& expr) {
@@ -577,20 +625,20 @@ private:
                 [&](const ast::UnaryExpr& e) { return lowerUnary(e, expr, type); },
                 [&](const ast::BinaryExpr& e) { return lowerBinary(e, expr, type); },
                 [&](const ast::CallExpr& e) { return lowerCall(e, expr, type); },
-                [&](const ast::IndexExpr&) {
-                    return load(lowerAddress(expr), type, expr.span);
-                },
-                [&](const ast::DerefExpr&) {
-                    return load(lowerAddress(expr), type, expr.span);
-                },
-                [&](const ast::FieldExpr&) {
-                    // Unreachable: field access implies a struct, rejected above.
-                    return constInt(type, 0, expr.span);
-                },
+                [&](const ast::IndexExpr&) { return loadOrAddr(expr, type); },
+                [&](const ast::FieldExpr&) { return loadOrAddr(expr, type); },
+                [&](const ast::DerefExpr&) { return loadOrAddr(expr, type); },
                 [&](const ast::CastExpr& e) { return lowerCast(e, expr, type); },
-                [&](const ast::StructLitExpr&) { return constInt(type, 0, expr.span); },
+                [&](const ast::StructLitExpr& e) { return lowerStructLit(e, expr, type); },
             },
             expr.node);
+    }
+
+    /// Shared rvalue path for place expressions: compute the address, then
+    /// load scalars; for aggregates the address *is* the value.
+    ValueId loadOrAddr(const ast::Expr& expr, TypeRef type) {
+        ValueId addr = lowerAddress(expr);
+        return isAggregate(type) ? addr : load(addr, type, expr.span);
     }
 
     uint64_t internString(const std::string& value) {
@@ -622,8 +670,29 @@ private:
             return emit(std::move(inst)).result;
         }
         default:
-            return load(lowerAddress(expr), type, expr.span);
+            return loadOrAddr(expr, type);
         }
+    }
+
+    ValueId lowerStructLit(const ast::StructLitExpr& e, const ast::Expr& expr, TypeRef type) {
+        SlotId slot = tempSlot("lit.tmp", type);
+        ValueId base = slotAddr(slot, expr.span);
+        // Unmentioned fields are zero (D-0007); temps are reused across loop
+        // iterations, so zero explicitly at every evaluation.
+        memZero(base, type, expr.span);
+        for (const ast::StructLitField& field : e.fields) {
+            const sema::Type::Field* info = type->findField(field.name);
+            if (!info)
+                continue; // sema already diagnosed
+            auto index = static_cast<uint32_t>(info - type->fields.data());
+            ValueId fieldPtr = fieldAddr(base, type, index, info->type, field.nameSpan);
+            ValueId value = lowerExpr(*field.value);
+            if (isAggregate(info->type))
+                memCopy(fieldPtr, value, info->type, field.nameSpan);
+            else
+                store(fieldPtr, value, info->type, field.nameSpan);
+        }
+        return base;
     }
 
     ValueId lowerUnary(const ast::UnaryExpr& e, const ast::Expr& expr, TypeRef type) {
@@ -781,8 +850,18 @@ private:
         ValueId calleeValue = 0;
         if (!direct)
             calleeValue = lowerExpr(*e.callee);
-        for (const ast::Expr& arg : e.args)
-            args.push_back(lowerExpr(arg));
+        for (const ast::Expr& arg : e.args) {
+            TypeRef argType = typeOf(arg);
+            ValueId value = lowerExpr(arg);
+            if (isAggregate(argType)) {
+                // Caller-copy semantics: the callee owns the pointed storage.
+                SlotId copy = tempSlot("arg.tmp", argType);
+                ValueId copyAddr = slotAddr(copy, arg.span);
+                memCopy(copyAddr, value, argType, arg.span);
+                value = copyAddr;
+            }
+            args.push_back(value);
+        }
 
         Inst inst;
         inst.op = direct ? Op::CallDirect : Op::CallIndirect;
@@ -797,6 +876,7 @@ private:
         for (ValueId arg : args)
             inst.args.push_back(arg);
         // A void call yields ValueId 0 ("no value"); callers never read it.
+        // Aggregate results are pointers to backend-provided storage (sret).
         return emit(std::move(inst)).result;
     }
 
@@ -846,7 +926,8 @@ private:
     }
 
     // -----------------------------------------------------------------------
-    // Expressions — addresses (lvalues)
+    // Expressions — addresses. For aggregate-typed subexpressions, the rvalue
+    // representation already IS an address, which keeps this uniform.
     // -----------------------------------------------------------------------
 
     ValueId lowerAddress(const ast::Expr& expr) {
@@ -870,15 +951,43 @@ private:
                 [&](const ast::DerefExpr& e) -> ValueId {
                     return lowerExpr(*e.operand); // the pointer value IS the address
                 },
+                [&](const ast::FieldExpr& e) -> ValueId {
+                    TypeRef baseType = typeOf(*e.base);
+                    ValueId base = lowerExpr(*e.base); // aggregate rvalue == address
+                    const sema::Type::Field* info = baseType->findField(e.field);
+                    if (!info)
+                        return base;
+                    auto index = static_cast<uint32_t>(info - baseType->fields.data());
+                    return fieldAddr(base, baseType, index, info->type, e.fieldSpan);
+                },
                 [&](const ast::IndexExpr& e) -> ValueId {
                     TypeRef baseType = typeOf(*e.base);
-                    ValueId base = lowerExpr(*e.base);
-                    ValueId index = lowerExpr(*e.index);
-                    return emitValue(Op::PtrAdd, baseType, {base, index}, expr.span);
+                    ValueId index = 0;
+                    ValueId elementPtr = 0;
+                    if (baseType->kind == sema::Type::Kind::Pointer) {
+                        ValueId base = lowerExpr(*e.base);
+                        index = lowerExpr(*e.index);
+                        elementPtr = emitValue(Op::PtrAdd, baseType, {base, index}, expr.span);
+                    } else if (baseType->kind == sema::Type::Kind::Array) {
+                        ValueId base = lowerExpr(*e.base); // array storage pointer
+                        index = lowerExpr(*e.index);
+                        TypeRef elemPtrType = types().pointerTo(baseType->element);
+                        elementPtr =
+                            emitValue(Op::PtrAdd, elemPtrType, {base, index}, expr.span);
+                    } else { // slice: load the data pointer from the header
+                        ValueId base = lowerExpr(*e.base);
+                        TypeRef elemPtrType = types().pointerTo(baseType->element);
+                        ValueId ptrField =
+                            fieldAddr(base, baseType, 0, elemPtrType, expr.span);
+                        ValueId data = load(ptrField, elemPtrType, expr.span);
+                        index = lowerExpr(*e.index);
+                        elementPtr =
+                            emitValue(Op::PtrAdd, elemPtrType, {data, index}, expr.span);
+                    }
+                    return elementPtr;
                 },
                 [&](const auto&) -> ValueId {
-                    diags_.error(expr.span, "this expression is not addressable in code "
-                                            "generation yet (Phase 5)");
+                    diags_.error(expr.span, "this expression is not addressable");
                     return constInt(types().prim(sema::PrimKind::Usize), 0, expr.span);
                 },
             },
