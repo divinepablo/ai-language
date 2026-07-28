@@ -17,4 +17,9 @@ namespace anvil::mir {
 Module lower(const ast::SourceFile& file, const sema::SemaResult& sema,
              DiagnosticEngine& diags);
 
+/// Whole-program lowering: files[0] is the root module. Functions and globals
+/// take their symbols' link names ("module.name"; extern and main stay bare).
+Module lowerProgram(const std::vector<const ast::SourceFile*>& files,
+                    const sema::SemaResult& sema, DiagnosticEngine& diags);
+
 } // namespace anvil::mir

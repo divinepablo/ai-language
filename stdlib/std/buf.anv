@@ -1,0 +1,61 @@
+module std.buf
+
+# A minimal growable byte buffer (charter §6.4) — the workhorse for building
+# strings and byte streams until generics exist.
+
+use std.mem
+
+ByteBuf :: struct {
+    data: ^u8
+    len: usize
+    cap: usize
+}
+
+new_buf :: fn() -> ByteBuf {
+    b: ByteBuf
+    b.cap = 16
+    b.data = mem.alloc(b.cap)
+    return b
+}
+
+reserve :: fn(b: ^ByteBuf, extra: usize) {
+    needed := b^.len + extra
+    if needed <= b^.cap {
+        return
+    }
+    newcap := b^.cap
+    while newcap < needed {
+        newcap = newcap * 2
+    }
+    bigger := mem.alloc(newcap)
+    mem.copy(bigger, b^.data, b^.len)
+    mem.free(b^.data)
+    b^.data = bigger
+    b^.cap = newcap
+}
+
+push :: fn(b: ^ByteBuf, byte: u8) {
+    reserve(b, 1)
+    b^.data[b^.len] = byte
+    b^.len += 1
+}
+
+push_str :: fn(b: ^ByteBuf, s: str) {
+    reserve(b, s.len)
+    mem.copy(b^.data + b^.len, s.ptr, s.len)
+    b^.len += s.len
+}
+
+# A view of the current contents — valid until the next push/release.
+view :: fn(b: ^ByteBuf) -> str {
+    out: str
+    out.ptr = b^.data
+    out.len = b^.len
+    return out
+}
+
+release :: fn(b: ^ByteBuf) {
+    mem.free(b^.data)
+    b^.len = 0
+    b^.cap = 0
+}

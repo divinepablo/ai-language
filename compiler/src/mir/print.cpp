@@ -75,6 +75,10 @@ std::string fmtFloat(double value) {
     return buf;
 }
 
+std::string symName(const sema::Symbol* symbol) {
+    return symbol->linkName.empty() ? symbol->name : symbol->linkName;
+}
+
 void printInst(std::string& out, const Inst& inst) {
     auto v = [](ValueId id) { return "v" + std::to_string(id); };
     auto args = [&](size_t from = 0) {
@@ -136,10 +140,10 @@ void printInst(std::string& out, const Inst& inst) {
         out += v(inst.result) + " = slotaddr %" + std::to_string(inst.imm);
         break;
     case Op::GlobalAddr:
-        out += v(inst.result) + " = globaladdr @" + inst.symbol->name;
+        out += v(inst.result) + " = globaladdr @" + symName(inst.symbol);
         break;
     case Op::FnAddr:
-        out += v(inst.result) + " = fnaddr @" + inst.symbol->name;
+        out += v(inst.result) + " = fnaddr @" + symName(inst.symbol);
         break;
     case Op::Load:
         out += v(inst.result) + " = load." + typeSuffix(inst.type) + " " + args();
@@ -163,7 +167,7 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::CallDirect:
         if (inst.result)
             out += v(inst.result) + " = ";
-        out += "call @" + inst.symbol->name + "(" + args() + ")";
+        out += "call @" + symName(inst.symbol) + "(" + args() + ")";
         break;
     case Op::CallIndirect:
         if (inst.result)

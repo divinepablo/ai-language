@@ -233,7 +233,10 @@ public:
                 [&](const PrimitiveType& p) -> std::string {
                     return "(prim " + std::string(tokenKindName(p.keyword)) + ")";
                 },
-                [&](const NamedType& n) -> std::string { return "(named " + n.name + ")"; },
+                [&](const NamedType& n) -> std::string {
+                    return "(named " + (n.qualifier.empty() ? "" : n.qualifier + ".") + n.name +
+                           ")";
+                },
                 [&](const PointerType& p) -> std::string {
                     return "(ptr " + typeStr(*p.pointee) + ")";
                 },

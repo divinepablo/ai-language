@@ -1040,7 +1040,14 @@ std::optional<ast::TypeExpr> Parser::parseType() {
     }
     if (check(TokenKind::Identifier)) {
         Token token = advance();
-        return ast::TypeExpr{token.span, ast::NamedType{text(token)}};
+        if (match(TokenKind::Dot)) {
+            auto member = expectIdentifier("type name after '.'");
+            if (!member)
+                return std::nullopt;
+            return ast::TypeExpr{spanFrom(begin),
+                                 ast::NamedType{text(token), text(*member)}};
+        }
+        return ast::TypeExpr{token.span, ast::NamedType{"", text(token)}};
     }
     if (check(TokenKind::Caret)) {
         advance();

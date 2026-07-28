@@ -1,0 +1,99 @@
+module std.io
+
+# Console and file I/O over libc. File handles are opaque C FILE pointers,
+# carried as ^u8. Errors follow D-0009: choice-based results.
+
+use std.mem
+
+putchar :: extern fn(c: i32) -> i32
+getchar :: extern fn() -> i32
+fopen :: extern fn(path: ^u8, mode: ^u8) -> ^u8
+fclose :: extern fn(f: ^u8) -> i32
+fread :: extern fn(buf: ^u8, size: usize, count: usize, f: ^u8) -> usize
+fwrite :: extern fn(buf: ^u8, size: usize, count: usize, f: ^u8) -> usize
+remove :: extern fn(path: ^u8) -> i32
+
+print :: fn(s: str) {
+    for i in cast(usize, 0)..s.len {
+        putchar(cast(i32, s[i]))
+    }
+}
+
+newline :: fn() {
+    putchar(10)
+}
+
+println :: fn(s: str) {
+    print(s)
+    newline()
+}
+
+print_u64 :: fn(value: u64) {
+    if value >= 10 {
+        print_u64(value / 10)
+    }
+    putchar(cast(i32, value % 10) + 48)
+}
+
+print_i64 :: fn(value: i64) {
+    if value < 0 {
+        putchar(45) # '-'
+        print_u64(cast(u64, -value))
+        return
+    }
+    print_u64(cast(u64, value))
+}
+
+print_i32 :: fn(value: i32) {
+    print_i64(cast(i64, value))
+}
+
+println_i64 :: fn(value: i64) {
+    print_i64(value)
+    newline()
+}
+
+ReadResult :: choice {
+    Ok(data: str)
+    Err(code: i32)
+}
+
+# Reads a whole file into freshly allocated memory (caller frees data.ptr).
+read_file :: fn(path: ^u8) -> ReadResult {
+    f := fopen(path, "rb")
+    if cast(usize, f) == 0 {
+        return ReadResult.Err(1)
+    }
+    cap := cast(usize, 4096)
+    buf := mem.alloc(cap)
+    total := cast(usize, 0)
+    while true {
+        got := fread(buf + total, 1, cap - total, f)
+        total += got
+        if got == 0 {
+            break
+        }
+        if total == cap {
+            bigger := mem.alloc(cap * 2)
+            mem.copy(bigger, buf, total)
+            mem.free(buf)
+            buf = bigger
+            cap = cap * 2
+        }
+    }
+    fclose(f)
+    data: str
+    data.ptr = buf
+    data.len = total
+    return ReadResult.Ok(data)
+}
+
+write_file :: fn(path: ^u8, data: str) -> bool {
+    f := fopen(path, "wb")
+    if cast(usize, f) == 0 {
+        return false
+    }
+    written := fwrite(data.ptr, 1, data.len, f)
+    fclose(f)
+    return written == data.len
+}

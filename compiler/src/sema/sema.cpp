@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <deque>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -76,15 +77,26 @@ bool isLiteralLike(const ast::Expr& expr) {
 class Checker {
 public:
     Checker(DiagnosticEngine& diags, SemaResult& result)
-        : diags_(diags), r_(result), ctx_(result.types) {}
-
-    void run(const ast::SourceFile& file) {
-        scopes_.emplace_back(); // global scope
+        : diags_(diags), r_(result), ctx_(result.types) {
         // `str` is the builtin name for []u8 — the length-carrying string type
-        // (D-0017). Predeclared, so user code can shadow-error on it normally.
-        Symbol* strSym = declare(Symbol::Kind::TypeName, "str", Span{});
+        // (D-0017). Lives below every module scope.
+        Symbol* strSym = makeSymbol(Symbol::Kind::TypeName, "str", Span{});
         strSym->type = ctx_.sliceOf(ctx_.prim(PrimKind::U8));
-        collectTopLevel(file);
+        builtins_["str"] = strSym;
+    }
+
+    void run(const std::vector<const ast::SourceFile*>& files) {
+        files_ = files;
+        moduleScopes_.resize(files.size());
+        for (uint32_t i = 0; i < files.size(); ++i) {
+            std::string name = joinPath(files[i]->moduleName);
+            if (!name.empty())
+                moduleByName_[name] = i;
+        }
+        for (uint32_t i = 0; i < files.size(); ++i)
+            collectTopLevel(*files[i], i);
+        for (uint32_t i = 0; i < files.size(); ++i)
+            bindUses(*files[i], i);
         resolveTypeDefs();
         checkStructCycles();
         resolveSignaturesAndConstants();
@@ -92,11 +104,19 @@ public:
     }
 
 private:
+    using Scope = std::unordered_map<std::string, Symbol*>;
+
     DiagnosticEngine& diags_;
     SemaResult& r_;
     TypeContext& ctx_;
 
-    std::vector<std::unordered_map<std::string, Symbol*>> scopes_;
+    std::vector<const ast::SourceFile*> files_;
+    Scope builtins_;
+    std::vector<Scope> moduleScopes_;
+    std::unordered_map<std::string, uint32_t> moduleByName_;
+    std::deque<Scope> localPool_;
+    std::vector<Scope*> scopes_; // [builtins, module, locals...]
+
     const Type* currentReturn_ = nullptr;
     std::string currentFnName_;
     int loopDepth_ = 0;
@@ -106,6 +126,37 @@ private:
     std::vector<std::pair<const ast::FnDecl*, Symbol*>> fns_;
     std::vector<std::pair<const ast::ConstDecl*, Symbol*>> consts_;
     std::vector<std::pair<const ast::VarDecl*, Symbol*>> globals_;
+    // Which file each entry came from, parallel to the vectors above; the
+    // passes re-enter that module's scope before resolving anything.
+    std::vector<uint32_t> structFiles_, choiceFiles_, fnFiles_, constFiles_, globalFiles_;
+
+    static std::string joinPath(const std::vector<std::string>& parts) {
+        std::string out;
+        for (size_t i = 0; i < parts.size(); ++i) {
+            if (i > 0)
+                out += ".";
+            out += parts[i];
+        }
+        return out;
+    }
+
+    /// Scope stack for working inside one module: builtins, then its scope.
+    void enterModule(uint32_t file) {
+        scopes_.clear();
+        localPool_.clear();
+        scopes_.push_back(&builtins_);
+        scopes_.push_back(&moduleScopes_[file]);
+    }
+
+    void pushScope() {
+        localPool_.emplace_back();
+        scopes_.push_back(&localPool_.back());
+    }
+
+    void popScope() {
+        scopes_.pop_back();
+        localPool_.pop_back();
+    }
 
     // -----------------------------------------------------------------------
     // Infrastructure
@@ -124,8 +175,8 @@ private:
 
     Symbol* lookup(const std::string& name) {
         for (auto it = scopes_.rbegin(); it != scopes_.rend(); ++it) {
-            auto found = it->find(name);
-            if (found != it->end())
+            auto found = (*it)->find(name);
+            if (found != (*it)->end())
                 return found->second;
         }
         return nullptr;
@@ -133,7 +184,7 @@ private:
 
     /// Declares in the innermost scope; duplicate names in the same scope error.
     Symbol* declare(Symbol::Kind kind, const std::string& name, Span span) {
-        auto& scope = scopes_.back();
+        Scope& scope = *scopes_.back();
         if (scope.count(name)) {
             error(span, "redeclaration of '" + name + "'");
             return scope[name];
@@ -159,14 +210,29 @@ private:
     // Pass 0: collect top-level names
     // -----------------------------------------------------------------------
 
-    void collectTopLevel(const ast::SourceFile& file) {
+    void collectTopLevel(const ast::SourceFile& file, uint32_t fileIndex) {
+        enterModule(fileIndex);
+        std::string moduleName = joinPath(file.moduleName);
+        // Link names: "<module>.<name>" keeps symbols unique across modules;
+        // extern functions keep their C names, and the root module's `main`
+        // stays `main` so the C runtime finds it.
+        auto linkNameFor = [&](const std::string& name, bool isExtern) {
+            if (isExtern)
+                return name;
+            if (fileIndex == 0 && name == "main")
+                return name;
+            return moduleName.empty() ? name : moduleName + "." + name;
+        };
+
         for (const ast::Decl& decl : file.decls) {
             std::visit(Overloaded{
                            [&](const ast::FnDecl& fn) {
                                Symbol* sym = declare(Symbol::Kind::Fn, fn.name, fn.nameSpan);
                                sym->fnDecl = &fn;
                                sym->isGlobal = true;
+                               sym->linkName = linkNameFor(fn.name, fn.isExtern);
                                fns_.push_back({&fn, sym});
+                               fnFiles_.push_back(fileIndex);
                                r_.declSymbols[&fn] = sym;
                            },
                            [&](const ast::StructDecl& s) {
@@ -175,6 +241,7 @@ private:
                                Type* type = ctx_.declareStruct(&s, s.name);
                                sym->type = type;
                                structs_.push_back({&s, type});
+                               structFiles_.push_back(fileIndex);
                            },
                            [&](const ast::ChoiceDecl& c) {
                                Symbol* sym =
@@ -182,22 +249,40 @@ private:
                                Type* type = ctx_.declareChoice(&c, c.name);
                                sym->type = type;
                                choices_.push_back({&c, type});
+                               choiceFiles_.push_back(fileIndex);
                            },
                            [&](const ast::ConstDecl& c) {
                                Symbol* sym = declare(Symbol::Kind::Const, c.name, c.nameSpan);
                                sym->isGlobal = true;
                                consts_.push_back({&c, sym});
+                               constFiles_.push_back(fileIndex);
                                r_.declSymbols[&c] = sym;
                            },
                            [&](const ast::GlobalDecl& g) {
                                Symbol* sym =
                                    declare(Symbol::Kind::Var, g.decl.name, g.decl.nameSpan);
                                sym->isGlobal = true;
+                               sym->linkName = linkNameFor(g.decl.name, false);
                                globals_.push_back({&g.decl, sym});
+                               globalFiles_.push_back(fileIndex);
                                r_.declSymbols[&g.decl] = sym;
                            },
                        },
                        decl.node);
+        }
+    }
+
+    void bindUses(const ast::SourceFile& file, uint32_t fileIndex) {
+        enterModule(fileIndex);
+        for (const ast::UseDecl& use : file.uses) {
+            std::string target = joinPath(use.path);
+            auto it = moduleByName_.find(target);
+            if (it == moduleByName_.end()) {
+                error(use.span, "module '" + target + "' is not part of this compilation");
+                continue;
+            }
+            Symbol* alias = declare(Symbol::Kind::Module, use.path.back(), use.span);
+            alias->moduleIndex = it->second;
         }
     }
 
@@ -206,7 +291,9 @@ private:
     // -----------------------------------------------------------------------
 
     void resolveTypeDefs() {
-        for (auto& [decl, type] : structs_) {
+        for (size_t i = 0; i < structs_.size(); ++i) {
+            enterModule(structFiles_[i]);
+            auto& [decl, type] = structs_[i];
             std::unordered_set<std::string> seen;
             for (const ast::FieldDef& field : decl->fields) {
                 if (!seen.insert(field.name).second)
@@ -216,7 +303,9 @@ private:
                     Type::Field{field.name, field.nameSpan, resolveType(field.type)});
             }
         }
-        for (auto& [decl, type] : choices_) {
+        for (size_t i = 0; i < choices_.size(); ++i) {
+            enterModule(choiceFiles_[i]);
+            auto& [decl, type] = choices_[i];
             std::unordered_set<std::string> seenCases;
             for (const ast::ChoiceCase& c : decl->cases) {
                 if (!seenCases.insert(c.name).second)
@@ -309,7 +398,9 @@ private:
     }
 
     void resolveSignaturesAndConstants() {
-        for (auto& [decl, sym] : fns_) {
+        for (size_t i = 0; i < fns_.size(); ++i) {
+            enterModule(fnFiles_[i]);
+            auto& [decl, sym] = fns_[i];
             std::vector<const Type*> params;
             std::unordered_set<std::string> seen;
             for (const ast::Param& param : decl->params) {
@@ -330,11 +421,15 @@ private:
                                           "' by value");
             sym->type = ctx_.fnType(std::move(params), ret);
         }
-        for (auto& [decl, sym] : consts_) {
+        for (size_t i = 0; i < consts_.size(); ++i) {
+            enterModule(constFiles_[i]);
+            auto& [decl, sym] = consts_[i];
             if (!initConstantSymbol(*sym, decl->value))
                 error(decl->value.span, "constant initializer must be a constant expression");
         }
-        for (auto& [decl, sym] : globals_) {
+        for (size_t i = 0; i < globals_.size(); ++i) {
+            enterModule(globalFiles_[i]);
+            auto& [decl, sym] = globals_[i];
             const Type* declared = nullptr;
             if (decl->type)
                 declared = resolveType(*decl->type);
@@ -464,6 +559,21 @@ private:
                     return ctx_.prim(primKindFor(t.keyword));
                 },
                 [&](const ast::NamedType& t) -> const Type* {
+                    if (!t.qualifier.empty()) {
+                        Symbol* moduleSym = lookup(t.qualifier);
+                        if (!moduleSym || moduleSym->kind != Symbol::Kind::Module) {
+                            error(typeExpr.span, "'" + t.qualifier + "' is not an imported "
+                                                 "module");
+                            return ctx_.errorType();
+                        }
+                        Symbol* member = moduleMember(moduleSym->moduleIndex, t.name);
+                        if (!member || member->kind != Symbol::Kind::TypeName) {
+                            error(typeExpr.span, "module '" + t.qualifier +
+                                                     "' has no type '" + t.name + "'");
+                            return ctx_.errorType();
+                        }
+                        return member->type;
+                    }
                     Symbol* sym = lookup(t.name);
                     if (!sym) {
                         error(typeExpr.span, "unknown type '" + t.name + "'");
@@ -513,10 +623,12 @@ private:
     // -----------------------------------------------------------------------
 
     void checkBodies() {
-        for (auto& [decl, sym] : fns_) {
+        for (size_t f = 0; f < fns_.size(); ++f) {
+            auto& [decl, sym] = fns_[f];
             if (!decl->body)
                 continue; // extern
-            scopes_.emplace_back();
+            enterModule(fnFiles_[f]);
+            pushScope();
             for (size_t i = 0; i < decl->params.size(); ++i) {
                 const ast::Param& param = decl->params[i];
                 Symbol* psym = declare(Symbol::Kind::Param, param.name, param.nameSpan);
@@ -533,15 +645,15 @@ private:
                 !blockAlwaysReturns(*decl->body))
                 error(decl->nameSpan,
                       "function '" + decl->name + "' must return a value on all paths");
-            scopes_.pop_back();
+            popScope();
         }
     }
 
     void checkBlock(const ast::Block& block) {
-        scopes_.emplace_back();
+        pushScope();
         for (const ast::Stmt& stmt : block.stmts)
             checkStmt(stmt);
-        scopes_.pop_back();
+        popScope();
     }
 
     void checkStmt(const ast::Stmt& stmt) {
@@ -618,7 +730,7 @@ private:
         if (!bt->isError() && !et->isError() && (!isInteger(bt) || bt != et))
             error(Span::merge(s.rangeBegin.span, s.rangeEnd.span),
                   "for-range bounds must be integers of the same type");
-        scopes_.emplace_back();
+        pushScope();
         Symbol* sym = declare(Symbol::Kind::Var, s.var, s.varSpan);
         sym->type = isInteger(bt) ? bt : ctx_.errorType();
         r_.declSymbols[&s] = sym; // MIR lowering finds the loop variable here
@@ -626,7 +738,7 @@ private:
         for (const ast::Stmt& stmt : s.body.stmts)
             checkStmt(stmt);
         --loopDepth_;
-        scopes_.pop_back();
+        popScope();
     }
 
     void checkReturn(const ast::ReturnStmt& s, Span span) {
@@ -722,8 +834,23 @@ private:
                 return std::nullopt;
             return lvalueError(*index->base);
         }
-        if (const auto* field = std::get_if<ast::FieldExpr>(&expr.node))
+        if (const auto* field = std::get_if<ast::FieldExpr>(&expr.node)) {
+            // Module-qualified names resolved to a symbol behave like idents.
+            auto resolved = r_.identRefs.find(&expr);
+            if (resolved != r_.identRefs.end()) {
+                switch (resolved->second->kind) {
+                case Symbol::Kind::Var:
+                    return std::nullopt;
+                case Symbol::Kind::Const:
+                    return "cannot assign to constant '" + resolved->second->name + "'";
+                case Symbol::Kind::Fn:
+                    return "cannot assign to a function";
+                default:
+                    return "left side of assignment is not assignable";
+                }
+            }
             return lvalueError(*field->base);
+        }
         return "left side of assignment is not assignable";
     }
 
@@ -740,7 +867,7 @@ private:
         std::unordered_set<std::string> seenCases;
 
         for (const ast::MatchArm& arm : s.arms) {
-            scopes_.emplace_back();
+            pushScope();
             std::visit(
                 Overloaded{
                     [&](const ast::WildcardPattern&) { hasWildcard = true; },
@@ -795,7 +922,7 @@ private:
                 arm.pattern.node);
             for (const ast::Stmt& stmt : arm.body.stmts)
                 checkStmt(stmt);
-            scopes_.pop_back();
+            popScope();
         }
 
         if (isChoice && !hasWildcard && seenCases.size() < st->cases.size())
@@ -928,6 +1055,10 @@ private:
         r_.identRefs[&expr] = sym;
         if (sym->kind == Symbol::Kind::TypeName) {
             error(expr.span, "type '" + e.name + "' cannot be used as a value");
+            return ctx_.errorType();
+        }
+        if (sym->kind == Symbol::Kind::Module) {
+            error(expr.span, "module '" + e.name + "' cannot be used as a value");
             return ctx_.errorType();
         }
         if (sym->kind == Symbol::Kind::Const) {
@@ -1133,19 +1264,51 @@ private:
         const Type::Case* c;
         uint32_t index;
     };
+    /// Resolves an expression that names a type: `Shape` or `io.Shape`.
+    /// Records identRefs (for lowering) without triggering "type used as
+    /// value" errors. Null when the expression isn't a type name.
+    Symbol* resolveTypeNameExpr(const ast::Expr& expr) {
+        if (const auto* ident = std::get_if<ast::IdentExpr>(&expr.node)) {
+            Symbol* sym = lookup(ident->name);
+            if (sym && sym->kind == Symbol::Kind::TypeName) {
+                r_.identRefs[&expr] = sym;
+                annotate(expr, sym->type);
+                return sym;
+            }
+            return nullptr;
+        }
+        if (const auto* field = std::get_if<ast::FieldExpr>(&expr.node)) {
+            const auto* baseIdent = std::get_if<ast::IdentExpr>(&field->base->node);
+            if (!baseIdent)
+                return nullptr;
+            Symbol* moduleSym = lookup(baseIdent->name);
+            if (!moduleSym || moduleSym->kind != Symbol::Kind::Module)
+                return nullptr;
+            Symbol* member = moduleMember(moduleSym->moduleIndex, field->field);
+            if (member && member->kind == Symbol::Kind::TypeName) {
+                r_.identRefs[field->base.get()] = moduleSym;
+                annotate(*field->base, ctx_.errorType());
+                r_.identRefs[&expr] = member;
+                annotate(expr, member->type);
+                return member;
+            }
+            return nullptr;
+        }
+        return nullptr;
+    }
+
+    Symbol* moduleMember(uint32_t moduleIndex, const std::string& name) {
+        auto it = moduleScopes_[moduleIndex].find(name);
+        return it == moduleScopes_[moduleIndex].end() ? nullptr : it->second;
+    }
+
     std::optional<CaseRef> caseConstructorOf(const ast::Expr& calleeOrField) {
         const auto* field = std::get_if<ast::FieldExpr>(&calleeOrField.node);
         if (!field)
             return std::nullopt;
-        const auto* baseIdent = std::get_if<ast::IdentExpr>(&field->base->node);
-        if (!baseIdent)
+        Symbol* sym = resolveTypeNameExpr(*field->base);
+        if (!sym || !sym->type || sym->type->kind != Type::Kind::Choice)
             return std::nullopt;
-        Symbol* sym = lookup(baseIdent->name);
-        if (!sym || sym->kind != Symbol::Kind::TypeName || !sym->type ||
-            sym->type->kind != Type::Kind::Choice)
-            return std::nullopt;
-        r_.identRefs[field->base.get()] = sym;
-        annotate(*field->base, sym->type);
         const Type::Case* c = sym->type->findCase(field->field);
         if (!c) {
             error(field->fieldSpan,
@@ -1248,6 +1411,28 @@ private:
             return ref->choice;
         }
 
+        // Module member access: io.print(...), io.MAX, io.SomeType.
+        if (const auto* baseIdent = std::get_if<ast::IdentExpr>(&e.base->node)) {
+            Symbol* moduleSym = lookup(baseIdent->name);
+            if (moduleSym && moduleSym->kind == Symbol::Kind::Module) {
+                r_.identRefs[e.base.get()] = moduleSym;
+                annotate(*e.base, ctx_.errorType());
+                Symbol* member = moduleMember(moduleSym->moduleIndex, e.field);
+                if (!member) {
+                    error(e.fieldSpan, "module '" + baseIdent->name + "' has no member '" +
+                                           e.field + "'");
+                    return ctx_.errorType();
+                }
+                r_.identRefs[&expr] = member;
+                if (member->kind == Symbol::Kind::TypeName) {
+                    error(e.fieldSpan, "type '" + baseIdent->name + "." + e.field +
+                                           "' cannot be used as a value");
+                    return ctx_.errorType();
+                }
+                return member->type ? member->type : ctx_.errorType();
+            }
+        }
+
         const Type* base = check(*e.base, nullptr);
         if (base->isError())
             return base;
@@ -1342,11 +1527,13 @@ private:
 
 Sema::Sema(const SourceManager& sm, DiagnosticEngine& diags) : sm_(sm), diags_(diags) {}
 
-SemaResult Sema::analyze(const ast::SourceFile& file) {
+SemaResult Sema::analyze(const ast::SourceFile& file) { return analyzeProgram({&file}); }
+
+SemaResult Sema::analyzeProgram(const std::vector<const ast::SourceFile*>& files) {
     (void)sm_;
     SemaResult result;
     Checker checker(diags_, result);
-    checker.run(file);
+    checker.run(files);
     return result;
 }
 

@@ -256,6 +256,14 @@ private:
     }
 
     void declareFunction(const mir::Function& fn) {
+        // Several modules may declare the same extern (putchar, malloc, ...);
+        // they must share one LLVM declaration or later ones get renamed.
+        if (fn.isExtern) {
+            if (llvm::Function* existing = llvmModule_->getFunction(fn.name)) {
+                functions_[fn.symbol] = existing;
+                return;
+            }
+        }
         llvm::Function* function =
             llvm::Function::Create(llvmFnType(fn.type), llvm::GlobalValue::ExternalLinkage,
                                    fn.name, llvmModule_.get());

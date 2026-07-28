@@ -167,8 +167,8 @@ TEST_CASE("direct and indirect calls", "[mir]") {
     INFO(lowered.diags.renderAll());
     REQUIRE_FALSE(lowered.diags.hadError());
     std::string text = mir::print(lowered.module);
-    REQUIRE(text.find("call @add(") != std::string::npos);
-    REQUIRE(text.find("fnaddr @add") != std::string::npos);
+    REQUIRE(text.find("call @t.add(") != std::string::npos);
+    REQUIRE(text.find("fnaddr @t.add") != std::string::npos);
     REQUIRE(text.find("calli ") != std::string::npos);
 }
 
@@ -211,10 +211,12 @@ TEST_CASE("globals and constants", "[mir]") {
                     "}\n");
     REQUIRE_FALSE(lowered.diags.hadError());
     std::string text = mir::print(lowered.module);
-    REQUIRE(text.find("global @counter: i32 = 7") != std::string::npos);
-    REQUIRE(text.find("globaladdr @counter") != std::string::npos);
+    // Globals carry module-qualified link names ("t.counter") for uniqueness
+    // across a whole-program compile (D-0018).
+    REQUIRE(text.find("global @t.counter: i32 = 7") != std::string::npos);
+    REQUIRE(text.find("globaladdr @t.counter") != std::string::npos);
     // Constants are compile-time and never become globals.
-    REQUIRE(text.find("global @LIMIT") == std::string::npos);
+    REQUIRE(text.find("global @t.LIMIT") == std::string::npos);
     REQUIRE(text.find("const.i32 64") != std::string::npos);
 }
 
@@ -265,7 +267,7 @@ TEST_CASE("struct params and returns move by copy", "[mir]") {
     REQUIRE_FALSE(lowered.diags.hadError());
     std::string text = mir::print(lowered.module);
     REQUIRE(text.find("arg.tmp") != std::string::npos); // caller-copy before the call
-    REQUIRE(text.find("call @id(") != std::string::npos);
+    REQUIRE(text.find("call @t.id(") != std::string::npos);
 }
 
 TEST_CASE("array indexing lowers through ptradd", "[mir]") {

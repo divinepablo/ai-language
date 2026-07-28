@@ -1,0 +1,75 @@
+module multi_file
+
+# The Phase 5 flagship: a multi-file program crossing four stdlib modules and
+# one local module, touching every §6.4 capability — structs, choices+match,
+# pointers+manual allocation, a growable buffer, str, recursion (print_u64),
+# file I/O, modules, and function pointers (the sort comparator).
+#
+# expect-stdout: 1
+# expect-stdout: 3
+# expect-stdout: 5
+# expect-stdout: 9
+# expect-stdout: sum
+# expect-stdout: 18
+# expect-stdout: digits: 1359
+# expect-stdout: file roundtrip ok
+# expect-exit: 18
+
+use std.io
+use std.str
+use std.buf
+use modules.intlist
+
+asc :: fn(a: i32, b: i32) -> bool {
+    return a < b
+}
+
+main :: fn() -> i32 {
+    # -- data structure + algorithm (local module) --
+    numbers := intlist.new_list()
+    intlist.push(&numbers, 5)
+    intlist.push(&numbers, 3)
+    intlist.push(&numbers, 9)
+    intlist.push(&numbers, 1)
+    intlist.sort(&numbers, asc)
+
+    for i in cast(usize, 0)..4 {
+        io.println_i64(cast(i64, intlist.get(&numbers, i)))
+    }
+
+    total := intlist.sum(&numbers)      # 18
+    io.println("sum")
+    io.println_i64(cast(i64, total))
+
+    # -- growable buffer --
+    line := buf.new_buf()
+    buf.push_str(&line, "digits: ")
+    for i in cast(usize, 0)..numbers.len {
+        digit := intlist.get(&numbers, i)
+        buf.push(&line, cast(u8, 48 + digit))
+    }
+    io.println(buf.view(&line))
+
+    # -- file I/O roundtrip with a choice result --
+    path: ^u8 = "anvil_multi_file_test.tmp"   # annotated: the literal adapts to a C string
+    ok := io.write_file(path, "written by anvil")
+    roundtrip := false
+    if ok {
+        match io.read_file(path) {
+            Ok(data) -> {
+                roundtrip = str.eq(data, "written by anvil")
+            }
+            Err(code) -> {
+                roundtrip = false
+            }
+        }
+    }
+    io.remove(path)
+    if roundtrip {
+        io.println("file roundtrip ok")
+    }
+
+    buf.release(&line)
+    intlist.release(&numbers)
+    return total
+}

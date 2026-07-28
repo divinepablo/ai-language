@@ -1,0 +1,25 @@
+module std.mem
+
+# Manual memory management, wrapping libc (charter §6.1). No GC, ever.
+
+malloc :: extern fn(size: usize) -> ^u8
+free :: extern fn(p: ^u8)
+memcpy :: extern fn(dst: ^u8, src: ^u8, n: usize) -> ^u8
+memset :: extern fn(p: ^u8, value: i32, n: usize) -> ^u8
+
+alloc :: fn(size: usize) -> ^u8 {
+    return malloc(size)
+}
+
+# Zero-filled allocation.
+alloc_zeroed :: fn(size: usize) -> ^u8 {
+    p := malloc(size)
+    if cast(usize, p) != 0 {
+        memset(p, 0, size)
+    }
+    return p
+}
+
+copy :: fn(dst: ^u8, src: ^u8, n: usize) {
+    memcpy(dst, src, n)
+}

@@ -126,6 +126,8 @@ TEST_CASE("variable declarations with types", "[parser]") {
     REQUIRE(stmtSexpr("cb: fn(i32, i32) -> i32") ==
             "(var cb (fnty ((prim i32) (prim i32)) (prim i32)) _)");
     REQUIRE(stmtSexpr("cb: fn()") == "(var cb (fnty () _) _)");
+    REQUIRE(stmtSexpr("r: io.Reader") == "(var r (named io.Reader) _)");
+    REQUIRE(stmtSexpr("s: str") == "(var s (named str) _)");
     REQUIRE(stmtSexpr("grid: [4][4]f64") ==
             "(var grid (array (int 4) (array (int 4) (prim f64))) _)");
 }

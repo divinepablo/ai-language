@@ -97,7 +97,9 @@ def main() -> int:
             f"--- stderr ---\n{compile_result.stderr}"
         )
 
-    run_result = subprocess.run([str(exe_path)], capture_output=True, text=True)
+    run_result = subprocess.run(
+        [str(exe_path)], capture_output=True, text=True, cwd=str(workdir)
+    )
 
     actual_stdout = normalize(run_result.stdout)
     want_stdout = "".join(line + "\n" for line in expected_stdout)

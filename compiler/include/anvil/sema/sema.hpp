@@ -21,14 +21,16 @@
 namespace anvil::sema {
 
 struct Symbol {
-    enum class Kind { Var, Param, Fn, Const, TypeName };
+    enum class Kind { Var, Param, Fn, Const, TypeName, Module };
 
     Kind kind = Kind::Var;
     std::string name;
-    Span span; // declaration site
+    std::string linkName; // object-file symbol name: "<module>.<name>", bare for extern/main
+    Span span;            // declaration site
     const Type* type = nullptr; // Var/Param/Fn/Const: value type; TypeName: the named type
     bool isGlobal = false;
     const ast::FnDecl* fnDecl = nullptr; // Kind::Fn
+    uint32_t moduleIndex = 0;            // Kind::Module: which file/module the alias names
 
     // Kind::Const payload (also used for constant-folded global initializers).
     bool constIsFloat = false;
@@ -60,6 +62,11 @@ public:
     /// Analyzes one file. Always produces a result; on errors the affected nodes
     /// carry the error type, and diags.hadError() reports failure.
     SemaResult analyze(const ast::SourceFile& file);
+
+    /// Whole-program analysis: files[0] is the root module (whose `main`
+    /// keeps its bare link name); the rest are its transitive imports. `use`
+    /// binds each imported module's last path segment as an alias.
+    SemaResult analyzeProgram(const std::vector<const ast::SourceFile*>& files);
 
 private:
     const SourceManager& sm_;

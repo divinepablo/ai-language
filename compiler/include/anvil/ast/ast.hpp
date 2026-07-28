@@ -36,6 +36,7 @@ struct PrimitiveType {
     TokenKind keyword; // KwI8..KwIsize
 };
 struct NamedType {
+    std::string qualifier; // module alias for cross-module types ("io.Reader"); empty = local
     std::string name;
 };
 struct PointerType {

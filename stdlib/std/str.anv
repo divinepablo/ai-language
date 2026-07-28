@@ -1,0 +1,37 @@
+module std.str
+
+# String utilities over the builtin str (= []u8) slice type.
+
+use std.mem
+
+eq :: fn(a: str, b: str) -> bool {
+    if a.len != b.len {
+        return false
+    }
+    for i in cast(usize, 0)..a.len {
+        if a[i] != b[i] {
+            return false
+        }
+    }
+    return true
+}
+
+# NUL-terminated copy for C APIs. Caller frees.
+to_cstr :: fn(s: str) -> ^u8 {
+    buf := mem.alloc(s.len + 1)
+    mem.copy(buf, s.ptr, s.len)
+    buf[s.len] = 0
+    return buf
+}
+
+# Wraps an existing NUL-terminated C string (no copy).
+from_cstr :: fn(p: ^u8) -> str {
+    n := cast(usize, 0)
+    while p[n] != 0 {
+        n += 1
+    }
+    out: str
+    out.ptr = p
+    out.len = n
+    return out
+}

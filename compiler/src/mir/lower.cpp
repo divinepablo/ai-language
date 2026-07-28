@@ -44,16 +44,20 @@ public:
     Lowerer(Module& module, const sema::SemaResult& sema, DiagnosticEngine& diags)
         : m_(module), sema_(sema), diags_(diags) {}
 
-    void run(const ast::SourceFile& file) {
-        m_.name = file.moduleName.empty() ? "main" : joined(file.moduleName);
+    void run(const std::vector<const ast::SourceFile*>& files) {
+        m_.name = files[0]->moduleName.empty() ? "main" : joined(files[0]->moduleName);
 
-        for (const ast::Decl& decl : file.decls) {
-            if (const auto* g = std::get_if<ast::GlobalDecl>(&decl.node))
-                lowerGlobal(*g);
+        for (const ast::SourceFile* file : files) {
+            for (const ast::Decl& decl : file->decls) {
+                if (const auto* g = std::get_if<ast::GlobalDecl>(&decl.node))
+                    lowerGlobal(*g);
+            }
         }
-        for (const ast::Decl& decl : file.decls) {
-            if (const auto* fn = std::get_if<ast::FnDecl>(&decl.node))
-                lowerFunction(*fn);
+        for (const ast::SourceFile* file : files) {
+            for (const ast::Decl& decl : file->decls) {
+                if (const auto* fn = std::get_if<ast::FnDecl>(&decl.node))
+                    lowerFunction(*fn);
+            }
         }
     }
 
@@ -245,7 +249,7 @@ private:
         if (!sym || !sym->type)
             return;
         GlobalVar g;
-        g.name = sym->name;
+        g.name = sym->linkName.empty() ? sym->name : sym->linkName;
         g.symbol = sym;
         g.type = sym->type;
         g.initIsFloat = sym->constIsFloat;
@@ -260,7 +264,7 @@ private:
             return;
 
         Function fn;
-        fn.name = decl.name;
+        fn.name = sym->linkName.empty() ? decl.name : sym->linkName;
         fn.symbol = sym;
         fn.type = sym->type;
         fn.isExtern = decl.isExtern;
@@ -585,6 +589,14 @@ private:
         if (std::holds_alternative<ast::FieldExpr>(expr.node)) {
             if (auto ref = caseConstruction(expr))
                 return lowerChoiceConstruct(*ref, {}, expr.span);
+            // Module-qualified name (io.print_i32, io.MAX): sema resolved it
+            // to a symbol; treat exactly like an identifier use.
+            if (const sema::Symbol* sym = symbolOf(expr)) {
+                if (sym->kind == sema::Symbol::Kind::Const ||
+                    sym->kind == sema::Symbol::Kind::Fn ||
+                    (sym->kind == sema::Symbol::Kind::Var && sym->isGlobal))
+                    return lowerSymbolValue(sym, expr, type);
+            }
         }
 
         return std::visit(
@@ -658,7 +670,12 @@ private:
         const sema::Symbol* sym = symbolOf(expr);
         if (!sym)
             return constInt(type, 0, expr.span);
+        return lowerSymbolValue(sym, expr, type);
+    }
 
+    /// Value of a resolved symbol — shared by plain identifiers and
+    /// module-qualified names.
+    ValueId lowerSymbolValue(const sema::Symbol* sym, const ast::Expr& expr, TypeRef type) {
         switch (sym->kind) {
         case sema::Symbol::Kind::Const:
             // Constants are compile-time values; materialize at each use.
@@ -1008,10 +1025,11 @@ private:
     }
 
     ValueId lowerCall(const ast::CallExpr& e, const ast::Expr& expr, TypeRef type) {
+        // Direct when the callee resolved to a function symbol — a plain
+        // identifier or a module-qualified name.
         const sema::Symbol* direct = nullptr;
-        if (std::holds_alternative<ast::IdentExpr>(e.callee->node)) {
-            const sema::Symbol* sym = symbolOf(*e.callee);
-            if (sym && sym->kind == sema::Symbol::Kind::Fn)
+        if (const sema::Symbol* sym = symbolOf(*e.callee)) {
+            if (sym->kind == sema::Symbol::Kind::Fn)
                 direct = sym;
         }
 
@@ -1121,6 +1139,18 @@ private:
                     return lowerExpr(*e.operand); // the pointer value IS the address
                 },
                 [&](const ast::FieldExpr& e) -> ValueId {
+                    // Module-qualified global: address it directly.
+                    if (const sema::Symbol* sym = symbolOf(expr)) {
+                        if (sym->kind == sema::Symbol::Kind::Var && sym->isGlobal) {
+                            Inst inst;
+                            inst.op = Op::GlobalAddr;
+                            inst.type = types().pointerTo(sym->type);
+                            inst.result = newValue();
+                            inst.symbol = sym;
+                            inst.span = expr.span;
+                            return emit(std::move(inst)).result;
+                        }
+                    }
                     TypeRef baseType = typeOf(*e.base);
                     ValueId base = lowerExpr(*e.base); // aggregate rvalue == address
                     if (baseType->kind == sema::Type::Kind::Slice) {
@@ -1175,9 +1205,14 @@ private:
 
 Module lower(const ast::SourceFile& file, const sema::SemaResult& sema,
              DiagnosticEngine& diags) {
+    return lowerProgram({&file}, sema, diags);
+}
+
+Module lowerProgram(const std::vector<const ast::SourceFile*>& files,
+                    const sema::SemaResult& sema, DiagnosticEngine& diags) {
     Module module;
     Lowerer lowerer(module, sema, diags);
-    lowerer.run(file);
+    lowerer.run(files);
     return module;
 }
 
