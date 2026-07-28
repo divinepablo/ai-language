@@ -6,18 +6,20 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 4 complete (2026-07-20) — "it's a real compiler now".** The pipeline runs
-end to end: MIR (target-independent three-address IR, D-0013), lowering from the typed
-AST, the `CodegenBackend` interface, an `LLVMBackend` that verifies every module and
-emits through `TargetMachine`, linking via the system C driver, and a real `anvilc`
-CLI. `tests/golden/hello_arith.anv` — recursion, loops, `%`, casts and a libc `puts`
-— compiles and runs, printing its line and exiting 76 as computed. 5 CTest suites
-(unit + 3 golden programs + 1 negative + layering guard); 133 unit cases / 725
-assertions.
-
-Codegen currently covers scalars, pointers, calls, control flow and FFI; aggregates
-(structs, choices, arrays, slices) and `match` are diagnosed as unsupported and land
-in **Phase 5**, which is next.
+**Phase 5 complete (2026-07-22) — the language is feature-complete for v1.** Every
+§6.4 capability is implemented end to end and golden-tested: structs and choices
+(with `Choice.Case` construction and `match`), arrays, slices/`str` with writable
+`.ptr`/`.len`, pointers + manual allocation through `std.mem`, recursion, file I/O
+with a choice-based result, the whole-program module system (`use`, D-0018), and
+function pointers. Aggregates follow the memory-form convention of D-0017 (internal
+byval/sret; extern signatures reject aggregates by value). The minimal stdlib lives
+in `stdlib/std/`: `mem`, `io`, `str`, `buf`. `tests/golden/multi_file.anv` is the
+DoD flagship: six files, a local IntList module sorted through a function-pointer
+comparator, a growable buffer, and a file roundtrip checked via `match`. 11 CTest
+suites green (145 unit cases / 893 assertions, 8 golden programs, layering guard,
+JSON-diagnostics contract). Next: **Phase 6 — tooling & cross-compilation** (the
+`--emit`/`-O`/`--target` surface already exists; what remains is proving a second
+target end to end and polishing diagnostics).
 
 | Stage                  | Component                                   | State           |
 | ---------------------- | ------------------------------------------- | --------------- |
@@ -25,11 +27,12 @@ in **Phase 5**, which is next.
 | Lexer                  | `Lexer`, `Token`, terminator insertion      | **done** (Phase 1) |
 | Parser / AST           | `Parser`, `ast::` nodes + S-expr printer    | **done** (Phase 2) |
 | Sema                   | `sema::Sema` → `SemaResult` typed-AST tables | **done** (Phase 3, single-file) |
-| MIR                    | `mir::Module` + `mir::lower` + text printer | **done** (Phase 4, scalars/pointers) |
+| MIR                    | `mir::Module` + `mir::lowerProgram` + printer | **done** (Phase 5, full language) |
 | Backend interface      | `backend::CodegenBackend`                   | **done** (Phase 4) |
-| LLVM backend           | `LLVMBackend` (verifier, new PM, TargetMachine) | **done** (Phase 4) |
+| LLVM backend           | `LLVMBackend` (verifier, new PM, TargetMachine) | **done** (Phase 5, aggregates) |
 | Linker integration     | `platform::runProcess` + C driver discovery | **done** (Phase 4) |
-| Driver / CLI           | `anvilc` (`--emit`, `--target`, `-O`, `-o`) | **done** (Phase 4) |
+| Driver / CLI           | `anvilc` + module loader (`use` resolution) | **done** (Phase 5) |
+| Standard library       | `stdlib/std/{mem,io,str,buf}.anv`           | **minimal, per charter** (Phase 5) |
 
 ## Pipeline
 

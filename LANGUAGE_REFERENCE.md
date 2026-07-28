@@ -6,17 +6,12 @@
 > construct. Grammar productions are EBNF. Decisions and rationale live in
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
-> Current implementation status: **lexical structure (Phase 1), the full grammar
-> (Phase 2), static semantics (Phase 3), and code generation for the scalar subset
-> (Phase 4) are implemented and tested.**
->
-> Everything in this document parses and type-checks. What *runs* today: the
-> primitives of §3.1, pointers, functions and function pointers, all control flow
-> except `match`, `extern` C FFI, globals and constants, and `cast`. Aggregates
-> (structs, choices, arrays, slices) and `match` are checked but not yet lowered —
-> `anvilc` reports "not supported by code generation yet (Phase 5)" rather than
-> emitting wrong code. Module semantics (§8) and the real `str` type also land in
-> Phase 5.
+> Current implementation status: **the full v1 language is implemented end to end
+> (Phases 1–5)**: every construct in this document lexes, parses, type-checks, and
+> compiles to running native code, including structs, choices + `match`, arrays,
+> slices/`str`, pointers with manual allocation, function pointers, multi-file
+> modules (§8), and C FFI. The minimal stdlib lives in `stdlib/std/` (`mem`, `io`,
+> `str`, `buf`).
 
 ---
 
@@ -213,6 +208,34 @@ Shape :: choice {
 `match` (§6.4). Field/case lists are newline-separated; commas are accepted as
 separators in single-line forms.
 
+Choice values are built by naming the case on the type (function-call syntax for
+payload cases, bare for empty ones):
+
+```anvil
+s := Shape.Circle(2.5)
+e := Shape.Empty
+```
+
+A payload case must be called with exactly its payload arity; an empty case must not
+be called. Structs and choices may contain themselves only through pointers — a
+by-value cycle is a compile error ("contains itself by value").
+
+### 3.4 Slices and `str`
+
+A slice `[]T` is a two-member header: `.ptr` (a `^T`) and `.len` (a `usize`). Both
+members are readable *and writable*, which is v1's construction story:
+
+```anvil
+tail: str
+tail.ptr = greeting.ptr + 7
+tail.len = greeting.len - 7
+```
+
+`str` is the builtin name for `[]u8` — the length-carrying string type. A string
+literal is a `str`; where a `^u8` is expected it adapts to a NUL-terminated C string
+instead (both forms share storage), so libc calls take literals directly. Indexing
+`s[i]` reads bytes; there are **no runtime bounds checks** (C-level language).
+
 ## 4. Declarations
 
 All declarations are name-first (D-0006):
@@ -325,13 +348,14 @@ size, C-style; `p[i]` is `(p + i)^`.
 
 ### 6.4 `match`
 
-*Parsing implemented since Phase 2; semantics (case checking, exhaustiveness) land in
-Phase 5 with `choice` support.*
+*Implemented since: Phase 5.*
 
-`match` inspects a value — for `choice` types, exactly one arm per case (plus optional
-`_` default); for integers, constant arms. An arm is `pattern -> block`. Patterns are:
-`_` (wildcard), an integer or character literal, a bare case name (`Empty`), or a case
-name with binders (`Circle(r)`).
+`match` inspects an integer or `choice` value. An arm is `pattern -> block`. Patterns
+are: `_` (wildcard), an integer or character literal, a bare case name (`Empty` —
+ignores any payload), or a case name binding the payload fields in order
+(`Circle(r)`, arity must match). Integer matches require a `_` arm; choice matches
+must cover every case or include `_`; duplicate arms are errors. Binders are new
+variables scoped to their arm.
 
 ```anvil
 match shape {
@@ -372,9 +396,15 @@ match shape {
 - Array sizes, `::` constant initializers, and global initializers must be constant
   expressions (integer folding is untyped u64 arithmetic with wraparound; float/bool
   constants are literal-only in v1).
-- *Interim (until Phase 5):* a string literal has type `^u8` and codegen appends a
-  terminating NUL, so literals can flow directly to C functions. The proper
-  length-carrying `str` type replaces this in Phase 5.
+- A string literal types as `str` and adapts to `^u8` (gaining a NUL terminator)
+  where one is expected — see §3.4.
+- There is no `null` literal; test pointers with `cast(usize, p) == 0`.
+- `extern` signatures may not take or return aggregate types (structs, choices,
+  arrays, slices) **by value** — Anvil's internal aggregate convention is not the
+  platform C struct ABI (D-0017). Pass pointers across the FFI boundary.
+- Anvil-to-Anvil aggregate parameters and returns are true by-value copies: callee
+  mutation of a parameter is invisible to the caller, and `a := b` copies the whole
+  aggregate.
 
 ## 7. Memory model
 
@@ -385,9 +415,36 @@ of declared variables (D-0007) is the only defined-by-default concession.
 
 ## 8. Modules and imports
 
-*(Design sketch; specified fully in Phase 5.)* `module a.b` declares membership;
-`use a.b` imports a module, whose exported names are accessed as `b.name`. One module
-may span multiple files. Cyclic imports are an error.
+*Implemented since: Phase 5 (D-0018).*
+
+One `.anv` file is one module, and its `module a.b` header must match how it is
+imported: `use a.b` loads `a/b.anv`, searched in the importing file's directory, the
+root file's directory, each `;`-separated `ANVIL_PATH` entry, and the standard
+library shipped next to the compiler. Compilation is whole-program: the driver loads
+the transitive import graph and compiles it as one unit, so declaration order never
+matters, within or across modules. Cyclic imports are an error.
+
+The last path segment becomes the module alias. Through it, every top-level name of
+the imported module is accessible (v1 has no visibility control):
+
+```anvil
+use std.io
+
+r: io.ReadResult            # qualified type
+match io.read_file(path) {  # qualified function
+    Ok(data) -> { ... }
+    Err(code) -> { ... }
+}
+x := io.ReadResult.Err(2)   # qualified choice construction
+```
+
+v1 restriction: cross-module *struct literals* (`io.Point{ ... }`) are not
+supported — construct such values through a function in the owning module.
+
+The standard library (charter §6.5: deliberately C-sized) currently provides
+`std.mem` (alloc/free/copy over libc), `std.io` (console printing, file
+read/write with a choice-based `ReadResult`), `std.str` (`eq`, `to_cstr`,
+`from_cstr`), and `std.buf` (`ByteBuf`, a growable byte buffer).
 
 ---
 
@@ -438,11 +495,14 @@ pattern      = int_lit | char_lit
              | identifier [ "(" [ identifier { "," identifier } ] ")" ] ;
                (* the identifier "_" is the wildcard pattern *)
 
-type         = primitive_type | identifier
+type         = primitive_type | identifier [ "." identifier ]
              | "^" type
              | "[" expr "]" type
              | "[" "]" type
              | "fn" "(" [ type { "," type } [ "," ] ] ")" [ "->" type ] ;
+               (* the dotted form names a type in an imported module: io.Reader;
+                  choice construction (Shape.Circle(x)) is ordinary field/call
+                  syntax on a type name and needs no production of its own *)
 
 expr         = binary expression per the precedence table in §6.2 ;
 unary        = ( "-" | "!" | "~" | "&" ) unary | postfix ;

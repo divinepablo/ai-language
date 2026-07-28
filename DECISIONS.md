@@ -313,3 +313,63 @@ on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do
   stdio and asserts real LSP traffic (diagnostics appear with correct ranges,
   clear after an edit, symbols/completion/hover, `${workspaceFolder}` substitution
   in `anvil.compilerPath`, clean shutdown) against the actual `anvilc` binary.
+
+## D-0017 — Aggregates: memory-form values, `Choice.Case` construction, `str` slices (2026-07-22)
+
+**Status:** accepted (implemented in Phase 5)
+
+- **Aggregate values live in memory.** A MIR register of struct/choice/array/slice
+  type holds a *pointer to storage*; aggregates move with `MemCopy`, clear with
+  `MemZero`, and members are addressed with `FieldAddr`. This gives one uniform rule
+  for rvalues and lvalues (`f().x` and `p.x` address the same way) and needs no
+  first-class aggregate SSA values.
+- **Calls: caller-copy + hidden result pointer.** Aggregate arguments are copied by
+  the caller into a temp the callee then owns (byval semantics); aggregate returns
+  write through a leading hidden pointer (sret-style), allocated in the caller's
+  entry block so loops don't grow the stack. This is Anvil's *internal* convention —
+  deliberately **not** the platform C struct ABI. Consequence, enforced by sema:
+  **extern functions cannot take or return aggregates by value**; C FFI passes
+  pointers, which is what real C APIs want anyway. Full C struct ABI compatibility is
+  a possible later extension.
+- **Choice layout and construction.** A choice is `{u32 tag, payload}`, the payload
+  sized for the largest case and 8-aligned; each case's payload is a
+  compiler-synthesized anonymous struct, so payload members reuse struct field
+  addressing. Construction reuses existing syntax: `Shape.Circle(1.5)` /
+  `Shape.Empty` — field/call notation on the *type name*, no new grammar. Bare
+  payload cases must not be called; payload cases must be. `match` lowers to tag
+  compare chains (LLVM turns them into switches when profitable) with per-arm binder
+  slots.
+- **`str` is the builtin name for `[]u8`.** Slices are `{ptr, len}` headers with
+  writable `.ptr`/`.len` members — hand-assembly is the v1 construction story and
+  makes re-slicing trivial. String literals type as `str` and adapt to `^u8`
+  (NUL-terminated) where one is expected, exactly like integer-literal adaptation;
+  both forms share one interned global. Supersedes D-0012's interim `^u8` typing.
+- **No `null` literal in v1:** pointer null tests are spelled
+  `cast(usize, p) == 0`. Revisit if it proves too noisy.
+
+## D-0018 — Module system v1: whole-program, one module per file (2026-07-22)
+
+**Status:** accepted (implemented in Phase 5)
+
+- **One `.anv` file = one module**; the declared `module a.b` name must match how it
+  is imported. `use a.b` maps to `a/b.anv`, searched in order: the importing file's
+  directory, the root file's directory, each `ANVIL_PATH` entry (`;`-separated),
+  then the stdlib next to the compiler (`<exe>/../../stdlib` in the build tree,
+  `<exe>/stdlib` installed). The last path segment becomes the alias:
+  `use std.io` → `io.println(...)`, `io.ReadResult`, `io.ReadResult.Ok(x)`.
+- **Whole-program compilation:** the driver loads the transitive import graph
+  (cyclic imports are errors, per the reference), sema analyzes all files together
+  (so cross-module references never need forward declarations), and one MIR module
+  is emitted. Separate compilation is a later concern; the seam would be serializing
+  module interfaces, and nothing here forecloses it.
+- **Everything is exported** in v1 — no `pub`/private. Acceptable for a stdlib-sized
+  ecosystem; visibility is a future extension.
+- **Link names:** non-extern functions and globals get `<module>.<name>` symbol
+  names (LLVM accepts dots), keeping symbols unique across modules. `extern`
+  functions keep their C names — and duplicate extern declarations across modules
+  share one LLVM declaration. The root module's `main` stays `main` for the C
+  runtime.
+- Known v1 gaps, on purpose: cross-module *struct literals* (`io.Point{...}`) don't
+  parse (construct via a function in the owning module), and module-qualified
+  constants don't literal-adapt. Both are recorded here so they're deliberate, not
+  accidental.
