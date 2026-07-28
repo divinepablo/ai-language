@@ -218,7 +218,7 @@ private:
                 if (!seenCases.insert(c.name).second)
                     error(c.nameSpan,
                           "duplicate case '" + c.name + "' in choice '" + decl->name + "'");
-                Type::Case caseInfo{c.name, c.nameSpan, {}};
+                Type::Case caseInfo{c.name, c.nameSpan, {}, nullptr};
                 std::unordered_set<std::string> seenFields;
                 for (const ast::FieldDef& field : c.fields) {
                     if (!seenFields.insert(field.name).second)
@@ -226,6 +226,13 @@ private:
                                                   c.name + "'");
                     caseInfo.fields.push_back(
                         Type::Field{field.name, field.nameSpan, resolveType(field.type)});
+                }
+                if (!caseInfo.fields.empty()) {
+                    // Each payload gets a synthesized struct type, so payload
+                    // members are addressed exactly like struct fields.
+                    Type* payload = ctx_.anonymousStruct(decl->name + "." + c.name);
+                    payload->fields = caseInfo.fields;
+                    caseInfo.payloadStruct = payload;
                 }
                 type->cases.push_back(std::move(caseInfo));
             }
@@ -236,12 +243,16 @@ private:
         std::unordered_map<const Type*, int> state; // 0/absent=unvisited, 1=visiting, 2=done
         for (auto& [decl, type] : structs_) {
             // One report per cycle, at the declaration that rooted the search.
-            if (structCycleDfs(type, state))
+            if (byValueCycleDfs(type, state))
                 error(decl->nameSpan, "struct '" + type->name + "' contains itself by value");
+        }
+        for (auto& [decl, type] : choices_) {
+            if (byValueCycleDfs(type, state))
+                error(decl->nameSpan, "choice '" + type->name + "' contains itself by value");
         }
     }
 
-    bool structCycleDfs(const Type* type, std::unordered_map<const Type*, int>& state) {
+    bool byValueCycleDfs(const Type* type, std::unordered_map<const Type*, int>& state) {
         int& s = state[type];
         if (s == 2)
             return false;
@@ -249,13 +260,28 @@ private:
             return true; // found a by-value cycle
         s = 1;
         bool cyclic = false;
-        for (const Type::Field& field : type->fields) {
-            const Type* ft = field.type;
+        auto visitField = [&](const Type* ft) {
             while (ft->kind == Type::Kind::Array)
                 ft = ft->element; // arrays embed elements by value
-            if (ft->kind == Type::Kind::Struct && structCycleDfs(ft, state)) {
+            return (ft->kind == Type::Kind::Struct || ft->kind == Type::Kind::Choice) &&
+                   byValueCycleDfs(ft, state);
+        };
+        for (const Type::Field& field : type->fields) {
+            if (visitField(field.type)) {
                 cyclic = true;
                 break;
+            }
+        }
+        if (!cyclic) {
+            for (const Type::Case& c : type->cases) {
+                for (const Type::Field& field : c.fields) {
+                    if (visitField(field.type)) {
+                        cyclic = true;
+                        break;
+                    }
+                }
+                if (cyclic)
+                    break;
             }
         }
         state[type] = 2;
@@ -750,13 +776,16 @@ private:
                                       std::to_string(p.binders.size()));
                         }
                         // NOTE: binders have no per-name spans in the AST; the pattern
-                        // span stands in. MIR lowering rediscovers them by position.
+                        // span stands in. Their symbols are recorded for lowering.
+                        std::vector<const Symbol*> binderSyms;
                         for (size_t i = 0; i < p.binders.size(); ++i) {
                             Symbol* bsym =
                                 declare(Symbol::Kind::Var, p.binders[i], arm.pattern.span);
                             bsym->type = i < c->fields.size() ? c->fields[i].type
                                                               : ctx_.errorType();
+                            binderSyms.push_back(bsym);
                         }
+                        r_.patternBinders[&p] = std::move(binderSyms);
                     },
                 },
                 arm.pattern.node);
@@ -843,7 +872,7 @@ private:
                 [&](const ast::BinaryExpr& e) { return checkBinary(e, expected); },
                 [&](const ast::CallExpr& e) { return checkCall(e, expr.span); },
                 [&](const ast::IndexExpr& e) { return checkIndex(e); },
-                [&](const ast::FieldExpr& e) { return checkField(e); },
+                [&](const ast::FieldExpr& e) { return checkField(e, expr); },
                 [&](const ast::DerefExpr& e) -> const Type* {
                     const Type* t = check(*e.operand, nullptr);
                     if (t->isError())
@@ -1088,7 +1117,67 @@ private:
         return "?";
     }
 
+    /// `Choice.Case` spelled on a choice type name (D-0017 construction form).
+    /// Returns the case, records the base ident's resolution for lowering, and
+    /// leaves annotations poison-free. Null when this isn't a construction.
+    struct CaseRef {
+        const Type* choice;
+        const Type::Case* c;
+        uint32_t index;
+    };
+    std::optional<CaseRef> caseConstructorOf(const ast::Expr& calleeOrField) {
+        const auto* field = std::get_if<ast::FieldExpr>(&calleeOrField.node);
+        if (!field)
+            return std::nullopt;
+        const auto* baseIdent = std::get_if<ast::IdentExpr>(&field->base->node);
+        if (!baseIdent)
+            return std::nullopt;
+        Symbol* sym = lookup(baseIdent->name);
+        if (!sym || sym->kind != Symbol::Kind::TypeName || !sym->type ||
+            sym->type->kind != Type::Kind::Choice)
+            return std::nullopt;
+        r_.identRefs[field->base.get()] = sym;
+        annotate(*field->base, sym->type);
+        const Type::Case* c = sym->type->findCase(field->field);
+        if (!c) {
+            error(field->fieldSpan,
+                  "'" + field->field + "' is not a case of '" + sym->type->name + "'");
+            return CaseRef{sym->type, nullptr, 0};
+        }
+        auto index = static_cast<uint32_t>(c - sym->type->cases.data());
+        return CaseRef{sym->type, c, index};
+    }
+
     const Type* checkCall(const ast::CallExpr& e, Span span) {
+        if (auto ref = caseConstructorOf(*e.callee)) {
+            if (!ref->c) {
+                for (const ast::Expr& arg : e.args)
+                    check(arg, nullptr);
+                return annotate(*e.callee, ctx_.errorType()), ctx_.errorType();
+            }
+            if (ref->c->fields.empty()) {
+                error(span, "case '" + ref->c->name + "' has no payload; write '" +
+                                ref->choice->name + "." + ref->c->name + "'");
+            } else if (e.args.size() != ref->c->fields.size()) {
+                error(span, "case '" + ref->c->name + "' expects " +
+                                std::to_string(ref->c->fields.size()) + " argument(s), " +
+                                std::to_string(e.args.size()) + " given");
+            }
+            std::vector<const Type*> paramTypes;
+            for (const Type::Field& field : ref->c->fields)
+                paramTypes.push_back(field.type);
+            annotate(*e.callee, ctx_.fnType(paramTypes, ref->choice));
+            for (size_t i = 0; i < e.args.size(); ++i) {
+                const Type* want = i < ref->c->fields.size() ? ref->c->fields[i].type : nullptr;
+                const Type* got = check(e.args[i], want);
+                if (want)
+                    requireMatch(want, got, e.args[i].span,
+                                 "argument " + std::to_string(i + 1) + " to '" +
+                                     ref->choice->name + "." + ref->c->name + "'");
+            }
+            return ref->choice;
+        }
+
         const Type* callee = check(*e.callee, nullptr);
         if (callee->isError()) {
             for (const ast::Expr& arg : e.args)
@@ -1138,7 +1227,19 @@ private:
         return ctx_.errorType();
     }
 
-    const Type* checkField(const ast::FieldExpr& e) {
+    const Type* checkField(const ast::FieldExpr& e, const ast::Expr& expr) {
+        if (auto ref = caseConstructorOf(expr)) {
+            if (!ref->c)
+                return ctx_.errorType();
+            if (!ref->c->fields.empty()) {
+                error(e.fieldSpan, "case '" + ref->c->name + "' takes a payload; construct it "
+                                   "with '" +
+                                       ref->choice->name + "." + ref->c->name + "(...)'");
+                return ctx_.errorType();
+            }
+            return ref->choice;
+        }
+
         const Type* base = check(*e.base, nullptr);
         if (base->isError())
             return base;

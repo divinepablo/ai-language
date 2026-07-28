@@ -82,19 +82,6 @@ private:
     }
 
     // -----------------------------------------------------------------------
-    // Remaining Phase 5 gaps: choice values and match lower in the next step.
-    // -----------------------------------------------------------------------
-
-    bool supported(TypeRef type, Span span) {
-        if (type->kind == sema::Type::Kind::Choice) {
-            diags_.error(span,
-                         "choice types are not supported by code generation yet (Phase 5)");
-            return false;
-        }
-        return true;
-    }
-
-    // -----------------------------------------------------------------------
     // Emission helpers
     // -----------------------------------------------------------------------
 
@@ -255,7 +242,7 @@ private:
 
     void lowerGlobal(const ast::GlobalDecl& decl) {
         const sema::Symbol* sym = declSymbol(&decl.decl);
-        if (!sym || !sym->type || !supported(sym->type, decl.decl.nameSpan))
+        if (!sym || !sym->type)
             return;
         GlobalVar g;
         g.name = sym->name;
@@ -278,12 +265,6 @@ private:
         fn.type = sym->type;
         fn.isExtern = decl.isExtern;
         fn.numParams = static_cast<uint32_t>(decl.params.size());
-
-        bool ok = supported(sym->type->fnReturn, decl.nameSpan);
-        for (size_t i = 0; i < decl.params.size(); ++i)
-            ok &= supported(sym->type->fnParams[i], decl.params[i].nameSpan);
-        if (!ok)
-            return;
 
         if (decl.isExtern) {
             m_.functions.push_back(std::move(fn));
@@ -391,10 +372,7 @@ private:
                     if (!loops_.empty())
                         emitBr(loops_.back().continueTo, stmt.span);
                 },
-                [&](const ast::MatchStmt&) {
-                    diags_.error(stmt.span,
-                                 "match is not supported by code generation yet (Phase 5)");
-                },
+                [&](const ast::MatchStmt& s) { lowerMatch(s, stmt.span); },
             },
             stmt.node);
     }
@@ -406,7 +384,7 @@ private:
 
     void lowerVarDecl(const ast::VarDecl& decl) {
         const sema::Symbol* sym = declSymbol(&decl);
-        if (!sym || !sym->type || !supported(sym->type, decl.nameSpan))
+        if (!sym || !sym->type)
             return;
         SlotId slot = addSlot(decl.name, sym->type);
         slotOf_[sym] = slot;
@@ -422,8 +400,6 @@ private:
 
     void lowerAssign(const ast::AssignStmt& s) {
         TypeRef targetType = typeOf(s.target);
-        if (!supported(targetType, s.target.span))
-            return;
         ValueId addr = lowerAddress(s.target);
         if (s.op == TokenKind::Assign) {
             ValueId value = lowerExpr(s.value);
@@ -597,8 +573,19 @@ private:
 
     ValueId lowerExpr(const ast::Expr& expr) {
         TypeRef type = typeOf(expr);
-        if (type->isError() || !supported(type, expr.span))
+        if (type->isError())
             return constInt(types().prim(sema::PrimKind::I32), 0, expr.span);
+
+        // Choice case construction reuses field/call syntax; intercept before
+        // the generic paths (the "callee"/"base" is a type, not a value).
+        if (const auto* call = std::get_if<ast::CallExpr>(&expr.node)) {
+            if (auto ref = caseConstruction(*call->callee))
+                return lowerChoiceConstruct(*ref, call->args, expr.span);
+        }
+        if (std::holds_alternative<ast::FieldExpr>(expr.node)) {
+            if (auto ref = caseConstruction(expr))
+                return lowerChoiceConstruct(*ref, {}, expr.span);
+        }
 
         return std::visit(
             Overloaded{
@@ -672,6 +659,170 @@ private:
         default:
             return loadOrAddr(expr, type);
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Choice construction and match
+    // -----------------------------------------------------------------------
+
+    struct CaseRef {
+        TypeRef choice;
+        const sema::Type::Case* c;
+        uint32_t index;
+    };
+
+    /// Recognizes `Choice.Case` — a FieldExpr whose base identifier resolved to
+    /// a choice type name (sema recorded the resolution).
+    std::optional<CaseRef> caseConstruction(const ast::Expr& expr) {
+        const auto* field = std::get_if<ast::FieldExpr>(&expr.node);
+        if (!field)
+            return std::nullopt;
+        const sema::Symbol* sym = symbolOf(*field->base);
+        if (!sym || sym->kind != sema::Symbol::Kind::TypeName || !sym->type ||
+            sym->type->kind != sema::Type::Kind::Choice)
+            return std::nullopt;
+        const sema::Type::Case* c = sym->type->findCase(field->field);
+        if (!c)
+            return std::nullopt;
+        auto index = static_cast<uint32_t>(c - sym->type->cases.data());
+        return CaseRef{sym->type, c, index};
+    }
+
+    /// Builds a choice value in a fresh temp: zero, tag, then payload fields.
+    ValueId lowerChoiceConstruct(const CaseRef& ref,
+                                 const std::vector<ast::Expr>& args, Span span) {
+        SlotId slot = tempSlot("choice.tmp", ref.choice);
+        ValueId base = slotAddr(slot, span);
+        memZero(base, ref.choice, span);
+
+        TypeRef tagType = types().prim(sema::PrimKind::U32);
+        ValueId tagPtr = fieldAddr(base, ref.choice, 0, tagType, span);
+        store(tagPtr, constInt(tagType, ref.index, span), tagType, span);
+
+        if (!ref.c->fields.empty() && !args.empty()) {
+            TypeRef payload = ref.c->payloadStruct;
+            ValueId payloadPtr = fieldAddr(base, ref.choice, 1, payload, span);
+            for (size_t i = 0; i < args.size() && i < ref.c->fields.size(); ++i) {
+                TypeRef fieldType = ref.c->fields[i].type;
+                ValueId fieldPtr = fieldAddr(payloadPtr, payload, static_cast<uint32_t>(i),
+                                             fieldType, args[i].span);
+                ValueId value = lowerExpr(args[i]);
+                if (isAggregate(fieldType))
+                    memCopy(fieldPtr, value, fieldType, args[i].span);
+                else
+                    store(fieldPtr, value, fieldType, args[i].span);
+            }
+        }
+        return base;
+    }
+
+    void lowerMatch(const ast::MatchStmt& s, Span span) {
+        TypeRef st = typeOf(s.scrutinee);
+        if (st->isError())
+            return;
+        bool onChoice = st->kind == sema::Type::Kind::Choice;
+        TypeRef tagType = types().prim(sema::PrimKind::U32);
+
+        ValueId scrutineePtr = 0;
+        ValueId discriminant;
+        if (onChoice) {
+            scrutineePtr = lowerExpr(s.scrutinee); // aggregate rvalue == address
+            ValueId tagPtr = fieldAddr(scrutineePtr, st, 0, tagType, span);
+            discriminant = load(tagPtr, tagType, span);
+        } else {
+            discriminant = lowerExpr(s.scrutinee);
+        }
+
+        BlockId endBlock = newBlock();
+
+        for (const ast::MatchArm& arm : s.arms) {
+            BlockId armBlock = newBlock();
+            BlockId nextBlock = newBlock();
+            const sema::Type::Case* armCase = nullptr;
+            const ast::CasePattern* casePattern = nullptr;
+
+            std::visit(
+                Overloaded{
+                    [&](const ast::WildcardPattern&) { emitBr(armBlock, arm.pattern.span); },
+                    [&](const ast::IntPattern& p) {
+                        ValueId expected = constInt(st, p.value, arm.pattern.span);
+                        Inst cmp;
+                        cmp.op = Op::ICmp;
+                        cmp.type = types().boolType();
+                        cmp.result = newValue();
+                        cmp.args = {discriminant, expected};
+                        cmp.pred = CmpPred::Eq;
+                        cmp.span = arm.pattern.span;
+                        ValueId cond = emit(std::move(cmp)).result;
+                        Inst branch;
+                        branch.op = Op::CondBr;
+                        branch.args = {cond};
+                        branch.target0 = armBlock;
+                        branch.target1 = nextBlock;
+                        branch.span = arm.pattern.span;
+                        emitTerminator(std::move(branch));
+                    },
+                    [&](const ast::CasePattern& p) {
+                        armCase = st->findCase(p.caseName);
+                        casePattern = &p;
+                        uint32_t index =
+                            armCase ? static_cast<uint32_t>(armCase - st->cases.data()) : 0;
+                        ValueId expected = constInt(tagType, index, arm.pattern.span);
+                        Inst cmp;
+                        cmp.op = Op::ICmp;
+                        cmp.type = types().boolType();
+                        cmp.result = newValue();
+                        cmp.args = {discriminant, expected};
+                        cmp.pred = CmpPred::Eq;
+                        cmp.span = arm.pattern.span;
+                        ValueId cond = emit(std::move(cmp)).result;
+                        Inst branch;
+                        branch.op = Op::CondBr;
+                        branch.args = {cond};
+                        branch.target0 = armBlock;
+                        branch.target1 = nextBlock;
+                        branch.span = arm.pattern.span;
+                        emitTerminator(std::move(branch));
+                    },
+                },
+                arm.pattern.node);
+
+            cur_ = armBlock;
+            if (armCase && casePattern && !casePattern->binders.empty()) {
+                auto bindersIt = sema_.patternBinders.find(casePattern);
+                TypeRef payload = armCase->payloadStruct;
+                ValueId payloadPtr =
+                    fieldAddr(scrutineePtr, st, 1, payload, arm.pattern.span);
+                size_t count = bindersIt == sema_.patternBinders.end()
+                                   ? 0
+                                   : bindersIt->second.size();
+                for (size_t i = 0; i < count && i < armCase->fields.size(); ++i) {
+                    const sema::Symbol* bsym = bindersIt->second[i];
+                    TypeRef fieldType = armCase->fields[i].type;
+                    SlotId binderSlot = addSlot(bsym->name, fieldType);
+                    slotOf_[bsym] = binderSlot;
+                    ValueId fieldPtr =
+                        fieldAddr(payloadPtr, payload, static_cast<uint32_t>(i), fieldType,
+                                  arm.pattern.span);
+                    ValueId binderAddr = slotAddr(binderSlot, arm.pattern.span);
+                    if (isAggregate(fieldType)) {
+                        memCopy(binderAddr, fieldPtr, fieldType, arm.pattern.span);
+                    } else {
+                        ValueId value = load(fieldPtr, fieldType, arm.pattern.span);
+                        store(binderAddr, value, fieldType, arm.pattern.span);
+                    }
+                }
+            }
+            lowerBlockStmts(arm.body);
+            emitBr(endBlock, span);
+
+            cur_ = nextBlock;
+        }
+
+        // No arm matched: sema's exhaustiveness rules make this unreachable,
+        // but the block still needs a terminator.
+        emitBr(endBlock, span);
+        cur_ = endBlock;
     }
 
     ValueId lowerStructLit(const ast::StructLitExpr& e, const ast::Expr& expr, TypeRef type) {

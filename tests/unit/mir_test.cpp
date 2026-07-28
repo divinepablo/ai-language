@@ -274,11 +274,57 @@ TEST_CASE("array indexing lowers through ptradd", "[mir]") {
     REQUIRE(text.find("ptradd") != std::string::npos);
 }
 
-TEST_CASE("only choice and match remain gated for Phase 5", "[mir]") {
-    Lowered choices("module t\n"
-                    "C :: choice {\nA\nB\n}\n"
-                    "f :: fn(c: C) {\n}\n");
-    REQUIRE(choices.diags.hadError());
-    REQUIRE(choices.firstError() ==
-            "choice types are not supported by code generation yet (Phase 5)");
+TEST_CASE("choice construction lowers to tag + payload stores", "[mir]") {
+    Lowered lowered("module t\n"
+                    "Shape :: choice {\n"
+                    "    Circle(radius: f64)\n"
+                    "    Empty\n"
+                    "}\n"
+                    "main :: fn() {\n"
+                    "    a := Shape.Circle(2.5)\n"
+                    "    b := Shape.Empty\n"
+                    "    b = a\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module.functions[0]);
+    REQUIRE(text.find("memzero.Shape") != std::string::npos);
+    REQUIRE(text.find("fieldaddr v1, Shape.0") != std::string::npos); // tag slot
+    REQUIRE(text.find("Shape.1") != std::string::npos);               // payload slot
+    REQUIRE(text.find("Shape.Circle.0") != std::string::npos);        // payload field
+    REQUIRE(text.find("const.u32 1") != std::string::npos);           // Empty's tag
+}
+
+TEST_CASE("match lowers to tag compare chains with binder slots", "[mir]") {
+    Lowered lowered("module t\n"
+                    "Shape :: choice {\n"
+                    "    Circle(radius: f64)\n"
+                    "    Rect(w: f64, h: f64)\n"
+                    "    Empty\n"
+                    "}\n"
+                    "main :: fn() -> f64 {\n"
+                    "    s := Shape.Rect(2.0, 3.0)\n"
+                    "    result := 0.0\n"
+                    "    match s {\n"
+                    "        Circle(r) -> { result = r }\n"
+                    "        Rect(w, h) -> { result = w * h }\n"
+                    "        Empty -> { result = 0.0 }\n"
+                    "    }\n"
+                    "    return result\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module.functions[0]);
+    REQUIRE(text.find("icmp.eq") != std::string::npos);
+    REQUIRE(text.find("slot %") != std::string::npos);
+    REQUIRE(text.find("; w") != std::string::npos); // binder slots carry names
+    REQUIRE(text.find("; h") != std::string::npos);
+    REQUIRE(text.find("Shape.Rect.1") != std::string::npos); // second payload field
+}
+
+TEST_CASE("integer match lowers to value compares", "[mir]") {
+    std::string text = mirOf("x := 3\nr := 0\nmatch x {\n1 -> { r = 10 }\n3 -> { r = 30 }\n"
+                             "_ -> { r = 0 }\n}\nreturn r");
+    REQUIRE(text.find("icmp.eq") != std::string::npos);
+    REQUIRE(text.find("const.i32 3") != std::string::npos);
 }

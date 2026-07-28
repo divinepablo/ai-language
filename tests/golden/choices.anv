@@ -1,0 +1,80 @@
+module choices
+
+# Tagged unions end to end: construction with Choice.Case(...), bare cases,
+# match with payload binders, wildcard arms, integer match, choice values
+# moving through assignment and function calls, and choices nested in structs.
+#
+# expect-stdout: circle
+# expect-stdout: rect
+# expect-stdout: sum ok
+# expect-exit: 42
+
+puts :: extern fn(s: ^u8) -> i32
+
+Shape :: choice {
+    Circle(radius: i32)
+    Rect(w: i32, h: i32)
+    Empty
+}
+
+Named :: struct {
+    id: i32
+    shape: Shape
+}
+
+area_ish :: fn(s: Shape) -> i32 {
+    result := 0
+    match s {
+        Circle(r) -> {
+            puts("circle")
+            result = 3 * r * r
+        }
+        Rect(w, h) -> {
+            puts("rect")
+            result = w * h
+        }
+        Empty -> {
+            result = 0
+        }
+    }
+    return result
+}
+
+pick :: fn(kind: i32) -> Shape {
+    match kind {
+        0 -> { return Shape.Circle(3) }
+        1 -> { return Shape.Rect(4, 2) }
+        _ -> { return Shape.Empty }
+    }
+    return Shape.Empty
+}
+
+main :: fn() -> i32 {
+    a := pick(0)               # Circle(3)
+    b := pick(1)               # Rect(4, 2)
+    c := pick(99)              # Empty
+
+    total := area_ish(a)       # 27, prints "circle"
+    total += area_ish(b)       # + 8, prints "rect"
+    total += area_ish(c)       # + 0
+
+    boxed := Named{ id: 7, shape: Shape.Rect(1, 7) }
+    inner := 0
+    match boxed.shape {
+        Rect(w, h) -> { inner = w * h }   # 7
+        _ -> { inner = -1 }
+    }
+
+    copy := a                  # choice assignment copies the whole value
+    copy = Shape.Empty         # must not affect a
+    survived := 0
+    match a {
+        Circle(r) -> { survived = r }     # still Circle(3)
+        _ -> { survived = -100 }
+    }
+
+    if total == 35 && inner == 7 && survived == 3 {
+        puts("sum ok")
+    }
+    return total + inner  # 35 + 7 = 42
+}

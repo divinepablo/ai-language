@@ -48,6 +48,9 @@ struct SemaResult {
     std::unordered_map<const void*, const Symbol*> declSymbols;
     /// Resolution of every syntactic type annotation.
     std::unordered_map<const ast::TypeExpr*, const Type*> typeRefs;
+    /// Binder symbols declared by each case pattern, in binder order
+    /// (CasePattern has no per-binder AST nodes, so the pattern is the key).
+    std::unordered_map<const ast::CasePattern*, std::vector<const Symbol*>> patternBinders;
 };
 
 class Sema {

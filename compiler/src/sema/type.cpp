@@ -195,4 +195,11 @@ Type* TypeContext::declareChoice(const ast::ChoiceDecl* decl, std::string name) 
     return t;
 }
 
+Type* TypeContext::anonymousStruct(std::string name) {
+    Type* t = fresh();
+    t->kind = Type::Kind::Struct;
+    t->name = std::move(name);
+    return t;
+}
+
 } // namespace anvil::sema

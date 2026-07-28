@@ -30,6 +30,7 @@ struct Type {
         std::string name;
         Span span;
         std::vector<Field> fields;
+        const Type* payloadStruct = nullptr; // anonymous struct of `fields`; null when empty
     };
 
     Kind kind = Kind::Error;
@@ -77,6 +78,8 @@ public:
 
     Type* declareStruct(const ast::StructDecl* decl, std::string name);
     Type* declareChoice(const ast::ChoiceDecl* decl, std::string name);
+    /// Compiler-synthesized struct with no declaration (choice case payloads).
+    Type* anonymousStruct(std::string name);
 
 private:
     Type* fresh();

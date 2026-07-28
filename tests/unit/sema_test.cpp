@@ -424,6 +424,56 @@ TEST_CASE("match errors", "[sema]") {
     REQUIRE(wrongPat.firstError() == "pattern does not match the scrutinee type");
 }
 
+TEST_CASE("choice construction", "[sema]") {
+    std::string prelude = "module t\nShape :: choice {\nCircle(radius: f64)\nEmpty\n}\n";
+
+    Checked ok(prelude + "main :: fn() {\na := Shape.Circle(1.5)\nb := Shape.Empty\nb = a\n}\n");
+    INFO(ok.diags.renderAll());
+    REQUIRE_FALSE(ok.diags.hadError());
+
+    Checked arity(prelude + "main :: fn() {\na := Shape.Circle(1.5, 2.0)\n}\n");
+    REQUIRE(arity.firstError() == "case 'Circle' expects 1 argument(s), 2 given");
+
+    Checked argType(prelude + "main :: fn() {\na := Shape.Circle(true)\n}\n");
+    REQUIRE(argType.firstError() ==
+            "argument 1 to 'Shape.Circle': expected 'f64', found 'bool'");
+
+    Checked calledEmpty(prelude + "main :: fn() {\na := Shape.Empty()\n}\n");
+    REQUIRE(calledEmpty.firstError() ==
+            "case 'Empty' has no payload; write 'Shape.Empty'");
+
+    Checked bare(prelude + "main :: fn() {\na := Shape.Circle\n}\n");
+    REQUIRE(bare.firstError() ==
+            "case 'Circle' takes a payload; construct it with 'Shape.Circle(...)'");
+
+    Checked unknown(prelude + "main :: fn() {\na := Shape.Square\n}\n");
+    REQUIRE(unknown.firstError() == "'Square' is not a case of 'Shape'");
+}
+
+TEST_CASE("by-value cycles through choices are rejected", "[sema]") {
+    Checked c("module t\nC :: choice {\nWrap(inner: C)\nDone\n}\n");
+    REQUIRE(c.firstError() == "choice 'C' contains itself by value");
+
+    Checked ok("module t\nC :: choice {\nWrap(inner: ^C)\nDone\n}\n");
+    INFO(ok.diags.renderAll());
+    REQUIRE_FALSE(ok.diags.hadError());
+}
+
+TEST_CASE("extern signatures reject aggregates by value", "[sema]") {
+    Checked param("module t\nPoint :: struct {\nx: i32\n}\n"
+                  "f :: extern fn(p: Point) -> i32\n");
+    REQUIRE(param.firstError() ==
+            "extern functions cannot take 'Point' by value; pass a pointer instead");
+
+    Checked ret("module t\nPoint :: struct {\nx: i32\n}\n"
+                "g :: extern fn() -> Point\n");
+    REQUIRE(ret.firstError() == "extern functions cannot return 'Point' by value");
+
+    Checked ptrOk("module t\nPoint :: struct {\nx: i32\n}\n"
+                  "h :: extern fn(p: ^Point) -> i32\n");
+    REQUIRE_FALSE(ptrOk.diags.hadError());
+}
+
 TEST_CASE("typed AST annotations are recorded", "[sema]") {
     Checked c(wrapped("x := 1 + 2\ny := x < 3"));
     REQUIRE_FALSE(c.diags.hadError());
