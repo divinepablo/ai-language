@@ -13,8 +13,11 @@ Anvil repository (see `README.md` at the repository root).
 - **Diagnostics as you type** — the language server runs
   `anvilc --check --diagnostics=json` on the buffer (debounced), so what you see
   in the editor is exactly what the compiler's parser and type checker say, with
-  precise ranges. `--check` stops before code generation, so features that
-  type-check but aren't lowered yet (structs, `match`, …) are not flagged.
+  precise ranges. `--check` stops before code generation, so anything the
+  compiler can type-check is reported, and nothing else.
+- **Related locations** — compiler notes become clickable secondary locations, so
+  "redeclaration of 'x'" links straight to the previous declaration, and an
+  argument type error links to the parameter that set the expectation.
 - **Outline / breadcrumbs** — document symbols for modules, functions, structs
   (with fields), choices (with cases), constants, and globals.
 - **Completion** — keywords, primitive types, snippets for common constructs

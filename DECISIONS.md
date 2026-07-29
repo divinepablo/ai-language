@@ -373,3 +373,67 @@ on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do
   parse (construct via a function in the owning module), and module-qualified
   constants don't literal-adapt. Both are recorded here so they're deliberate, not
   accidental.
+
+## D-0019 — Cross-compilation: wasm32 as the proving target, target-aware linking (2026-07-23)
+
+**Status:** accepted (implemented in Phase 6)
+
+- **wasm32 is the second target.** The Phase 6 DoD needs a second triple whose
+  binaries actually *run*. wasm32 wins on this machine: it is a genuinely different
+  architecture (**32-bit pointers**, so it exercises the symbolic `usize`/`isize`
+  design of D-0013 rather than re-testing x86 under another name), `wasm-ld` ships
+  with the pinned LLVM, and Node executes the result with no emulator to install.
+  Codegen needed *no* changes — `--target=wasm32-unknown-unknown` already produced a
+  correct object with a `p:32:32` data layout, which is the strongest evidence that
+  the portability boundary is real.
+- **wasm is freestanding here.** No libc, no `_start`: `anvilc` links wasm targets
+  with `wasm-ld --no-entry --export=main --allow-undefined`, so `extern`
+  declarations become imports the embedder supplies and the embedder calls `main`
+  itself. Chosen over a WASI sysroot because it needs no third-party download and
+  keeps the FFI story honest — the *same* `extern fn putchar` binds to libc on the
+  host and to an import on wasm.
+- **Linking is target-aware, with an escape hatch.** Native targets keep going
+  through a C toolchain driver (D-0015), which knows where the platform CRT lives;
+  wasm targets go straight to `wasm-ld` (overridable with `ANVIL_WASM_LD`), because
+  there is no C runtime to find. Anything the driver does not model is reachable
+  through **`-Xlink <arg>`** passthrough, so an unusual target never becomes a wall.
+- **`--print-targets`** lists what the build supports, as a `CodegenBackend` query —
+  the driver still never sees an LLVM type.
+- **Known limitation, recorded rather than hidden:** sema is target-independent by
+  design (one typed AST feeds every target), so `usize`/`isize` literals are
+  range-checked against 64 bits. A program whose `usize` constant exceeds 2³²−1
+  type-checks but truncates on a 32-bit target. Fixing this properly means
+  target-aware literal checking, which would couple sema to a triple; deferred
+  deliberately.
+- **Whole-program compilation gives no cross-module dead-code elimination**, because
+  every Anvil function has external linkage. Importing a module therefore drags its
+  `extern` declarations into the link. Giving non-`main` functions internal linkage
+  would enable DCE (and inlining) and is the obvious future optimization; it is left
+  out of Phase 6 to avoid changing linkage semantics while proving cross-compilation.
+
+## D-0020 — Diagnostic quality: secondary notes, typo suggestions, summary (2026-07-23)
+
+**Status:** accepted (implemented in Phase 6)
+
+- **Notes are secondary spans on one diagnostic, not separate diagnostics.**
+  `Diagnostic` gained a `notes` vector, attached through a chaining builder
+  (`error(...).note(...)`) that stores an *index*, so it survives reallocation of
+  the diagnostic list. An error plus "previous declaration here" is one problem with
+  two locations — modelling it as two top-level diagnostics would double-count
+  errors and confuse editors.
+- **Where notes point:** redeclarations and duplicate parameters/fields point at the
+  first declaration; argument type mismatches point at the parameter that set the
+  expectation; unknown-field errors point at the struct declaration.
+- **Typo suggestions** ("did you mean 'count'?") use capped Levenshtein distance over
+  the names actually visible in scope, filtered by kind (a type typo suggests types,
+  not variables). The budget scales with length and is **zero for names of one or
+  two characters** — every short name is within distance 1 of every other, so
+  guessing there is noise. This is checked both ways in the tests: close typos get a
+  suggestion, distant and very short ones do not.
+- **`renderAll` ends with "N errors generated."**, matching the convention users know
+  from clang/gcc. Warnings do not count toward it.
+- Notes flow through the whole tooling chain: the JSON diagnostics interface (D-0016)
+  gained a `notes` array, and the language server maps them to LSP
+  `relatedInformation`, so the editor shows them as clickable secondary locations.
+  Deliberately *not* done: terminal colors — the payoff is cosmetic and Windows
+  console VT handling adds failure modes to what is currently plain, pipeable text.

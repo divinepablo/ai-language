@@ -6,7 +6,19 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 5 complete (2026-07-22) — the language is feature-complete for v1.** Every
+**Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
+The same Anvil source now compiles and *runs* on two genuinely different
+architectures: the x86-64 host and **wasm32** (32-bit pointers, freestanding, linked
+with `wasm-ld`, executed under Node). `cross.portable` is the automated DoD proof —
+it builds one program for both triples, runs both, and requires each to match its
+expectations *and* the two to agree with each other; both produce `1359/anvil/23`
+and exit 42. Codegen needed no changes for the new target, which is the strongest
+evidence so far that the portability boundary is real (D-0019). Diagnostics gained
+secondary-span notes, typo suggestions, and an error summary (D-0020), flowing
+through to the editor as LSP related information. 12 CTest suites green. Next:
+**Phase 7 — the self-hosting port**, starting with the lexer.
+
+**Phase 5 (2026-07-22) — the language is feature-complete for v1.** Every
 §6.4 capability is implemented end to end and golden-tested: structs and choices
 (with `Choice.Case` construction and `match`), arrays, slices/`str` with writable
 `.ptr`/`.len`, pointers + manual allocation through `std.mem`, recursion, file I/O
@@ -117,7 +129,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | ----------------- | -------------------------------------------------------------------- |
 | `unit_tests`      | Catch2: diagnostics, lexer, parser (S-expr golden ASTs), sema, MIR (golden MIR text) |
 | `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
+| `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
+| `driver.check_json` | The JSON diagnostics contract the language server depends on       |
+
+### Cross-compilation
+
+`--target=<triple>` drives everything below the portability boundary; the front end
+is unaware of it. Two paths exist for turning an object into a final artifact
+(D-0019):
+
+| Target family | Linker            | Notes                                                |
+| ------------- | ----------------- | ---------------------------------------------------- |
+| native        | `clang`/`gcc`/`cc` (`ANVIL_CC`) | The C driver knows where the platform CRT and default libraries live. |
+| `wasm32`/`wasm64` | `wasm-ld` (`ANVIL_WASM_LD`) | Freestanding: `--no-entry --export=main --allow-undefined`, so `extern` declarations become embedder imports. Output defaults to `.wasm`. |
+
+`-Xlink <arg>` passes anything else straight to the linker. `--print-targets` lists
+the architectures this build supports (a `CodegenBackend` query, so the driver still
+sees no LLVM type).
 
 ### Developer tooling
 

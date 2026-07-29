@@ -9,10 +9,12 @@ independent stages (lexer → parser → sema → MIR → backend), with LLVM as
 code-generation backend behind an abstract `CodegenBackend` interface. Self-hosting
 (an Anvil compiler written in Anvil) is an explicit long-term goal.
 
-**Status: Phase 4 complete — `anvilc` compiles and links real programs.** The whole
-pipeline runs: lexer → parser → sema → MIR → LLVM → object → executable. Codegen
-covers scalars, pointers, calls, control flow and C FFI; aggregates (structs, choices,
-arrays, slices) and `match` type-check but are not yet lowered — that is Phase 5. See
+**Status: Phase 6 complete — the v1 language is done and cross-compiles.** The whole
+pipeline runs (lexer → parser → sema → MIR → LLVM → object → executable), the
+language is feature-complete per the charter's self-hosting bar (structs, choices +
+`match`, arrays, slices/`str`, pointers with manual allocation, function pointers,
+multi-file modules, C FFI), and the same source compiles and runs on two
+architectures — x86-64 and wasm32. Next is the self-hosting port. See
 [ARCHITECTURE.md](ARCHITECTURE.md) for per-stage state and
 [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) for the charter and phase plan.
 
@@ -117,6 +119,8 @@ anvilc [options] <input.anv>
   --check              parse and type-check only; no code generation
   --diagnostics=<fmt>  text | json   (json is the interface editors use)
   --target=<triple>    target triple (default: host)
+  --print-targets      list the target architectures this build supports
+  -Xlink <arg>         pass <arg> straight to the linker (repeatable)
   -O0 -O1 -O2 -O3      optimization level (default: -O0)
   --keep-temps         keep the intermediate object file
   --version            print version information
@@ -124,6 +128,22 @@ anvilc [options] <input.anv>
 
 `--emit=ast` and `--emit=mir` print the compiler's own intermediate forms, which is
 the fastest way to see what a program actually means.
+
+## Cross-compilation
+
+`--target=` accepts any triple this build supports (`--print-targets` lists them).
+Native targets link through a C toolchain driver; wasm targets link with `wasm-ld`
+and are **freestanding** — no libc, no entry point, so `extern` declarations become
+imports the embedder supplies and the embedder calls the exported `main`:
+
+```console
+$ anvilc --target=wasm32-unknown-unknown program.anv -o program.wasm
+$ node tests/cross/wasm_host.mjs program.wasm
+```
+
+`tests/cross/portable.anv` is compiled for both the host and wasm32 by the
+`cross.portable` test, which requires the two to produce identical output — the same
+source, one binary with 64-bit pointers and one with 32-bit.
 
 ## Editor support
 
