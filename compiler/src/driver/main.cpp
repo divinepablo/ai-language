@@ -237,9 +237,24 @@ std::string jsonEscape(std::string_view text) {
     return out;
 }
 
-/// {"version":1,"diagnostics":[{severity,message[,file,line,col,endLine,endCol]}]}
-/// Lines/columns are 1-based; end is exclusive. Span-less diagnostics (e.g.
-/// "cannot open file") omit the position fields.
+/// Serializes one span's position fields (1-based lines/columns, exclusive
+/// end). Emits nothing for span-less entries, so consumers can test for
+/// "line" to decide whether a location is available.
+void appendPosition(std::string& out, const anvil::SourceManager& sources, anvil::Span span) {
+    if (!span.isValid())
+        return;
+    anvil::LineCol begin = sources.lineCol(span.file, span.begin);
+    anvil::LineCol end = sources.lineCol(span.file, span.end);
+    out += ",\"file\":\"" + jsonEscape(sources.fileName(span.file)) + "\"";
+    out += ",\"line\":" + std::to_string(begin.line);
+    out += ",\"col\":" + std::to_string(begin.col);
+    out += ",\"endLine\":" + std::to_string(end.line);
+    out += ",\"endCol\":" + std::to_string(end.col);
+}
+
+/// {"version":1,"diagnostics":[{severity,message[,position][,notes:[...]]}]}
+/// Notes are secondary locations ("previous declaration here") and carry the
+/// same position fields.
 std::string diagnosticsToJson(const anvil::DiagnosticEngine& diags,
                               const anvil::SourceManager& sources) {
     std::string out = "{\"version\":1,\"diagnostics\":[";
@@ -251,14 +266,19 @@ std::string diagnosticsToJson(const anvil::DiagnosticEngine& diags,
         out += "{\"severity\":\"";
         out += anvil::severityName(d.severity);
         out += "\",\"message\":\"" + jsonEscape(d.message) + "\"";
-        if (d.span.isValid()) {
-            anvil::LineCol begin = sources.lineCol(d.span.file, d.span.begin);
-            anvil::LineCol end = sources.lineCol(d.span.file, d.span.end);
-            out += ",\"file\":\"" + jsonEscape(sources.fileName(d.span.file)) + "\"";
-            out += ",\"line\":" + std::to_string(begin.line);
-            out += ",\"col\":" + std::to_string(begin.col);
-            out += ",\"endLine\":" + std::to_string(end.line);
-            out += ",\"endCol\":" + std::to_string(end.col);
+        appendPosition(out, sources, d.span);
+        if (!d.notes.empty()) {
+            out += ",\"notes\":[";
+            bool firstNote = true;
+            for (const anvil::Note& note : d.notes) {
+                if (!firstNote)
+                    out += ",";
+                firstNote = false;
+                out += "{\"message\":\"" + jsonEscape(note.message) + "\"";
+                appendPosition(out, sources, note.span);
+                out += "}";
+            }
+            out += "]";
         }
         out += "}";
     }

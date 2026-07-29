@@ -79,3 +79,40 @@ TEST_CASE("Diagnostic rendering without location", "[diagnostics]") {
     diags.error(Span{}, "cannot open file 'missing.anv'");
     REQUIRE(diags.render(diags.diagnostics()[0]) == "error: cannot open file 'missing.anv'\n");
 }
+
+TEST_CASE("Notes render beneath their diagnostic", "[diagnostics]") {
+    SourceManager sm;
+    FileID f = sm.addFile("test.anv", "x := 1\nx := 2\n");
+    DiagnosticEngine diags(sm);
+
+    diags.error(Span{f, 7, 8}, "redeclaration of 'x'")
+        .note(Span{f, 0, 1}, "previous declaration of 'x' here");
+
+    REQUIRE(diags.diagnostics().size() == 1); // a note is not its own diagnostic
+    REQUIRE(diags.errorCount() == 1);
+    REQUIRE(diags.render(diags.diagnostics()[0]) == "test.anv:2:1: error: redeclaration of 'x'\n"
+                                                    "    x := 2\n"
+                                                    "    ^\n"
+                                                    "test.anv:1:1: note: previous declaration "
+                                                    "of 'x' here\n"
+                                                    "    x := 1\n"
+                                                    "    ^\n");
+}
+
+TEST_CASE("renderAll ends with an error summary", "[diagnostics]") {
+    SourceManager sm;
+    FileID f = sm.addFile("test.anv", "x\n");
+    DiagnosticEngine clean(sm);
+    REQUIRE(clean.renderAll().empty()); // nothing reported, nothing summarized
+
+    DiagnosticEngine one(sm);
+    one.error(Span{f, 0, 1}, "boom");
+    REQUIRE(one.renderAll().find("1 error generated.\n") != std::string::npos);
+
+    DiagnosticEngine several(sm);
+    several.error(Span{f, 0, 1}, "boom");
+    several.warning(Span{f, 0, 1}, "hmm"); // warnings do not count
+    several.error(Span{f, 0, 1}, "bang");
+    std::string rendered = several.renderAll();
+    REQUIRE(rendered.find("2 errors generated.\n") != std::string::npos);
+}

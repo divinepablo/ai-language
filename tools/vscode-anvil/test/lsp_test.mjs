@@ -207,6 +207,35 @@ async function main() {
     assert(diag.range.start.character === 5, `char 5, got ${diag.range.start.character}`);
     console.log('ok: diagnostics on broken file');
 
+    // -- notes arrive as related information ---------------------------------
+    const notedUri = 'file:///lsp-test/noted.anv';
+    const notedPromise = client.waitNotification(
+        'textDocument/publishDiagnostics',
+        (p) => p.uri === notedUri && p.diagnostics.length > 0
+    );
+    client.notify('textDocument/didOpen', {
+        textDocument: {
+            uri: notedUri,
+            languageId: 'anvil',
+            version: 1,
+            text: 'module t\nmain :: fn() {\ncount := 1\ncount := 2\n}\n',
+        },
+    });
+    const noted = await notedPromise;
+    const redecl = noted.diagnostics[0];
+    assert(redecl.message.includes('redeclaration'), `message: ${redecl.message}`);
+    const related = redecl.relatedInformation;
+    assert(Array.isArray(related) && related.length === 1, 'one related information entry');
+    assert(
+        related[0].message.includes('previous declaration'),
+        `related message: ${related[0].message}`
+    );
+    // The buffer lives in a temp file while checking; the note must point back
+    // at the document the user is editing, not that temp path.
+    assert(related[0].location.uri === notedUri, `related uri: ${related[0].location.uri}`);
+    assert(related[0].location.range.start.line === 2, 'related points at the first decl');
+    console.log('ok: notes as related information');
+
     // -- diagnostics clear after a fix --------------------------------------
     const clearPromise = client.waitNotification(
         'textDocument/publishDiagnostics',

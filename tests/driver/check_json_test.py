@@ -82,6 +82,33 @@ def main() -> int:
     if json.loads(result.stdout)["diagnostics"] != []:
         return fail("structs: expected no diagnostics under --check")
 
+    # 3b. Notes ride along with the diagnostic they explain, carrying their
+    #     own position so editors can link to them.
+    noted = workdir / "noted.anv"
+    noted.write_text(
+        "module noted\n"
+        "main :: fn() {\n"
+        "    count := 1\n"
+        "    count := 2\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    result = run(args.anvilc, "--check", "--diagnostics=json", str(noted))
+    if result.returncode != 1:
+        return fail(f"noted: expected exit 1, got {result.returncode}")
+    diags = json.loads(result.stdout)["diagnostics"]
+    if len(diags) != 1:
+        return fail(f"noted: expected 1 diagnostic, got {len(diags)}")
+    if "redeclaration" not in diags[0]["message"]:
+        return fail(f"noted: unexpected message {diags[0]['message']!r}")
+    notes = diags[0].get("notes")
+    if not notes or len(notes) != 1:
+        return fail(f"noted: expected 1 note, got {notes!r}")
+    if "previous declaration" not in notes[0]["message"]:
+        return fail(f"noted: unexpected note {notes[0]['message']!r}")
+    if (notes[0].get("line"), notes[0].get("col")) != (3, 5):
+        return fail(f"noted: note at {notes[0].get('line')}:{notes[0].get('col')}, want 3:5")
+
     # 4. A span-less diagnostic (missing file) still forms valid JSON.
     result = run(args.anvilc, "--check", "--diagnostics=json", str(workdir / "no_such.anv"))
     if result.returncode == 0:

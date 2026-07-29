@@ -64,6 +64,70 @@ bool negIntLitFits(uint64_t magnitude, PrimKind kind) {
     }
 }
 
+/// Levenshtein distance, abandoned once it exceeds `limit` (returns limit + 1).
+/// Used only to decide whether a typo suggestion is plausible.
+size_t editDistance(std::string_view a, std::string_view b, size_t limit) {
+    if (a.size() > b.size())
+        std::swap(a, b);
+    if (b.size() - a.size() > limit)
+        return limit + 1;
+
+    std::vector<size_t> row(a.size() + 1);
+    for (size_t i = 0; i <= a.size(); ++i)
+        row[i] = i;
+
+    for (size_t j = 1; j <= b.size(); ++j) {
+        size_t diagonal = row[0];
+        row[0] = j;
+        size_t best = row[0];
+        for (size_t i = 1; i <= a.size(); ++i) {
+            size_t previousDiagonal = row[i];
+            size_t cost = (a[i - 1] == b[j - 1]) ? 0 : 1;
+            row[i] = std::min({row[i] + 1, row[i - 1] + 1, diagonal + cost});
+            diagonal = previousDiagonal;
+            best = std::min(best, row[i]);
+        }
+        if (best > limit)
+            return limit + 1;
+    }
+    return row[a.size()];
+}
+
+/// How far a suggestion may stray from what the user typed. Names of one or
+/// two characters get a budget of zero: every short name is within edit
+/// distance 1 of every other, so guessing there is noise, not help.
+size_t suggestionLimit(size_t length) {
+    if (length <= 2)
+        return 0;
+    if (length <= 4)
+        return 1;
+    if (length <= 8)
+        return 2;
+    return 3;
+}
+
+/// Best candidate from `names`, or empty when nothing is close enough.
+std::string closestName(const std::string& typed, const std::vector<std::string>& names) {
+    size_t limit = suggestionLimit(typed.size());
+    std::string best;
+    size_t bestDistance = limit + 1;
+    for (const std::string& candidate : names) {
+        size_t distance = editDistance(typed, candidate, limit);
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = candidate;
+        }
+    }
+    return bestDistance <= limit ? best : std::string{};
+}
+
+/// Appends "; did you mean 'x'?" when a plausible candidate exists.
+std::string withSuggestion(std::string message, const std::string& suggestion) {
+    if (suggestion.empty())
+        return message;
+    return message + "; did you mean '" + suggestion + "'?";
+}
+
 bool isLiteralLike(const ast::Expr& expr) {
     if (std::holds_alternative<ast::IntLitExpr>(expr.node) ||
         std::holds_alternative<ast::FloatLitExpr>(expr.node) ||
@@ -162,7 +226,28 @@ private:
     // Infrastructure
     // -----------------------------------------------------------------------
 
-    void error(Span span, std::string message) { diags_.error(span, std::move(message)); }
+    DiagnosticBuilder error(Span span, std::string message) {
+        return diags_.error(span, std::move(message));
+    }
+
+    /// Names currently visible for which `accept` holds — the candidate pool
+    /// for "did you mean" suggestions.
+    template <class Predicate>
+    std::vector<std::string> visibleNames(Predicate accept) const {
+        std::vector<std::string> names;
+        for (const Scope* scope : scopes_) {
+            for (const auto& [name, sym] : *scope) {
+                if (accept(*sym))
+                    names.push_back(name);
+            }
+        }
+        return names;
+    }
+
+    template <class Predicate>
+    std::string suggestFor(const std::string& typed, Predicate accept) const {
+        return closestName(typed, visibleNames(accept));
+    }
 
     Symbol* makeSymbol(Symbol::Kind kind, std::string name, Span span) {
         r_.symbols.push_back(std::make_unique<Symbol>());
@@ -186,8 +271,11 @@ private:
     Symbol* declare(Symbol::Kind kind, const std::string& name, Span span) {
         Scope& scope = *scopes_.back();
         if (scope.count(name)) {
-            error(span, "redeclaration of '" + name + "'");
-            return scope[name];
+            Symbol* previous = scope[name];
+            auto diag = error(span, "redeclaration of '" + name + "'");
+            if (previous->span.isValid())
+                diag.note(previous->span, "previous declaration of '" + name + "' here");
+            return previous;
         }
         Symbol* sym = makeSymbol(kind, name, span);
         scope[name] = sym;
@@ -199,11 +287,14 @@ private:
         return type;
     }
 
-    void requireMatch(const Type* want, const Type* got, Span span, const std::string& what) {
+    /// Reports a type mismatch unless the types agree. Returns the diagnostic
+    /// so callers can point at the declaration that set the expectation.
+    std::optional<DiagnosticBuilder> requireMatch(const Type* want, const Type* got, Span span,
+                                                  const std::string& what) {
         if (want->isError() || got->isError() || want == got)
-            return;
-        error(span, what + ": expected '" + typeToString(want) + "', found '" +
-                        typeToString(got) + "'");
+            return std::nullopt;
+        return error(span, what + ": expected '" + typeToString(want) + "', found '" +
+                               typeToString(got) + "'");
     }
 
     // -----------------------------------------------------------------------
@@ -294,11 +385,13 @@ private:
         for (size_t i = 0; i < structs_.size(); ++i) {
             enterModule(structFiles_[i]);
             auto& [decl, type] = structs_[i];
-            std::unordered_set<std::string> seen;
+            std::unordered_map<std::string, Span> seen;
             for (const ast::FieldDef& field : decl->fields) {
-                if (!seen.insert(field.name).second)
+                auto [previous, inserted] = seen.emplace(field.name, field.nameSpan);
+                if (!inserted)
                     error(field.nameSpan,
-                          "duplicate field '" + field.name + "' in struct '" + decl->name + "'");
+                          "duplicate field '" + field.name + "' in struct '" + decl->name + "'")
+                        .note(previous->second, "first declared here");
                 type->fields.push_back(
                     Type::Field{field.name, field.nameSpan, resolveType(field.type)});
             }
@@ -402,10 +495,12 @@ private:
             enterModule(fnFiles_[i]);
             auto& [decl, sym] = fns_[i];
             std::vector<const Type*> params;
-            std::unordered_set<std::string> seen;
+            std::unordered_map<std::string, Span> seen;
             for (const ast::Param& param : decl->params) {
-                if (!seen.insert(param.name).second)
-                    error(param.nameSpan, "duplicate parameter '" + param.name + "'");
+                auto [previous, inserted] = seen.emplace(param.name, param.nameSpan);
+                if (!inserted)
+                    error(param.nameSpan, "duplicate parameter '" + param.name + "'")
+                        .note(previous->second, "first declared here");
                 const Type* pt = resolveType(param.type);
                 // Anvil's internal aggregate passing is not the platform's C
                 // struct ABI (D-0017); at the FFI boundary, pass pointers.
@@ -576,7 +671,12 @@ private:
                     }
                     Symbol* sym = lookup(t.name);
                     if (!sym) {
-                        error(typeExpr.span, "unknown type '" + t.name + "'");
+                        error(typeExpr.span,
+                              withSuggestion("unknown type '" + t.name + "'",
+                                             suggestFor(t.name, [](const Symbol& candidate) {
+                                                 return candidate.kind ==
+                                                        Symbol::Kind::TypeName;
+                                             })));
                         return ctx_.errorType();
                     }
                     if (sym->kind != Symbol::Kind::TypeName) {
@@ -892,8 +992,13 @@ private:
                             return; // scrutinee already reported
                         const Type::Case* c = st->findCase(p.caseName);
                         if (!c) {
+                            std::vector<std::string> caseNames;
+                            for (const Type::Case& candidate : st->cases)
+                                caseNames.push_back(candidate.name);
                             error(arm.pattern.span,
-                                  "'" + p.caseName + "' is not a case of '" + st->name + "'");
+                                  withSuggestion("'" + p.caseName + "' is not a case of '" +
+                                                     st->name + "'",
+                                                 closestName(p.caseName, caseNames)));
                             return;
                         }
                         if (!seenCases.insert(p.caseName).second)
@@ -1049,7 +1154,11 @@ private:
                            const Type* expected) {
         Symbol* sym = lookup(e.name);
         if (!sym) {
-            error(expr.span, "undeclared identifier '" + e.name + "'");
+            error(expr.span,
+                  withSuggestion("undeclared identifier '" + e.name + "'",
+                                 suggestFor(e.name, [](const Symbol& candidate) {
+                                     return candidate.kind != Symbol::Kind::TypeName;
+                                 })));
             return ctx_.errorType();
         }
         r_.identRefs[&expr] = sym;
@@ -1371,6 +1480,16 @@ private:
             error(span, head + std::to_string(callee->fnParams.size()) + " argument(s), " +
                             std::to_string(e.args.size()) + " given");
         }
+        // The parameter's own declaration explains where the expectation came
+        // from, which is usually the thing the reader wants to see next.
+        const ast::FnDecl* calleeDecl = nullptr;
+        if (const auto* ident = std::get_if<ast::IdentExpr>(&e.callee->node)) {
+            (void)ident;
+            auto resolved = r_.identRefs.find(e.callee.get());
+            if (resolved != r_.identRefs.end())
+                calleeDecl = resolved->second->fnDecl;
+        }
+
         for (size_t i = 0; i < e.args.size(); ++i) {
             const Type* want =
                 i < callee->fnParams.size() ? callee->fnParams[i] : nullptr;
@@ -1378,7 +1497,10 @@ private:
             if (want) {
                 std::string what = "argument " + std::to_string(i + 1) +
                                    (fnName.empty() ? "" : " to '" + fnName + "'");
-                requireMatch(want, got, e.args[i].span, what);
+                if (auto diag = requireMatch(want, got, e.args[i].span, what)) {
+                    if (calleeDecl && i < calleeDecl->params.size())
+                        diag->note(calleeDecl->params[i].nameSpan, "parameter declared here");
+                }
             }
         }
         return callee->fnReturn;
@@ -1453,7 +1575,15 @@ private:
         }
         const Type::Field* field = base->findField(e.field);
         if (!field) {
-            error(e.fieldSpan, "type '" + base->name + "' has no field '" + e.field + "'");
+            std::vector<std::string> fieldNames;
+            for (const Type::Field& candidate : base->fields)
+                fieldNames.push_back(candidate.name);
+            auto diag =
+                error(e.fieldSpan,
+                      withSuggestion("type '" + base->name + "' has no field '" + e.field + "'",
+                                     closestName(e.field, fieldNames)));
+            if (base->structDecl)
+                diag.note(base->structDecl->nameSpan, "'" + base->name + "' declared here");
             return ctx_.errorType();
         }
         return field->type;
@@ -1510,8 +1640,13 @@ private:
                 error(f.nameSpan, "duplicate field '" + f.name + "' in struct literal");
             const Type::Field* field = type->findField(f.name);
             if (!field) {
+                std::vector<std::string> fieldNames;
+                for (const Type::Field& candidate : type->fields)
+                    fieldNames.push_back(candidate.name);
                 error(f.nameSpan,
-                      "unknown field '" + f.name + "' in struct literal of '" + type->name + "'");
+                      withSuggestion("unknown field '" + f.name + "' in struct literal of '" +
+                                         type->name + "'",
+                                     closestName(f.name, fieldNames)));
                 check(*f.value, nullptr);
                 continue;
             }

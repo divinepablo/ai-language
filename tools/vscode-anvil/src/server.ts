@@ -24,6 +24,8 @@ import {
     DocumentSymbol,
     SymbolKind,
     Range,
+    DiagnosticRelatedInformation,
+    Location,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { execFile } from 'child_process';
@@ -31,7 +33,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 const connection = createConnection(ProposedFeatures.all);
 const documents = new TextDocuments(TextDocument);
@@ -120,13 +122,22 @@ const SNIPPETS: { label: string; detail: string; insert: string }[] = [
 // Diagnostics via anvilc
 // ---------------------------------------------------------------------------
 
-interface CompilerDiagnostic {
-    severity: 'error' | 'warning' | 'note';
-    message: string;
+interface CompilerPosition {
+    file?: string;
     line?: number;
     col?: number;
     endLine?: number;
     endCol?: number;
+}
+
+interface CompilerNote extends CompilerPosition {
+    message: string;
+}
+
+interface CompilerDiagnostic extends CompilerPosition {
+    severity: 'error' | 'warning' | 'note';
+    message: string;
+    notes?: CompilerNote[];
 }
 
 function tempPathFor(uri: string): string {
@@ -145,19 +156,48 @@ function severityOf(diag: CompilerDiagnostic): DiagnosticSeverity {
     }
 }
 
-function rangeOf(diag: CompilerDiagnostic): Range {
-    if (diag.line === undefined || diag.col === undefined) {
+function rangeOf(position: CompilerPosition): Range {
+    if (position.line === undefined || position.col === undefined) {
         return Range.create(0, 0, 0, 1);
     }
-    const startLine = diag.line - 1;
-    const startChar = diag.col - 1;
-    let endLine = (diag.endLine ?? diag.line) - 1;
-    let endChar = (diag.endCol ?? diag.col) - 1;
+    const startLine = position.line - 1;
+    const startChar = position.col - 1;
+    let endLine = (position.endLine ?? position.line) - 1;
+    let endChar = (position.endCol ?? position.col) - 1;
     if (endLine < startLine || (endLine === startLine && endChar <= startChar)) {
         endLine = startLine;
         endChar = startChar + 1;
     }
     return Range.create(startLine, startChar, endLine, endChar);
+}
+
+/// Compiler notes ("previous declaration here") become LSP related
+/// information, so the editor renders them as clickable secondary locations.
+/// The buffer under edit lives in a temp file, so its path maps back to the
+/// document's own URI; notes from imported modules keep their real paths.
+function relatedInformation(
+    notes: CompilerNote[] | undefined,
+    documentUri: string,
+    tempPath: string
+): DiagnosticRelatedInformation[] | undefined {
+    if (!notes || notes.length === 0) {
+        return undefined;
+    }
+    const tempResolved = path.resolve(tempPath);
+    return notes.map((note) => {
+        let uri = documentUri;
+        if (note.file && path.resolve(note.file) !== tempResolved) {
+            try {
+                uri = pathToFileURL(note.file).href;
+            } catch {
+                uri = documentUri;
+            }
+        }
+        return DiagnosticRelatedInformation.create(
+            Location.create(uri, rangeOf(note)),
+            note.message
+        );
+    });
 }
 
 function validate(document: TextDocument): void {
@@ -209,6 +249,7 @@ function validate(document: TextDocument): void {
                 range: rangeOf(d),
                 source: 'anvil',
                 message: d.message,
+                relatedInformation: relatedInformation(d.notes, document.uri, tmp),
             }));
             connection.sendDiagnostics({ uri: document.uri, diagnostics });
         }

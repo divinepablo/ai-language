@@ -474,6 +474,53 @@ TEST_CASE("extern signatures reject aggregates by value", "[sema]") {
     REQUIRE_FALSE(ptrOk.diags.hadError());
 }
 
+TEST_CASE("typo suggestions", "[sema][diagnostics]") {
+    // Close enough to be worth guessing.
+    REQUIRE(semaError("count := 1\nx := conut") ==
+            "undeclared identifier 'conut'; did you mean 'count'?");
+    REQUIRE(Checked("module t\nPoint :: struct {\nx: i32\n}\n"
+                    "main :: fn() {\np: Pointt\n}\n")
+                .firstError() == "unknown type 'Pointt'; did you mean 'Point'?");
+    REQUIRE(Checked("module t\nPoint :: struct {\nwidth: i32\n}\n"
+                    "main :: fn() {\np := Point{ width: 1 }\nq := p.widht\n}\n")
+                .firstError() == "type 'Point' has no field 'widht'; did you mean 'width'?");
+    REQUIRE(Checked("module t\nShape :: choice {\nCircle(r: i32)\nEmpty\n}\n"
+                    "f :: fn(s: Shape) {\nmatch s {\nCircel(r) -> {\n}\n_ -> {\n}\n}\n}\n")
+                .firstError() == "'Circel' is not a case of 'Shape'; did you mean 'Circle'?");
+
+    // Too far apart, or too short to guess meaningfully: no suggestion.
+    REQUIRE(semaError("count := 1\nx := zzzzzzzz") == "undeclared identifier 'zzzzzzzz'");
+    REQUIRE(Checked("module t\nPoint :: struct {\nx: i32\n}\n"
+                    "main :: fn() {\np := Point{ x: 1 }\nq := p.z\n}\n")
+                .firstError() == "type 'Point' has no field 'z'");
+}
+
+TEST_CASE("diagnostics carry explanatory notes", "[sema][diagnostics]") {
+    Checked redecl(wrapped("count := 1\ncount := 2"));
+    REQUIRE(redecl.firstError() == "redeclaration of 'count'");
+    const Diagnostic& d = redecl.diags.diagnostics()[0];
+    REQUIRE(d.notes.size() == 1);
+    REQUIRE(d.notes[0].message == "previous declaration of 'count' here");
+    REQUIRE(redecl.sm.lineCol(d.notes[0].span.file, d.notes[0].span.begin) == LineCol{3, 1});
+
+    Checked arg("module t\n"
+                "scale :: fn(factor: i32) -> i32 {\n"
+                "    return factor\n"
+                "}\n"
+                "main :: fn() {\n"
+                "    x := scale(true)\n"
+                "}\n");
+    REQUIRE(arg.firstError() == "argument 1 to 'scale': expected 'i32', found 'bool'");
+    const Diagnostic& argDiag = arg.diags.diagnostics()[0];
+    REQUIRE(argDiag.notes.size() == 1);
+    REQUIRE(argDiag.notes[0].message == "parameter declared here");
+    REQUIRE(arg.sm.text(argDiag.notes[0].span) == "factor");
+
+    Checked dupParam("module t\nf :: fn(a: i32, a: i32) {\n}\n");
+    REQUIRE(dupParam.diags.diagnostics()[0].notes.size() == 1);
+    REQUIRE(dupParam.diags.diagnostics()[0].notes[0].message == "first declared here");
+}
+
 TEST_CASE("typed AST annotations are recorded", "[sema]") {
     Checked c(wrapped("x := 1 + 2\ny := x < 3"));
     REQUIRE_FALSE(c.diags.hadError());
