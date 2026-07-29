@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace anvil::backend {
 
@@ -34,6 +35,10 @@ public:
 
     /// The default target triple when TargetOptions::targetTriple is empty.
     virtual std::string hostTriple() const = 0;
+
+    /// Target architectures this build can generate code for, as
+    /// "<name> - <description>" lines. Drives `anvilc --print-targets`.
+    virtual std::vector<std::string> supportedTargets() const = 0;
 
     /// Translates `module` and writes the requested artifact to `outputPath`.
     /// Returns false after reporting the reason through `error`.

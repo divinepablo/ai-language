@@ -34,6 +34,7 @@ struct Options {
     std::string inputPath;
     std::string outputPath;
     std::string targetTriple;
+    std::vector<std::string> linkArgs; // -Xlink passthrough, in order
     EmitOption emit = EmitOption::Executable;
     DiagFormat diagFormat = DiagFormat::Text;
     bool checkOnly = false;
@@ -51,11 +52,19 @@ void printUsage() {
         "  --check              parse and type-check only; no code generation\n"
         "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
         "  --target=<triple>    target triple (default: host)\n"
+        "  --print-targets      list the target architectures this build supports\n"
+        "  -Xlink <arg>         pass <arg> straight to the linker (repeatable)\n"
         "  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n"
         "  --keep-temps         keep the intermediate object file\n"
         "  --version            print version information\n"
         "  -h, --help           print this help\n",
         stdout);
+}
+
+/// wasm targets are freestanding here: no libc, no C runtime, and `extern`
+/// declarations become imports the embedder supplies (D-0019).
+bool isWasmTarget(const std::string& triple) {
+    return triple.rfind("wasm32", 0) == 0 || triple.rfind("wasm64", 0) == 0;
 }
 
 bool startsWith(const std::string& text, const char* prefix) {
@@ -89,6 +98,21 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
         }
         if (arg == "--keep-temps") {
             options.keepTemps = true;
+            continue;
+        }
+        if (arg == "--print-targets") {
+            auto backend = anvil::backend::createLLVMBackend();
+            for (const std::string& target : backend->supportedTargets())
+                std::printf("%s\n", target.c_str());
+            wantsExit = true;
+            return true;
+        }
+        if (arg == "-Xlink") {
+            if (i + 1 >= argc) {
+                std::fputs("anvilc: error: -Xlink requires an argument\n", stderr);
+                return false;
+            }
+            options.linkArgs.push_back(argv[++i]);
             continue;
         }
         if (arg == "--check") {
@@ -167,6 +191,9 @@ std::string defaultOutputPath(const Options& options) {
     case EmitOption::Object:
         return input.replace_extension(".o").string();
     case EmitOption::Executable:
+        // A wasm "executable" is a module for an embedder, not a host binary.
+        if (isWasmTarget(options.targetTriple))
+            return input.replace_extension(".wasm").string();
         return input.replace_extension(anvil::platform::executableSuffix()).string();
     }
     return {};
@@ -250,30 +277,53 @@ void printDiagnostics(const Options& options, const anvil::DiagnosticEngine& dia
     std::fwrite(text.data(), 1, text.size(), stderr);
 }
 
-/// Links one object into an executable by shelling out to a C toolchain driver
-/// (charter §5: start with the system linker). Failures are reported through
-/// `diags` so they reach JSON consumers too.
+/// Links one object into the final artifact. Native targets go through a C
+/// toolchain driver, which knows where the platform's CRT and default
+/// libraries live (D-0015); wasm targets are linked directly with wasm-ld
+/// because they are freestanding and need no C runtime at all (D-0019).
+/// Failures are reported through `diags` so they reach JSON consumers too.
 bool link(const std::string& objectPath, const std::string& outputPath,
-          const std::string& targetTriple, anvil::DiagnosticEngine& diags) {
-    std::string driver = anvil::platform::findLinkerDriver();
-    if (driver.empty()) {
-        diags.error({}, "no C toolchain driver found for linking; set ANVIL_CC or put "
-                        "clang/gcc/cc on PATH");
-        return false;
+          const Options& options, anvil::DiagnosticEngine& diags) {
+    std::string linker;
+    std::vector<std::string> args;
+
+    if (isWasmTarget(options.targetTriple)) {
+        linker = anvil::platform::findTool("wasm-ld", "ANVIL_WASM_LD");
+        if (linker.empty()) {
+            diags.error({}, "no 'wasm-ld' found for linking wasm targets; set ANVIL_WASM_LD "
+                            "or put wasm-ld on PATH");
+            return false;
+        }
+        args = {objectPath, "-o", outputPath,
+                // No _start: the embedder calls an export directly.
+                "--no-entry",
+                // Let the embedder call main().
+                "--export=main",
+                // extern declarations become imports the embedder supplies.
+                "--allow-undefined"};
+    } else {
+        linker = anvil::platform::findLinkerDriver();
+        if (linker.empty()) {
+            diags.error({}, "no C toolchain driver found for linking; set ANVIL_CC or put "
+                            "clang/gcc/cc on PATH");
+            return false;
+        }
+        args = {objectPath, "-o", outputPath};
+        if (!options.targetTriple.empty())
+            args.push_back("--target=" + options.targetTriple);
     }
 
-    std::vector<std::string> args{objectPath, "-o", outputPath};
-    if (!targetTriple.empty())
-        args.push_back("--target=" + targetTriple);
+    for (const std::string& extra : options.linkArgs)
+        args.push_back(extra);
 
-    anvil::platform::ProcessResult result = anvil::platform::runProcess(driver, args);
+    anvil::platform::ProcessResult result = anvil::platform::runProcess(linker, args);
     if (!result.launched) {
-        diags.error({}, "could not run the linker '" + driver + "'");
+        diags.error({}, "could not run the linker '" + linker + "'");
         return false;
     }
     if (result.exitCode != 0) {
         std::fwrite(result.output.data(), 1, result.output.size(), stderr);
-        diags.error({}, "linking failed (" + driver + " exited with " +
+        diags.error({}, "linking failed (" + linker + " exited with " +
                             std::to_string(result.exitCode) + ")");
         return false;
     }
@@ -501,7 +551,7 @@ int compile(const Options& options, anvil::SourceManager& sources,
     }
 
     if (needsLink) {
-        bool linked = link(objectPath, outputPath, options.targetTriple, diags);
+        bool linked = link(objectPath, outputPath, options, diags);
         if (!options.keepTemps) {
             std::error_code ec;
             std::filesystem::remove(objectPath, ec);

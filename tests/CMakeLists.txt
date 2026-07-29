@@ -45,6 +45,32 @@ if(Python3_Interpreter_FOUND)
                      --anvilc $<TARGET_FILE:anvilc>
                      --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/driver")
+
+    # ---------------------------------------------------------------------
+    # Cross-compilation (Phase 6 DoD): one source built for the host and for
+    # wasm32, both run, both required to agree. Needs Node to execute the
+    # wasm module and wasm-ld to link it; skipped with a warning otherwise so
+    # the suite still runs on machines without them.
+    # ---------------------------------------------------------------------
+    find_program(ANVIL_NODE_EXECUTABLE NAMES node)
+    find_program(ANVIL_WASM_LD_EXECUTABLE NAMES wasm-ld)
+
+    if(ANVIL_NODE_EXECUTABLE AND ANVIL_WASM_LD_EXECUTABLE)
+        file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")
+        foreach(cross_test IN LISTS ANVIL_CROSS_TESTS)
+            get_filename_component(cross_name "${cross_test}" NAME_WE)
+            add_test(NAME "cross.${cross_name}"
+                     COMMAND ${Python3_EXECUTABLE}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/cross/run_cross.py"
+                             --anvilc $<TARGET_FILE:anvilc>
+                             --node "${ANVIL_NODE_EXECUTABLE}"
+                             --workdir "${CMAKE_CURRENT_BINARY_DIR}/cross/${cross_name}"
+                             "${cross_test}")
+        endforeach()
+    else()
+        message(WARNING "node and/or wasm-ld not found: cross-compilation tests disabled")
+    endif()
 else()
     message(WARNING "Python3 not found: golden end-to-end tests are disabled")
 endif()

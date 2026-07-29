@@ -117,24 +117,35 @@ std::string executableSuffix() {
 #endif
 }
 
-std::string findLinkerDriver() {
-    if (const char* fromEnv = std::getenv("ANVIL_CC")) {
-        if (*fromEnv)
-            return fromEnv;
+std::string findTool(const std::string& name, const char* envVar) {
+    if (envVar) {
+        if (const char* fromEnv = std::getenv(envVar)) {
+            if (*fromEnv)
+                return fromEnv;
+        }
     }
 
-    // A clang shipped next to anvilc wins: it is guaranteed compatible.
+    // A copy shipped next to anvilc wins: it is guaranteed compatible.
     std::filesystem::path exe = executablePath();
     if (!exe.empty()) {
-        std::filesystem::path sibling = exe.parent_path() / ("clang" + executableSuffix());
+        std::filesystem::path sibling = exe.parent_path() / (name + executableSuffix());
         std::error_code ec;
         if (std::filesystem::exists(sibling, ec))
             return sibling.string();
     }
 
+    return commandExists(name) ? name : std::string{};
+}
+
+std::string findLinkerDriver() {
+    if (const char* fromEnv = std::getenv("ANVIL_CC")) {
+        if (*fromEnv)
+            return fromEnv;
+    }
     for (const char* candidate : {"clang", "gcc", "cc"}) {
-        if (commandExists(candidate))
-            return candidate;
+        std::string found = findTool(candidate);
+        if (!found.empty())
+            return found;
     }
     return {};
 }

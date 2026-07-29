@@ -1,0 +1,104 @@
+module portable
+
+# The Phase 6 cross-compilation proof: ONE source, compiled for the host and
+# for wasm32, must produce byte-identical output and the same exit code.
+#
+# It deliberately exercises the parts of the language whose lowering is
+# target-sensitive — aggregate copies, pointer arithmetic, slice headers, and
+# usize (64-bit on the host, 32-bit on wasm32) — while depending on nothing
+# but a single `putchar`, which is libc on the host and an embedder-supplied
+# import on wasm (D-0019).
+#
+# expect-stdout: 1359
+# expect-stdout: anvil
+# expect-stdout: 23
+# expect-exit: 42
+
+putchar :: extern fn(c: i32) -> i32
+
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+Shape :: choice {
+    Circle(radius: i32)
+    Rect(w: i32, h: i32)
+    Empty
+}
+
+newline :: fn() {
+    putchar(10)
+}
+
+# recursion + integer math
+print_u64 :: fn(value: u64) {
+    if value >= 10 {
+        print_u64(value / 10)
+    }
+    putchar(cast(i32, value % 10) + 48)
+}
+
+print_str :: fn(s: str) {
+    for i in cast(usize, 0)..s.len {
+        putchar(cast(i32, s[i]))
+    }
+}
+
+# aggregates by value: the copy must survive the call on both targets
+area :: fn(s: Shape) -> i32 {
+    result := 0
+    match s {
+        Circle(r) -> { result = 3 * r * r }
+        Rect(w, h) -> { result = w * h }
+        Empty -> { result = 0 }
+    }
+    return result
+}
+
+manhattan :: fn(p: Point) -> i32 {
+    return p.x + p.y
+}
+
+main :: fn() -> i32 {
+    # sorted digits through an array + pointer arithmetic
+    digits: [4]i32
+    digits[0] = 5
+    digits[1] = 3
+    digits[2] = 9
+    digits[3] = 1
+
+    # insertion sort in place
+    i := 1
+    while i < 4 {
+        current := digits[i]
+        j := i
+        while j > 0 && current < digits[j - 1] {
+            digits[j] = digits[j - 1]
+            j -= 1
+        }
+        digits[j] = current
+        i += 1
+    }
+    for k in 0..4 {
+        putchar(48 + digits[k])
+    }
+    newline()
+
+    # str: a length-carrying slice, re-sliced by hand (usize arithmetic)
+    greeting := "hello, anvil"
+    tail: str
+    tail.ptr = greeting.ptr + 7
+    tail.len = greeting.len - 7
+    print_str(tail)
+    newline()
+
+    # aggregates: struct by value + choice construction and match
+    p := Point{ x: 5, y: 7 }
+    shapes_total := area(Shape.Rect(4, 2)) + area(Shape.Circle(1)) + area(Shape.Empty)
+    total := shapes_total + manhattan(p)      # (8 + 3 + 0) + (5 + 7) = 23
+    print_u64(cast(u64, total))
+    newline()
+
+    return total + 19                         # 23 + 19 = 42
+}

@@ -35,6 +35,7 @@
 #include <llvm/TargetParser/Host.h>
 #include <llvm/TargetParser/Triple.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -588,6 +589,15 @@ public:
     std::string name() const override { return std::string("LLVM ") + LLVM_VERSION_STRING; }
 
     std::string hostTriple() const override { return llvm::sys::getDefaultTargetTriple(); }
+
+    std::vector<std::string> supportedTargets() const override {
+        std::vector<std::string> targets;
+        for (const llvm::Target& target : llvm::TargetRegistry::targets())
+            targets.push_back(std::string(target.getName()) + " - " +
+                              std::string(target.getShortDescription()));
+        std::sort(targets.begin(), targets.end());
+        return targets;
+    }
 
     bool emit(const mir::Module& module, const TargetOptions& options, EmitKind kind,
               const std::filesystem::path& outputPath, std::string& error) override {

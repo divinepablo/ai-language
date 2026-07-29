@@ -29,4 +29,9 @@ std::string executableSuffix();
 /// anvilc, then clang/gcc/cc on PATH. Returns an empty string if none is found.
 std::string findLinkerDriver();
 
+/// Locates an auxiliary toolchain executable by name (e.g. "wasm-ld"): the
+/// `envVar` override if set and non-empty, then a copy sitting next to anvilc,
+/// then PATH. Returns an empty string if not found.
+std::string findTool(const std::string& name, const char* envVar = nullptr);
+
 } // namespace anvil::platform
