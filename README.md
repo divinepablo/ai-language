@@ -25,6 +25,16 @@ $ echo $?
 76
 ```
 
+## Documentation
+
+| Document                                            | What it is                                                     |
+| --------------------------------------------------- | -------------------------------------------------------------- |
+| **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
+| [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
+| [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |
+| [DECISIONS.md](DECISIONS.md)                         | Design decisions and the reasoning behind them                 |
+| [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md)      | The project charter and phase plan                             |
+
 ## A taste of Anvil
 
 Declarations are name-first (`name : type`, `name := value`, `name :: constant`),

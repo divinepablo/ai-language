@@ -6,6 +6,10 @@
 > construct. Grammar productions are EBNF. Decisions and rationale live in
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
+> **Looking to learn the language rather than look up a rule?** Read
+> [docs/GUIDE.md](docs/GUIDE.md) instead — it covers the same ground in the order
+> you need it, with worked, tested examples.
+>
 > Current implementation status: **the full v1 language is implemented end to end
 > (Phases 1–5)**: every construct in this document lexes, parses, type-checks, and
 > compiles to running native code, including structs, choices + `match`, arrays,
