@@ -26,7 +26,7 @@ Anvil is a young language: §12 lists the rough edges you will actually hit, and
 
 1. [Getting started](#1-getting-started)
 2. [Working with the compiler](#2-working-with-the-compiler)
-3. [Declarations: `:`, `:=`, and `::`](#3-declarations--and-)
+3. [Declarations: `:`, `:=`, and `::`](#3-declarations)
 4. [Lines, blocks, and the cuddled `else`](#4-lines-blocks-and-the-cuddled-else)
 5. [Numbers, `bool`, and conversions](#5-numbers-bool-and-conversions)
 6. [Control flow](#6-control-flow)
@@ -129,7 +129,7 @@ arithmetic) explicit.
 
 ---
 
-## 3. Declarations: `:`, `:=`, and `::`
+## 3. Declarations
 
 Anvil has one declaration shape — **the name always comes first**, and the token
 after it tells you what kind of declaration this is:
@@ -934,7 +934,7 @@ use std.str
 
 main :: fn() -> i32 {
     # Annotated, not inferred: these functions take a C string, and a literal
-    # only adapts to ^u8 where that is the expected type (see S12).
+    # only adapts to ^u8 where that is the expected type (see §12).
     path: ^u8 = "guide_demo.tmp"
     if !io.write_file(path, "written by anvil") {
         return 1
