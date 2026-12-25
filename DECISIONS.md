@@ -1169,6 +1169,9 @@ parser's recovery. Two choices were open:
 
 - Changing a message, code or help line in Stage 0 needs the same change in
   `self-host/`, and `bootstrap.diagnostics` fails until it is made.
+- A name declared again as another kind of thing gets a symbol of its own, as in
+  Stage 0, so the first declaration is checked against itself. The case
+  `redeclared_kinds` failed before Stage 1 did this.
 - The three errors only Stage 1 has - no code generator, one that does not start,
   no temporary file - are E0603, "code generation failed".
 
