@@ -213,11 +213,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
 | `anvil_sema`        | static lib | interned `Type`s, symbol tables, checker producing `SemaResult` (LLVM-free) |
 | `anvil_mir`         | static lib | `mir::Module`, AST→MIR lowering, MIR text printer (LLVM-free) |
+| `anvil_loader`      | static lib | `ModuleLoader`: follows `use` from a root file to a whole parsed program; shared by the driver and tools (LLVM-free) |
 | `anvil_platform`    | static lib | the only code that branches on OS: subprocess, exe path, linker discovery |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver: parse → sema → MIR → backend → link                  |
 | `anvil_tool`        | static lib | the `anvil` command's parts: manifest, formatter, commands (LLVM-free) |
 | `anvil`             | executable | project tool; runs the `anvilc` beside it to compile (D-0033) |
+| `anvil-lsp`         | executable | language server over stdio (LLVM-free) |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
@@ -232,6 +234,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `driver.explain`  | Every error code's wrong/right examples, and that DIAGNOSTICS.md is current |
 | `tool.anvil`      | The `anvil` command end to end: new, run, test, fmt, watch, dependencies, exit codes |
+| `tool.lsp`        | The language server over its real protocol: diagnostics, hover, definition, completion, and every prefix of a program as if typed (needs `node`) |
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
@@ -259,12 +262,11 @@ sees no LLVM type).
   "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
 - **`tools/anvil/`** — the `anvil` command. Formatting and test discovery use the
   compiler's own lexer and parser; compiling runs `anvilc` as a separate process.
-- **`tools/vscode-anvil/`** — the VS Code extension: TextMate syntax highlighting
-  for `.anv`, plus an LSP server (TypeScript) that gets diagnostics from
-  `anvilc --check`, and computes outline symbols, completion, and hover locally.
-  `npm test` there runs a protocol-level test against the compiled server and the
-  real compiler. The repo's `.vscode/settings.json` points `anvil.compilerPath` at
-  `build/compiler/anvilc.exe`, so the extension works immediately in this checkout.
+- **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
+  parser and sema on the file being edited and answers from their results;
+  `server.cpp` is only the protocol.
+- **`tools/vscode-anvil/`** — the VS Code extension: TextMate highlighting, snippets,
+  and a client that finds and starts `anvil-lsp`.
 
 ### Toolchain fixup (Windows)
 

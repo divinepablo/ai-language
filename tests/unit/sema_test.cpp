@@ -195,6 +195,16 @@ TEST_CASE("undeclared identifier with location", "[sema]") {
     REQUIRE(c.firstErrorPos() == LineCol{3, 6});
 }
 
+TEST_CASE("a name declared as two different things is reported once", "[sema]") {
+    // Each of these used to crash the compiler.
+    for (const char* first :
+         {"f: i32\n", "f :: fn() {\n}\n", "f :: 3\n", "f :: struct {\nx: i32\n}\n"}) {
+        Checked c("module t\n" + std::string(first) + "f :: fn(s: str) {\n}\nmain :: fn() {\n}\n");
+        REQUIRE(c.firstError() == "redeclaration of 'f'");
+        REQUIRE(c.diags.errorCount() == 1);
+    }
+}
+
 TEST_CASE("redeclaration in the same scope", "[sema]") {
     REQUIRE(semaError("x := 1\nx := 2") == "redeclaration of 'x'");
     REQUIRE(Checked("module t\nf :: fn() {\n}\nf :: fn() {\n}\n").firstError() ==

@@ -1,0 +1,57 @@
+{
+    "Function": {
+        "prefix": "fn",
+        "body": ["${1:name} :: fn(${2}) -> ${3:i32} {", "\t$0", "}"],
+        "description": "Function definition"
+    },
+    "Main function": {
+        "prefix": "main",
+        "body": ["main :: fn() -> i32 {", "\t$0", "\treturn 0", "}"],
+        "description": "The program's entry point"
+    },
+    "Test function": {
+        "prefix": "test",
+        "body": ["test_${1:name} :: fn() {", "\ttesting.expect($0, \"${2:what should hold}\")", "}"],
+        "description": "A test for 'anvil test' (needs 'use std.testing')"
+    },
+    "Foreign function": {
+        "prefix": "extern",
+        "body": ["${1:name} :: extern fn(${2}) -> ${3:i32}"],
+        "description": "C function declaration"
+    },
+    "Struct": {
+        "prefix": "struct",
+        "body": ["${1:Name} :: struct {", "\t${2:field}: ${3:i32}", "}"],
+        "description": "Struct definition"
+    },
+    "Choice": {
+        "prefix": "choice",
+        "body": ["${1:Name} :: choice {", "\t${2:Case}", "}"],
+        "description": "Tagged union definition"
+    },
+    "If": {
+        "prefix": "if",
+        "body": ["if ${1:condition} {", "\t$0", "}"],
+        "description": "If statement"
+    },
+    "If else": {
+        "prefix": "ifelse",
+        "body": ["if ${1:condition} {", "\t$2", "} else {", "\t$0", "}"],
+        "description": "If statement with an else branch"
+    },
+    "While": {
+        "prefix": "while",
+        "body": ["while ${1:condition} {", "\t$0", "}"],
+        "description": "While loop"
+    },
+    "For": {
+        "prefix": "for",
+        "body": ["for ${1:i} in ${2:0}..${3:n} {", "\t$0", "}"],
+        "description": "Loop over a range"
+    },
+    "Match": {
+        "prefix": "match",
+        "body": ["match ${1:value} {", "\t${2:_} -> {", "\t\t$0", "\t}", "}"],
+        "description": "Match statement"
+    }
+}

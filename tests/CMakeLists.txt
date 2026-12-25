@@ -105,6 +105,14 @@ if(Python3_Interpreter_FOUND)
     find_program(ANVIL_NODE_EXECUTABLE NAMES node)
     find_program(ANVIL_WASM_LD_EXECUTABLE NAMES wasm-ld)
 
+    if(ANVIL_NODE_EXECUTABLE)
+        # The language server, spoken to as an editor would.
+        add_test(NAME tool.lsp
+                 COMMAND "${ANVIL_NODE_EXECUTABLE}"
+                         "${CMAKE_CURRENT_SOURCE_DIR}/tool/lsp_test.mjs"
+                         $<TARGET_FILE:anvil-lsp>)
+    endif()
+
     if(ANVIL_NODE_EXECUTABLE AND ANVIL_WASM_LD_EXECUTABLE)
         file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")

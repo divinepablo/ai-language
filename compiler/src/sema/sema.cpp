@@ -339,7 +339,11 @@ private:
                 diag.help("to change the existing variable, use '=' instead of ':='");
             if (previous->span.isValid())
                 diag.note(previous->span, "previous declaration of '" + name + "' here");
-            return previous;
+            // Later passes fill in the symbol from its declaration, so one symbol cannot
+            // stand for declarations that differ in more than their value.
+            if (kind == previous->kind && kind != Symbol::Kind::Fn)
+                return previous;
+            return makeSymbol(kind, name, span);
         }
         Symbol* sym = makeSymbol(kind, name, span);
         scope[name] = sym;

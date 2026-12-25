@@ -97,7 +97,7 @@
         },
         {
           "name": "keyword.other.anvil",
-          "match": "\\b(module|use|fn|struct|choice|extern|cast)\\b"
+          "match": "\\b(module|use|fn|struct|choice|extern|cast|sizeof)\\b"
         }
       ]
     },

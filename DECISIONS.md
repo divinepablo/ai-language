@@ -1052,3 +1052,25 @@ replaces its rendering format.
   packages. Two packages that both define a module of the same name are not told apart.
 - **`anvil watch` polls modification times** four times a second. It needs no code per
   platform and an Anvil project has few files.
+
+---
+
+## D-0034 — `anvil-lsp` replaces the TypeScript server (2026-12-25)
+
+**Status:** accepted. Tier 2 of the developer experience brief. Completes D-0016.
+
+- **The language server is a C++ program linked against the front end.** The TypeScript
+  server guessed symbols and completions with regular expressions, which is a second front
+  end. It is gone; the extension only starts `anvil-lsp`.
+- **`ModuleLoader` moved out of the driver into `anvil_loader`,** so the compiler and its
+  tools agree on which file a module name means. An overlay supplies unsaved buffers.
+- **Every open file is analyzed as the root of its own program**, from scratch, on each
+  change. The largest file in the repository takes about 20 ms, so incremental analysis
+  would buy nothing yet.
+- **After a syntax error the rest is still type-checked, but silently.** Hover and
+  completion keep working while a line is half typed, and the errors shown stay exactly
+  those of `anvilc --check`. Sema therefore has to survive any tree the parser returns.
+- **Completion parses the file with a placeholder at the cursor**, so member completion
+  comes from the type checker and not from pattern matching.
+- **An error in an imported file is shown on the `use` that brings it in**, with a link.
+- **The server is found, not configured**: the workspace's build directory, then `PATH`.

@@ -12,6 +12,7 @@
 #include "anvil/diagnostics/diagnostics.hpp"
 #include "anvil/diagnostics/source_manager.hpp"
 #include "anvil/lexer/lexer.hpp"
+#include "anvil/loader/module_loader.hpp"
 #include "anvil/mir/lower.hpp"
 #include "anvil/mir/print.hpp"
 #include "anvil/parser/parser.hpp"
@@ -391,142 +392,6 @@ bool link(const std::string& objectPath, const std::string& outputPath,
     return true;
 }
 
-std::string joinModulePath(const std::vector<std::string>& parts) {
-    std::string out;
-    for (size_t i = 0; i < parts.size(); ++i) {
-        if (i > 0)
-            out += ".";
-        out += parts[i];
-    }
-    return out;
-}
-
-/// Loads the root file plus every transitively `use`d module (D-0018).
-/// `use a.b` maps to a/b.anv, searched in the importing file's directory,
-/// each ANVIL_PATH entry, then the stdlib next to the compiler. Whole-program:
-/// the result is one vector of parsed files, root first.
-class ModuleLoader {
-public:
-    ModuleLoader(anvil::SourceManager& sources, anvil::DiagnosticEngine& diags)
-        : sources_(sources), diags_(diags) {
-        if (const char* env = std::getenv("ANVIL_PATH")) {
-            std::string paths = env;
-            size_t start = 0;
-            while (start <= paths.size()) {
-                size_t end = paths.find(';', start);
-                if (end == std::string::npos)
-                    end = paths.size();
-                if (end > start)
-                    envDirs_.emplace_back(paths.substr(start, end - start));
-                start = end + 1;
-            }
-        }
-        std::filesystem::path exe = anvil::platform::executablePath();
-        if (!exe.empty()) {
-            // Build layout (build/compiler/anvilc -> repo/stdlib), then a
-            // conventional installed layout (anvilc next to stdlib/).
-            stdlibDirs_.push_back(exe.parent_path() / ".." / ".." / "stdlib");
-            stdlibDirs_.push_back(exe.parent_path() / "stdlib");
-        }
-    }
-
-    bool load(const std::string& rootPath, std::vector<anvil::ast::SourceFile>& out) {
-        auto rootUnit = parseFile(rootPath);
-        if (!rootUnit)
-            return false;
-        rootDir_ = std::filesystem::path(rootPath).parent_path();
-        std::string rootName = joinModulePath(rootUnit->moduleName);
-        if (!rootName.empty())
-            state_[rootName] = State::Loaded;
-        out.push_back(std::move(*rootUnit));
-        // Breadth of the import graph, depth-first for cycle detection.
-        if (!loadImports(out[0], rootDir_, out))
-            return false;
-        return !diags_.hadError();
-    }
-
-private:
-    enum class State { Loading, Loaded };
-
-    std::optional<anvil::ast::SourceFile> parseFile(const std::string& path) {
-        auto fileId = sources_.addFileFromDisk(path);
-        if (!fileId) {
-            diags_.error(anvil::DiagCode::CannotOpenFile, {}, "cannot open '" + path + "'");
-            return std::nullopt;
-        }
-        anvil::Parser parser(sources_, *fileId, diags_);
-        return parser.parseFile();
-    }
-
-    bool loadImports(const anvil::ast::SourceFile& unit,
-                     const std::filesystem::path& unitDir,
-                     std::vector<anvil::ast::SourceFile>& out) {
-        for (const anvil::ast::UseDecl& use : unit.uses) {
-            std::string name = joinModulePath(use.path);
-            auto it = state_.find(name);
-            if (it != state_.end()) {
-                if (it->second == State::Loading)
-                    diags_.error(anvil::DiagCode::CyclicImport, use.span,
-                                 "cyclic import of module '" + name + "'");
-                continue;
-            }
-
-            std::filesystem::path relative;
-            for (const std::string& part : use.path)
-                relative /= part;
-            relative += ".anv";
-
-            std::filesystem::path found;
-            std::vector<std::filesystem::path> candidates{unitDir, rootDir_};
-            candidates.insert(candidates.end(), envDirs_.begin(), envDirs_.end());
-            candidates.insert(candidates.end(), stdlibDirs_.begin(), stdlibDirs_.end());
-            for (const std::filesystem::path& dir : candidates) {
-                std::error_code ec;
-                std::filesystem::path candidate = dir / relative;
-                if (std::filesystem::exists(candidate, ec)) {
-                    found = candidate;
-                    break;
-                }
-            }
-            if (found.empty()) {
-                diags_.error(anvil::DiagCode::ModuleNotFound, use.span,
-                             "cannot find module '" + name + "' (looked for " +
-                                 relative.generic_string() +
-                                 " next to the importing file, in ANVIL_PATH, and "
-                                 "in the stdlib)");
-                continue;
-            }
-
-            state_[name] = State::Loading;
-            auto imported = parseFile(found.string());
-            if (!imported)
-                continue;
-            if (joinModulePath(imported->moduleName) != name) {
-                diags_.error(anvil::DiagCode::ModuleNameMismatch, use.span,
-                             "file '" + found.generic_string() + "' declares module '" +
-                                 joinModulePath(imported->moduleName) + "', expected '" + name +
-                                 "'");
-            }
-            anvil::ast::SourceFile moved = std::move(*imported);
-            std::filesystem::path importedDir = found.parent_path();
-            out.push_back(std::move(moved));
-            // Recurse on the just-added file (index stays valid: we only append).
-            size_t index = out.size() - 1;
-            if (!loadImports(out[index], importedDir, out))
-                return false;
-            state_[name] = State::Loaded;
-        }
-        return true;
-    }
-
-    anvil::SourceManager& sources_;
-    anvil::DiagnosticEngine& diags_;
-    std::filesystem::path rootDir_;
-    std::vector<std::filesystem::path> envDirs_;
-    std::vector<std::filesystem::path> stdlibDirs_;
-    std::unordered_map<std::string, State> state_;
-};
-
 /// Escapes a string literal's resolved value for the token dump. Both the
 /// Stage 0 lexer and the self-hosted one must produce this byte for byte.
 std::string escapeTokenText(const std::string& value) {
@@ -823,7 +688,7 @@ int compile(const Options& options, anvil::SourceManager& sources,
     }
 
     std::vector<anvil::ast::SourceFile> files;
-    ModuleLoader loader(sources, diags);
+    anvil::ModuleLoader loader(sources, diags);
     if (!loader.load(options.inputPath, files) || diags.hadError())
         return 1;
 

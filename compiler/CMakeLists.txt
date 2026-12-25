@@ -38,6 +38,11 @@ add_library(anvil_platform STATIC
     src/platform/platform.cpp)
 target_include_directories(anvil_platform PUBLIC include)
 
+# Finds and parses a program's modules; used by the driver and by every tool.
+add_library(anvil_loader STATIC
+    src/loader/module_loader.cpp)
+target_link_libraries(anvil_loader PUBLIC anvil_parser PRIVATE anvil_platform)
+
 # ---------------------------------------------------------------------------
 # anvil_backend_llvm — the ONLY target allowed to include LLVM headers.
 # Everything above the portability boundary (diagnostics/lexer/parser/ast/sema/
@@ -68,4 +73,4 @@ target_link_libraries(anvil_backend_llvm PRIVATE ${ANVIL_LLVM_LIBS})
 add_executable(anvilc
     src/driver/main.cpp)
 
-target_link_libraries(anvilc PRIVATE anvil_backend_llvm anvil_parser anvil_platform)
+target_link_libraries(anvilc PRIVATE anvil_backend_llvm anvil_loader anvil_platform)

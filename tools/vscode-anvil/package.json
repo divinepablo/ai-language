@@ -1,9 +1,14 @@
 {
   "name": "anvil",
   "displayName": "Anvil Language",
-  "description": "Syntax highlighting and language server support for the Anvil programming language (.anv)",
-  "version": "0.1.0",
+  "description": "Errors as you type, go to definition, types on hover, completion and highlighting for the Anvil programming language (.anv)",
+  "version": "0.2.0",
   "publisher": "anvil-lang",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/divinepablo/ai-language.git",
+    "directory": "tools/vscode-anvil"
+  },
   "private": true,
   "engines": {
     "vscode": "^1.85.0"
@@ -39,10 +44,10 @@
     "configuration": {
       "title": "Anvil",
       "properties": {
-        "anvil.compilerPath": {
+        "anvil.serverPath": {
           "type": "string",
-          "default": "anvilc",
-          "description": "Path to the anvilc executable used for diagnostics. Defaults to 'anvilc' on PATH."
+          "default": "",
+          "description": "Path to anvil-lsp. When empty, it is looked for in the workspace's build/compiler directory and then on PATH."
         },
         "anvil.trace.server": {
           "type": "string",
@@ -55,18 +60,28 @@
           "description": "Trace the communication between VS Code and the Anvil language server."
         }
       }
-    }
+    },
+    "snippets": [
+      {
+        "language": "anvil",
+        "path": "./snippets/anvil.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "anvil.restartServer",
+        "title": "Anvil: Restart Language Server"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node test/lsp_test.mjs"
+    "test": "npm run compile && node test/find_server_test.mjs && node ../../tests/tool/lsp_test.mjs"
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1",
-    "vscode-languageserver": "^9.0.1",
-    "vscode-languageserver-textdocument": "^1.0.12"
+    "vscode-languageclient": "^9.0.1"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
