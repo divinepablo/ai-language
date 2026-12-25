@@ -220,6 +220,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_tool`        | static lib | the `anvil` command's parts: manifest, formatter, commands (LLVM-free) |
 | `anvil`             | executable | project tool; runs the `anvilc` beside it to compile (D-0033) |
 | `anvil-lsp`         | executable | language server over stdio (LLVM-free) |
+| `anvil_repl`        | static lib | REPL session: entries to whole programs to JIT-compiled modules; value printing |
+| `anvil-repl`        | executable | `anvil repl`; links the backend, unlike `anvil` |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
@@ -229,6 +231,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | ----------------- | -------------------------------------------------------------------- |
 | `unit_tests`      | Catch2: diagnostics, lexer, parser (S-expr golden ASTs), sema, MIR (golden MIR text) |
 | `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
+| `golden_debug.<name>` | The same programs built with `-g --checks`, which must not change what they do |
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
@@ -236,6 +239,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.anvil`      | The `anvil` command end to end: new, run, test, fmt, watch, dependencies, exit codes |
 | `tool.lsp`        | The language server over its real protocol: diagnostics, hover, definition, completion, and every prefix of a program as if typed (needs `node`) |
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
+| `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
+| `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
@@ -262,6 +267,11 @@ sees no LLVM type).
   "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
 - **`tools/anvil/`** — the `anvil` command. Formatting and test discovery use the
   compiler's own lexer and parser; compiling runs `anvilc` as a separate process.
+- **`anvilc --checks`** — lowering adds bounds, null and division checks, plus a chain of
+  frames for traces, as ordinary MIR calling `std.panic` (D-0035). No backend knows of it.
+- **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
+  CodeView for MSVC targets.
+- **`tools/anvil-repl/`** — `anvil repl`, on `backend::JitSession` (LLVM ORC; D-0036).
 - **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
   parser and sema on the file being edited and answers from their results;
   `server.cpp` is only the protocol.

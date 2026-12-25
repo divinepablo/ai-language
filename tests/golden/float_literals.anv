@@ -1,0 +1,39 @@
+module float_literals
+
+# expect-stdout: 920
+# expect-stdout: 8
+# expect-stdout: 5
+# expect-stdout: -2
+# expect-exit: 0
+
+# Integer literals and constants where a float is expected, and globals that hold a
+# function.
+
+use std.io
+
+N :: 5
+
+Pair :: struct {
+    a: f32
+    b: f64
+}
+
+third: f64 = 3
+callback: fn(f64) -> f64
+
+half :: fn(x: f64) -> f64 {
+    return x / 2
+}
+
+main :: fn() -> i32 {
+    x: f64 = 2
+    callback = half
+    io.println_i64(cast(i64, x * 10 + callback(1800)))
+    p := Pair{ a: 1, b: 4 }
+    io.println_i64(cast(i64, cast(f64, p.a) + p.b + third))
+    y: f64 = N
+    io.println_i64(cast(i64, y))
+    z: f32 = -2
+    io.println_i64(cast(i64, z))
+    return 0
+}

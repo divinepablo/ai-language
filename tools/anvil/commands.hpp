@@ -16,6 +16,7 @@ int cmdCheck(const Args& args);
 int cmdTest(const Args& args);
 int cmdFmt(const Args& args);
 int cmdWatch(const Args& args);
+int cmdRepl(const Args& args);
 int cmdExplain(const Args& args);
 int cmdVersion();
 

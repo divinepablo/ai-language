@@ -117,8 +117,10 @@ struct Block {
 };
 
 struct Slot {
-    std::string name; // for MIR dumps only
+    std::string name; // for MIR dumps and debug info; compiler temporaries contain a '.'
     TypeRef type = nullptr;
+    Span span;  // the declaration
+    Span scope; // the source in which the name means this slot
 };
 
 struct Function {
@@ -139,6 +141,7 @@ struct GlobalVar {
     bool initIsFloat = false;
     uint64_t initInt = 0; // bits/value; zero when no initializer
     double initFloat = 0.0;
+    bool isExtern = false; // defined by an earlier module of a JIT session
 };
 
 struct Module {

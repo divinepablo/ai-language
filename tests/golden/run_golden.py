@@ -60,6 +60,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--anvilc", required=True)
     parser.add_argument("--workdir", required=True)
+    parser.add_argument("--flags", action="append", default=[], help="extra compiler options")
     parser.add_argument("test")
     args = parser.parse_args()
 
@@ -74,7 +75,7 @@ def main() -> int:
     exe_path = workdir / (test_path.stem + exe_suffix)
 
     compile_result = subprocess.run(
-        [args.anvilc, str(test_path), "-o", str(exe_path)],
+        [args.anvilc, str(test_path), "-o", str(exe_path), *args.flags],
         capture_output=True,
         text=True,
     )

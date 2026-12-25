@@ -1074,3 +1074,47 @@ replaces its rendering format.
   comes from the type checker and not from pattern matching.
 - **An error in an imported file is shown on the `use` that brings it in**, with a link.
 - **The server is found, not configured**: the workspace's build directory, then `PATH`.
+
+---
+
+## D-0035 — Debug builds: checks as MIR, panics in Anvil, DWARF (2026-12-25)
+
+**Status:** accepted. Tier 3 of the developer experience brief.
+
+- **The language still has no runtime checks; debug builds do.** An index out of bounds
+  stays undefined behaviour, and `--checks` uses that freedom to stop with a message.
+  `anvil run`, `test` and `build` use it by default, and `--release` does not.
+- **A check is ordinary MIR** that branches to a function in `std.panic`, which is written
+  in Anvil. No backend, present or future, has to know about checks. Without the flag the
+  MIR is byte for byte what it was, so Stage 1 has nothing to follow.
+- **Traces come from a chain of frames that checked functions maintain**, not from
+  unwinding. It needs no debug info, symbolizer or platform code, and survives
+  optimization. The price is some stores per statement: the self-hosted front end takes
+  about 1.5 times as long. The chain is one global, so code called from several threads
+  prints unreliable traces.
+- **`&a[a.len]` passes the check**, because an end pointer is valid.
+- **Running out of stack is not reported by the program itself.** Its signal handler would
+  need a second stack, which plain `signal` cannot provide. `anvil run` explains the
+  crash instead.
+- **Debug info says the language is C.** gdb and lldb do not know Anvil, and C's types and
+  expressions are right for nearly everything. A choice is a struct of its case and a union
+  of its payloads.
+
+---
+
+## D-0036 — The REPL compiles whole programs and generates only what is new (2026-12-25)
+
+**Status:** accepted. Tier 3 of the developer experience brief.
+
+- **An entry becomes a complete module**: the session's declarations plus a function around
+  the entry, through the normal loader, parser, sema and lowering. There is no second
+  notion of what Anvil means. Functions and globals the JIT already has are turned into
+  extern declarations before code generation.
+- **`backend::JitSession` is the only new backend interface**, with ORC behind it.
+- **Replacing a declaration recompiles every function of the session**, so callers see the
+  new one. Replacing a type drops the variables that contain it, since their memory has
+  the old layout, and says so.
+- **Entries run with checks, in the same process.** A panic, a crash or Ctrl-C jumps back
+  to the prompt. Anvil has no destructors, so nothing is skipped by the jump.
+- **It is a separate executable** because it contains the LLVM backend; `anvil` stays
+  small.

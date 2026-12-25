@@ -2,6 +2,7 @@
 
 #include <cassert>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
 namespace anvil::mir {
@@ -41,8 +42,9 @@ bool isAggregate(TypeRef type) {
 
 class Lowerer {
 public:
-    Lowerer(Module& module, const sema::SemaResult& sema, DiagnosticEngine& diags)
-        : m_(module), sema_(sema), diags_(diags) {}
+    Lowerer(Module& module, const sema::SemaResult& sema, DiagnosticEngine& diags,
+            const LowerOptions& options)
+        : m_(module), sema_(sema), diags_(diags), checks_(options.checks) {}
 
     void run(const std::vector<const ast::SourceFile*>& files) {
         m_.name = files[0]->moduleName.empty() ? "main" : joined(files[0]->moduleName);
@@ -53,7 +55,11 @@ public:
                     lowerGlobal(*g);
             }
         }
+        if (checks_)
+            findRuntime(files);
         for (const ast::SourceFile* file : files) {
+            // The runtime reports failures; it cannot depend on itself.
+            instrument_ = checks_ && file != runtime_.file;
             for (const ast::Decl& decl : file->decls) {
                 if (const auto* fn = std::get_if<ast::FnDecl>(&decl.node))
                     lowerFunction(*fn);
@@ -65,6 +71,21 @@ private:
     Module& m_;
     const sema::SemaResult& sema_;
     DiagnosticEngine& diags_;
+
+    // The parts of RuntimeModule that checks use; see stdlib/std/panic.anv.
+    struct Runtime {
+        const ast::SourceFile* file = nullptr;
+        std::unordered_map<std::string, const sema::Symbol*> functions;
+        const sema::Symbol* top = nullptr; // ^Frame
+        TypeRef frameType = nullptr;
+    };
+    const SourceManager* checks_;
+    Runtime runtime_;
+    bool instrument_ = false;  // the current file gets checks
+    ValueId frame_ = 0;        // the current function's Frame, when instrumented
+    LineCol marked_;           // the position the frame holds, as far as this block knows
+    BlockId markedBlock_ = 0;
+    Span scope_; // the innermost block around the statement being lowered
 
     Function* fn_ = nullptr;
     BlockId cur_ = 0;
@@ -218,9 +239,9 @@ private:
         return const_cast<sema::TypeContext&>(sema_.types);
     }
 
-    SlotId addSlot(std::string name, TypeRef type) {
+    SlotId addSlot(std::string name, TypeRef type, Span span = {}) {
         SlotId id = static_cast<SlotId>(fn_->slots.size());
-        fn_->slots.push_back(Slot{std::move(name), type});
+        fn_->slots.push_back(Slot{std::move(name), type, span, scope_});
         return id;
     }
 
@@ -280,14 +301,17 @@ private:
         slotOf_.clear();
         loops_.clear();
         cur_ = newBlock();
+        scope_ = decl.body->span;
 
         for (size_t i = 0; i < decl.params.size(); ++i) {
             const ast::Param& param = decl.params[i];
             const sema::Symbol* psym = declSymbol(&param);
-            SlotId slot = addSlot(param.name, fn_->type->fnParams[i]);
+            SlotId slot = addSlot(param.name, fn_->type->fnParams[i], param.nameSpan);
             if (psym)
                 slotOf_[psym] = slot;
         }
+        if (instrument_)
+            pushFrame(decl);
 
         for (const ast::Stmt& stmt : decl.body->stmts)
             lowerStmt(stmt);
@@ -297,6 +321,8 @@ private:
         for (Block& b : fn_->blocks) {
             if (!b.insts.empty() && isTerminator(b.insts.back().op))
                 continue;
+            cur_ = b.id;
+            popFrame(decl.nameSpan);
             Inst inst;
             inst.op = fn_->type->fnReturn->isVoid() ? Op::RetVoid : Op::Unreachable;
             inst.span = decl.nameSpan;
@@ -359,6 +385,7 @@ private:
     // -----------------------------------------------------------------------
 
     void lowerStmt(const ast::Stmt& stmt) {
+        mark(stmt.span);
         std::visit(
             Overloaded{
                 [&](const ast::ExprStmt& s) { (void)lowerExpr(s.expr); },
@@ -382,15 +409,17 @@ private:
     }
 
     void lowerBlockStmts(const ast::Block& b) {
+        Span outer = std::exchange(scope_, b.span);
         for (const ast::Stmt& stmt : b.stmts)
             lowerStmt(stmt);
+        scope_ = outer;
     }
 
     void lowerVarDecl(const ast::VarDecl& decl) {
         const sema::Symbol* sym = declSymbol(&decl);
         if (!sym || !sym->type)
             return;
-        SlotId slot = addSlot(decl.name, sym->type);
+        SlotId slot = addSlot(decl.name, sym->type, decl.nameSpan);
         slotOf_[sym] = slot;
         if (!decl.init)
             return; // slots are zero-initialized at entry (D-0007)
@@ -438,6 +467,7 @@ private:
 
     void lowerReturn(const ast::ReturnStmt& s, Span span) {
         if (!s.value) {
+            popFrame(span);
             Inst inst;
             inst.op = Op::RetVoid;
             inst.span = span;
@@ -445,6 +475,7 @@ private:
             return;
         }
         ValueId value = lowerExpr(*s.value); // aggregates: a pointer (sret in backend)
+        popFrame(span);
         Inst inst;
         inst.op = Op::Ret;
         inst.type = typeOf(*s.value);
@@ -494,6 +525,7 @@ private:
         emitBr(condBlock, span);
 
         cur_ = condBlock;
+        mark(s.cond.span);
         ValueId cond = lowerExpr(s.cond);
         Inst branch;
         branch.op = Op::CondBr;
@@ -518,7 +550,8 @@ private:
             return;
         TypeRef indexType = sym->type;
 
-        SlotId slot = addSlot(s.var, indexType);
+        Span outer = std::exchange(scope_, span);
+        SlotId slot = addSlot(s.var, indexType, s.varSpan);
         slotOf_[sym] = slot;
 
         ValueId begin = lowerExpr(s.rangeBegin);
@@ -569,6 +602,7 @@ private:
         emitBr(condBlock, span);
 
         cur_ = exitBlock;
+        scope_ = outer;
     }
 
     // -----------------------------------------------------------------------
@@ -832,6 +866,7 @@ private:
                 arm.pattern.node);
 
             cur_ = armBlock;
+            Span outer = std::exchange(scope_, arm.body.span);
             if (armCase && casePattern && !casePattern->binders.empty()) {
                 auto bindersIt = sema_.patternBinders.find(casePattern);
                 TypeRef payload = armCase->payloadStruct;
@@ -843,7 +878,7 @@ private:
                 for (size_t i = 0; i < count && i < armCase->fields.size(); ++i) {
                     const sema::Symbol* bsym = bindersIt->second[i];
                     TypeRef fieldType = armCase->fields[i].type;
-                    SlotId binderSlot = addSlot(bsym->name, fieldType);
+                    SlotId binderSlot = addSlot(bsym->name, fieldType, arm.pattern.span);
                     slotOf_[bsym] = binderSlot;
                     ValueId fieldPtr =
                         fieldAddr(payloadPtr, payload, static_cast<uint32_t>(i), fieldType,
@@ -858,6 +893,7 @@ private:
                 }
             }
             lowerBlockStmts(arm.body);
+            scope_ = outer;
             emitBr(endBlock, span);
 
             cur_ = nextBlock;
@@ -893,6 +929,9 @@ private:
     ValueId lowerUnary(const ast::UnaryExpr& e, const ast::Expr& expr, TypeRef type) {
         switch (e.op) {
         case ast::UnaryOp::AddrOf:
+            // '&a[a.len]' is a valid end pointer, although 'a[a.len]' is no element.
+            if (const auto* index = std::get_if<ast::IndexExpr>(&e.operand->node))
+                return lowerIndexAddress(*index, e.operand->span, /*allowEnd=*/true);
             return lowerAddress(*e.operand);
         case ast::UnaryOp::Neg: {
             ValueId operand = lowerExpr(*e.operand);
@@ -980,9 +1019,12 @@ private:
         case B::Mul:
             return emitValue(flt ? Op::FMul : Op::IMul, lhsType, {lhs, rhs}, span);
         case B::Div:
+            if (!flt)
+                checkDivisor(rhs, rhsType, span);
             return emitValue(flt ? Op::FDiv : (signd ? Op::SDiv : Op::UDiv), lhsType,
                              {lhs, rhs}, span);
         case B::Rem:
+            checkDivisor(rhs, rhsType, span);
             return emitValue(signd ? Op::SRem : Op::URem, lhsType, {lhs, rhs}, span);
         case B::BitAnd:
             return emitValue(Op::And, lhsType, {lhs, rhs}, span);
@@ -1059,6 +1101,9 @@ private:
             args.push_back(value);
         }
 
+        if (!direct)
+            checkPointer(calleeValue, typeOf(*e.callee), expr.span);
+        mark(expr.span); // the arguments may have made calls of their own
         Inst inst;
         inst.op = direct ? Op::CallDirect : Op::CallIndirect;
         inst.type = type;
@@ -1145,7 +1190,9 @@ private:
                     return emit(std::move(inst)).result;
                 },
                 [&](const ast::DerefExpr& e) -> ValueId {
-                    return lowerExpr(*e.operand); // the pointer value IS the address
+                    ValueId pointer = lowerExpr(*e.operand); // its value IS the address
+                    checkPointer(pointer, typeOf(*e.operand), expr.span);
+                    return pointer;
                 },
                 [&](const ast::FieldExpr& e) -> ValueId {
                     // Module-qualified global: address it directly.
@@ -1176,30 +1223,7 @@ private:
                     return fieldAddr(base, baseType, index, info->type, e.fieldSpan);
                 },
                 [&](const ast::IndexExpr& e) -> ValueId {
-                    TypeRef baseType = typeOf(*e.base);
-                    ValueId index = 0;
-                    ValueId elementPtr = 0;
-                    if (baseType->kind == sema::Type::Kind::Pointer) {
-                        ValueId base = lowerExpr(*e.base);
-                        index = lowerExpr(*e.index);
-                        elementPtr = emitValue(Op::PtrAdd, baseType, {base, index}, expr.span);
-                    } else if (baseType->kind == sema::Type::Kind::Array) {
-                        ValueId base = lowerExpr(*e.base); // array storage pointer
-                        index = lowerExpr(*e.index);
-                        TypeRef elemPtrType = types().pointerTo(baseType->element);
-                        elementPtr =
-                            emitValue(Op::PtrAdd, elemPtrType, {base, index}, expr.span);
-                    } else { // slice: load the data pointer from the header
-                        ValueId base = lowerExpr(*e.base);
-                        TypeRef elemPtrType = types().pointerTo(baseType->element);
-                        ValueId ptrField =
-                            fieldAddr(base, baseType, 0, elemPtrType, expr.span);
-                        ValueId data = load(ptrField, elemPtrType, expr.span);
-                        index = lowerExpr(*e.index);
-                        elementPtr =
-                            emitValue(Op::PtrAdd, elemPtrType, {data, index}, expr.span);
-                    }
-                    return elementPtr;
+                    return lowerIndexAddress(e, expr.span, /*allowEnd=*/false);
                 },
                 [&](const auto&) -> ValueId {
                     diags_.error(DiagCode::NotAssignable, expr.span,
@@ -1208,6 +1232,203 @@ private:
                 },
             },
             expr.node);
+    }
+
+    ValueId lowerIndexAddress(const ast::IndexExpr& e, Span span, bool allowEnd) {
+        TypeRef baseType = typeOf(*e.base);
+        if (baseType->kind == sema::Type::Kind::Pointer) {
+            ValueId base = lowerExpr(*e.base);
+            ValueId index = lowerExpr(*e.index);
+            checkPointer(base, baseType, span);
+            return emitValue(Op::PtrAdd, baseType, {base, index}, span);
+        }
+        TypeRef elemPtrType = types().pointerTo(baseType->element);
+        ValueId base = lowerExpr(*e.base); // array storage, or a slice's header
+        if (baseType->kind == sema::Type::Kind::Array) {
+            ValueId index = lowerExpr(*e.index);
+            if (instrument_)
+                checkIndex(index, typeOf(*e.index),
+                           constInt(types().prim(sema::PrimKind::U64), baseType->arraySize, span),
+                           span, allowEnd);
+            return emitValue(Op::PtrAdd, elemPtrType, {base, index}, span);
+        }
+        ValueId ptrField = fieldAddr(base, baseType, 0, elemPtrType, span);
+        ValueId data = load(ptrField, elemPtrType, span);
+        ValueId index = lowerExpr(*e.index);
+        if (instrument_) {
+            TypeRef usize = types().prim(sema::PrimKind::Usize);
+            ValueId len = load(fieldAddr(base, baseType, 1, usize, span), usize, span);
+            checkIndex(index, typeOf(*e.index),
+                       cast(len, usize, types().prim(sema::PrimKind::U64), span), span,
+                       allowEnd);
+        }
+        return emitValue(Op::PtrAdd, elemPtrType, {data, index}, span);
+    }
+
+    // -----------------------------------------------------------------------
+    // Checks (D-0035): nothing below emits anything unless LowerOptions::checks is set
+    // -----------------------------------------------------------------------
+
+    void findRuntime(const std::vector<const ast::SourceFile*>& files) {
+        for (const ast::SourceFile* file : files) {
+            if (joined(file->moduleName) != RuntimeModule)
+                continue;
+            runtime_.file = file;
+            for (const ast::Decl& decl : file->decls) {
+                if (const auto* fn = std::get_if<ast::FnDecl>(&decl.node))
+                    runtime_.functions[fn->name] = declSymbol(fn);
+                else if (const auto* global = std::get_if<ast::GlobalDecl>(&decl.node))
+                    if (global->decl.name == "top")
+                        runtime_.top = declSymbol(&global->decl);
+            }
+        }
+        assert(runtime_.top && "checks need RuntimeModule in the program");
+        runtime_.frameType = runtime_.top->type->element;
+    }
+
+    ValueId frameField(const char* name, Span span) {
+        const sema::Type::Field* field = runtime_.frameType->findField(name);
+        auto index = static_cast<uint32_t>(field - runtime_.frameType->fields.data());
+        return fieldAddr(frame_, runtime_.frameType, index, field->type, span);
+    }
+
+    void setFrameField(const char* name, ValueId value, Span span) {
+        store(frameField(name, span), value, runtime_.frameType->findField(name)->type, span);
+    }
+
+    void callRuntime(const char* name, std::vector<ValueId> args, Span span) {
+        Inst inst;
+        inst.op = Op::CallDirect;
+        inst.type = types().voidType();
+        inst.symbol = runtime_.functions.at(name);
+        inst.args = std::move(args);
+        inst.span = span;
+        emit(std::move(inst));
+    }
+
+    ValueId topAddr(Span span) {
+        Inst inst;
+        inst.op = Op::GlobalAddr;
+        inst.type = types().pointerTo(runtime_.top->type);
+        inst.result = newValue();
+        inst.symbol = runtime_.top;
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    ValueId cast(ValueId value, TypeRef from, TypeRef to, Span span) {
+        Inst inst;
+        inst.op = Op::Cast;
+        inst.type = to;
+        inst.auxType = from;
+        inst.result = newValue();
+        inst.args = {value};
+        // A function's address converts as a pointer's does.
+        inst.castKind =
+            from->kind == sema::Type::Kind::Fn ? CastKind::PtrToInt : castKindFor(from, to);
+        inst.span = span;
+        return emit(std::move(inst)).result;
+    }
+
+    void pushFrame(const ast::FnDecl& decl) {
+        Span span = decl.nameSpan;
+        TypeRef bytePtr = types().pointerTo(types().prim(sema::PrimKind::U8));
+        auto string = [&](const std::string& text) {
+            Inst inst;
+            inst.op = Op::ConstString;
+            inst.type = bytePtr;
+            inst.result = newValue();
+            inst.imm = internString(text);
+            inst.span = span;
+            return emit(std::move(inst)).result;
+        };
+        frame_ = slotAddr(addSlot("panic.frame", runtime_.frameType), span);
+        setFrameField("parent", load(topAddr(span), runtime_.top->type, span), span);
+        setFrameField("function", string(fn_->name), span);
+        setFrameField("file", string(std::string(checks_->fileName(span.file))), span);
+        store(topAddr(span), frame_, runtime_.top->type, span);
+        marked_ = {};
+        if (fn_->name == "main")
+            callRuntime("install", {}, span);
+    }
+
+    void popFrame(Span span) {
+        if (!instrument_ || terminated())
+            return;
+        TypeRef type = runtime_.top->type;
+        store(topAddr(span), load(frameField("parent", span), type, span), type, span);
+    }
+
+    /// Records where execution is, for the trace of a panic further down.
+    void mark(Span span) {
+        if (!instrument_ || !span.isValid())
+            return;
+        LineCol at = checks_->lineCol(span.file, span.begin);
+        if (markedBlock_ == cur_ && marked_ == at)
+            return;
+        marked_ = at;
+        markedBlock_ = cur_;
+        TypeRef type = types().prim(sema::PrimKind::I32);
+        setFrameField("line", constInt(type, at.line, span), span);
+        setFrameField("col", constInt(type, at.col, span), span);
+    }
+
+    /// Continues only if `failed` is false; otherwise calls the runtime, which does not
+    /// come back.
+    void failIf(ValueId failed, const char* handler, std::vector<ValueId> args, Span span) {
+        // The passing block is only reached from here, so what the frame holds carries over.
+        bool stillMarked = markedBlock_ == cur_;
+        LineCol marked = marked_;
+        BlockId failBlock = newBlock();
+        BlockId okBlock = newBlock();
+        Inst branch;
+        branch.op = Op::CondBr;
+        branch.args = {failed};
+        branch.target0 = failBlock;
+        branch.target1 = okBlock;
+        branch.span = span;
+        emitTerminator(std::move(branch));
+
+        cur_ = failBlock;
+        mark(span);
+        callRuntime(handler, std::move(args), span);
+        Inst end;
+        end.op = Op::Unreachable;
+        end.span = span;
+        emitTerminator(std::move(end));
+
+        cur_ = okBlock;
+        marked_ = marked;
+        markedBlock_ = stillMarked ? okBlock : failBlock;
+    }
+
+    void checkIndex(ValueId index, TypeRef indexType, ValueId len, Span span, bool allowEnd) {
+        // As unsigned 64-bit numbers, negative indexes are out of bounds too.
+        TypeRef u64 = types().prim(sema::PrimKind::U64);
+        ValueId wide = cast(index, indexType, u64, span);
+        ValueId failed = emitCompare(allowEnd ? ast::BinaryOp::Gt : ast::BinaryOp::Ge, u64, wide,
+                                     len, span);
+        ValueId negative = sema::isSignedInteger(indexType)
+                               ? emitCompare(ast::BinaryOp::Lt, indexType, index,
+                                             constInt(indexType, 0, span), span)
+                               : constInt(types().boolType(), 0, span);
+        failIf(failed, "index_failed", {wide, len, negative}, span);
+    }
+
+    void checkPointer(ValueId pointer, TypeRef type, Span span) {
+        if (!instrument_)
+            return;
+        TypeRef usize = types().prim(sema::PrimKind::Usize);
+        ValueId address = cast(pointer, type, usize, span);
+        failIf(emitCompare(ast::BinaryOp::Eq, usize, address, constInt(usize, 0, span), span),
+               "null_failed", {}, span);
+    }
+
+    void checkDivisor(ValueId divisor, TypeRef type, Span span) {
+        if (!instrument_)
+            return;
+        failIf(emitCompare(ast::BinaryOp::Eq, type, divisor, constInt(type, 0, span), span),
+               "division_failed", {}, span);
     }
 };
 
@@ -1219,9 +1440,10 @@ Module lower(const ast::SourceFile& file, const sema::SemaResult& sema,
 }
 
 Module lowerProgram(const std::vector<const ast::SourceFile*>& files,
-                    const sema::SemaResult& sema, DiagnosticEngine& diags) {
+                    const sema::SemaResult& sema, DiagnosticEngine& diags,
+                    const LowerOptions& options) {
     Module module;
-    Lowerer lowerer(module, sema, diags);
+    Lowerer lowerer(module, sema, diags, options);
     lowerer.run(files);
     return module;
 }

@@ -238,7 +238,8 @@ tail.len = greeting.len - 7
 `str` is the builtin name for `[]u8` — the length-carrying string type. A string
 literal is a `str`; where a `^u8` is expected it adapts to a NUL-terminated C string
 instead (both forms share storage), so libc calls take literals directly. Indexing
-`s[i]` reads bytes; there are **no runtime bounds checks** (C-level language).
+`s[i]` reads bytes; an index out of bounds is
+undefined behavior (C-level language). Builds made with `--checks` stop with a message.
 
 ## 4. Declarations
 

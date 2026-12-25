@@ -96,6 +96,9 @@ std::string compiler() {
     return found;
 }
 
+/// What platform::runInteractive reports for a program killed by SIGSEGV.
+constexpr int SegmentationFault = 128 + 11;
+
 /// Compiles `source` to `output`, passing the compiler's own messages through.
 bool compileTo(const fs::path& source, const fs::path& output, bool release) {
     std::string anvilc = compiler();
@@ -103,8 +106,12 @@ bool compileTo(const fs::path& source, const fs::path& output, bool release) {
         return false;
     std::error_code ec;
     fs::create_directories(output.parent_path(), ec);
-    auto result = platform::runInteractive(
-        anvilc, {source.string(), "-o", output.string(), release ? "-O2" : "-O0"});
+    std::vector<std::string> args{source.string(), "-o", output.string()};
+    if (release)
+        args.push_back("-O2");
+    else
+        args.insert(args.end(), {"-g", "--checks"});
+    auto result = platform::runInteractive(anvilc, args);
     return result.launched && result.exitCode == 0;
 }
 
@@ -277,7 +284,26 @@ int cmdRun(const Args& given) {
     auto result = platform::runInteractive(executableFor(target).string(), programArgs);
     if (!result.launched)
         return failure("could not start " + executableFor(target).string());
+    if (result.exitCode == SegmentationFault)
+        std::fputs("anvil: the program crashed. If no 'panic' is shown above, it ran out of "
+                   "stack, most likely by\nendless recursion.\n",
+                   stderr);
     return result.exitCode;
+}
+
+int cmdRepl(const Args& args) {
+    if (!args.empty())
+        return usageError("'repl' takes no arguments");
+    std::string repl = platform::findTool("anvil-repl", "ANVIL_REPL");
+    if (repl.empty())
+        return failure("cannot find 'anvil-repl'; it belongs next to 'anvil'");
+    // Inside a project, its modules can be imported.
+    if (findManifest(fs::current_path())) {
+        Target target;
+        if (int code = resolveTarget("", target))
+            return code;
+    }
+    return platform::runInteractive(repl, {}).exitCode;
 }
 
 int cmdCheck(const Args& args) {
@@ -459,7 +485,10 @@ int cmdTest(const Args& given) {
                 std::printf("      %s\n", result.output.substr(begin, end - begin).c_str());
                 begin = end + 1;
             }
-            if (result.exitCode != 1)
+            if (result.exitCode == SegmentationFault &&
+                result.output.find("panic: ") == std::string::npos)
+                std::printf("      the test ran out of stack; is there endless recursion?\n");
+            else if (result.exitCode != 1)
                 std::printf("      the test crashed (exit code %d)\n", result.exitCode);
         }
     }

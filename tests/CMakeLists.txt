@@ -32,6 +32,13 @@ if(Python3_Interpreter_FOUND)
                          --anvilc $<TARGET_FILE:anvilc>
                          --workdir "${CMAKE_CURRENT_BINARY_DIR}/golden/${golden_name}"
                          "${golden_test}")
+        # Debug builds must not change what a correct program does.
+        add_test(NAME "golden_debug.${golden_name}"
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/golden/run_golden.py"
+                         --anvilc $<TARGET_FILE:anvilc>
+                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/golden_debug/${golden_name}"
+                         "${golden_test}" --flags=-g --flags=--checks)
     endforeach()
     # Architectural guard: no LLVM header may appear outside backend/llvm/.
     add_test(NAME layering
@@ -55,6 +62,20 @@ if(Python3_Interpreter_FOUND)
                      --anvilc $<TARGET_FILE:anvilc>
                      --registry "${CMAKE_SOURCE_DIR}/DIAGNOSTICS.md"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/explain")
+
+    # Located panics and debug info; uses gdb or lldb when there is one.
+    add_test(NAME driver.debug
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/debug_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/debug")
+    if(NOT WIN32)
+        add_test(NAME tool.repl
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/tool/repl_test.py"
+                         --anvil $<TARGET_FILE:anvil>
+                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/repl")
+    endif()
 
     # The `anvil` command, end to end, and the formatter over every source here.
     add_test(NAME tool.anvil

@@ -23,6 +23,7 @@ void printHelp() {
                "                         compile to an executable in build/\n"
                "  fmt [paths] [--check]  rewrite files in the standard layout\n"
                "  watch [check|run|test] repeat a command whenever a file is saved\n"
+               "  repl                   try code a line at a time\n"
                "\n"
                "Get help:\n"
                "  explain [code]         explain an error code such as E0300\n"
@@ -66,6 +67,8 @@ int main(int argc, char** argv) {
         return cmdFmt(args);
     if (command == "watch")
         return cmdWatch(args);
+    if (command == "repl")
+        return cmdRepl(args);
     if (command == "explain")
         return cmdExplain(args);
     if (command == "version" || command == "--version")

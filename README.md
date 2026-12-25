@@ -139,6 +139,7 @@ anvil test [--filter <text>]  run every function named test_...
 anvil check | build           report errors | write an executable to build/
 anvil fmt [--check]           rewrite files in the standard layout
 anvil watch [check|run|test]  repeat a command whenever a file is saved
+anvil repl                    try code a line at a time
 ```
 
 `anvil help` has the full list and [the guide](docs/GUIDE.md#2-working-with-the-compiler)
@@ -159,6 +160,9 @@ anvilc explain [<code>]                explain an error code, or list them all
   --print-targets      list the target architectures this build supports
   -Xlink <arg>         pass <arg> straight to the linker (repeatable)
   -O0 -O1 -O2 -O3      optimization level (default: -O0)
+  -g                   include debug info for gdb and lldb
+  --checks             stop with a located message on an index out of bounds, a null
+                       pointer or a division by zero (what debug builds use)
   --keep-temps         keep the intermediate object file
   --version            print version information
 ```

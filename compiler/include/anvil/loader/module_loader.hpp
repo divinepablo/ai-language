@@ -30,6 +30,8 @@ class ModuleLoader {
   public:
     struct Options {
         std::vector<std::filesystem::path> extraDirs;
+        /// Modules the program needs although no `use` names them.
+        std::vector<std::string> implicitModules;
         /// Contents to use instead of what is on disk, such as unsaved editor buffers.
         std::function<std::optional<std::string>(const std::filesystem::path&)> overlay;
     };
@@ -52,6 +54,8 @@ class ModuleLoader {
     enum class State { Loading, Loaded };
 
     std::optional<ast::SourceFile> parseFile(const std::filesystem::path& path);
+    bool loadModule(const std::vector<std::string>& modulePath, Span span,
+                    const std::filesystem::path& unitDir, std::vector<ast::SourceFile>& out);
     bool loadImports(const ast::SourceFile& unit, const std::filesystem::path& unitDir,
                      std::vector<ast::SourceFile>& out);
 
