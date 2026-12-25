@@ -49,6 +49,8 @@ target_link_libraries(anvil_loader PUBLIC anvil_parser PRIVATE anvil_platform)
 # mir/driver) must stay LLVM-free; see ARCHITECTURE.md invariant 1.
 # ---------------------------------------------------------------------------
 add_library(anvil_backend_llvm STATIC
+    src/backend/llvm/debug_info.cpp
+    src/backend/llvm/jit.cpp
     src/backend/llvm/llvm_backend.cpp)
 
 target_include_directories(anvil_backend_llvm PUBLIC include)
@@ -63,7 +65,7 @@ target_compile_definitions(anvil_backend_llvm PRIVATE ${ANVIL_LLVM_DEFINITIONS})
 # AllTargets* names are pseudo-components expanded by LLVM-Config.cmake and are
 # case-sensitive.
 llvm_map_components_to_libnames(ANVIL_LLVM_LIBS
-    core support targetparser passes analysis codegen target
+    core support targetparser passes analysis codegen target orcjit nativecodegen
     AllTargetsCodeGens AllTargetsAsmParsers AllTargetsDescs AllTargetsInfos)
 target_link_libraries(anvil_backend_llvm PRIVATE ${ANVIL_LLVM_LIBS})
 

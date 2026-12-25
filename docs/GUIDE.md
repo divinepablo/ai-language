@@ -110,6 +110,7 @@ calling into C needs no glue (§11).
 | `anvil build [file]`       | write the executable to `build/`; `--release` optimizes it    |
 | `anvil fmt [paths]`        | rewrite files in the standard layout; `--check` only reports  |
 | `anvil watch [command]`    | repeat `check` (the default), `run` or `test` on every save   |
+| `anvil repl`               | try expressions and declarations a line at a time             |
 | `anvil explain <code>`     | explain an error code such as `E0300`                         |
 
 Commands work from any directory inside the project. They exit with 0 for
@@ -158,6 +159,51 @@ dependencies.
 `anvil watch run` waits for the program to finish before it looks for changes,
 so stop a server or a game yourself.
 
+### When a program goes wrong
+
+`anvil run`, `anvil test` and `anvil build` make debug builds unless you pass
+`--release`. A debug build stops at the first index out of bounds, null pointer or
+division by zero, and says how it got there:
+
+```
+panic: index 7 is out of bounds; the length is 3
+  at scores.sum (src/scores.anv:9:18)
+  at main (src/main.anv:14:5)
+```
+
+Other crashes, such as using freed memory, show the same trace when the operating
+system notices them. `use std.panic` gives you `panic.assert(ok, "message")` and
+`panic.panic("message")` for checks of your own. These also work in release builds,
+where they print the message without a trace.
+
+Debug builds work with `gdb` and `lldb`. The program is in `build/`:
+
+```console
+$ gdb build/scores
+(gdb) break scores.anv:9
+(gdb) run
+(gdb) print total
+```
+
+A `choice` shows as its case and payloads: `{case = Rect, as = {Rect = {w = 3, h = 4}}}`.
+
+### Trying things out
+
+`anvil repl` shows the value of what you type. Inside a project it can import the
+project's modules.
+
+```
+> use std.str
+> str.eq("a", "b")
+false  # bool
+> square :: fn(n: i32) -> i32 { return n * n }
+> x := square(12)
+> x
+144  # i32
+```
+
+Entering a name again replaces what it meant. A crash ends the entry, not the session.
+
 ### The compiler, `anvilc`
 
 `anvil` runs `anvilc` for you. Used directly, it compiles and links one
@@ -191,6 +237,7 @@ Other flags worth knowing:
 - `--target=<triple>` — cross-compile (§10 of the README, and
   [ARCHITECTURE.md](../ARCHITECTURE.md#cross-compilation)); `--print-targets`
   lists what your build supports.
+- `-g` — include debug info; `--checks` — the checks of a debug build.
 - `-Xlink <arg>` — pass a flag straight through to the linker.
 - `--diagnostics=json` — machine-readable diagnostics, for tooling.
 
@@ -692,8 +739,8 @@ main :: fn() -> i32 {
 }
 ```
 
-There are **no bounds checks**. Indexing out of range is undefined behaviour,
-exactly as in C.
+Indexing out of range is **undefined behaviour**, exactly as in C. Debug builds stop
+with a message when it happens (§2); release builds do not check.
 
 ---
 
@@ -1061,6 +1108,13 @@ main :: fn() -> i32 {
 | `to_cstr(s: str) -> ^u8`       | NUL-terminated copy for C. **Caller frees.**          |
 | `from_cstr(p: ^u8) -> str`     | wraps a C string by scanning for NUL; no copy         |
 
+#### `std.panic` — stopping on purpose
+
+| Signature                                       | Notes                                   |
+| ----------------------------------------------- | --------------------------------------- |
+| `panic(message: str)`                           | prints the message and a trace, aborts  |
+| `assert(ok: bool, message: str)`                | panics unless `ok` holds                |
+
 #### `std.testing` — checks for `anvil test`
 
 | Signature                                       | Notes                                   |
@@ -1173,7 +1227,7 @@ Honest list of things that will cost you time, and what to do about each.
 | `if 1 { }` is rejected                                            | conditions must be exactly `bool`                                                   | `if n != 0 { }`                                       |
 | a `match` on integers is rejected despite listing every value     | integer exhaustiveness is not provable                                              | add a `_` arm                                         |
 | `usize` constant above 2³²−1 misbehaves when cross-compiling      | type checking is target-independent, so `usize` literals are checked against 64 bits | avoid huge `usize` constants in portable code         |
-| an index past the end of an array silently corrupts memory        | there are no bounds checks, by design                                               | check indices yourself                                |
+| an index past the end of an array silently corrupts memory        | release builds have no bounds checks, by design                                     | run a debug build, which stops and says where         |
 | a file with no `main` fails to link                               | linking an executable needs an entry point                                          | use `--check` or `--emit=obj` for library-only files  |
 | `tail: str` fails after `use std.str`                             | the alias `str` names the module and shadows the built-in `str` type                 | drop the import and infer with `:=`, or split the file |
 | a `str` variable is rejected where `^u8` is expected              | literals adapt at the literal itself, so `p := "x"` is a `str` permanently           | annotate: `p: ^u8 = "x"`, or `std.str.to_cstr(s)`     |
@@ -1215,7 +1269,7 @@ possible future extensions, not oversights:
 - async and coroutines
 - a large standard library
 - visibility control (`pub`/private)
-- bounds checking, variadic FFI, `null` as a literal
+- bounds checking in release builds, variadic FFI, `null` as a literal
 
 ### Where to look next
 

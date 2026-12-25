@@ -42,6 +42,8 @@ struct Options {
     EmitOption emit = EmitOption::Executable;
     DiagFormat diagFormat = DiagFormat::Text;
     bool checkOnly = false;
+    bool debugInfo = false;     // -g
+    bool runtimeChecks = false; // --checks
     int optLevel = 0;
     bool keepTemps = false;
     bool fromMir = false; // input is MIR text, not Anvil source
@@ -63,6 +65,9 @@ void printUsage() {
                "  --print-targets      list the target architectures this build supports\n"
                "  -Xlink <arg>         pass <arg> straight to the linker (repeatable)\n"
                "  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n"
+               "  -g                   include debug info for gdb and lldb\n"
+               "  --checks             stop with a located message on an index out of bounds,\n"
+               "                       a null pointer or a division by zero\n"
                "  --keep-temps         keep the intermediate object file\n"
                "  --version            print version information\n"
                "  -h, --help           print this help\n",
@@ -102,6 +107,14 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
                 return false;
             }
             options.outputPath = argv[++i];
+            continue;
+        }
+        if (arg == "-g") {
+            options.debugInfo = true;
+            continue;
+        }
+        if (arg == "--checks") {
+            options.runtimeChecks = true;
             continue;
         }
         if (arg == "--keep-temps") {
@@ -185,6 +198,15 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
             return false;
         }
         options.inputPath = arg;
+    }
+
+    if (options.runtimeChecks && isWasmTarget(options.targetTriple)) {
+        std::fputs("anvilc: error: --checks needs a C library, which wasm targets lack\n", stderr);
+        return false;
+    }
+    if (options.runtimeChecks && options.fromMir) {
+        std::fputs("anvilc: error: --checks needs Anvil source, not MIR text\n", stderr);
+        return false;
     }
 
     if (options.inputPath.empty()) {
@@ -371,6 +393,8 @@ bool link(const std::string& objectPath, const std::string& outputPath,
         args = {objectPath, "-o", outputPath};
         if (!options.targetTriple.empty())
             args.push_back("--target=" + options.targetTriple);
+        if (options.debugInfo)
+            args.push_back("-g"); // some linkers write debug info only when asked to
     }
 
     for (const std::string& extra : options.linkArgs)
@@ -647,7 +671,7 @@ private:
 
 /// The pipeline. Reports everything through `diags`; the caller prints once.
 int emitModule(const anvil::mir::Module& module, const Options& options,
-               anvil::DiagnosticEngine& diags);
+               const anvil::SourceManager& sources, anvil::DiagnosticEngine& diags);
 
 int compile(const Options& options, anvil::SourceManager& sources,
             anvil::DiagnosticEngine& diags) {
@@ -672,7 +696,7 @@ int compile(const Options& options, anvil::SourceManager& sources,
         }
         if (options.checkOnly)
             return 0;
-        return emitModule(parsed.module, options, diags);
+        return emitModule(parsed.module, options, sources, diags);
     }
 
     if (options.emit == EmitOption::Tokens && !options.checkOnly) {
@@ -688,7 +712,10 @@ int compile(const Options& options, anvil::SourceManager& sources,
     }
 
     std::vector<anvil::ast::SourceFile> files;
-    anvil::ModuleLoader loader(sources, diags);
+    anvil::ModuleLoader::Options loaderOptions;
+    if (options.runtimeChecks)
+        loaderOptions.implicitModules = {anvil::mir::RuntimeModule};
+    anvil::ModuleLoader loader(sources, diags, std::move(loaderOptions));
     if (!loader.load(options.inputPath, files) || diags.hadError())
         return 1;
 
@@ -722,7 +749,11 @@ int compile(const Options& options, anvil::SourceManager& sources,
     if (options.checkOnly)
         return 0;
 
-    anvil::mir::Module module = anvil::mir::lowerProgram(filePtrs, checked, diags);
+    anvil::mir::LowerOptions lowerOptions;
+    if (options.runtimeChecks)
+        lowerOptions.checks = &sources;
+    anvil::mir::Module module =
+        anvil::mir::lowerProgram(filePtrs, checked, diags, lowerOptions);
     if (diags.hadError())
         return 1;
 
@@ -732,18 +763,20 @@ int compile(const Options& options, anvil::SourceManager& sources,
         return writeTextOutput(anvil::mir::print(module), path) ? 0 : 1;
     }
 
-    return emitModule(module, options, diags);
+    return emitModule(module, options, sources, diags);
 }
 
 /// Hands a module to the backend and, for an executable, links the result.
 /// Shared by the normal pipeline and `--from-mir`, which is the point: a module
 /// read from text takes exactly the same path as one the front end lowered.
 int emitModule(const anvil::mir::Module& module, const Options& options,
-               anvil::DiagnosticEngine& diags) {
+               const anvil::SourceManager& sources, anvil::DiagnosticEngine& diags) {
     auto backend = anvil::backend::createLLVMBackend();
     anvil::backend::TargetOptions targetOptions;
     targetOptions.targetTriple = options.targetTriple;
     targetOptions.optLevel = options.optLevel;
+    if (options.debugInfo && !options.fromMir) // MIR text has no source positions
+        targetOptions.debugSources = &sources;
 
     std::string outputPath =
         options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
@@ -789,7 +822,12 @@ int emitModule(const anvil::mir::Module& module, const Options& options,
 
     if (needsLink) {
         bool linked = link(objectPath, outputPath, options, diags);
-        if (!options.keepTemps) {
+        // On macOS debug info stays in the object file, where the debugger looks for it.
+        bool holdsDebugInfo =
+            options.debugInfo &&
+            (options.targetTriple.empty() ? backend->hostTriple() : options.targetTriple)
+                    .find("darwin") != std::string::npos;
+        if (!options.keepTemps && !holdsDebugInfo) {
             std::error_code ec;
             std::filesystem::remove(objectPath, ec);
         }

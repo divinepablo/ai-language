@@ -70,6 +70,15 @@ bool ModuleLoader::load(const std::string& rootPath, std::vector<ast::SourceFile
     // Breadth of the import graph, depth-first for cycle detection.
     if (!loadImports(out[0], rootDir_, out))
         return false;
+    for (const std::string& name : options_.implicitModules) {
+        std::vector<std::string> parts;
+        for (size_t start = 0, dot = 0; dot != std::string::npos; start = dot + 1) {
+            dot = name.find('.', start);
+            parts.push_back(name.substr(start, dot - start));
+        }
+        if (!loadModule(parts, {}, rootDir_, out))
+            return false;
+    }
     return !diags_.hadError();
 }
 
@@ -99,54 +108,59 @@ std::optional<ast::SourceFile> ModuleLoader::parseFile(const fs::path& path) {
 
 bool ModuleLoader::loadImports(const ast::SourceFile& unit, const fs::path& unitDir,
                                std::vector<ast::SourceFile>& out) {
-    for (const ast::UseDecl& use : unit.uses) {
-        std::string name = joinModulePath(use.path);
-        auto it = state_.find(name);
-        if (it != state_.end()) {
-            if (it->second == State::Loading)
-                diags_.error(DiagCode::CyclicImport, use.span,
-                             "cyclic import of module '" + name + "'");
-            continue;
-        }
-
-        fs::path relative;
-        for (const std::string& part : use.path)
-            relative /= part;
-        relative += ".anv";
-
-        fs::path found;
-        for (const fs::path& dir : searchDirs(unitDir)) {
-            std::error_code ec;
-            fs::path candidate = dir / relative;
-            if (fs::exists(candidate, ec)) {
-                found = candidate;
-                break;
-            }
-        }
-        if (found.empty()) {
-            diags_.error(DiagCode::ModuleNotFound, use.span,
-                         "cannot find module '" + name + "' (looked for " +
-                             relative.generic_string() +
-                             " next to the importing file, in ANVIL_PATH, and "
-                             "in the stdlib)");
-            continue;
-        }
-
-        state_[name] = State::Loading;
-        auto imported = parseFile(found);
-        if (!imported)
-            continue;
-        if (joinModulePath(imported->moduleName) != name) {
-            diags_.error(DiagCode::ModuleNameMismatch, use.span,
-                         "file '" + found.generic_string() + "' declares module '" +
-                             joinModulePath(imported->moduleName) + "', expected '" + name + "'");
-        }
-        out.push_back(std::move(*imported));
-        // Recurse on the just-added file (index stays valid: we only append).
-        if (!loadImports(out[out.size() - 1], found.parent_path(), out))
+    for (const ast::UseDecl& use : unit.uses)
+        if (!loadModule(use.path, use.span, unitDir, out))
             return false;
-        state_[name] = State::Loaded;
+    return true;
+}
+
+bool ModuleLoader::loadModule(const std::vector<std::string>& modulePath, Span span,
+                              const fs::path& unitDir, std::vector<ast::SourceFile>& out) {
+    std::string name = joinModulePath(modulePath);
+    auto it = state_.find(name);
+    if (it != state_.end()) {
+        if (it->second == State::Loading)
+            diags_.error(DiagCode::CyclicImport, span, "cyclic import of module '" + name + "'");
+        return true;
     }
+
+    fs::path relative;
+    for (const std::string& part : modulePath)
+        relative /= part;
+    relative += ".anv";
+
+    fs::path found;
+    for (const fs::path& dir : searchDirs(unitDir)) {
+        std::error_code ec;
+        fs::path candidate = dir / relative;
+        if (fs::exists(candidate, ec)) {
+            found = candidate;
+            break;
+        }
+    }
+    if (found.empty()) {
+        diags_.error(DiagCode::ModuleNotFound, span,
+                     "cannot find module '" + name + "' (looked for " +
+                         relative.generic_string() +
+                         " next to the importing file, in ANVIL_PATH, and "
+                         "in the stdlib)");
+        return true;
+    }
+
+    state_[name] = State::Loading;
+    auto imported = parseFile(found);
+    if (!imported)
+        return true;
+    if (joinModulePath(imported->moduleName) != name) {
+        diags_.error(DiagCode::ModuleNameMismatch, span,
+                     "file '" + found.generic_string() + "' declares module '" +
+                         joinModulePath(imported->moduleName) + "', expected '" + name + "'");
+    }
+    out.push_back(std::move(*imported));
+    // Recurse on the just-added file (index stays valid: we only append).
+    if (!loadImports(out[out.size() - 1], found.parent_path(), out))
+        return false;
+    state_[name] = State::Loaded;
     return true;
 }
 

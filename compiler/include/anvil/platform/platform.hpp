@@ -25,6 +25,17 @@ ProcessResult runInteractive(const std::string& program, const std::vector<std::
 /// Sets an environment variable for this process and the ones it starts.
 void setEnvironment(const std::string& name, const std::string& value);
 
+/// Runs generated code that may crash. If it does, `crashed` gets the signal number, on a
+/// stack of its own, and has to end in leaveGuarded(); so may the code itself. Ctrl-C
+/// ends it too. Returns whether `start` returned normally.
+bool runGuarded(void (*start)(), void (*crashed)(int));
+
+/// Goes back to the innermost runGuarded, abandoning everything it called.
+[[noreturn]] void leaveGuarded();
+
+/// Whether a person is typing the input.
+bool stdinIsTerminal();
+
 /// Stops Windows from translating line endings on stdin and stdout, for protocols that
 /// count bytes.
 void useBinaryStdio();

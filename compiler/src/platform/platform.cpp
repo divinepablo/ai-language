@@ -1,6 +1,8 @@
 #include "anvil/platform/platform.hpp"
 
 #include <array>
+#include <csetjmp>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 
@@ -98,6 +100,83 @@ void setEnvironment(const std::string& name, const std::string& value) {
 #else
     setenv(name.c_str(), value.c_str(), /*overwrite=*/1);
 #endif
+}
+
+namespace {
+
+std::jmp_buf* guardExit = nullptr;
+void (*guardCrashed)(int) = nullptr;
+
+void onGuardedSignal(int number) {
+    if (number != SIGINT)
+        guardCrashed(number);
+    leaveGuarded();
+}
+
+} // namespace
+
+#ifdef _WIN32
+
+bool runGuarded(void (*start)(), void (*crashed)(int)) {
+    std::jmp_buf exit;
+    guardExit = &exit;
+    guardCrashed = crashed;
+    for (int number : {SIGSEGV, SIGFPE, SIGILL, SIGINT})
+        std::signal(number, onGuardedSignal);
+    bool finished = false;
+    if (setjmp(exit) == 0) {
+        start();
+        finished = true;
+    }
+    for (int number : {SIGSEGV, SIGFPE, SIGILL, SIGINT})
+        std::signal(number, SIG_DFL);
+    guardExit = nullptr;
+    return finished;
+}
+
+bool stdinIsTerminal() { return _isatty(_fileno(stdin)) != 0; }
+
+#else
+
+bool runGuarded(void (*start)(), void (*crashed)(int)) {
+    // After running out of stack, a handler needs another one to run on.
+    static std::array<char, 64 * 1024> spare;
+    stack_t stack{};
+    stack.ss_sp = spare.data();
+    stack.ss_size = spare.size();
+    sigaltstack(&stack, nullptr);
+
+    constexpr std::array signals{SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGINT};
+    std::array<struct sigaction, signals.size()> before{};
+    struct sigaction action {};
+    action.sa_handler = onGuardedSignal;
+    // The handler does not return, so its signal must not stay blocked.
+    action.sa_flags = SA_ONSTACK | SA_NODEFER;
+
+    std::jmp_buf exit;
+    guardExit = &exit;
+    guardCrashed = crashed;
+    for (size_t i = 0; i < signals.size(); ++i)
+        sigaction(signals[i], &action, &before[i]);
+    volatile bool finished = false;
+    if (setjmp(exit) == 0) {
+        start();
+        finished = true;
+    }
+    for (size_t i = 0; i < signals.size(); ++i)
+        sigaction(signals[i], &before[i], nullptr);
+    guardExit = nullptr;
+    return finished;
+}
+
+bool stdinIsTerminal() { return isatty(STDIN_FILENO) != 0; }
+
+#endif
+
+void leaveGuarded() {
+    if (!guardExit)
+        std::abort();
+    std::longjmp(*guardExit, 1);
 }
 
 void useBinaryStdio() {

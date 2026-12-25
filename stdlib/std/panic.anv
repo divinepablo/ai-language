@@ -1,0 +1,178 @@
+module std.panic
+
+# Stops a program with a message that says what went wrong and where.
+#
+# Debug builds (`anvil run`, `anvil test`, `anvilc --checks`) call into this module when
+# an index is out of bounds, a null pointer is used or a number is divided by zero. They
+# also keep a chain of frames, one for each function being executed, so that a panic can
+# print how the program got there. Without checks a panic prints only its message.
+
+write :: extern fn(fd: i32, data: ^u8, len: usize) -> isize
+fflush :: extern fn(file: ^u8) -> i32
+abort :: extern fn()
+signal :: extern fn(number: i32, handler: fn(i32)) -> ^u8
+raise :: extern fn(number: i32) -> i32
+
+# A function being executed. The compiler fills these in; the layout is known to it.
+Frame :: struct {
+    parent: ^Frame
+    function: ^u8
+    file: ^u8
+    line: i32
+    col: i32
+}
+
+# The innermost frame. Not kept apart for each thread.
+top: ^Frame
+
+# Prints `message` and how the program got here, then aborts.
+panic :: fn(message: str) {
+    begin()
+    put(message)
+    end()
+}
+
+# Panics unless `ok` holds.
+assert :: fn(ok: bool, message: str) {
+    if !ok {
+        panic(message)
+    }
+}
+
+# --- Called by the compiler ------------------------------------------------
+
+index_failed :: fn(index: u64, len: u64, negative: bool) {
+    begin()
+    put("index ")
+    if negative {
+        put("-")
+        put_number(0 - index)
+    } else {
+        put_number(index)
+    }
+    put(" is out of bounds; the length is ")
+    put_number(len)
+    end()
+}
+
+null_failed :: fn() {
+    panic("null pointer used")
+}
+
+division_failed :: fn() {
+    panic("division by zero")
+}
+
+# Reports crashes that no check caught, such as a pointer to freed memory.
+install :: fn() {
+    signal(4, on_signal)   # illegal instruction
+    signal(8, on_signal)   # arithmetic
+    signal(11, on_signal)  # invalid memory
+}
+
+on_signal :: fn(number: i32) {
+    begin()
+    if number == 11 && depth() > 5000 {
+        put("out of stack, probably by endless recursion")
+    } else if number == 11 {
+        put("invalid memory access")
+    } else if number == 8 {
+        put("invalid arithmetic, such as an overflowing division")
+    } else {
+        put("illegal instruction")
+    }
+    trace()
+    default: fn(i32)  # null: the system's own handling
+    signal(number, default)
+    raise(number)
+}
+
+# --- Output ------------------------------------------------------------------
+
+begin :: fn() {
+    fflush(cast(^u8, cast(usize, 0)))  # what the program printed so far comes first
+    put("panic: ")
+}
+
+end :: fn() {
+    trace()
+    abort()
+}
+
+trace :: fn() {
+    put("\n")
+    frame := top
+    shown := 0
+    while cast(usize, frame) != 0 && shown < 20 {
+        # Recursion shows once, with a count.
+        repeats := cast(u64, 0)
+        while same_place(frame, frame^.parent) {
+            frame = frame^.parent
+            repeats += 1
+        }
+        put("  at ")
+        put_c(frame^.function)
+        put(" (")
+        put_c(frame^.file)
+        put(":")
+        put_number(cast(u64, frame^.line))
+        put(":")
+        put_number(cast(u64, frame^.col))
+        put(")")
+        if repeats > 0 {
+            put(" and ")
+            put_number(repeats)
+            put(" more times")
+        }
+        put("\n")
+        frame = frame^.parent
+        shown += 1
+    }
+    rest := cast(u64, 0)
+    while cast(usize, frame) != 0 {
+        frame = frame^.parent
+        rest += 1
+    }
+    if rest > 0 {
+        put("  ... and ")
+        put_number(rest)
+        put(" more\n")
+    }
+}
+
+same_place :: fn(a: ^Frame, b: ^Frame) -> bool {
+    if cast(usize, b) == 0 {
+        return false
+    }
+    return a^.function == b^.function && a^.line == b^.line && a^.col == b^.col
+}
+
+depth :: fn() -> i32 {
+    count := 0
+    frame := top
+    while cast(usize, frame) != 0 {
+        frame = frame^.parent
+        count += 1
+    }
+    return count
+}
+
+put :: fn(s: str) {
+    write(2, s.ptr, s.len)
+}
+
+put_c :: fn(s: ^u8) {
+    len := cast(usize, 0)
+    while s[len] != 0 {
+        len += 1
+    }
+    write(2, s, len)
+}
+
+put_number :: fn(value: u64) {
+    if value >= 10 {
+        put_number(value / 10)
+    }
+    digit := cast(u8, 48 + value % 10)
+    write(2, &digit, 1)
+}

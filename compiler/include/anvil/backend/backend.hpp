@@ -5,6 +5,7 @@
 // through this interface and nothing else. The driver depends on this header
 // and on createLLVMBackend(), never on an LLVM type.
 
+#include "anvil/diagnostics/source_manager.hpp"
 #include "anvil/mir/mir.hpp"
 
 #include <filesystem>
@@ -17,6 +18,9 @@ namespace anvil::backend {
 struct TargetOptions {
     std::string targetTriple; // empty: the host triple
     int optLevel = 0;         // 0..3
+    /// When set, the output carries debug info: these are the files that the module's
+    /// spans point into.
+    const SourceManager* debugSources = nullptr;
 };
 
 /// What a backend should produce for one invocation.
@@ -45,6 +49,26 @@ public:
     virtual bool emit(const mir::Module& module, const TargetOptions& options, EmitKind kind,
                       const std::filesystem::path& outputPath, std::string& error) = 0;
 };
+
+/// Runs code in this process, a module at a time. Later modules can use the functions and
+/// globals of earlier ones, declared there as extern.
+class JitSession {
+public:
+    virtual ~JitSession() = default;
+
+    /// Compiles `module` and adds its definitions.
+    virtual bool add(const mir::Module& module, std::string& error) = 0;
+
+    /// The address of a function or global; null, with `error` set, when there is none.
+    virtual void* find(const std::string& name, std::string& error) = 0;
+
+    /// Makes `name` refer to a function or variable of the host program, ahead of the
+    /// C library's.
+    virtual bool define(const std::string& name, void* address, std::string& error) = 0;
+};
+
+/// Null, with `error` set, when this machine cannot run generated code.
+std::unique_ptr<JitSession> createLLVMJitSession(std::string& error);
 
 /// The only concrete backend today. Declared here so the driver never includes
 /// anything from backend/llvm/.

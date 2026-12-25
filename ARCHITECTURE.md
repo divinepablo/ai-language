@@ -235,6 +235,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_tool`        | static lib | the `anvil` command's parts: manifest, formatter, commands (LLVM-free) |
 | `anvil`             | executable | project tool; runs the `anvilc` beside it to compile (D-0033) |
 | `anvil-lsp`         | executable | language server over stdio (LLVM-free) |
+| `anvil_repl`        | static lib | REPL session: entries to whole programs to JIT-compiled modules; value printing |
+| `anvil-repl`        | executable | `anvil repl`; links the backend, unlike `anvil` |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
@@ -244,6 +246,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | ----------------- | -------------------------------------------------------------------- |
 | `unit_tests`      | Catch2: diagnostics, lexer, parser (S-expr golden ASTs), sema, MIR (golden MIR text) |
 | `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
+| `golden_debug.<name>` | The same programs built with `-g --checks`, which must not change what they do |
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
@@ -251,6 +254,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.anvil`      | The `anvil` command end to end: new, run, test, fmt, watch, dependencies, exit codes |
 | `tool.lsp`        | The language server over its real protocol: diagnostics, hover, definition, completion, and every prefix of a program as if typed (needs `node`) |
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
+| `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
+| `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
 | `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 49 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
@@ -280,6 +285,11 @@ sees no LLVM type).
   "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
 - **`tools/anvil/`** — the `anvil` command. Formatting and test discovery use the
   compiler's own lexer and parser; compiling runs `anvilc` as a separate process.
+- **`anvilc --checks`** — lowering adds bounds, null and division checks, plus a chain of
+  frames for traces, as ordinary MIR calling `std.panic` (D-0035). No backend knows of it.
+- **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
+  CodeView for MSVC targets.
+- **`tools/anvil-repl/`** — `anvil repl`, on `backend::JitSession` (LLVM ORC; D-0036).
 - **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
   parser and sema on the file being edited and answers from their results;
   `server.cpp` is only the protocol.

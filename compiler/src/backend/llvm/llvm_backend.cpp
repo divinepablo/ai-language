@@ -9,6 +9,9 @@
 #include "anvil/backend/backend.hpp"
 #include "anvil/backend/llvm/llvm_backend.hpp"
 
+#include "debug_info.hpp"
+#include "emit.hpp"
+
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/Analysis/CGSCCPassManager.h>
 #include <llvm/Analysis/LoopAnalysisManager.h>
@@ -54,11 +57,20 @@ public:
     /// The data layout and triple are applied before any translation happens:
     /// usize/isize and pointer sizes are read back out of them.
     ModuleEmitter(const mir::Module& module, llvm::LLVMContext& context,
-                  const llvm::DataLayout& layout, const llvm::Triple& triple)
+                  const IRTarget& target)
         : mir_(module), ctx_(context),
           llvmModule_(std::make_unique<llvm::Module>(module.name, context)), builder_(context) {
-        llvmModule_->setDataLayout(layout);
-        llvmModule_->setTargetTriple(triple);
+        llvmModule_->setDataLayout(target.layout);
+        llvmModule_->setTargetTriple(target.triple);
+        // Without a function that has a source position there is nothing to describe.
+        auto rooted = std::find_if(module.functions.begin(), module.functions.end(),
+                                   [](const mir::Function& fn) {
+                                       return !fn.isExtern && fn.symbol->span.isValid();
+                                   });
+        if (target.debugSources && rooted != module.functions.end())
+            debug_ = std::make_unique<DebugInfo>(
+                *llvmModule_, *target.debugSources, rooted->symbol->span, target.optimized,
+                [this](mir::TypeRef type) { return llvmType(type); });
     }
 
     std::unique_ptr<llvm::Module> release() { return std::move(llvmModule_); }
@@ -72,6 +84,8 @@ public:
             if (!fn.isExtern)
                 defineFunction(fn);
         }
+        if (debug_)
+            debug_->finish();
 
         std::string verifyError;
         llvm::raw_string_ostream stream(verifyError);
@@ -88,6 +102,7 @@ private:
     llvm::LLVMContext& ctx_;
     std::unique_ptr<llvm::Module> llvmModule_;
     llvm::IRBuilder<> builder_;
+    std::unique_ptr<DebugInfo> debug_; // null when not wanted
 
     std::unordered_map<const sema::Symbol*, llvm::Function*> functions_;
     std::unordered_map<const sema::Symbol*, llvm::GlobalVariable*> globals_;
@@ -244,7 +259,8 @@ private:
     void declareGlobal(const mir::GlobalVar& g) {
         llvm::Type* type = llvmType(g.type);
         llvm::Constant* init = nullptr;
-        if (isAggregate(g.type) || g.type->kind == sema::Type::Kind::Pointer)
+        if (isAggregate(g.type) || g.type->kind == sema::Type::Kind::Pointer ||
+            g.type->kind == sema::Type::Kind::Fn)
             init = llvm::Constant::getNullValue(type); // sema enforces zero-init here
         else if (sema::isFloat(g.type))
             init = llvm::ConstantFP::get(type, g.initIsFloat ? g.initFloat
@@ -253,8 +269,11 @@ private:
             init = llvm::ConstantInt::get(type, g.initInt, /*IsSigned=*/false);
 
         auto* var = new llvm::GlobalVariable(*llvmModule_, type, /*isConstant=*/false,
-                                             llvm::GlobalValue::ExternalLinkage, init, g.name);
+                                             llvm::GlobalValue::ExternalLinkage,
+                                             g.isExtern ? nullptr : init, g.name);
         globals_[g.symbol] = var;
+        if (debug_ && !g.isExtern)
+            debug_->global(g, var);
     }
 
     void declareFunction(const mir::Function& fn) {
@@ -299,12 +318,23 @@ private:
                                                        function));
 
         builder_.SetInsertPoint(blocks_[0]);
+        if (debug_)
+            debug_->beginFunction(fn, function, builder_);
         for (uint32_t i = 0; i < fn.slots.size(); ++i) {
             const mir::Slot& slot = fn.slots[i];
             // Aggregate parameters: the caller passed a pointer to a copy the
             // callee owns; that storage IS the parameter slot.
             if (i < fn.numParams && isAggregate(slot.type)) {
-                slots_.push_back(function->getArg(argBase + i));
+                llvm::Argument* incoming = function->getArg(argBase + i);
+                slots_.push_back(incoming);
+                if (debug_) {
+                    // Keep the address in memory, where a debugger can still find it once
+                    // the register has been reused.
+                    llvm::Value* home = builder_.CreateAlloca(incoming->getType(), nullptr,
+                                                              slot.name + ".addr");
+                    builder_.CreateStore(incoming, home);
+                    debug_->variable(fn, i, home, /*indirect=*/true, builder_);
+                }
                 continue;
             }
             llvm::Type* type = llvmType(slot.type);
@@ -313,6 +343,8 @@ private:
             // Every slot starts zeroed (D-0007); scalar parameter slots are
             // then overwritten with the incoming argument below.
             builder_.CreateStore(llvm::Constant::getNullValue(type), alloca);
+            if (debug_)
+                debug_->variable(fn, i, alloca, /*indirect=*/false, builder_);
         }
         for (uint32_t i = 0; i < fn.numParams; ++i) {
             if (!isAggregate(fn.slots[i].type))
@@ -321,8 +353,11 @@ private:
 
         for (const mir::Block& block : fn.blocks) {
             builder_.SetInsertPoint(blocks_[block.id]);
-            for (const mir::Inst& inst : block.insts)
+            for (const mir::Inst& inst : block.insts) {
+                if (debug_)
+                    debug_->at(inst.span, builder_);
                 emitInst(inst);
+            }
         }
     }
 
@@ -335,7 +370,12 @@ private:
         switch (inst.op) {
         case Op::ConstInt: {
             llvm::Type* type = llvmType(inst.type);
-            values_[inst.result] = llvm::ConstantInt::get(type, inst.imm, /*IsSigned=*/false);
+            // An integer literal where a float is expected keeps its form in MIR.
+            values_[inst.result] =
+                type->isFloatingPointTy()
+                    ? static_cast<llvm::Constant*>(
+                          llvm::ConstantFP::get(type, static_cast<double>(inst.imm)))
+                    : llvm::ConstantInt::get(type, inst.imm, /*IsSigned=*/false);
             return;
         }
         case Op::ConstFloat:
@@ -634,10 +674,13 @@ public:
             return false;
         }
 
-        ModuleEmitter emitter(module, context, machine->createDataLayout(), triple);
-        if (!emitter.build(error))
+        std::unique_ptr<llvm::Module> llvmModule =
+            buildIR(module, context,
+                    {machine->createDataLayout(), triple, options.debugSources,
+                     options.optLevel > 0},
+                    error);
+        if (!llvmModule)
             return false;
-        std::unique_ptr<llvm::Module> llvmModule = emitter.release();
 
         runOptimizationPipeline(*llvmModule, *machine, options.optLevel);
 
@@ -718,6 +761,14 @@ private:
 };
 
 } // namespace
+
+std::unique_ptr<llvm::Module> buildIR(const mir::Module& module, llvm::LLVMContext& context,
+                                      const IRTarget& target, std::string& error) {
+    ModuleEmitter emitter(module, context, target);
+    if (!emitter.build(error))
+        return nullptr;
+    return emitter.release();
+}
 
 std::unique_ptr<CodegenBackend> createLLVMBackend() { return std::make_unique<LLVMBackend>(); }
 
