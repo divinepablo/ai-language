@@ -250,7 +250,7 @@ def main() -> int:
 
     # --- MIR ------------------------------------------------------------
     # Whole-program, both sides: one MIR module holding every module in the
-    # import graph (D-0031), so this also pins module order, link names and
+    # import graph (D-0032), so this also pins module order, link names and
     # string interning across modules.
     mir_compared = 0
     for source in sources:

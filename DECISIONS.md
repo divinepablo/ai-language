@@ -942,11 +942,12 @@ the root, Stage 0 lowers every module into one MIR module.
 
 ---
 
-## D-0031 — Stage 1 lowers the whole program into one MIR module
+## D-0032 — Stage 1 lowers the whole program into one MIR module
 
 **Date.** 2026-12-25
 **Status.** Accepted
 **Phase.** 7 (self-hosting port)
+**Numbering.** D-0031 is taken by the diagnostics work in PR #2.
 
 **Context.** D-0029 and D-0030 gave Stage 1 a whole-program AST and checker, but
 lowering walked the root module alone, so the differential test compared MIR

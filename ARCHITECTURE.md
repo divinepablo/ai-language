@@ -73,7 +73,7 @@ does.
 
 Stage 1's lowering now covers **the whole program** too: every module in the
 import graph goes into one MIR module, globals first and then functions, in load
-order with the root first (D-0031). Every name and literal spelling the MIR
+order with the root first (D-0032). Every name and literal spelling the MIR
 printer needs carries the source buffer it points into, and a link name is built
 from the module that *declares* the symbol. The MIR comparison no longer skips
 files with imports: it covers every `.anv` file that type-checks (30 of 35)
@@ -230,7 +230,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
-| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0032), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
 

@@ -130,7 +130,7 @@ dump_types :: fn(prog: ^loader.Program) -> u32 {
     return errors
 }
 
-# One MIR module for the whole program, as in Stage 0 (D-0031).
+# One MIR module for the whole program, as in Stage 0 (D-0032).
 dump_mir :: fn(prog: ^loader.Program) -> u32 {
     arena := prog^.arena
 

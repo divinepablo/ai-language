@@ -1,6 +1,6 @@
 module corpus.cross_module
 
-# Whole-program lowering (D-0031): everything here is a way for one module's
+# Whole-program lowering (D-0032): everything here is a way for one module's
 # MIR to depend on another module's source buffer, scope or link name.
 #
 # The names are chosen to be unhelpful. `scale`, `counter` and `main` exist in
