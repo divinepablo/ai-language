@@ -1,4 +1,20 @@
 # Self-hosted compiler
 
-Anvil-language source of the Stage 1 compiler. Stays empty until Phase 7 (see
-docs/PROJECT_BRIEF.md §7 for the Stage 0/1/2 bootstrap plan).
+The Stage 1 `anvilc`, written in Anvil and compiled by Stage 0 (D-0038). The
+build puts it at `build/compiler/anvilc1`. It takes the same options as `anvilc`,
+which it runs with `--from-mir` to generate code; `ANVIL_BACKEND` names a
+different one.
+
+| Files | |
+| ----- | --- |
+| `main.anv` | the driver |
+| `token`, `lexer`, `ast`, `parser`, `loader`, `types`, `sema`, `mir`, `lower` | the front end, one module per stage |
+| `diag`, `messages`, `suggest` | diagnostics; every message text is in `messages.anv` |
+| `sink` | collects printed output |
+| `platform/windows`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
+
+To check a file here by hand, put a platform directory on the path:
+
+```
+ANVIL_PATH=self-host/platform/windows anvilc --check self-host/main.anv
+```

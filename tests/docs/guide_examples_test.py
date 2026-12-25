@@ -78,7 +78,7 @@ def extract_blocks(text: str):
 def check(anvilc: str, target: pathlib.Path, cwd: pathlib.Path, output: str | None) -> str:
     """What is wrong with the program: compiler messages, or output unlike `output`."""
     exe = cwd / "example.exe"
-    mode = ["--check"] if output is None else ["--checks", "-o", str(exe)]
+    mode = ["--check"] if output is None else ["-o", str(exe)]
     result = subprocess.run(
         [anvilc, str(target), *mode], capture_output=True, text=True, cwd=str(cwd)
     )

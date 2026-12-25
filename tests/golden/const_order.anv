@@ -1,0 +1,49 @@
+module const_order
+
+# A constant may use one that is defined later, in this module or another, and
+# so may everything that needs a constant: globals and array sizes (D-0041).
+#
+# expect-stdout: 6
+# expect-stdout: 41
+# expect-stdout: 71
+# expect-stdout: 142
+# expect-stdout: 12
+# expect-stdout: 4
+# expect-exit: 6
+
+use std.io
+use modules.limits
+
+B :: A + 1
+A :: 5
+
+FIRST :: SECOND * 2 + 1
+SECOND :: THIRD + FOURTH
+THIRD :: FOURTH / 3
+FOURTH :: 15
+
+FAR :: limits.TOTAL + 1
+
+start := FAR * 2
+
+Row :: struct {
+    cells: [WIDTH]i32
+}
+WIDTH :: limits.COUNT - 4
+
+length :: fn(cells: ^[SIZE]u8) -> i32 {
+    cells^[SIZE - 1] = 4
+    return cast(i32, cells^[3])
+}
+SIZE :: WIDTH + 1
+
+main :: fn() -> i32 {
+    io.println_i64(B)
+    io.println_i64(FIRST)
+    io.println_i64(FAR)
+    io.println_i64(cast(i64, start))
+    io.println_i64(cast(i64, sizeof(Row)))
+    buffer: [SIZE]u8
+    io.println_i64(cast(i64, length(&buffer)))
+    return B
+}
