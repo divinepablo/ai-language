@@ -256,10 +256,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
 | `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
+| `docs.*_examples` | Compiles every example in the guide, the tour and the C comparison, and runs those that show their output |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
 | `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 49 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
-| `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
@@ -289,6 +289,7 @@ sees no LLVM type).
   frames for traces, as ordinary MIR calling `std.panic` (D-0035). No backend knows of it.
 - **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
   CodeView for MSVC targets.
+- **`tools/anvil/docs.cpp`** — doc comments, for `anvil doc` and the language server (D-0037).
 - **`tools/anvil-repl/`** — `anvil repl`, on `backend::JitSession` (LLVM ORC; D-0036).
 - **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
   parser and sema on the file being edited and answers from their results;

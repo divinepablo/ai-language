@@ -1,16 +1,23 @@
 module std.buf
 
-# A minimal growable byte buffer (charter §6.4) — the workhorse for building
-# strings and byte streams until generics exist.
+# A growable byte buffer, for building strings and byte streams.
+#
+#     line := buf.new_buf()
+#     buf.push_str(&line, "id=")
+#     buf.push(&line, '7')
+#     io.println(buf.view(&line))  # id=7
+#     buf.release(&line)
 
 use std.mem
 
+# `len` bytes of content in memory with room for `cap`. Make one with `new_buf`.
 ByteBuf :: struct {
     data: ^u8
     len: usize
     cap: usize
 }
 
+# An empty buffer. Free it with `release`.
 new_buf :: fn() -> ByteBuf {
     b: ByteBuf
     b.cap = 16
@@ -18,6 +25,7 @@ new_buf :: fn() -> ByteBuf {
     return b
 }
 
+# Makes room for `extra` more bytes, so that adding them does not allocate.
 reserve :: fn(b: ^ByteBuf, extra: usize) {
     needed := b^.len + extra
     if needed <= b^.cap {
@@ -34,19 +42,22 @@ reserve :: fn(b: ^ByteBuf, extra: usize) {
     b^.cap = newcap
 }
 
+# Appends one byte.
 push :: fn(b: ^ByteBuf, byte: u8) {
     reserve(b, 1)
     b^.data[b^.len] = byte
     b^.len += 1
 }
 
+# Appends every byte of `s`.
 push_str :: fn(b: ^ByteBuf, s: str) {
     reserve(b, s.len)
     mem.copy(b^.data + b^.len, s.ptr, s.len)
     b^.len += s.len
 }
 
-# A view of the current contents — valid until the next push/release.
+# The contents, not copied. Valid until the next `push`, `push_str`, `reserve` or
+# `release`.
 view :: fn(b: ^ByteBuf) -> str {
     out: str
     out.ptr = b^.data
@@ -54,6 +65,7 @@ view :: fn(b: ^ByteBuf) -> str {
     return out
 }
 
+# Frees the memory. The buffer must not be used again.
 release :: fn(b: ^ByteBuf) {
     mem.free(b^.data)
     b^.len = 0

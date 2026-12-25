@@ -1,9 +1,10 @@
 module std.str
 
-# String utilities over the builtin str (= []u8) slice type.
+# Helpers for `str`, which is a slice of bytes: a pointer and a length.
 
 use std.mem
 
+# Whether both strings hold the same bytes.
 eq :: fn(a: str, b: str) -> bool {
     if a.len != b.len {
         return false
@@ -16,7 +17,7 @@ eq :: fn(a: str, b: str) -> bool {
     return true
 }
 
-# NUL-terminated copy for C APIs. Caller frees.
+# A copy that ends in a zero byte, as C expects. The caller frees it.
 to_cstr :: fn(s: str) -> ^u8 {
     buf := mem.alloc(s.len + 1)
     mem.copy(buf, s.ptr, s.len)
@@ -24,7 +25,7 @@ to_cstr :: fn(s: str) -> ^u8 {
     return buf
 }
 
-# Wraps an existing NUL-terminated C string (no copy).
+# The bytes of a C string up to its zero byte, not copied.
 from_cstr :: fn(p: ^u8) -> str {
     n := cast(usize, 0)
     while p[n] != 0 {

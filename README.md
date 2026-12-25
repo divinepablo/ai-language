@@ -40,6 +40,8 @@ $ anvil test && anvil fmt
 | Document                                            | What it is                                                     |
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
+| [docs/TOUR.md](docs/TOUR.md)                        | A tour of the language in eleven small programs                |
+| [docs/COMING_FROM_C.md](docs/COMING_FROM_C.md)      | C on the left, Anvil on the right                              |
 | [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
 | [DIAGNOSTICS.md](DIAGNOSTICS.md)                    | Every error code, and the rules for writing error messages     |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |
@@ -141,6 +143,7 @@ anvil check | build           report errors | write an executable to build/
 anvil fmt [--check]           rewrite files in the standard layout
 anvil watch [check|run|test]  repeat a command whenever a file is saved
 anvil repl                    try code a line at a time
+anvil doc [--std] [-o dir]    write a searchable reference page from doc comments
 ```
 
 `anvil help` has the full list and [the guide](docs/GUIDE.md#2-working-with-the-compiler)

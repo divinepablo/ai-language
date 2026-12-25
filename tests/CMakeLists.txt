@@ -50,14 +50,17 @@ if(Python3_Interpreter_FOUND)
                          --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
                          --workdir "${work_dir}driver")
 
-        # Every Anvil example in the user guide must still compile, so the
-        # documentation cannot rot silently as the language changes.
-        add_test(NAME "${prefix}docs.guide_examples"
-                 COMMAND ${Python3_EXECUTABLE}
-                         "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
-                         --anvilc "${anvil_compiler}"
-                         --guide "${CMAKE_SOURCE_DIR}/docs/GUIDE.md"
-                         --workdir "${work_dir}docs")
+        # Every Anvil example in the documentation must still compile, and print what
+        # it says, so it cannot rot silently as the language changes.
+        foreach(document GUIDE TOUR COMING_FROM_C)
+            string(TOLOWER "${document}" document_name)
+            add_test(NAME "${prefix}docs.${document_name}_examples"
+                     COMMAND ${Python3_EXECUTABLE}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
+                             --anvilc "${anvil_compiler}"
+                             --guide "${CMAKE_SOURCE_DIR}/docs/${document}.md"
+                             --workdir "${work_dir}docs/${document}")
+        endforeach()
     endforeach()
 
     # Debug builds must not change what a correct program does.

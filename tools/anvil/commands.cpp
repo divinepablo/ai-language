@@ -1,8 +1,10 @@
 #include "commands.hpp"
 
+#include "docs.hpp"
 #include "format.hpp"
 #include "manifest.hpp"
 
+#include "anvil/loader/module_loader.hpp"
 #include "anvil/parser/parser.hpp"
 #include "anvil/platform/platform.hpp"
 
@@ -226,6 +228,7 @@ int cmdNew(const Args& args) {
                                                    "}\n") &&
               writeFile(root / "src" / "greeting.anv", "module greeting\n"
                                                        "\n"
+                                                       "# What the program says.\n"
                                                        "text :: fn() -> str {\n"
                                                        "    return \"Hello from Anvil!\"\n"
                                                        "}\n") &&
@@ -615,6 +618,63 @@ int cmdWatch(const Args& args) {
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
         std::puts("");
     }
+}
+
+// ---------------------------------------------------------------------------
+// doc
+// ---------------------------------------------------------------------------
+
+int cmdDoc(const Args& given) {
+    Args args = given;
+    bool onlyStd = takeFlag(args, "--std");
+    fs::path out;
+    if (!args.empty() && args[0] == "-o") {
+        if (args.size() < 2)
+            return usageError("'-o' needs a directory");
+        out = args[1];
+        args.erase(args.begin(), args.begin() + 2);
+    }
+    if (!args.empty())
+        return usageError("'doc' takes only --std and -o <dir>, not '" + args[0] + "'");
+
+    std::string title = "Anvil standard library";
+    std::vector<DocGroup> groups;
+    fs::path base = fs::current_path();
+    auto manifestPath = findManifest(base);
+    if (!onlyStd && manifestPath) {
+        std::string error;
+        auto manifest = loadManifest(*manifestPath, error);
+        std::vector<fs::path> dirs;
+        if (!manifest || !dependencyDirs(*manifest, dirs, error))
+            return failure(error);
+        title = manifest->name;
+        base = manifest->root;
+        groups.push_back({"Modules", sourcesUnder(manifest->sourceDir())});
+        DocGroup dependencies{"Dependencies", {}};
+        for (const fs::path& dir : dirs)
+            for (const fs::path& file : sourcesUnder(dir))
+                dependencies.files.push_back(file);
+        groups.push_back(std::move(dependencies));
+    }
+    auto stdlib = findStdlib();
+    if (!stdlib)
+        return failure("cannot find the standard library; it belongs next to 'anvil'");
+    groups.push_back({"Standard library", sourcesUnder(*stdlib)});
+
+    SourceManager sources;
+    DiagnosticEngine diags(sources);
+    auto page = renderDocs(title, groups, sources, diags);
+    if (!page) {
+        std::fputs(diags.renderAll().c_str(), stderr);
+        return 1;
+    }
+    fs::path file = (out.empty() ? base / "build" / "doc" : out) / "index.html";
+    std::error_code ec;
+    fs::create_directories(file.parent_path(), ec);
+    if (!writeFile(file, *page))
+        return failure("cannot write " + file.string());
+    std::printf("wrote %s\n", displayPath(file).c_str());
+    return 0;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,17 +1,22 @@
 module std.mem
 
-# Manual memory management, wrapping libc (charter §6.1). No GC, ever.
+# Allocating and freeing memory, on top of the C library. Nothing is freed for you.
+#
+#     p := cast(^Node, mem.alloc(sizeof(Node)))
+#     mem.free(cast(^u8, p))
 
 malloc :: extern fn(size: usize) -> ^u8
+# Frees memory from `alloc` or `alloc_zeroed`. Null is allowed.
 free :: extern fn(p: ^u8)
 memcpy :: extern fn(dst: ^u8, src: ^u8, n: usize) -> ^u8
 memset :: extern fn(p: ^u8, value: i32, n: usize) -> ^u8
 
+# `size` bytes with undefined contents, or null when there is no memory left.
 alloc :: fn(size: usize) -> ^u8 {
     return malloc(size)
 }
 
-# Zero-filled allocation.
+# `size` bytes set to zero, or null when there is no memory left.
 alloc_zeroed :: fn(size: usize) -> ^u8 {
     p := malloc(size)
     if cast(usize, p) != 0 {
@@ -20,6 +25,7 @@ alloc_zeroed :: fn(size: usize) -> ^u8 {
     return p
 }
 
+# Copies `n` bytes. The two areas must not overlap.
 copy :: fn(dst: ^u8, src: ^u8, n: usize) {
     memcpy(dst, src, n)
 }

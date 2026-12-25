@@ -1121,6 +1121,26 @@ replaces its rendering format.
 
 ---
 
+## D-0037 — Documentation comments and pages (2026-12-25)
+
+**Status:** accepted. Tier 4 of the developer experience brief.
+
+- **A doc comment is the run of `#` lines directly above a declaration.** A marker such as
+  `##` would add a rule to learn and leave every existing comment undocumented. The
+  lexer still drops comments; the tools read them from the source by position, so the
+  language, its token stream and its AST are unchanged.
+- **The markup is backquotes, lists and indented code.** That is what comments already
+  look like, and it reads well unrendered.
+- **`anvil doc` writes one self-contained page** with the project, its dependencies and
+  the standard library. It opens from disk, needs no server, and one search covers all.
+- **Declarations without a comment are listed, but folded away.** Anvil has no private
+  names, so being documented is what marks a name as meant for others.
+- **The stdlib page is generated, not committed.** The guide's tables stay as an overview.
+- **Documents show real output.** A `text output` block after an example is compared with
+  what the example prints when run.
+
+---
+
 ## D-0038 — the Stage 1 driver: a separate process for code generation
 
 **Context.** Phase 7's Definition of Done is "a Stage 1 `anvilc`, written
