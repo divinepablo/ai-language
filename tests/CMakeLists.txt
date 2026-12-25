@@ -75,6 +75,24 @@ if(Python3_Interpreter_FOUND)
                      --root "${CMAKE_SOURCE_DIR}"
                      --platform "${ANVIL_STAGE1_PLATFORM_DIR}")
 
+    # ... and must reject the same programs in the same words.
+    add_test(NAME bootstrap.diagnostics
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/diagnostics_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/diagnostics")
+
+    # That the binary the stage1.* tests run really is Stage 1, and its driver.
+    add_test(NAME bootstrap.stage1_driver
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/stage1_driver_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/stage1 driver")
+
     # Phase 7: MIR text has to be a real serialization, because that is how the
     # self-hosted front end reaches the backend. Round-trip plus behaviour.
     add_test(NAME bootstrap.mir_roundtrip

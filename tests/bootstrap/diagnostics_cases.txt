@@ -1,0 +1,507 @@
+Invalid programs for diagnostics_test.py. Each case starts with `=== name`; a
+line `--- path` starts another file of the same case. The first file is
+main.anv and is the one compiled. `module` lines are written out because their
+absence is itself a case.
+
+=== lexer
+module main
+f :: fn() {
+    a := 1__0
+    b := 0x
+    c := 1.5e
+    d := 0b12
+    e := 10px
+    g := 99999999999999999999999
+    h := "\x9z\q"
+    i := "open
+    j := 'ab'
+    k := ''
+    l := 'é'
+    m := '\xFF'
+    n := 'x
+    o := $
+    p := é
+    q := 1_
+    r := 5.0_e3
+    s := 0o8
+}
+=== control_byte
+module main
+f :: fn() {
+	a := `
+}
+=== no_module
+f :: fn() { }
+=== module_name
+module 5
+f :: fn() { }
+=== module_dotted
+module a.5
+use
+use std.
+use 4
+=== top_level
+module main
+}
+x = 5
+fn f() { }
+struct S { }
+choice C { }
+extern fn g()
+module again
+5
+f :: fn() { }
+use std.io
+use std.nothing
+g :: extern struct
+=== functions
+module main
+a :: fn x
+b :: fn(5: i32) { }
+c :: fn(x i32) { }
+d :: fn(x: ) { }
+e :: fn(x: i32 { }
+f :: fn() -> { }
+g :: fn() 5
+h :: fn(x: i32, y) -> i32 { return x }
+=== types_bodies
+module main
+A :: struct x
+B :: struct { 5: i32, x i32, y: , z: i32 w: i32 }
+C :: choice x
+D :: choice { 5, A(x), B(x: i32 C(5: i32), E F }
+E :: choice { A(x: i32
+=== struct_eof
+module main
+A :: struct {
+    x: i32
+=== statements
+module main
+f :: fn() {
+    else { }
+    A :: 5
+    for 5 in 0..1 { }
+    for i of 0..1 { }
+    for i in 0 { }
+    for i in 0..1 x
+    while true x
+    if true x
+    if true { } else x
+    if true { }
+    else { }
+    match 1 x
+    match 1 {
+        + -> { }
+        1 { }
+        1 -> x
+        A(5) -> { }
+        A(x -> { }
+        _ -> { }
+    }
+    x: = 5
+    a b
+    return return
+    break 5
+}
+=== unclosed
+module main
+f :: fn() {
+    if true {
+=== unclosed_match
+module main
+f :: fn() {
+    match 1 {
+        1 -> { }
+=== expressions
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    a := f(1
+    b := a[1
+    c := a.5
+    d := S{ 5: 1 }
+    e := S{ x 1 }
+    g := S{ x: 1 y: 2 }
+    h := (1
+    i := cast 5
+    j := cast(5, 1)
+    k := cast(i32 1)
+    l := cast(i32, 1
+    m := sizeof i32
+    n := sizeof(5)
+    o := sizeof(i32
+    p := +
+    q := 1 +
+    r := S{ x: 1
+}
+=== type_syntax
+module main
+a: std.5
+b: [4
+c: [4]
+d: [4 i32
+e: fn i32
+g: fn(i32
+h: fn(5)
+i: ^
+j: []
+k: fn() ->
+=== modules
+module main
+use missing.thing
+use loop_a
+use other.name
+use badsyntax
+--- loop_a.anv
+module loop_a
+use loop_b
+--- loop_b.anv
+module loop_b
+use loop_a
+--- other/name.anv
+module something.else
+--- badsyntax.anv
+module badsyntax
+f :: fn( { }
+=== redeclared_across
+module main
+use lib
+lib :: 5
+f :: fn() { }
+f :: fn() { }
+S :: struct { a: i32 }
+S :: struct { b: i32 }
+g :: fn(s: S) -> i32 { return s.a }
+--- lib.anv
+module lib
+x :: 1
+x :: 2
+=== type_definitions
+module main
+A :: struct { x: i32, x: i64, y: Missing }
+B :: struct { a: C }
+C :: struct { b: [3]B }
+D :: choice { A, A, P(x: i32, x: i32) }
+E :: choice { R(e: E), N }
+F :: struct { e: G }
+G :: choice { H(f: F), I }
+N :: 3
+H :: struct { a: [N]i32 }
+=== signatures
+module main
+S :: struct { x: i32 }
+f :: fn(a: i32, a: i32) { }
+g :: extern fn(s: S, t: str) -> S
+h :: fn(a: Strukt, b: h, c: nomod.T, d: f.T) { }
+S1truct :: struct { }
+i :: fn(a: Struct) { }
+=== module_types
+module main
+use lib
+a: lib.T
+b: lib.Q
+c: lib.f
+d: lib
+e: main.T
+--- lib.anv
+module lib
+T :: struct { x: i32 }
+f :: fn() { }
+=== constants
+module main
+f :: fn() -> i32 { return 1 }
+v :: fn() { }
+A :: f()
+B :: "text"
+C :: 1 / 0
+g := f()
+h := v()
+i: i32 = 2.5
+j: u8 = 300
+k: [0]i32
+l: [f]i32
+m: [999999999999999]i32
+n: i32 = true
+o := later
+later := 5
+p := 'a'
+q: i32 = p
+=== returns
+module main
+a :: fn() -> i32 { }
+b :: fn(x: i32) -> i32 {
+    if x > 0 { return 1 }
+}
+c :: fn(x: i32) -> i32 {
+    if x > 0 { return 1 } else if x < 0 { return 2 }
+}
+d :: fn(x: i32) -> i32 {
+    match x {
+        1 -> { return 1 }
+        _ -> { }
+    }
+}
+e :: fn(x: i32) -> i32 {
+    while true { return 1 }
+}
+f :: fn() -> i32 { return }
+g :: fn() { return 5 }
+h :: fn() -> i32 { return true }
+i :: fn() -> i32 {
+    if true { return 1 } else { return 2 }
+}
+=== statements_typed
+module main
+K :: 5
+E :: 1
+S :: struct { x: i32 }
+f :: fn(p: i32) -> i32 {
+    break
+    continue
+    if 5 { }
+    while p { }
+    for i in 0..true { }
+    for i in 1.5..2.5 { }
+    for i in p..cast(i64, 9) { }
+    p := 1
+    x := 1
+    x := 2.5
+    y: i32 = x
+    K = 6
+    f = f
+    5 = 6
+    S = 1
+    f(1) = 2
+    a: [3]i32
+    a = 5
+    a[0] = true
+    K[0] = 1
+    a[0][1] = 2
+    x += 1
+    p += 1.5
+    p *= true
+    p %= 2.5
+    p &= true
+    p <<= 1.5
+    s: S
+    s += s
+    s.x = 1
+    s.x = false
+    z: i32 = g()
+    w := g()
+    return 1
+}
+g :: fn() { }
+=== matches
+module main
+Shape :: choice { Circle(r: i32), Square(w: i32, h: i32), Empty }
+f :: fn(s: Shape, n: u8, b: bool) {
+    match s {
+        Circle(a, b2) -> { }
+        Circle(a) -> { a := 5 }
+        Circel(a) -> { }
+        1 -> { }
+        Square(a, a) -> { }
+    }
+    match n {
+        1 -> { }
+        1 -> { }
+        300 -> { }
+        Circle(r) -> { }
+    }
+    match b {
+        1 -> { }
+        _ -> { }
+    }
+    match undefined {
+        A(x) -> { x := 1 }
+        1 -> { }
+    }
+    match s { Empty -> { } }
+}
+=== operators
+module main
+S :: struct { x: i32 }
+f :: fn(a: i32, b: i64, c: bool, s: S, p: ^i32, u: u32, d: f64) {
+    x1 := a + b
+    x2 := a - c
+    x3 := a * d
+    x4 := c / c
+    x5 := d % d
+    x6 := a == b
+    x7 := s == s
+    x8 := s < s
+    x9 := c < c
+    y1 := a && c
+    y2 := c || a
+    y3 := a & b
+    y4 := a | c
+    y5 := d ~ d
+    y6 := a << d
+    y7 := c >> a
+    y8 := -u
+    y9 := -c
+    z1 := !a
+    z2 := ~d
+    z3 := &5
+    z4 := &(a + 1)
+    z5 := a^
+    z6 := p + p
+    z7: i8 = 128
+    z8: i8 = -129
+    z9: u8 = -1
+    w1 := p + 1 - 2
+    w2 := cast(S, a)
+    w3 := cast(i32, s)
+    w4 := cast(^i32, a)
+    w5 := cast(Nope, a)
+    w6 := &f
+    w7 := sizeof(Nope)
+    w8 := 1 + s
+}
+=== calls
+module main
+Shape :: choice { Circle(r: i32), Empty }
+S :: struct { cb: fn(i32) -> i32 }
+f :: fn(count: i32, flag: bool) -> i32 { return count }
+g :: fn(s: S, a: [3]i32) {
+    f(1)
+    f(1, true, 3)
+    f(true, 1)
+    f("x", undeclared)
+    s.cb(true)
+    s.cb()
+    5(1, nope)
+    missing(1, nope)
+    x := Shape.Circle
+    y := Shape.Empty()
+    z := Shape.Circle(true)
+    w := Shape.Circle()
+    v := Shape.Circle(1, 2)
+    u := Shape.Triangle
+    t := Shape.Triangle(nope)
+    r := Shape.Empty(1, nope)
+    q := Shape
+    a[true]
+    a[1.5]
+    s[0]
+    5[0]
+}
+=== members
+module main
+use lib
+Point :: struct { width: i32, height: i32 }
+f :: fn(p: Point, s: str, q: ^Point) {
+    a := p.widht
+    b := p.zzz
+    c := s.length
+    d := q.width
+    e := 5.x
+    g := (5).x
+    h := lib.nothing
+    i := lib.T
+    j := lib
+    k := lib.C.Two
+    l := lib.C.Three
+    m := lib.f(true)
+    n := Point{ width: 1, width: 2 }
+    o := Point{ widht: 1, height: true }
+    r := Pont{ x: nope }
+    t := f{ x: nope }
+    u := lib.LIMIT.x
+    lib.LIMIT = 5
+    lib.counter = true
+    lib.f = f
+    lib.T = 1
+    v := &lib.LIMIT
+}
+--- lib.anv
+module lib
+T :: struct { x: i32 }
+C :: choice { One, Two(x: i32) }
+LIMIT :: 5
+counter: i32
+f :: fn(a: i32) { }
+=== suggestions
+module main
+counter: i32
+Matrix :: struct { a: i32 }
+abcdefghijkl :: 5
+f :: fn(value: i32) {
+    vlaue
+    countr
+    countre = 1
+    Matrx{ a: 1 }
+    m: Matirx
+    abcdefghijxy
+    abcdefghxxxx
+    ab
+    val
+    valu
+    strr: st
+    str
+}
+=== windows_lines
+module main
+f :: fn() -> i32 {
+		return  missing
+}
+=== local_const
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    A :: 5
+}
+=== loop_var
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    for 5 in 0..1 { }
+}
+=== loop_in
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    for i of 0..1 { }
+}
+=== loop_range
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    for i in 0 { }
+}
+=== match_brace
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    match 1 x
+}
+=== match_arrow
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    match 1 { 1 { } }
+}
+=== match_binder
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    match 1 { A(5) -> { } }
+}
+=== match_binders_end
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    match 1 { A(x -> { } }
+}
+=== literal_end
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    a := S{ x: 1 y: 2 }
+}
+=== literal_end_eof
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    a := S{ x: 1
