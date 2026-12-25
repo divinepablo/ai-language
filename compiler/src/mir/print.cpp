@@ -161,7 +161,9 @@ void printInst(std::string& out, const Inst& inst) {
         out += "store " + args();
         break;
     case Op::PtrAdd:
-        out += v(inst.result) + " = ptradd " + args();
+        // The pointer type, because the backend scales the index by its
+        // element and nothing else in the line carries it (D-0028).
+        out += v(inst.result) + " = ptradd." + typeSuffix(inst.type) + " " + args();
         break;
     case Op::FieldAddr:
         out += v(inst.result) + " = fieldaddr " + args() + ", " +

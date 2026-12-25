@@ -127,6 +127,7 @@ anvilc [options] <input.anv>
   -o <path>            write output to <path>
   --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe   (default: exe)
   --check              parse and type-check only; no code generation
+  --from-mir           input is MIR text, not Anvil source (skips the front end)
   --diagnostics=<fmt>  text | json   (json is the interface editors use)
   --target=<triple>    target triple (default: host)
   --print-targets      list the target architectures this build supports
@@ -138,6 +139,16 @@ anvilc [options] <input.anv>
 
 `--emit=ast` and `--emit=mir` print the compiler's own intermediate forms, which is
 the fastest way to see what a program actually means.
+
+`--from-mir` runs the reverse: it reads MIR text and compiles it, skipping the front
+end entirely. That is how a front end which is not this one -- the self-hosted Anvil
+compiler -- reaches the backend, since the backend may not be duplicated outside
+`compiler/src/backend/`. Anything `--emit=mir` writes, `--from-mir` reads:
+
+```
+anvilc --emit=mir hello.anv -o hello.mir
+anvilc --from-mir hello.mir -o hello
+```
 
 ## Cross-compilation
 

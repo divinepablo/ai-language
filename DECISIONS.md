@@ -764,3 +764,50 @@ v7 = calli v2(v5, v6), fn(i32, i32) -> i32
   perfectly. That is a structural blind spot: a differential test proves the
   stages agree, not that the artifact is complete. Completeness is what the
   round-trip test in D-0028 is for.
+
+## D-0028 — `anvilc --from-mir`: reading MIR text back in
+
+**Context.** With the text form complete (D-0026, D-0027), the Stage 1 front end
+needs something to hand its MIR to. `--from-mir` reads MIR text and compiles it,
+skipping the front end entirely.
+
+**Decision.** `compiler/src/mir/parse.cpp`, beside the front end rather than
+inside a backend, so invariant 1 is untouched — nothing in the reader knows
+about LLVM. A parsed module takes exactly the same path to the backend as a
+lowered one: the driver's emit-and-link tail is now shared by both.
+
+**Consequences.**
+
+- **Three passes, each needing the previous one complete.** First create every
+  named type (empty) and symbol; then fill type layouts and signatures; then
+  build function bodies. Two passes were not enough: a call to a function
+  defined further down the file read a null signature and crashed. The split
+  between "create" and "fill" is forced by D-0026's walk order, which records a
+  struct before its fields so pointer cycles terminate, and so can emit a
+  declaration naming a type declared later.
+- **A parsed module owns its types and symbols.** `ParsedModule` holds a
+  `TypeContext` and a `deque<Symbol>`; `Module` is a graph of raw pointers into
+  them, and the backend keys its maps on symbol *pointers*, so the reader has to
+  synthesize symbols rather than only names. ParsedModule is deliberately
+  non-copyable and non-movable.
+- **Two properties, not one.** `bootstrap.mir_roundtrip` requires that
+  print/read/reprint is byte-identical on every module in the tree **and** that
+  every golden test compiled through MIR text produces the same stdout and exit
+  code as one compiled directly. The second is the property that matters:
+  round-tripping only proves the *text* survives.
+- **And the second property is what earned its keep.** `ret` and `ptradd` print
+  no type, yet the backend read `inst.type` from both — so those modules
+  round-tripped perfectly and then segfaulted the backend. `ptradd` now prints
+  its pointer type (`ptradd.^i32 v1, v2`), since nothing else in the line
+  carries it. `ret` instead got a *backend* fix: the returned type is already in
+  the function's signature, so reading it from there removes the dependence on a
+  field the text does not carry, rather than printing the same type twice.
+- **Reporting order matters in a test with a guard.** The vacuous-pass guard
+  ("no golden test was compared both ways") originally ran before the failure
+  report, so the first regression this test caught was reported as a missing
+  comparison instead of as seven broken builds. Guards go last.
+
+**Still open for Phase 7's DoD.** Cross-module support in Stage 1's sema. The
+seam itself is now proven end to end: every golden test, including the
+multi-module one and the ones using aggregate returns, compiles and runs
+identically through MIR text.

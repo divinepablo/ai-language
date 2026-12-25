@@ -29,10 +29,21 @@ dump: a `type` section in the module header declares each nominal type's layout,
 which the instruction stream only names (D-0026). This is the seam Phase 7's
 Definition of Done needs — Stage 1 cannot contain a backend, so the self-hosted
 front end has to hand MIR to the C++ one. Both stages emit the section, so the
-differential test covers it. Two pieces remain before a Stage 1 `anvilc` exists:
-a reader (`--from-mir`, which must create named types before filling them, since
-a declaration may mention one declared later) and cross-module support in
-Stage 1's sema.
+differential test covers it.
+
+The reader now exists too: **`anvilc --from-mir`** (`compiler/src/mir/parse.cpp`)
+reads MIR text back into a module and hands it to the backend unchanged, so a
+module read from text takes exactly the same path as one the front end lowered
+(D-0028). It sits beside the front end, not inside a backend, so invariant 1 is
+untouched. `bootstrap.mir_roundtrip` holds it to two properties: printing,
+reading and reprinting is byte-identical on every module in the tree, and every
+golden test compiled *through MIR text* produces the same stdout and exit code
+as one compiled directly. The second property is the one that matters, and is
+what found `ret` and `ptradd` printing no type — a perfect round-trip over a
+module the backend then crashed on.
+
+One piece remains before a Stage 1 `anvilc` exists: cross-module support in
+Stage 1's sema, which is still single-module.
 
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
@@ -177,6 +188,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
+| `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0026). `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation

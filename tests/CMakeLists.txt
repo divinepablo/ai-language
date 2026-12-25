@@ -64,6 +64,15 @@ if(Python3_Interpreter_FOUND)
                      --root "${CMAKE_SOURCE_DIR}"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap")
 
+    # Phase 7: MIR text has to be a real serialization, because that is how the
+    # self-hosted front end reaches the backend. Round-trip plus behaviour.
+    add_test(NAME bootstrap.mir_roundtrip
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/mir_roundtrip_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/mir_roundtrip")
+
     # ---------------------------------------------------------------------
     # Cross-compilation (Phase 6 DoD): one source built for the host and for
     # wasm32, both run, both required to agree. Needs Node to execute the

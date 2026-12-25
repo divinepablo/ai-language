@@ -636,7 +636,11 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
     }
     if op == OP_PTR_ADD {
         print_value(n^.result)
-        io.print(" = ptradd ")
+        # The pointer type, because the backend scales the index by its element
+        # and nothing else in the line carries it (D-0028).
+        io.print(" = ptradd.")
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
         print_args(m, n, cast(usize, 0))
         io.newline()
         return

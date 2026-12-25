@@ -8,6 +8,7 @@
 
 #include "anvil/ast/print.hpp"
 #include "anvil/backend/backend.hpp"
+#include "anvil/mir/parse.hpp"
 #include "anvil/diagnostics/diagnostics.hpp"
 #include "anvil/diagnostics/source_manager.hpp"
 #include "anvil/lexer/lexer.hpp"
@@ -42,6 +43,7 @@ struct Options {
     bool checkOnly = false;
     int optLevel = 0;
     bool keepTemps = false;
+    bool fromMir = false; // input is MIR text, not Anvil source
 };
 
 void printUsage() {
@@ -53,6 +55,8 @@ void printUsage() {
         "  --emit=<kind>        tokens | ast | types | mir | llvm-ir | asm | obj | exe\n"
         "                       (default: exe)\n"
         "  --check              parse and type-check only; no code generation\n"
+        "  --from-mir           input is MIR text (as --emit=mir writes it), not\n"
+        "                       Anvil source; skips the front end entirely\n"
         "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
         "  --target=<triple>    target triple (default: host)\n"
         "  --print-targets      list the target architectures this build supports\n"
@@ -133,6 +137,10 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
                              format.c_str());
                 return false;
             }
+            continue;
+        }
+        if (arg == "--from-mir") {
+            options.fromMir = true;
             continue;
         }
         if (startsWith(arg, "--emit=")) {
@@ -747,8 +755,34 @@ private:
 };
 
 /// The pipeline. Reports everything through `diags`; the caller prints once.
+int emitModule(const anvil::mir::Module& module, const Options& options,
+               anvil::DiagnosticEngine& diags);
+
 int compile(const Options& options, anvil::SourceManager& sources,
             anvil::DiagnosticEngine& diags) {
+    if (options.fromMir) {
+        auto fileId = sources.addFileFromDisk(options.inputPath);
+        if (!fileId) {
+            diags.error({}, "cannot open '" + options.inputPath + "'");
+            return 1;
+        }
+        // The parsed module owns the types and symbols it refers to, so it has
+        // to outlive the backend call.
+        anvil::mir::ParsedModule parsed;
+        if (!anvil::mir::parse(*fileId, sources, parsed, diags))
+            return 1;
+        if (options.emit == EmitOption::Mir) {
+            // Reprinting is how the round-trip is checked: whatever the printer
+            // writes, the reader must accept and reproduce.
+            std::string path =
+                options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+            return writeTextOutput(anvil::mir::print(parsed.module), path) ? 0 : 1;
+        }
+        if (options.checkOnly)
+            return 0;
+        return emitModule(parsed.module, options, diags);
+    }
+
     if (options.emit == EmitOption::Tokens && !options.checkOnly) {
         auto fileId = sources.addFileFromDisk(options.inputPath);
         if (!fileId) {
@@ -805,6 +839,14 @@ int compile(const Options& options, anvil::SourceManager& sources,
         return writeTextOutput(anvil::mir::print(module), path) ? 0 : 1;
     }
 
+    return emitModule(module, options, diags);
+}
+
+/// Hands a module to the backend and, for an executable, links the result.
+/// Shared by the normal pipeline and `--from-mir`, which is the point: a module
+/// read from text takes exactly the same path as one the front end lowered.
+int emitModule(const anvil::mir::Module& module, const Options& options,
+               anvil::DiagnosticEngine& diags) {
     auto backend = anvil::backend::createLLVMBackend();
     anvil::backend::TargetOptions targetOptions;
     targetOptions.targetTriple = options.targetTriple;
