@@ -15,6 +15,7 @@ expect :: fn(ok: bool, what: str) {
     }
 }
 
+# Fails the test unless the numbers are equal, and prints both.
 expect_eq :: fn(got: i64, want: i64, what: str) {
     if got != want {
         fail(what)
@@ -25,6 +26,7 @@ expect_eq :: fn(got: i64, want: i64, what: str) {
     }
 }
 
+# Fails the test unless the strings are equal, and prints both.
 expect_str :: fn(got: str, want: str, what: str) {
     same := got.len == want.len
     if same {

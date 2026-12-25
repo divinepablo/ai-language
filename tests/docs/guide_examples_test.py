@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiles every Anvil example in docs/GUIDE.md, so the guide cannot rot.
+"""Compiles every Anvil example in a document under docs/, so it cannot rot.
 
 The guide promises that its examples work. This test keeps that promise
 honest: if a language change breaks an example, the build fails.
@@ -17,6 +17,9 @@ Which blocks get checked:
                       type-checked there, so imports resolve exactly as they
                       would for a reader following along.
 
+  ```text output      What the program just above prints. That program is built and
+                      run, and its output must match exactly.
+
 Usage: guide_examples_test.py --anvilc <path> --guide <GUIDE.md> --workdir <dir>
 """
 
@@ -27,6 +30,7 @@ import subprocess
 import sys
 
 FENCE_OPEN = re.compile(r"^```anvil(?:\s+(?P<info>.*))?$")
+OUTPUT_FENCE = "```text output"
 FILE_ATTR = re.compile(r"file=(?P<path>\S+)")
 
 
@@ -42,8 +46,15 @@ def extract_blocks(text: str):
             heading = line.lstrip("#").strip()
             index += 1
             continue
+        if line == OUTPUT_FENCE:
+            end = lines.index("```", index)
+            blocks[-1]["output"] = "\n".join(lines[index + 1 : end]) + "\n"
+            index = end + 1
+            continue
         opened = FENCE_OPEN.match(line)
         if not opened:
+            if line.startswith("```"):  # another language, where '#' is no heading
+                index = lines.index("```", index + 1)
             index += 1
             continue
         first_body_line = index + 2  # 1-based line number of the block's first line
@@ -64,10 +75,21 @@ def extract_blocks(text: str):
     return blocks
 
 
-def check(anvilc: str, target: pathlib.Path, cwd: pathlib.Path):
-    return subprocess.run(
-        [anvilc, "--check", str(target)], capture_output=True, text=True, cwd=str(cwd)
+def check(anvilc: str, target: pathlib.Path, cwd: pathlib.Path, output: str | None) -> str:
+    """What is wrong with the program: compiler messages, or output unlike `output`."""
+    exe = cwd / "example.exe"
+    mode = ["--check"] if output is None else ["--checks", "-o", str(exe)]
+    result = subprocess.run(
+        [anvilc, str(target), *mode], capture_output=True, text=True, cwd=str(cwd)
     )
+    if result.returncode != 0:
+        return f"{result.stdout}{result.stderr}" or f"exit code {result.returncode}"
+    if output is None:
+        return ""
+    ran = subprocess.run([str(exe)], capture_output=True, text=True, cwd=str(cwd), timeout=60)
+    if ran.returncode != 0:
+        return f"the program exited with {ran.returncode}\n{ran.stdout}{ran.stderr}"
+    return "" if ran.stdout == output else f"it prints:\n{ran.stdout}"
 
 
 def main() -> int:
@@ -104,12 +126,12 @@ def main() -> int:
         case_dir.mkdir(parents=True, exist_ok=True)
         source = case_dir / "example.anv"
         source.write_text(block["code"], encoding="utf-8")
-        result = check(anvilc, source, case_dir)
+        problem = check(anvilc, source, case_dir, block.get("output"))
         checked += 1
-        if result.returncode != 0:
+        if problem:
             failures.append(
                 f"{guide.name}:{block['line']} (under '{block['heading']}')\n"
-                f"{result.stdout}{result.stderr}"
+                f"{problem}"
             )
 
     # --- multi-file examples, grouped by heading -------------------------
@@ -131,21 +153,21 @@ def main() -> int:
 
         entries = [b for b in members if "main ::" in b["code"]] or members
         for block in entries:
-            result = check(anvilc, tree / block["path"], tree)
+            problem = check(anvilc, tree / block["path"], tree, block.get("output"))
             checked += 1
-            if result.returncode != 0:
+            if problem:
                 failures.append(
                     f"{guide.name}:{block['line']} ({block['path']}, under '{heading}')\n"
-                    f"{result.stdout}{result.stderr}"
+                    f"{problem}"
                 )
 
     if failures:
-        print(f"FAIL: {len(failures)} guide example(s) do not compile:\n", file=sys.stderr)
+        print(f"FAIL: {len(failures)} example(s) in {guide.name} are wrong:\n", file=sys.stderr)
         for failure in failures:
             print(failure, file=sys.stderr)
         return 1
 
-    print(f"guide examples OK: {checked} program(s) type-checked, {skipped} fragment(s) skipped")
+    print(f"{guide.name} OK: {checked} program(s) checked, {skipped} fragment(s) skipped")
     return 0
 
 

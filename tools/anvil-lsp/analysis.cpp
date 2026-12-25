@@ -1,5 +1,6 @@
 #include "analysis.hpp"
 
+#include "docs.hpp"
 #include "keywords.hpp"
 #include "manifest.hpp"
 
@@ -475,21 +476,7 @@ std::string Analysis::describe(const Symbol& symbol) const {
 }
 
 std::string Analysis::docComment(Span span) const {
-    if (!span.isValid())
-        return {};
-    uint32_t line = sources_.lineCol(span.file, span.begin).line;
-    std::vector<std::string> lines;
-    while (--line > 0) {
-        std::string text = trimmed(sources_.lineText(span.file, line));
-        if (text.empty() || text[0] != '#')
-            break;
-        text.erase(0, text.size() > 1 && text[1] == ' ' ? 2 : 1);
-        lines.push_back(std::move(text));
-    }
-    std::string out;
-    for (auto it = lines.rbegin(); it != lines.rend(); ++it)
-        out += (out.empty() ? "" : "\n") + *it;
-    return out;
+    return tool::docComment(sources_, span);
 }
 
 const Occurrence* Analysis::occurrenceAt(uint32_t offset) const {

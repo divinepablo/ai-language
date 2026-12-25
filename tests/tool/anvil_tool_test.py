@@ -7,6 +7,7 @@ Usage: anvil_tool_test.py --anvil <path> --workdir <dir>
 import argparse
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -133,6 +134,71 @@ def test_fmt(anvil: str, work: pathlib.Path) -> None:
     run("fmt", "--tabs", code=2, has="no settings")
 
 
+def test_doc(anvil: str, work: pathlib.Path) -> None:
+    root = work / "zoo"
+    write(root / "anvil.toml", '[package]\nname = "zoo"\nversion = "0.1.0"\n')
+    write(root / "src/main.anv", """module main
+
+# Runs <the> zoo.
+
+use cage
+
+# Opens a `cage.Cage` & more.
+#
+# - `cage.make` first
+#
+#     if a < b { }
+main :: fn(argc: i32, c: ^cage.Cage) -> i32 {
+    return 0
+}
+
+test_nothing :: fn() {
+}
+""")
+    write(root / "src/cage.anv", """module cage
+
+Cage :: struct {
+    size: i32  # in metres
+}
+
+# Makes one.
+make :: fn() -> Cage {
+    return Cage{ size: 1 }
+}
+""")
+    run = Session(anvil, root)
+    run("doc", has="wrote build/doc/index.html")
+    page = (root / "build/doc/index.html").read_text()
+    for want in (
+        "<p>Runs &lt;the&gt; zoo.</p>",
+        '<p>Opens a <code><a href="#cage.Cage">cage.Cage</a></code> &amp; more.</p>',
+        '<li><code><a href="#cage.make">cage.make</a></code> first</li>',
+        "<pre>if a &lt; b { }</pre>",
+        '<a href="#cage">cage</a>.<a href="#cage.Cage">Cage</a>) -&gt; <b>i32</b></pre>',
+        "<i># in metres</i>",
+        'id="std.io.println"',
+    ):
+        assert want in page, want
+    assert "test_nothing" not in page and "return" not in page.split("<script>")[0]
+    ids = set(re.findall(r' id="([^"]+)"', page))
+    links = set(re.findall(r'href="#([^"]+)"', page))
+    assert links <= ids, links - ids
+
+    run("doc", "--std", "-o", "out")
+    page = (root / "out/index.html").read_text()
+    assert 'id="main"' not in page and 'id="std.mem.alloc"' in page
+    # Whatever the standard library declares without a word about it is a C function, or
+    # part of how panics work.
+    for name in re.findall(r'<details.*?</details>', page, re.S):
+        for item in re.findall(r'id="([^"]+)"><pre class="sig">(.*?)</pre>', name, re.S):
+            known = "<b>extern</b>" in item[1] or item[0].startswith("std.panic.")
+            assert known or item[0].startswith("std.testing."), f"{item[0]} has no documentation"
+
+    run("doc", "--theme", code=2, has="takes only")
+    write(root / "src/bad.anv", "module bad\nf :: fn( {\n}\n")
+    run("doc", code=1, has="error[E0100]")
+
+
 def test_watch(anvil: str, work: pathlib.Path) -> None:
     write(work / "w/w.anv", "module w\n\nmain :: fn() -> i32 {\n    return 0\n}\n")
     watcher = subprocess.Popen([anvil, "watch", "check", "w.anv"], cwd=work / "w",
@@ -166,7 +232,7 @@ def main() -> int:
     os.environ.pop("ANVIL_PATH", None)
     work = pathlib.Path(args.workdir).resolve()
     shutil.rmtree(work, ignore_errors=True)
-    for test in (test_projects, test_dependencies, test_testing, test_fmt, test_watch):
+    for test in (test_projects, test_dependencies, test_testing, test_fmt, test_doc, test_watch):
         directory = work / test.__name__
         directory.mkdir(parents=True)
         test(args.anvil, directory)

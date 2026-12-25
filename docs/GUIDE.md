@@ -8,6 +8,8 @@ specification:
 
 | If you want…                                             | Read                                               |
 | -------------------------------------------------------- | -------------------------------------------------- |
+| a first look, in half an hour                            | [TOUR.md](TOUR.md)                                 |
+| to translate what you know from C                        | [COMING_FROM_C.md](COMING_FROM_C.md)               |
 | to learn the language and get things done                | **this guide**                                     |
 | the exact grammar, precedence table, and typing rules    | [LANGUAGE_REFERENCE.md](../LANGUAGE_REFERENCE.md)  |
 | why the language is the way it is                        | [DECISIONS.md](../DECISIONS.md)                    |
@@ -111,6 +113,7 @@ calling into C needs no glue (§11).
 | `anvil fmt [paths]`        | rewrite files in the standard layout; `--check` only reports  |
 | `anvil watch [command]`    | repeat `check` (the default), `run` or `test` on every save   |
 | `anvil repl`               | try expressions and declarations a line at a time             |
+| `anvil doc`                | write a reference page for the project and `std`              |
 | `anvil explain <code>`     | explain an error code such as `E0300`                         |
 
 Commands work from any directory inside the project. They exit with 0 for
@@ -203,6 +206,30 @@ false  # bool
 ```
 
 Entering a name again replaces what it meant. A crash ends the entry, not the session.
+
+### Documenting code
+
+The comment lines directly above a declaration are its documentation. A comment below
+the `module` line, followed by a blank line, describes the module.
+
+```anvil
+module temperature
+
+# Converting between scales.
+
+# Degrees Fahrenheit for `celsius` degrees.
+#
+#     temperature.fahrenheit(100.0)  # 212.0
+fahrenheit :: fn(celsius: f64) -> f64 {
+    return celsius * 1.8 + 32
+}
+```
+
+Editors show the text when you point at the name. `anvil doc` collects everything in
+your project, its dependencies and the standard library into `build/doc/index.html`, one
+page with a search box that works offline. Text in backquotes is code, and becomes a link
+when it names a declaration. Lines indented by four spaces are a code example, and lines
+starting with `- ` are a list. `anvil doc --std` documents the standard library alone.
 
 ### The compiler, `anvilc`
 
@@ -1034,7 +1061,8 @@ main :: fn() -> i32 {
 
 ### Standard library reference
 
-Deliberately small — memory, strings, basic I/O, and a buffer. Just enough to
+`anvil doc --std` writes this reference as a searchable page, straight from the source.
+The library is deliberately small — memory, strings, basic I/O, and a buffer. Just enough to
 write real programs and, eventually, the compiler itself.
 
 #### `std.mem` — allocation

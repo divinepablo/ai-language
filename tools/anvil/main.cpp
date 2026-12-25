@@ -26,6 +26,8 @@ void printHelp() {
                "  repl                   try code a line at a time\n"
                "\n"
                "Get help:\n"
+               "  doc [--std] [-o dir]   write a reference page for the project and the\n"
+               "                         standard library to build/doc/index.html\n"
                "  explain [code]         explain an error code such as E0300\n"
                "  version                print version information\n"
                "\n"
@@ -69,6 +71,8 @@ int main(int argc, char** argv) {
         return cmdWatch(args);
     if (command == "repl")
         return cmdRepl(args);
+    if (command == "doc")
+        return cmdDoc(args);
     if (command == "explain")
         return cmdExplain(args);
     if (command == "version" || command == "--version")

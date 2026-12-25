@@ -92,12 +92,15 @@ if(Python3_Interpreter_FOUND)
 
     # Every Anvil example in the user guide must still compile, so the
     # documentation cannot rot silently as the language changes.
-    add_test(NAME docs.guide_examples
-             COMMAND ${Python3_EXECUTABLE}
-                     "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
-                     --anvilc $<TARGET_FILE:anvilc>
-                     --guide "${CMAKE_SOURCE_DIR}/docs/GUIDE.md"
-                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/docs")
+    foreach(document GUIDE TOUR COMING_FROM_C)
+        string(TOLOWER "${document}" document_name)
+        add_test(NAME docs.${document_name}_examples
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
+                         --anvilc $<TARGET_FILE:anvilc>
+                         --guide "${CMAKE_SOURCE_DIR}/docs/${document}.md"
+                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/docs/${document}")
+    endforeach()
 
     # Phase 7: the self-hosted front end must agree with the C++ one - same
     # token stream and same AST - on every source in the tree.
