@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -275,7 +276,11 @@ def main() -> int:
     args = parser.parse_args()
     os.environ.pop("ANVIL_PATH", None)
     work = pathlib.Path(args.workdir).resolve()
-    shutil.rmtree(work, ignore_errors=True)
+    if work.exists():
+        for path in work.rglob("*"):  # git's objects are read-only, which matters on Windows
+            if not path.is_symlink():
+                path.chmod(path.stat().st_mode | stat.S_IWRITE)
+        shutil.rmtree(work)
     for test in (test_projects, test_dependencies, test_git_dependencies, test_testing, test_fmt, test_doc, test_watch):
         directory = work / test.__name__
         directory.mkdir(parents=True)

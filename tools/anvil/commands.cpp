@@ -53,6 +53,18 @@ void useSearchPath(const std::vector<fs::path>& dirs) {
     platform::setEnvironment("ANVIL_PATH", joined + inherited);
 }
 
+/// Deletes a clone. Git marks its objects read-only, which stops Windows from deleting them.
+void removeClone(const fs::path& dir) {
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator(dir, ec);
+         !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        std::error_code ignored;
+        if (!it->is_symlink(ignored))
+            fs::permissions(it->path(), fs::perms::owner_write, fs::perm_options::add, ignored);
+    }
+    fs::remove_all(dir, ec);
+}
+
 /// Clones a dependency at its tag or commit. Branches are refused, since what they mean
 /// changes over time.
 bool fetchPackage(const Dependency& dep, const fs::path& into, std::string& error) {
@@ -61,7 +73,7 @@ bool fetchPackage(const Dependency& dep, const fs::path& into, std::string& erro
     fs::path partial = into;
     partial += ".partial"; // renamed when complete, so an interrupted fetch is not mistaken for one
     std::error_code ec;
-    fs::remove_all(partial, ec);
+    removeClone(partial);
     fs::create_directories(partial.parent_path(), ec);
 
     auto git = [](const std::vector<std::string>& args) {
@@ -87,7 +99,7 @@ bool fetchPackage(const Dependency& dep, const fs::path& into, std::string& erro
     if (!resolves(commit))
         commit = rev;
     if (commit == rev && !(isHash && resolves(rev))) {
-        fs::remove_all(partial, ec);
+        removeClone(partial);
         error = "has no tag or commit '" + rev + "' in " + url;
         return false;
     }
