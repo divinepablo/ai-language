@@ -444,6 +444,12 @@ private:
             builder_.CreateMemSet(arg(inst, 0), builder_.getInt8(0),
                                   builder_.getInt64(sizeOf(inst.type)), alignOf(inst.type));
             return;
+        case Op::SizeOf:
+            // The one place a size becomes concrete: the target's data layout.
+            values_[inst.result] =
+                llvm::ConstantInt::get(llvmType(inst.type), sizeOf(inst.auxType),
+                                       /*IsSigned=*/false);
+            return;
         case Op::CallDirect: {
             llvm::Function* callee = functions_[inst.symbol];
             emitCall(inst, callee->getFunctionType(), callee, /*argStart=*/0,

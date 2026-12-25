@@ -1125,6 +1125,15 @@ private:
                     return t->element;
                 },
                 [&](const ast::CastExpr& e) { return checkCast(e, expr.span); },
+                [&](const ast::SizeOfExpr& e) -> const Type* {
+                    // The measured type still has to resolve, but the result
+                    // is a usize regardless; its *value* is target-dependent
+                    // and is not known until the backend (D-0021).
+                    const Type* measured = resolveType(*e.target);
+                    if (measured->isError())
+                        return ctx_.errorType();
+                    return ctx_.prim(PrimKind::Usize);
+                },
                 [&](const ast::StructLitExpr& e) { return checkStructLit(e, expr.span); },
             },
             expr.node);

@@ -164,6 +164,9 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::MemZero:
         out += "memzero." + typeSuffix(inst.type) + " " + args();
         break;
+    case Op::SizeOf:
+        out += v(inst.result) + " = sizeof " + sema::typeToString(inst.auxType);
+        break;
     case Op::CallDirect:
         if (inst.result)
             out += v(inst.result) + " = ";

@@ -474,6 +474,18 @@ TEST_CASE("extern signatures reject aggregates by value", "[sema]") {
     REQUIRE_FALSE(ptrOk.diags.hadError());
 }
 
+TEST_CASE("sizeof is a usize and checks its operand", "[sema]") {
+    REQUIRE(semaError("n: usize = sizeof(i32)") == "");
+    REQUIRE(semaError("buf := sizeof(i64) * cast(usize, 8)") == "");
+
+    // The result is a real usize, not a literal, so it does not adapt.
+    REQUIRE(semaError("n: i32 = sizeof(i32)") ==
+            "initializer: expected 'i32', found 'usize'");
+
+    // The measured type still has to exist.
+    REQUIRE(semaError("n := sizeof(Nope)") == "unknown type 'Nope'");
+}
+
 TEST_CASE("typo suggestions", "[sema][diagnostics]") {
     // Close enough to be worth guessing.
     REQUIRE(semaError("count := 1\nx := conut") ==

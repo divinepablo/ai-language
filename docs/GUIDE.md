@@ -694,15 +694,15 @@ IntVec :: struct {
 new_vec :: fn() -> IntVec {
     v: IntVec
     v.cap = cast(usize, 4)
-    v.data = cast(^i32, mem.alloc(v.cap * 4))
+    v.data = cast(^i32, mem.alloc(v.cap * sizeof(i32)))
     return v
 }
 
 push :: fn(v: ^IntVec, value: i32) {
     if v^.len == v^.cap {
         bigger_cap := v^.cap * 2
-        bigger := cast(^i32, mem.alloc(bigger_cap * 4))
-        mem.copy(cast(^u8, bigger), cast(^u8, v^.data), v^.len * 4)
+        bigger := cast(^i32, mem.alloc(bigger_cap * sizeof(i32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, v^.data), v^.len * sizeof(i32))
         mem.free(cast(^u8, v^.data))
         v^.data = bigger
         v^.cap = bigger_cap
@@ -735,13 +735,35 @@ main :: fn() -> i32 {
 }
 ```
 
-> **There is no `sizeof` in v1.** You must compute allocation sizes yourself,
-> which is easy and portable for primitives (`i32` is always 4 bytes) but a real
-> hazard for structs: a struct's size depends on field layout *and on the
-> target* — `Node` above is 16 bytes on a 64-bit host and 8 on wasm32. If you
-> allocate aggregates by hand, do not hard-code a number that only happens to be
-> right on your machine. Preferring arrays of primitives, or allocating through a
-> helper in the module that owns the type, keeps you out of trouble. See §12.
+Use **`sizeof(T)`** rather than a hand-written byte count. A struct's size
+depends on its field layout *and* on the target — `Node` above is 16 bytes on a
+64-bit host but 8 on wasm32 — so a literal that happens to be right on your
+machine is a portability bug waiting to happen:
+
+```anvil
+module sized_allocation
+
+use std.mem
+
+Node :: struct {
+    value: i32
+    next: ^Node
+}
+
+# Correct on every target, because the backend fills in the size.
+alloc_node :: fn() -> ^Node {
+    return cast(^Node, mem.alloc_zeroed(sizeof(Node)))
+}
+
+alloc_nodes :: fn(count: usize) -> ^Node {
+    return cast(^Node, mem.alloc_zeroed(count * sizeof(Node)))
+}
+```
+
+`sizeof(T)` is a `usize` for any `T`, including pointers (`sizeof(^T)` always
+equals `sizeof(usize)`), arrays, and slices. Because it is a value rather than a
+literal it does not adapt to other integer widths, so `n: i32 = sizeof(i32)` is
+an error — `cast` it if you need another type.
 
 If you only need a growable byte buffer, `std.buf` already has one.
 
@@ -1065,7 +1087,8 @@ Honest list of things that will cost you time, and what to do about each.
 | `}` and `else` on separate lines                                  | a `}` ends a statement, so a lone `else` starts a new one                           | cuddle it: `} else {`                                 |
 | `K :: 5` inside a function                                        | `::` constants are top-level only in v1                                             | use `:=`                                              |
 | `point.Point{ x: 1 }` does not parse                              | qualified struct literals are not supported                                         | export a constructor from the owning module           |
-| hand-allocating a struct                                          | there is no `sizeof`, and struct size is target-dependent                           | prefer primitives/arrays, or allocate inside the owning module |
+| a hard-coded allocation size works on your machine, breaks on another | struct size depends on layout *and* target                                        | always `sizeof(T)`, never a literal byte count        |
+| `n: i32 = sizeof(i32)` is rejected                                | `sizeof` yields a `usize` value, and values do not adapt the way literals do         | `cast(i32, sizeof(i32))`                              |
 | `printf` behaves oddly or crashes                                 | variadic FFI is not supported; a fixed declaration mismatches the real ABI          | use `puts`/`fwrite`/`std.io`                          |
 | `if 1 { }` is rejected                                            | conditions must be exactly `bool`                                                   | `if n != 0 { }`                                       |
 | a `match` on integers is rejected despite listing every value     | integer exhaustiveness is not provable                                              | add a `_` arm                                         |
@@ -1098,7 +1121,7 @@ possible future extensions, not oversights:
 - async and coroutines
 - a large standard library
 - visibility control (`pub`/private)
-- `sizeof`, bounds checking, variadic FFI, `null` as a literal
+- bounds checking, variadic FFI, `null` as a literal
 
 ### Where to look next
 

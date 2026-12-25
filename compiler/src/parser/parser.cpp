@@ -1004,6 +1004,18 @@ ast::Expr Parser::parsePrimary() {
         return ast::Expr{spanFrom(begin),
                          ast::CastExpr{std::move(targetPtr), box(std::move(value))}};
     }
+    case TokenKind::KwSizeof: {
+        uint32_t begin = current().span.begin;
+        advance();
+        if (!expect(TokenKind::LParen, "'(' after 'sizeof'"))
+            return errorExpr();
+        auto target = parseType();
+        if (!target)
+            return errorExpr();
+        expect(TokenKind::RParen, "')' at end of sizeof");
+        auto targetPtr = std::make_unique<ast::TypeExpr>(std::move(*target));
+        return ast::Expr{spanFrom(begin), ast::SizeOfExpr{std::move(targetPtr)}};
+    }
     default:
         errorAtCurrent("expected expression, found " + describe(current().kind));
         return errorExpr();

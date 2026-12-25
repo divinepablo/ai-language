@@ -201,6 +201,14 @@ TEST_CASE("casts carry their kind", "[mir]") {
                 .find("cast.ptrtoint.usize") != std::string::npos);
 }
 
+TEST_CASE("sizeof stays symbolic in MIR", "[mir]") {
+    // MIR is target-independent, so the size must NOT be folded here; the
+    // backend resolves it from the chosen target's data layout (D-0021).
+    std::string text = mirOf("n := sizeof(i32)\nm := sizeof(^u8)\nreturn 0");
+    REQUIRE(text.find("sizeof i32") != std::string::npos);
+    REQUIRE(text.find("sizeof ^u8") != std::string::npos);
+}
+
 TEST_CASE("globals and constants", "[mir]") {
     Lowered lowered("module t\n"
                     "LIMIT :: 64\n"

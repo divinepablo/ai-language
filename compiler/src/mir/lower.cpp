@@ -622,6 +622,15 @@ private:
                 [&](const ast::FieldExpr&) { return loadOrAddr(expr, type); },
                 [&](const ast::DerefExpr&) { return loadOrAddr(expr, type); },
                 [&](const ast::CastExpr& e) { return lowerCast(e, expr, type); },
+                [&](const ast::SizeOfExpr& e) {
+                    Inst inst;
+                    inst.op = Op::SizeOf;
+                    inst.type = type; // usize
+                    inst.auxType = sema_.typeRefs.at(e.target.get());
+                    inst.result = newValue();
+                    inst.span = expr.span;
+                    return emit(std::move(inst)).result;
+                },
                 [&](const ast::StructLitExpr& e) { return lowerStructLit(e, expr, type); },
             },
             expr.node);

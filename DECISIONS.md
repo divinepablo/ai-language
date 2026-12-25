@@ -437,3 +437,41 @@ on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do
   `relatedInformation`, so the editor shows them as clickable secondary locations.
   Deliberately *not* done: terminal colors — the payoff is cosmetic and Windows
   console VT handling adds failure modes to what is currently plain, pipeable text.
+
+## D-0021 — `sizeof(T)`, resolved by the backend (2026-12-25)
+
+**Status:** accepted (implemented as the first step of Phase 7)
+
+Added because **self-hosting requires it**. A compiler needs growable arrays of
+structs — a token buffer, an AST node arena — and until now nothing in the
+codebase allocated one: every allocation in `stdlib/` and `tests/` is either raw
+bytes or a hand-written `* 4` for `i32`. Writing `[]Token` portably was
+impossible, because a struct's size depends on field layout *and* on the target.
+That made `sizeof` a genuine prerequisite for Phase 7 rather than a convenience,
+so it is being added before the lexer port rather than worked around inside it.
+It also closes the hazard called out in the user guide, where a hand-computed
+`Node` size of 16 is correct on a 64-bit host and wrong on wasm32.
+
+- **Spelling:** `sizeof(T)` — a type-argument form, mirroring `cast(T, expr)`
+  (D-0012), so the two builtins that take a type look alike. It takes a *type*,
+  never an expression; `sizeof(x)` for a variable `x` does not parse. One
+  obvious form beats two.
+- **Type:** `usize`, for every `T`. It is an ordinary value, not a literal, so it
+  deliberately does **not** adapt to other integer widths the way literals do —
+  `n: i32 = sizeof(i32)` is an error. Adapting would have meant silently
+  truncating a size on a 32-bit target.
+- **Resolved at the backend, not in sema.** This is the interesting part: a size
+  is target-dependent, and MIR is target-independent, so folding it to a
+  constant during lowering would break the portability boundary (D-0013). MIR
+  instead carries a symbolic `SizeOf` instruction naming the measured type, and
+  the LLVM backend turns it into a constant from the chosen target's data
+  layout — exactly how `usize` width and `IntCast` extension are already
+  handled. Verified end to end: one source, one MIR module, `sizeof(Node)` is 16
+  on x86-64 and 8 on wasm32.
+- **Tested** by `cross.sizes`, which asserts only target-*independent*
+  relationships (`sizeof(^T) == sizeof(usize)`, arrays are element size times
+  length, a struct is at least the sum of its fields). That lets the
+  cross-compilation harness require the host and wasm32 runs to agree while
+  still genuinely exercising `sizeof` on each.
+- **Not added:** `alignof`, or `sizeof` of an expression. Neither is needed to
+  write the compiler, and both can be added compatibly later.

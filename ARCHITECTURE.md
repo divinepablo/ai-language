@@ -6,6 +6,13 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
+**Phase 7 in progress (self-hosting port).** The language gained `sizeof(T)`
+(D-0021), which was a hard prerequisite: a compiler needs growable arrays of
+structs, and no struct array could be allocated portably without it. It resolves
+in the backend from the target's data layout, keeping MIR target-independent —
+`sizeof(Node)` is 16 on x86-64 and 8 on wasm32 from one MIR module. Next: the
+Anvil-language lexer under `self-host/`, verified against Stage 0's token stream.
+
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
 The same Anvil source now compiles and *runs* on two genuinely different
 architectures: the x86-64 host and **wasm32** (32-bit pointers, freestanding, linked

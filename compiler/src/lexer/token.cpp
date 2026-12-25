@@ -27,6 +27,7 @@ std::optional<TokenKind> keywordKind(std::string_view text) {
         {"match", TokenKind::KwMatch},       {"break", TokenKind::KwBreak},
         {"continue", TokenKind::KwContinue}, {"true", TokenKind::KwTrue},
         {"false", TokenKind::KwFalse},       {"cast", TokenKind::KwCast},
+        {"sizeof", TokenKind::KwSizeof},
         {"i8", TokenKind::KwI8},
         {"i16", TokenKind::KwI16},           {"i32", TokenKind::KwI32},
         {"i64", TokenKind::KwI64},           {"u8", TokenKind::KwU8},

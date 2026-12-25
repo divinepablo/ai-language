@@ -93,6 +93,14 @@ TEST_CASE("cast expressions", "[parser]") {
             "(var z _ (bin mul (cast (prim f64) (ident n)) (float 0.5)))");
 }
 
+TEST_CASE("sizeof expressions", "[parser]") {
+    REQUIRE(stmtSexpr("n := sizeof(i32)") == "(var n _ (sizeof (prim i32)))");
+    REQUIRE(stmtSexpr("n := sizeof(Point)") == "(var n _ (sizeof (named Point)))");
+    REQUIRE(stmtSexpr("n := sizeof(^Node)") == "(var n _ (sizeof (ptr (named Node))))");
+    REQUIRE(stmtSexpr("n := sizeof([4]i32) * 2") ==
+            "(var n _ (bin mul (sizeof (array (int 4) (prim i32))) (int 2)))");
+}
+
 TEST_CASE("parentheses override precedence", "[parser]") {
     REQUIRE(stmtSexpr("x := (a + b) * c") ==
             "(var x _ (bin mul (bin add (ident a) (ident b)) (ident c)))");

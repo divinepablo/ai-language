@@ -306,6 +306,9 @@ public:
                 [&](const CastExpr& c) -> std::string {
                     return "(cast " + typeStr(*c.target) + " " + exprStr(*c.value) + ")";
                 },
+                [&](const SizeOfExpr& s) -> std::string {
+                    return "(sizeof " + typeStr(*s.target) + ")";
+                },
                 [&](const StructLitExpr& s) -> std::string {
                     std::string out = "(structlit " + s.typeName;
                     for (const StructLitField& f : s.fields)
