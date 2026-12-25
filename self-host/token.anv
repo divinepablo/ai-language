@@ -277,3 +277,93 @@ display_of :: fn(kind: u32) -> str {
     }
     return "?"
 }
+
+# How a kind reads in a message (tokenKindName in Stage 0).
+display :: fn(kind: u32) -> str {
+    match kind {
+        0 -> { return "end of file" }
+        1 -> { return "end of statement" }
+        2 -> { return "identifier" }
+        3 -> { return "integer literal" }
+        4 -> { return "float literal" }
+        5 -> { return "string literal" }
+        6 -> { return "character literal" }
+        7 -> { return "module" }
+        8 -> { return "use" }
+        9 -> { return "fn" }
+        10 -> { return "struct" }
+        11 -> { return "choice" }
+        12 -> { return "extern" }
+        13 -> { return "return" }
+        14 -> { return "if" }
+        15 -> { return "else" }
+        16 -> { return "while" }
+        17 -> { return "for" }
+        18 -> { return "in" }
+        19 -> { return "match" }
+        20 -> { return "break" }
+        21 -> { return "continue" }
+        22 -> { return "true" }
+        23 -> { return "false" }
+        24 -> { return "cast" }
+        25 -> { return "sizeof" }
+        26 -> { return "i8" }
+        27 -> { return "i16" }
+        28 -> { return "i32" }
+        29 -> { return "i64" }
+        30 -> { return "u8" }
+        31 -> { return "u16" }
+        32 -> { return "u32" }
+        33 -> { return "u64" }
+        34 -> { return "f32" }
+        35 -> { return "f64" }
+        36 -> { return "bool" }
+        37 -> { return "usize" }
+        38 -> { return "isize" }
+        39 -> { return ":" }
+        40 -> { return ":=" }
+        41 -> { return "::" }
+        42 -> { return "=" }
+        43 -> { return "->" }
+        44 -> { return ".." }
+        45 -> { return "." }
+        46 -> { return "," }
+        47 -> { return "+" }
+        48 -> { return "-" }
+        49 -> { return "*" }
+        50 -> { return "/" }
+        51 -> { return "%" }
+        52 -> { return "+=" }
+        53 -> { return "-=" }
+        54 -> { return "*=" }
+        55 -> { return "/=" }
+        56 -> { return "%=" }
+        57 -> { return "==" }
+        58 -> { return "!=" }
+        59 -> { return "<" }
+        60 -> { return "<=" }
+        61 -> { return ">" }
+        62 -> { return ">=" }
+        63 -> { return "&&" }
+        64 -> { return "||" }
+        65 -> { return "!" }
+        66 -> { return "&" }
+        67 -> { return "|" }
+        68 -> { return "~" }
+        69 -> { return "<<" }
+        70 -> { return ">>" }
+        71 -> { return "&=" }
+        72 -> { return "|=" }
+        73 -> { return "~=" }
+        74 -> { return "<<=" }
+        75 -> { return ">>=" }
+        76 -> { return "^" }
+        77 -> { return "(" }
+        78 -> { return ")" }
+        79 -> { return "[" }
+        80 -> { return "]" }
+        81 -> { return "{" }
+        82 -> { return "}" }
+        _ -> { return "unknown" }
+    }
+}

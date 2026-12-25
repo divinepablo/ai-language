@@ -255,6 +255,9 @@ const_decl = identifier "::" ( expression | fn_def | struct_def | choice_def | e
 - `name := expr` — variable, type inferred from `expr`.
 - `name :: expr` — compile-time constant; also the form that defines functions, types,
   and extern bindings. Constants are immutable and require no runtime storage.
+  Their order does not matter: a constant expression may use a constant defined later
+  in the file, or `module.NAME` from an imported one. A constant whose value depends on
+  itself is an error (D-0041).
 
 Variables are mutable. Assignment is `=`; compound assignment operators combine an
 arithmetic/bitwise operator with `=`.
@@ -400,7 +403,8 @@ match shape {
   payload arity. Duplicate arms are errors.
 - Array sizes, `::` constant initializers, and global initializers must be constant
   expressions (integer folding is untyped u64 arithmetic with wraparound; float/bool
-  constants are literal-only in v1).
+  constants are literal-only in v1). They may name integer constants, in any order and
+  from any imported module.
 - `sizeof(T)` has type `usize` for every `T`. It is an ordinary value, not a
   literal, so it does **not** adapt to other integer types — `n: i32 = sizeof(i32)`
   is an error. Its *value* is fixed by the target's data layout and so is only

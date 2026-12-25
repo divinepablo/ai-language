@@ -14,7 +14,8 @@ pipeline runs (lexer → parser → sema → MIR → LLVM → object → executa
 language is feature-complete per the charter's self-hosting bar (structs, choices +
 `match`, arrays, slices/`str`, pointers with manual allocation, function pointers,
 multi-file modules, C FFI), and the same source compiles and runs on two
-architectures — x86-64 and wasm32. Next is the self-hosting port. See
+architectures — x86-64 and wasm32. The self-hosted front end (Phase 7) builds as
+`anvilc1`, which uses `anvilc` only to generate code. See
 [ARCHITECTURE.md](ARCHITECTURE.md) for per-stage state and
 [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) for the charter and phase plan.
 

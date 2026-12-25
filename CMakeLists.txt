@@ -71,4 +71,5 @@ enable_testing()
 
 add_subdirectory(compiler)
 add_subdirectory(tools/anvil)
+add_subdirectory(self-host)
 add_subdirectory(tests)

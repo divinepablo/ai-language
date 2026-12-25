@@ -14,6 +14,8 @@ module lower
 # in another module's, so it is always read through the symbol's own unit.
 
 use std.mem
+use diag
+use messages
 use token
 use ast
 use sema
@@ -42,7 +44,6 @@ Lowerer :: struct {
     loop_depth: usize
     loop_cap: usize
 
-    errors: u32
 }
 
 new_lowerer :: fn(m: ^mir.Module, arena: ^ast.Arena, ck: ^sema.Checker,
@@ -201,7 +202,7 @@ const_int :: fn(l: ^Lowerer, type_id: u32, value: u64) -> u32 {
 }
 
 # `lit` is the literal's spelling, in whichever module wrote it.
-const_float :: fn(l: ^Lowerer, type_id: u32, lit: mir.Text) -> u32 {
+const_float :: fn(l: ^Lowerer, type_id: u32, lit: mir.Float) -> u32 {
     n := blank(mir.OP_CONST_FLOAT)
     n.type = type_id
     n.result = new_value(l)
@@ -329,9 +330,9 @@ lower_symbol_value :: fn(l: ^Lowerer, sym_id: u32, index: u32, type_id: u32) -> 
         if s^.const_is_float {
             # The initializer is spelled in the declaring module's source,
             # which need not be the one using the constant.
-            init := node(l, kid(l, node(l, s^.decl_node), cast(usize, 0)))
+            init := kid(l, node(l, s^.decl_node), cast(usize, 0))
             home := ast.unit_at(l^.arena, s^.unit)^.src
-            return const_float(l, type_id, spelling(home, init))
+            return const_float(l, type_id, float_of(l, home, init))
         }
         return const_int(l, type_id, s^.const_int)
     }
@@ -346,9 +347,16 @@ lower_symbol_value :: fn(l: ^Lowerer, sym_id: u32, index: u32, type_id: u32) -> 
     return load_or_addr(l, index, type_id)
 }
 
-# The source text a node covers.
-spelling :: fn(src: ^u8, n: ^ast.Node) -> mir.Text {
-    return mir.text_of(src, n^.begin, n^.end - n^.begin)
+# A float literal, or one under any number of minus signs.
+float_of :: fn(l: ^Lowerer, src: ^u8, index: u32) -> mir.Float {
+    f: mir.Float
+    n := node(l, index)
+    while n^.kind == ast.N_UNARY {
+        f.negative = !f.negative
+        n = node(l, kid(l, n, cast(usize, 0)))
+    }
+    f.text = mir.text_of(src, n^.begin, n^.end - n^.begin)
+    return f
 }
 
 # "<module>.<name>", where the module is the one that declares the symbol.
@@ -388,7 +396,7 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
         return const_int(l, type_id, cast(u64, n^.aux))
     }
     if k == ast.N_FLOAT {
-        return const_float(l, type_id, spelling(l^.src, n))
+        return const_float(l, type_id, float_of(l, l^.src, index))
     }
     if k == ast.N_STR {
         return lower_string_lit(l, index, type_id)
@@ -909,6 +917,9 @@ lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
         idx := lower_expr(l, kid(l, n, cast(usize, 1)))
         return emit_value(l, mir.OP_PTR_ADD, element_ptr, data, idx, 2)
     }
+    # The checker only lets assignable expressions get this far.
+    diag.error(l^.ck^.diags, messages.M_NOT_ADDRESSABLE, l^.ck^.cur_unit + 1,
+               n^.begin, n^.end)
     return const_int(l, types.TY_USIZE, cast(u64, 0))
 }
 
@@ -1381,7 +1392,7 @@ lower_global :: fn(l: ^Lowerer, decl_index: u32) {
     if s^.const_is_float {
         init := kid(l, node(l, var_index), cast(usize, 1))
         if init != 0 {
-            g.init = spelling(l^.src, node(l, init))
+            g.init = float_of(l, l^.src, init)
         }
     }
     mir.add_global(l^.m, g)

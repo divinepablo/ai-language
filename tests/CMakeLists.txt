@@ -24,28 +24,47 @@ find_package(Python3 COMPONENTS Interpreter)
 
 if(Python3_Interpreter_FOUND)
     file(GLOB ANVIL_GOLDEN_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.anv")
-    foreach(golden_test IN LISTS ANVIL_GOLDEN_TESTS)
-        get_filename_component(golden_name "${golden_test}" NAME_WE)
-        add_test(NAME "golden.${golden_name}"
+    # The suite runs against both compilers: `<test>` is Stage 0 and
+    # `stage1.<test>` the self-hosted Stage 1 (D-0038), with identical
+    # expectations. Only the C++ unit tests are Stage 0's alone.
+    set(ANVIL_COMPILERS "$<TARGET_FILE:anvilc>" "${ANVIL_STAGE1}")
+    set(ANVIL_PREFIXES "" "stage1.")
+    foreach(anvil_compiler prefix IN ZIP_LISTS ANVIL_COMPILERS ANVIL_PREFIXES)
+        set(work_dir "${CMAKE_CURRENT_BINARY_DIR}/${prefix}")
+
+        foreach(golden_test IN LISTS ANVIL_GOLDEN_TESTS)
+            get_filename_component(golden_name "${golden_test}" NAME_WE)
+            add_test(NAME "${prefix}golden.${golden_name}"
+                     COMMAND ${Python3_EXECUTABLE}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/golden/run_golden.py"
+                             --anvilc "${anvil_compiler}"
+                             --workdir "${work_dir}golden/${golden_name}"
+                             "${golden_test}")
+        endforeach()
+
+        # The machine-readable diagnostics interface the language server rides on.
+        add_test(NAME "${prefix}driver.check_json"
                  COMMAND ${Python3_EXECUTABLE}
-                         "${CMAKE_CURRENT_SOURCE_DIR}/golden/run_golden.py"
-                         --anvilc $<TARGET_FILE:anvilc>
-                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/golden/${golden_name}"
-                         "${golden_test}")
+                         "${CMAKE_CURRENT_SOURCE_DIR}/driver/check_json_test.py"
+                         --anvilc "${anvil_compiler}"
+                         --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
+                         --workdir "${work_dir}driver")
+
+        # Every Anvil example in the user guide must still compile, so the
+        # documentation cannot rot silently as the language changes.
+        add_test(NAME "${prefix}docs.guide_examples"
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
+                         --anvilc "${anvil_compiler}"
+                         --guide "${CMAKE_SOURCE_DIR}/docs/GUIDE.md"
+                         --workdir "${work_dir}docs")
     endforeach()
+
     # Architectural guard: no LLVM header may appear outside backend/llvm/.
     add_test(NAME layering
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_SOURCE_DIR}/tools/check_layering.py"
                      "${CMAKE_SOURCE_DIR}")
-
-    # The machine-readable diagnostics interface the language server rides on.
-    add_test(NAME driver.check_json
-             COMMAND ${Python3_EXECUTABLE}
-                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/check_json_test.py"
-                     --anvilc $<TARGET_FILE:anvilc>
-                     --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
-                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/driver")
 
     # Error codes: each explanation's examples must behave as described, and
     # DIAGNOSTICS.md must list exactly the codes the compiler has.
@@ -69,23 +88,33 @@ if(Python3_Interpreter_FOUND)
                      --root "${CMAKE_SOURCE_DIR}"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/fmt_sources")
 
-    # Every Anvil example in the user guide must still compile, so the
-    # documentation cannot rot silently as the language changes.
-    add_test(NAME docs.guide_examples
-             COMMAND ${Python3_EXECUTABLE}
-                     "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
-                     --anvilc $<TARGET_FILE:anvilc>
-                     --guide "${CMAKE_SOURCE_DIR}/docs/GUIDE.md"
-                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/docs")
-
     # Phase 7: the self-hosted front end must agree with the C++ one - same
-    # token stream and same AST - on every source in the tree.
+    # tokens, ASTs, types and MIR - on every source in the tree.
     add_test(NAME bootstrap.stage1_diff
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/stage1_diff_test.py"
                      --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
                      --root "${CMAKE_SOURCE_DIR}"
-                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap")
+                     --platform "${ANVIL_STAGE1_PLATFORM_DIR}")
+
+    # ... and must reject the same programs in the same words.
+    add_test(NAME bootstrap.diagnostics
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/diagnostics_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/diagnostics")
+
+    # That the binary the stage1.* tests run really is Stage 1, and its driver.
+    add_test(NAME bootstrap.stage1_driver
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/stage1_driver_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/stage1 driver")
 
     # Phase 7: MIR text has to be a real serialization, because that is how the
     # self-hosted front end reaches the backend. Round-trip plus behaviour.
@@ -94,7 +123,8 @@ if(Python3_Interpreter_FOUND)
                      "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/mir_roundtrip_test.py"
                      --anvilc $<TARGET_FILE:anvilc>
                      --root "${CMAKE_SOURCE_DIR}"
-                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/mir_roundtrip")
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/mir_roundtrip"
+                     --platform "${ANVIL_STAGE1_PLATFORM_DIR}")
 
     # ---------------------------------------------------------------------
     # Cross-compilation (Phase 6 DoD): one source built for the host and for
@@ -110,13 +140,15 @@ if(Python3_Interpreter_FOUND)
              "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")
         foreach(cross_test IN LISTS ANVIL_CROSS_TESTS)
             get_filename_component(cross_name "${cross_test}" NAME_WE)
-            add_test(NAME "cross.${cross_name}"
-                     COMMAND ${Python3_EXECUTABLE}
-                             "${CMAKE_CURRENT_SOURCE_DIR}/cross/run_cross.py"
-                             --anvilc $<TARGET_FILE:anvilc>
-                             --node "${ANVIL_NODE_EXECUTABLE}"
-                             --workdir "${CMAKE_CURRENT_BINARY_DIR}/cross/${cross_name}"
-                             "${cross_test}")
+            foreach(anvil_compiler prefix IN ZIP_LISTS ANVIL_COMPILERS ANVIL_PREFIXES)
+                add_test(NAME "${prefix}cross.${cross_name}"
+                         COMMAND ${Python3_EXECUTABLE}
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/cross/run_cross.py"
+                                 --anvilc "${anvil_compiler}"
+                                 --node "${ANVIL_NODE_EXECUTABLE}"
+                                 --workdir "${CMAKE_CURRENT_BINARY_DIR}/${prefix}cross/${cross_name}"
+                                 "${cross_test}")
+            endforeach()
         endforeach()
     else()
         message(WARNING "node and/or wasm-ld not found: cross-compilation tests disabled")

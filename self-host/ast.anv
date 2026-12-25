@@ -11,8 +11,8 @@ module ast
 # Child layout is fixed per kind and documented beside each constant. Index 0
 # is the null node, so 0 doubles as "absent" for optional children.
 
-use std.io
 use std.mem
+use sink
 use token
 
 # --- types ---
@@ -31,7 +31,8 @@ N_CHAR       :: 13   # int_value
 N_BOOL       :: 14   # aux = 0 or 1
 N_IDENT      :: 15   # name window
 N_UNARY      :: 16   # aux = unary op, kids[0] = operand
-N_BINARY     :: 17   # aux = binary op, kids[0] = lhs, kids[1] = rhs
+N_BINARY     :: 17   # aux = binary op, kids[0] = lhs, kids[1] = rhs,
+                     # qualifier window = the operator
 N_CALL       :: 18   # kids[0] = callee, kids[1..] = arguments
 N_INDEX      :: 19   # kids[0] = base, kids[1] = index
 N_FIELD      :: 20   # kids[0] = base, name window = field
@@ -45,7 +46,8 @@ N_FIELDINIT  :: 25   # name window = field, kids[0] = value
 N_BLOCK      :: 30   # kids = statements
 N_EXPRSTMT   :: 31   # kids[0] = expression
 N_VAR        :: 32   # name window, kids[0] = type (0 = none), kids[1] = init (0 = none)
-N_ASSIGN     :: 33   # aux = token kind of the operator, kids[0] = target, kids[1] = value
+N_ASSIGN     :: 33   # aux = token kind of the operator, kids[0] = target,
+                     # kids[1] = value, qualifier window = the operator
 N_RETURN     :: 34   # kids[0] = value (0 = none)
 N_IF         :: 35   # kids[0] = cond, kids[1] = then, kids[2] = else (0 = none)
 N_WHILE      :: 36   # kids[0] = cond, kids[1] = body
@@ -251,7 +253,7 @@ Printer :: struct {
 
 print_window :: fn(buffer: ^u8, begin: usize, len: usize) {
     for i in cast(usize, 0)..len {
-        io.putchar(cast(i32, buffer[begin + i]))
+        sink.putchar(cast(i32, buffer[begin + i]))
     }
 }
 
@@ -260,9 +262,9 @@ print_name :: fn(p: ^Printer, n: ^Node) {
 }
 
 indent_by :: fn(width: i32) {
-    io.newline()
+    sink.newline()
     for i in 0..width {
-        io.putchar(32)
+        sink.putchar(32)
     }
 }
 
@@ -271,20 +273,20 @@ print_escaped :: fn(p: ^Printer, begin: usize, len: usize) {
     hex := "0123456789ABCDEF"
     for i in cast(usize, 0)..len {
         c := p^.text[begin + i]
-        if c == 10 { io.print("\\n") }
-        if c == 9 { io.print("\\t") }
-        if c == 13 { io.print("\\r") }
-        if c == 0 { io.print("\\0") }
-        if c == 92 { io.print("\\\\") }
-        if c == 34 { io.print("\\\"") }
+        if c == 10 { sink.print("\\n") }
+        if c == 9 { sink.print("\\t") }
+        if c == 13 { sink.print("\\r") }
+        if c == 0 { sink.print("\\0") }
+        if c == 92 { sink.print("\\\\") }
+        if c == 34 { sink.print("\\\"") }
         plain := c != 10 && c != 9 && c != 13 && c != 0 && c != 92 && c != 34
         if plain {
             if c < 32 || c == 127 {
-                io.print("\\x")
-                io.putchar(cast(i32, hex[cast(usize, c / 16)]))
-                io.putchar(cast(i32, hex[cast(usize, c % 16)]))
+                sink.print("\\x")
+                sink.putchar(cast(i32, hex[cast(usize, c / 16)]))
+                sink.putchar(cast(i32, hex[cast(usize, c % 16)]))
             } else {
-                io.putchar(cast(i32, c))
+                sink.putchar(cast(i32, c))
             }
         }
     }
@@ -298,62 +300,62 @@ print_type :: fn(p: ^Printer, index: u32) {
     n := node_at(p, index)
     k := n^.kind
     if k == N_PRIM {
-        io.print("(prim ")
-        io.print(token.display_of(n^.aux))
-        io.putchar(41)
+        sink.print("(prim ")
+        sink.print(token.display_of(n^.aux))
+        sink.putchar(41)
         return
     }
     if k == N_NAMED {
-        io.print("(named ")
+        sink.print("(named ")
         if n^.qual_len > cast(usize, 0) {
             print_window(p^.src, n^.qual_begin, n^.qual_len)
-            io.putchar(46)              # '.'
+            sink.putchar(46)              # '.'
         }
         print_name(p, n)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_PTR {
-        io.print("(ptr ")
+        sink.print("(ptr ")
         print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_ARRAY {
-        io.print("(array ")
+        sink.print("(array ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_type(p, kid_at(p^.arena, n, cast(usize, 1)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_SLICE {
-        io.print("(slice ")
+        sink.print("(slice ")
         print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_FNTYPE {
-        io.print("(fnty (")
+        sink.print("(fnty (")
         i := cast(usize, 1)
         while i < cast(usize, n^.nkids) {
             if i > cast(usize, 1) {
-                io.putchar(32)
+                sink.putchar(32)
             }
             print_type(p, kid_at(p^.arena, n, i))
             i += cast(usize, 1)
         }
-        io.print(") ")
+        sink.print(") ")
         ret := kid_at(p^.arena, n, cast(usize, 0))
         if ret == 0 {
-            io.putchar(95)              # '_'
+            sink.putchar(95)              # '_'
         } else {
             print_type(p, ret)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
-    io.print("(?type)")
+    sink.print("(?type)")
 }
 
 unary_name :: fn(op: u32) -> str {
@@ -392,145 +394,145 @@ print_expr :: fn(p: ^Printer, index: u32) {
     n := node_at(p, index)
     k := n^.kind
     if k == N_INT {
-        io.print("(int ")
-        io.print_u64(n^.int_value)
-        io.putchar(41)
+        sink.print("(int ")
+        sink.print_u64(n^.int_value)
+        sink.putchar(41)
         return
     }
     if k == N_FLOAT {
         # The literal as written. Stage 0 prints %g of the parsed double; the
         # bootstrap diff normalizes both sides, because matching printf across
         # two languages would test formatting rather than parsing (D-0023).
-        io.print("(float ")
+        sink.print("(float ")
         print_window(p^.src, n^.begin, n^.end - n^.begin)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_STR {
-        io.print("(str \"")
+        sink.print("(str \"")
         print_escaped(p, n^.name_begin, n^.name_len)
-        io.print("\")")
+        sink.print("\")")
         return
     }
     if k == N_CHAR {
-        io.print("(char ")
-        io.print_u64(n^.int_value)
-        io.putchar(41)
+        sink.print("(char ")
+        sink.print_u64(n^.int_value)
+        sink.putchar(41)
         return
     }
     if k == N_BOOL {
         if n^.aux == 1 {
-            io.print("(bool true)")
+            sink.print("(bool true)")
         } else {
-            io.print("(bool false)")
+            sink.print("(bool false)")
         }
         return
     }
     if k == N_IDENT {
-        io.print("(ident ")
+        sink.print("(ident ")
         print_name(p, n)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_UNARY {
-        io.print("(un ")
-        io.print(unary_name(n^.aux))
-        io.putchar(32)
+        sink.print("(un ")
+        sink.print(unary_name(n^.aux))
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_BINARY {
-        io.print("(bin ")
-        io.print(binary_name(n^.aux))
-        io.putchar(32)
+        sink.print("(bin ")
+        sink.print(binary_name(n^.aux))
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_CALL {
-        io.print("(call ")
+        sink.print("(call ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
         i := cast(usize, 1)
         while i < cast(usize, n^.nkids) {
-            io.putchar(32)
+            sink.putchar(32)
             print_expr(p, kid_at(p^.arena, n, i))
             i += cast(usize, 1)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_INDEX {
-        io.print("(index ")
+        sink.print("(index ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_FIELD {
-        io.print("(field ")
+        sink.print("(field ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_name(p, n)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_DEREF {
-        io.print("(deref ")
+        sink.print("(deref ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_CAST {
-        io.print("(cast ")
+        sink.print("(cast ")
         print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_SIZEOF {
-        io.print("(sizeof ")
+        sink.print("(sizeof ")
         print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_STRUCTLIT {
-        io.print("(structlit ")
+        sink.print("(structlit ")
         print_name(p, n)
         i := cast(usize, 0)
         while i < cast(usize, n^.nkids) {
             field := node_at(p, kid_at(p^.arena, n, i))
-            io.print(" (")
+            sink.print(" (")
             print_name(p, field)
-            io.putchar(32)
+            sink.putchar(32)
             print_expr(p, kid_at(p^.arena, field, cast(usize, 0)))
-            io.putchar(41)
+            sink.putchar(41)
             i += cast(usize, 1)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
-    io.print("(?expr)")
+    sink.print("(?expr)")
 }
 
 # `name type init`, with `_` for whatever is absent.
 print_var_body :: fn(p: ^Printer, n: ^Node) {
     print_name(p, n)
-    io.putchar(32)
+    sink.putchar(32)
     type_index := kid_at(p^.arena, n, cast(usize, 0))
     if type_index == 0 {
-        io.putchar(95)
+        sink.putchar(95)
     } else {
         print_type(p, type_index)
     }
-    io.putchar(32)
+    sink.putchar(32)
     init_index := kid_at(p^.arena, n, cast(usize, 1))
     if init_index == 0 {
-        io.putchar(95)
+        sink.putchar(95)
     } else {
         print_expr(p, init_index)
     }
@@ -539,51 +541,51 @@ print_var_body :: fn(p: ^Printer, n: ^Node) {
 print_pattern :: fn(p: ^Printer, index: u32) {
     n := node_at(p, index)
     if n^.kind == N_PATWILD {
-        io.print("(pat _)")
+        sink.print("(pat _)")
         return
     }
     if n^.kind == N_PATINT {
-        io.print("(pat int ")
-        io.print_u64(n^.int_value)
-        io.putchar(41)
+        sink.print("(pat int ")
+        sink.print_u64(n^.int_value)
+        sink.putchar(41)
         return
     }
-    io.print("(pat case ")
+    sink.print("(pat case ")
     print_name(p, n)
     if n^.nkids > 0 {
-        io.print(" (")
+        sink.print(" (")
         i := cast(usize, 0)
         while i < cast(usize, n^.nkids) {
             if i > cast(usize, 0) {
-                io.putchar(32)
+                sink.putchar(32)
             }
             print_name(p, node_at(p, kid_at(p^.arena, n, i)))
             i += cast(usize, 1)
         }
-        io.putchar(41)
+        sink.putchar(41)
     }
-    io.putchar(41)
+    sink.putchar(41)
 }
 
 print_block :: fn(p: ^Printer, index: u32, indent: i32) {
     n := node_at(p, index)
     if n^.nkids == 0 {
-        io.print("(block)")
+        sink.print("(block)")
         return
     }
-    io.print("(block")
+    sink.print("(block")
     i := cast(usize, 0)
     while i < cast(usize, n^.nkids) {
         indent_by(indent + 2)
         print_stmt(p, kid_at(p^.arena, n, i), indent + 2)
         i += cast(usize, 1)
     }
-    io.putchar(41)
+    sink.putchar(41)
 }
 
 print_if :: fn(p: ^Printer, index: u32, indent: i32) {
     n := node_at(p, index)
-    io.print("(if ")
+    sink.print("(if ")
     print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
     indent_by(indent + 2)
     print_block(p, kid_at(p^.arena, n, cast(usize, 1)), indent + 2)
@@ -596,7 +598,7 @@ print_if :: fn(p: ^Printer, index: u32, indent: i32) {
             print_block(p, otherwise, indent + 2)
         }
     }
-    io.putchar(41)
+    sink.putchar(41)
 }
 
 print_stmt :: fn(p: ^Printer, index: u32, indent: i32) {
@@ -604,35 +606,35 @@ print_stmt :: fn(p: ^Printer, index: u32, indent: i32) {
     k := n^.kind
 
     if k == N_EXPRSTMT {
-        io.print("(expr ")
+        sink.print("(expr ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_VAR {
-        io.print("(var ")
+        sink.print("(var ")
         print_var_body(p, n)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_ASSIGN {
-        io.print("(assign ")
-        io.print(token.display_of(n^.aux))
-        io.putchar(32)
+        sink.print("(assign ")
+        sink.print(token.display_of(n^.aux))
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_RETURN {
         value := kid_at(p^.arena, n, cast(usize, 0))
         if value == 0 {
-            io.print("(return)")
+            sink.print("(return)")
         } else {
-            io.print("(return ")
+            sink.print("(return ")
             print_expr(p, value)
-            io.putchar(41)
+            sink.putchar(41)
         }
         return
     }
@@ -641,51 +643,51 @@ print_stmt :: fn(p: ^Printer, index: u32, indent: i32) {
         return
     }
     if k == N_WHILE {
-        io.print("(while ")
+        sink.print("(while ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
         indent_by(indent + 2)
         print_block(p, kid_at(p^.arena, n, cast(usize, 1)), indent + 2)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_FOR {
-        io.print("(for ")
+        sink.print("(for ")
         print_name(p, n)
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
         indent_by(indent + 2)
         print_block(p, kid_at(p^.arena, n, cast(usize, 2)), indent + 2)
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_BREAK {
-        io.print("(break)")
+        sink.print("(break)")
         return
     }
     if k == N_CONTINUE {
-        io.print("(continue)")
+        sink.print("(continue)")
         return
     }
     if k == N_MATCH {
-        io.print("(match ")
+        sink.print("(match ")
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
         i := cast(usize, 1)
         while i < cast(usize, n^.nkids) {
             arm := node_at(p, kid_at(p^.arena, n, i))
             indent_by(indent + 2)
-            io.print("(arm ")
+            sink.print("(arm ")
             print_pattern(p, kid_at(p^.arena, arm, cast(usize, 0)))
             indent_by(indent + 4)
             print_block(p, kid_at(p^.arena, arm, cast(usize, 1)), indent + 4)
-            io.putchar(41)
+            sink.putchar(41)
             i += cast(usize, 1)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
-    io.print("(?stmt)")
+    sink.print("(?stmt)")
 }
 
 print_decl :: fn(p: ^Printer, index: u32, indent: i32) {
@@ -694,29 +696,29 @@ print_decl :: fn(p: ^Printer, index: u32, indent: i32) {
 
     if k == N_FN {
         if n^.aux == 1 {
-            io.print("(extern-fn ")
+            sink.print("(extern-fn ")
         } else {
-            io.print("(fn ")
+            sink.print("(fn ")
         }
         print_name(p, n)
-        io.print(" (")
+        sink.print(" (")
         i := cast(usize, 2)
         while i < cast(usize, n^.nkids) {
             if i > cast(usize, 2) {
-                io.putchar(32)
+                sink.putchar(32)
             }
             param := node_at(p, kid_at(p^.arena, n, i))
-            io.putchar(40)
+            sink.putchar(40)
             print_name(p, param)
-            io.putchar(32)
+            sink.putchar(32)
             print_type(p, kid_at(p^.arena, param, cast(usize, 0)))
-            io.putchar(41)
+            sink.putchar(41)
             i += cast(usize, 1)
         }
-        io.print(") ")
+        sink.print(") ")
         ret := kid_at(p^.arena, n, cast(usize, 0))
         if ret == 0 {
-            io.putchar(95)
+            sink.putchar(95)
         } else {
             print_type(p, ret)
         }
@@ -725,91 +727,91 @@ print_decl :: fn(p: ^Printer, index: u32, indent: i32) {
             indent_by(indent + 2)
             print_block(p, body, indent + 2)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_STRUCT {
-        io.print("(struct ")
+        sink.print("(struct ")
         print_name(p, n)
         i := cast(usize, 0)
         while i < cast(usize, n^.nkids) {
             field := node_at(p, kid_at(p^.arena, n, i))
             indent_by(indent + 2)
-            io.print("(field ")
+            sink.print("(field ")
             print_name(p, field)
-            io.putchar(32)
+            sink.putchar(32)
             print_type(p, kid_at(p^.arena, field, cast(usize, 0)))
-            io.putchar(41)
+            sink.putchar(41)
             i += cast(usize, 1)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_CHOICE {
-        io.print("(choice ")
+        sink.print("(choice ")
         print_name(p, n)
         i := cast(usize, 0)
         while i < cast(usize, n^.nkids) {
             one_case := node_at(p, kid_at(p^.arena, n, i))
             indent_by(indent + 2)
-            io.print("(case ")
+            sink.print("(case ")
             print_name(p, one_case)
             j := cast(usize, 0)
             while j < cast(usize, one_case^.nkids) {
                 field := node_at(p, kid_at(p^.arena, one_case, j))
-                io.print(" (")
+                sink.print(" (")
                 print_name(p, field)
-                io.putchar(32)
+                sink.putchar(32)
                 print_type(p, kid_at(p^.arena, field, cast(usize, 0)))
-                io.putchar(41)
+                sink.putchar(41)
                 j += cast(usize, 1)
             }
-            io.putchar(41)
+            sink.putchar(41)
             i += cast(usize, 1)
         }
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_CONST {
-        io.print("(const ")
+        sink.print("(const ")
         print_name(p, n)
-        io.putchar(32)
+        sink.putchar(32)
         print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
     if k == N_GLOBAL {
-        io.print("(global ")
+        sink.print("(global ")
         print_var_body(p, node_at(p, kid_at(p^.arena, n, cast(usize, 0))))
-        io.putchar(41)
+        sink.putchar(41)
         return
     }
-    io.print("(?decl)")
+    sink.print("(?decl)")
 }
 
 print_file :: fn(p: ^Printer, index: u32) {
     n := node_at(p, index)
-    io.print("(file (module ")
+    sink.print("(file (module ")
     if n^.name_len == cast(usize, 0) {
-        io.putchar(95)
+        sink.putchar(95)
     } else {
         print_name(p, n)
     }
-    io.putchar(41)
+    sink.putchar(41)
 
     uses := cast(usize, n^.aux)
     i := cast(usize, 0)
     while i < uses {
-        io.print("\n  (use ")
+        sink.print("\n  (use ")
         print_name(p, node_at(p, kid_at(p^.arena, n, i)))
-        io.putchar(41)
+        sink.putchar(41)
         i += cast(usize, 1)
     }
     while i < cast(usize, n^.nkids) {
-        io.print("\n  ")
+        sink.print("\n  ")
         print_decl(p, kid_at(p^.arena, n, i), 2)
         i += cast(usize, 1)
     }
-    io.putchar(41)
-    io.newline()
+    sink.putchar(41)
+    sink.newline()
 }
