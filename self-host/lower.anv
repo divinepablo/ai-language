@@ -8,7 +8,7 @@ module lower
 # each function, exactly as Stage 0 does, since statement lowering opens a
 # fresh block after every terminator.
 #
-# The whole program goes into one MIR module (D-0032): every module's globals in
+# The whole program goes into one MIR module (D-0031): every module's globals in
 # load order, then every module's functions. `src` and `lexer_text` are the
 # buffers of the module being lowered; a name reached through a symbol may live
 # in another module's, so it is always read through the symbol's own unit.
