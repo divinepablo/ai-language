@@ -10,6 +10,7 @@
 #include "anvil/backend/backend.hpp"
 #include "anvil/diagnostics/diagnostics.hpp"
 #include "anvil/diagnostics/source_manager.hpp"
+#include "anvil/lexer/lexer.hpp"
 #include "anvil/mir/lower.hpp"
 #include "anvil/mir/print.hpp"
 #include "anvil/parser/parser.hpp"
@@ -17,6 +18,7 @@
 #include "anvil/sema/sema.hpp"
 
 #include <cstdio>
+#include <sstream>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -27,7 +29,7 @@
 
 namespace {
 
-enum class EmitOption { Ast, Mir, LlvmIr, Assembly, Object, Executable };
+enum class EmitOption { Tokens, Ast, Mir, LlvmIr, Assembly, Object, Executable };
 enum class DiagFormat { Text, Json };
 
 struct Options {
@@ -48,7 +50,8 @@ void printUsage() {
         "\n"
         "options:\n"
         "  -o <path>            write output to <path>\n"
-        "  --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe  (default: exe)\n"
+        "  --emit=<kind>        tokens | ast | mir | llvm-ir | asm | obj | exe\n"
+        "                       (default: exe)\n"
         "  --check              parse and type-check only; no code generation\n"
         "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
         "  --target=<triple>    target triple (default: host)\n"
@@ -134,7 +137,9 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
         }
         if (startsWith(arg, "--emit=")) {
             std::string kind = arg.substr(7);
-            if (kind == "ast")
+            if (kind == "tokens")
+                options.emit = EmitOption::Tokens;
+            else if (kind == "ast")
                 options.emit = EmitOption::Ast;
             else if (kind == "mir")
                 options.emit = EmitOption::Mir;
@@ -182,6 +187,7 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
 std::string defaultOutputPath(const Options& options) {
     std::filesystem::path input(options.inputPath);
     switch (options.emit) {
+    case EmitOption::Tokens:
     case EmitOption::Ast:
     case EmitOption::Mir:
     case EmitOption::LlvmIr:
@@ -484,9 +490,74 @@ private:
     std::unordered_map<std::string, State> state_;
 };
 
+/// Escapes a string literal's resolved value for the token dump. Both the
+/// Stage 0 lexer and the self-hosted one must produce this byte for byte.
+std::string escapeTokenText(const std::string& value) {
+    std::string out;
+    for (unsigned char c : value) {
+        switch (c) {
+        case '\n': out += "\\n"; break;
+        case '\t': out += "\\t"; break;
+        case '\r': out += "\\r"; break;
+        case '\0': out += "\\0"; break;
+        case '\\': out += "\\\\"; break;
+        case '"': out += "\\\""; break;
+        default:
+            if (c < 0x20 || c >= 0x7F) {
+                char buf[8];
+                std::snprintf(buf, sizeof buf, "\\x%02X", c);
+                out += buf;
+            } else {
+                out += static_cast<char>(c);
+            }
+        }
+    }
+    return out;
+}
+
+/// One token per line: `<Kind> <begin>-<end>[ <payload>]`, where the payload is
+/// the decimal value for integer and character literals and the escaped text
+/// for string literals. Float values are deliberately omitted: formatting them
+/// identically in two implementations would test printf, not lexing.
+std::string tokensToText(const anvil::SourceManager& sources, anvil::FileID file,
+                         anvil::DiagnosticEngine& diags) {
+    anvil::Lexer lexer(sources, file, diags);
+    std::string out;
+    for (const anvil::Token& token : lexer.lexAll()) {
+        std::ostringstream line;
+        line << token.kind;
+        out += line.str();
+        out += " " + std::to_string(token.span.begin) + "-" + std::to_string(token.span.end);
+        switch (token.kind) {
+        case anvil::TokenKind::IntLit:
+        case anvil::TokenKind::CharLit:
+            out += " " + std::to_string(token.intValue);
+            break;
+        case anvil::TokenKind::StringLit:
+            out += " \"" + escapeTokenText(token.stringValue) + "\"";
+            break;
+        default:
+            break;
+        }
+        out += "\n";
+    }
+    return out;
+}
+
 /// The pipeline. Reports everything through `diags`; the caller prints once.
 int compile(const Options& options, anvil::SourceManager& sources,
             anvil::DiagnosticEngine& diags) {
+    if (options.emit == EmitOption::Tokens && !options.checkOnly) {
+        auto fileId = sources.addFileFromDisk(options.inputPath);
+        if (!fileId) {
+            diags.error({}, "cannot open '" + options.inputPath + "'");
+            return 1;
+        }
+        std::string path =
+            options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+        return writeTextOutput(tokensToText(sources, *fileId, diags), path) ? 0 : 1;
+    }
+
     std::vector<anvil::ast::SourceFile> files;
     ModuleLoader loader(sources, diags);
     if (!loader.load(options.inputPath, files) || diags.hadError())

@@ -1112,7 +1112,7 @@ private:
                 [&](const ast::BinaryExpr& e) { return checkBinary(e, expected); },
                 [&](const ast::CallExpr& e) { return checkCall(e, expr.span); },
                 [&](const ast::IndexExpr& e) { return checkIndex(e); },
-                [&](const ast::FieldExpr& e) { return checkField(e, expr); },
+                [&](const ast::FieldExpr& e) { return checkField(e, expr, expected); },
                 [&](const ast::DerefExpr& e) -> const Type* {
                     const Type* t = check(*e.operand, nullptr);
                     if (t->isError())
@@ -1529,7 +1529,8 @@ private:
         return ctx_.errorType();
     }
 
-    const Type* checkField(const ast::FieldExpr& e, const ast::Expr& expr) {
+    const Type* checkField(const ast::FieldExpr& e, const ast::Expr& expr,
+                           const Type* expected) {
         if (auto ref = caseConstructorOf(expr)) {
             if (!ref->c)
                 return ctx_.errorType();
@@ -1559,6 +1560,17 @@ private:
                     error(e.fieldSpan, "type '" + baseIdent->name + "." + e.field +
                                            "' cannot be used as a value");
                     return ctx_.errorType();
+                }
+                // A module-qualified constant is still a constant, so it
+                // adapts to the expected type exactly as an unqualified one
+                // does (D-0012). Without this, `io.LIMIT == someU32` fails
+                // for no reason the reader can see.
+                if (member->kind == Symbol::Kind::Const && expected) {
+                    if (isInteger(expected) && !member->constIsFloat &&
+                        intLitFits(member->constInt, expected->prim))
+                        return expected;
+                    if (isFloat(expected))
+                        return expected;
                 }
                 return member->type ? member->type : ctx_.errorType();
             }

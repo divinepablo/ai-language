@@ -1,0 +1,658 @@
+module lexer
+
+# The Anvil lexer, written in Anvil (Phase 7, Stage 1).
+#
+# A port of compiler/src/lexer/lexer.cpp, kept deliberately close to it so the
+# two can be compared: same terminator-insertion rule, same maximal-munch
+# operator table, same literal handling. The bootstrap differential test
+# requires this lexer's token stream to match `anvilc --emit=tokens` byte for
+# byte on every .anv file in the repository (D-0022).
+
+use std.mem
+use token
+
+Token :: struct {
+    kind: u32
+    begin: usize
+    end: usize
+    # Integer and character literals carry their value; string literals carry
+    # a window into the Lexer's `text` arena, where escapes are already
+    # resolved.
+    int_value: u64
+    text_begin: usize
+    text_len: usize
+}
+
+Lexer :: struct {
+    src: ^u8
+    len: usize
+    pos: usize
+    # The kind of the previous significant token, for terminator insertion.
+    last_kind: u32
+
+    # Growable token array. This is what sizeof(Token) exists for: the element
+    # is a struct, so the byte arithmetic cannot be hand-written portably.
+    tokens: ^Token
+    count: usize
+    cap: usize
+
+    # Decoded bytes of string literals, concatenated.
+    text: ^u8
+    text_len: usize
+    text_cap: usize
+
+    errors: u32
+}
+
+# ---------------------------------------------------------------------------
+# Character classification
+# ---------------------------------------------------------------------------
+
+is_digit :: fn(c: u8) -> bool {
+    return c >= 48 && c <= 57
+}
+
+is_ident_start :: fn(c: u8) -> bool {
+    if c >= 65 && c <= 90 { return true }      # A-Z
+    if c >= 97 && c <= 122 { return true }     # a-z
+    return c == 95                             # _
+}
+
+is_ident_char :: fn(c: u8) -> bool {
+    return is_ident_start(c) || is_digit(c)
+}
+
+# Digit value in bases up to 16, or -1 when the character is not a digit.
+digit_value :: fn(c: u8) -> i32 {
+    if c >= 48 && c <= 57 { return cast(i32, c) - 48 }
+    if c >= 97 && c <= 102 { return cast(i32, c) - 97 + 10 }
+    if c >= 65 && c <= 70 { return cast(i32, c) - 65 + 10 }
+    return -1
+}
+
+# ---------------------------------------------------------------------------
+# Lexer state
+# ---------------------------------------------------------------------------
+
+new_lexer :: fn(src: ^u8, len: usize) -> Lexer {
+    lx: Lexer
+    lx.src = src
+    lx.len = len
+    lx.pos = cast(usize, 0)
+    # Starting as Terminator makes leading blank lines emit nothing, exactly
+    # as in Stage 0.
+    lx.last_kind = token.K_TERMINATOR
+    lx.cap = cast(usize, 256)
+    lx.tokens = cast(^Token, mem.alloc(lx.cap * sizeof(Token)))
+    lx.count = cast(usize, 0)
+    lx.text_cap = cast(usize, 1024)
+    lx.text = mem.alloc(lx.text_cap)
+    lx.text_len = cast(usize, 0)
+    lx.errors = 0
+    return lx
+}
+
+release :: fn(lx: ^Lexer) {
+    mem.free(cast(^u8, lx^.tokens))
+    mem.free(lx^.text)
+    lx^.count = cast(usize, 0)
+    lx^.cap = cast(usize, 0)
+}
+
+at_end :: fn(lx: ^Lexer) -> bool {
+    return lx^.pos >= lx^.len
+}
+
+# The byte `ahead` positions from the cursor, or 0 past the end.
+peek :: fn(lx: ^Lexer, ahead: usize) -> u8 {
+    if lx^.pos + ahead >= lx^.len {
+        return 0
+    }
+    return lx^.src[lx^.pos + ahead]
+}
+
+advance :: fn(lx: ^Lexer) {
+    lx^.pos += cast(usize, 1)
+}
+
+push_text :: fn(lx: ^Lexer, byte: u8) {
+    if lx^.text_len == lx^.text_cap {
+        bigger_cap := lx^.text_cap * 2
+        bigger := mem.alloc(bigger_cap)
+        mem.copy(bigger, lx^.text, lx^.text_len)
+        mem.free(lx^.text)
+        lx^.text = bigger
+        lx^.text_cap = bigger_cap
+    }
+    lx^.text[lx^.text_len] = byte
+    lx^.text_len += cast(usize, 1)
+}
+
+emit :: fn(lx: ^Lexer, t: Token) {
+    if lx^.count == lx^.cap {
+        bigger_cap := lx^.cap * 2
+        bigger := cast(^Token, mem.alloc(bigger_cap * sizeof(Token)))
+        mem.copy(cast(^u8, bigger), cast(^u8, lx^.tokens), lx^.count * sizeof(Token))
+        mem.free(cast(^u8, lx^.tokens))
+        lx^.tokens = bigger
+        lx^.cap = bigger_cap
+    }
+    lx^.tokens[lx^.count] = t
+    lx^.count += cast(usize, 1)
+    lx^.last_kind = t.kind
+}
+
+make_token :: fn(kind: u32, begin: usize, end: usize) -> Token {
+    t: Token
+    t.kind = kind
+    t.begin = begin
+    t.end = end
+    return t
+}
+
+emit_simple :: fn(lx: ^Lexer, kind: u32, begin: usize) {
+    emit(lx, make_token(kind, begin, lx^.pos))
+}
+
+# Whether a newline after this kind of token ends a statement
+# (LANGUAGE_REFERENCE.md S2.3).
+can_end_statement :: fn(kind: u32) -> bool {
+    if kind == token.K_IDENTIFIER { return true }
+    if kind == token.K_INT_LIT { return true }
+    if kind == token.K_FLOAT_LIT { return true }
+    if kind == token.K_STRING_LIT { return true }
+    if kind == token.K_CHAR_LIT { return true }
+    if kind == token.K_KW_TRUE { return true }
+    if kind == token.K_KW_FALSE { return true }
+    if kind == token.K_KW_RETURN { return true }
+    if kind == token.K_KW_BREAK { return true }
+    if kind == token.K_KW_CONTINUE { return true }
+    if kind == token.K_KW_I8 { return true }
+    if kind == token.K_KW_I16 { return true }
+    if kind == token.K_KW_I32 { return true }
+    if kind == token.K_KW_I64 { return true }
+    if kind == token.K_KW_U8 { return true }
+    if kind == token.K_KW_U16 { return true }
+    if kind == token.K_KW_U32 { return true }
+    if kind == token.K_KW_U64 { return true }
+    if kind == token.K_KW_F32 { return true }
+    if kind == token.K_KW_F64 { return true }
+    if kind == token.K_KW_BOOL { return true }
+    if kind == token.K_KW_USIZE { return true }
+    if kind == token.K_KW_ISIZE { return true }
+    if kind == token.K_R_PAREN { return true }
+    if kind == token.K_R_BRACKET { return true }
+    if kind == token.K_R_BRACE { return true }
+    if kind == token.K_CARET { return true }
+    return false
+}
+
+# ---------------------------------------------------------------------------
+# Keywords
+# ---------------------------------------------------------------------------
+
+# Compares the source window [begin, end) with a keyword spelling.
+window_is :: fn(lx: ^Lexer, begin: usize, end: usize, word: str) -> bool {
+    if end - begin != word.len {
+        return false
+    }
+    for i in cast(usize, 0)..word.len {
+        if lx^.src[begin + i] != word[i] {
+            return false
+        }
+    }
+    return true
+}
+
+keyword_kind :: fn(lx: ^Lexer, begin: usize, end: usize) -> u32 {
+    if window_is(lx, begin, end, "module") { return token.K_KW_MODULE }
+    if window_is(lx, begin, end, "use") { return token.K_KW_USE }
+    if window_is(lx, begin, end, "fn") { return token.K_KW_FN }
+    if window_is(lx, begin, end, "struct") { return token.K_KW_STRUCT }
+    if window_is(lx, begin, end, "choice") { return token.K_KW_CHOICE }
+    if window_is(lx, begin, end, "extern") { return token.K_KW_EXTERN }
+    if window_is(lx, begin, end, "return") { return token.K_KW_RETURN }
+    if window_is(lx, begin, end, "if") { return token.K_KW_IF }
+    if window_is(lx, begin, end, "else") { return token.K_KW_ELSE }
+    if window_is(lx, begin, end, "while") { return token.K_KW_WHILE }
+    if window_is(lx, begin, end, "for") { return token.K_KW_FOR }
+    if window_is(lx, begin, end, "in") { return token.K_KW_IN }
+    if window_is(lx, begin, end, "match") { return token.K_KW_MATCH }
+    if window_is(lx, begin, end, "break") { return token.K_KW_BREAK }
+    if window_is(lx, begin, end, "continue") { return token.K_KW_CONTINUE }
+    if window_is(lx, begin, end, "true") { return token.K_KW_TRUE }
+    if window_is(lx, begin, end, "false") { return token.K_KW_FALSE }
+    if window_is(lx, begin, end, "cast") { return token.K_KW_CAST }
+    if window_is(lx, begin, end, "sizeof") { return token.K_KW_SIZEOF }
+    if window_is(lx, begin, end, "i8") { return token.K_KW_I8 }
+    if window_is(lx, begin, end, "i16") { return token.K_KW_I16 }
+    if window_is(lx, begin, end, "i32") { return token.K_KW_I32 }
+    if window_is(lx, begin, end, "i64") { return token.K_KW_I64 }
+    if window_is(lx, begin, end, "u8") { return token.K_KW_U8 }
+    if window_is(lx, begin, end, "u16") { return token.K_KW_U16 }
+    if window_is(lx, begin, end, "u32") { return token.K_KW_U32 }
+    if window_is(lx, begin, end, "u64") { return token.K_KW_U64 }
+    if window_is(lx, begin, end, "f32") { return token.K_KW_F32 }
+    if window_is(lx, begin, end, "f64") { return token.K_KW_F64 }
+    if window_is(lx, begin, end, "bool") { return token.K_KW_BOOL }
+    if window_is(lx, begin, end, "usize") { return token.K_KW_USIZE }
+    if window_is(lx, begin, end, "isize") { return token.K_KW_ISIZE }
+    return token.K_IDENTIFIER
+}
+
+# ---------------------------------------------------------------------------
+# Literals
+# ---------------------------------------------------------------------------
+
+lex_identifier :: fn(lx: ^Lexer) {
+    begin := lx^.pos
+    while !at_end(lx) && is_ident_char(peek(lx, cast(usize, 0))) {
+        advance(lx)
+    }
+    kind := keyword_kind(lx, begin, lx^.pos)
+    t := make_token(kind, begin, lx^.pos)
+    if kind == token.K_KW_TRUE {
+        t.int_value = cast(u64, 1)
+    }
+    emit(lx, t)
+}
+
+# Consumes a run of digits in `base`, accumulating into `value`. Underscores
+# must sit between digits. Returns the updated value; `any` reports whether a
+# digit was seen and `overflow` whether the value exceeded u64.
+DigitRun :: struct {
+    value: u64
+    any: bool
+    overflow: bool
+}
+
+digit_run :: fn(lx: ^Lexer, base: i32, start: u64) -> DigitRun {
+    run: DigitRun
+    run.value = start
+    last_was_digit := false
+    while !at_end(lx) {
+        c := peek(lx, cast(usize, 0))
+        if c == 95 {    # '_'
+            follow := digit_value(peek(lx, cast(usize, 1)))
+            if !last_was_digit || follow < 0 || follow >= base {
+                lx^.errors += 1
+            }
+            last_was_digit = false
+            advance(lx)
+            continue
+        }
+        dv := digit_value(c)
+        if dv < 0 || dv >= base {
+            break
+        }
+        run.any = true
+        last_was_digit = true
+        ub := cast(u64, base)
+        uv := cast(u64, dv)
+        limit := cast(u64, 18446744073709551615)
+        if run.value > (limit - uv) / ub {
+            run.overflow = true
+        } else {
+            run.value = run.value * ub + uv
+        }
+        advance(lx)
+    }
+    return run
+}
+
+lex_number :: fn(lx: ^Lexer) {
+    begin := lx^.pos
+    value := cast(u64, 0)
+    overflow := false
+    is_float := false
+
+    if peek(lx, cast(usize, 0)) == 48 {         # '0'
+        prefix := peek(lx, cast(usize, 1))
+        base := 0
+        if prefix == 120 { base = 16 }          # 'x'
+        if prefix == 111 { base = 8 }           # 'o'
+        if prefix == 98 { base = 2 }            # 'b'
+        if base != 0 {
+            advance(lx); advance(lx)
+            run := digit_run(lx, base, value)
+            value = run.value
+            overflow = run.overflow
+            if !run.any {
+                lx^.errors += 1
+            }
+            finish_number(lx, begin, value, overflow, false); return
+        }
+    }
+
+    run := digit_run(lx, 10, value)
+    value = run.value
+    overflow = run.overflow
+
+    # A '.' only starts a fraction when a digit follows, so `1..5` stays
+    # IntLit DotDot IntLit and `5.` stays IntLit Dot.
+    if peek(lx, cast(usize, 0)) == 46 && is_digit(peek(lx, cast(usize, 1))) {
+        is_float = true
+        advance(lx)
+        frac := digit_run(lx, 10, cast(u64, 0))
+        if !frac.any {
+            lx^.errors += 1
+        }
+    }
+
+    c := peek(lx, cast(usize, 0))
+    if c == 101 || c == 69 {                    # 'e' or 'E'
+        after := peek(lx, cast(usize, 1))
+        valid := is_digit(after)
+        if after == 43 || after == 45 {         # '+' or '-'
+            valid = is_digit(peek(lx, cast(usize, 2)))
+        }
+        is_float = true
+        advance(lx)
+        if valid {
+            if !is_digit(peek(lx, cast(usize, 0))) {
+                advance(lx)
+            }
+            digit_run(lx, 10, cast(u64, 0))
+        } else {
+            lx^.errors += 1
+        }
+    }
+
+    finish_number(lx, begin, value, overflow, is_float)
+}
+
+# Trailing junk (`0b12`, `10px`) is an error in Stage 0; mirror that, and the
+# u64 saturation on overflow.
+finish_number :: fn(lx: ^Lexer, begin: usize, value: u64, overflow: bool, is_float: bool) {
+    if !at_end(lx) && is_ident_char(peek(lx, cast(usize, 0))) {
+        while !at_end(lx) && is_ident_char(peek(lx, cast(usize, 0))) {
+            advance(lx)
+        }
+        lx^.errors += 1
+    }
+
+    # Annotated, so the constants adapt to u32 rather than defaulting to i32.
+    kind: u32 = token.K_INT_LIT
+    if is_float {
+        kind = token.K_FLOAT_LIT
+    }
+    t := make_token(kind, begin, lx^.pos)
+    if overflow {
+        t.int_value = cast(u64, 18446744073709551615)
+        lx^.errors += 1
+    } else {
+        t.int_value = value
+    }
+    emit(lx, t)
+}
+
+# One character or escape inside a string or character literal, appended to
+# the text arena. Returns the number of logical characters added (0 or 1) and
+# whether the byte was non-ASCII.
+lex_escape :: fn(lx: ^Lexer) -> bool {
+    c := peek(lx, cast(usize, 0)); advance(lx)
+    if c != 92 {        # not a backslash
+        push_text(lx, c); return c >= 128
+    }
+    if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
+        return false    # caller reports the unterminated literal
+    }
+    e := peek(lx, cast(usize, 0)); advance(lx)
+    if e == 110 { push_text(lx, 10); return false }      # \n
+    if e == 116 { push_text(lx, 9); return false }      # \t
+    if e == 114 { push_text(lx, 13); return false }      # \r
+    if e == 48  { push_text(lx, 0); return false }      # \0
+    if e == 92  { push_text(lx, 92); return false }      # backslash
+    if e == 34  { push_text(lx, 34); return false }      # \"
+    if e == 39  { push_text(lx, 39); return false }      # \'
+    if e == 120 {                                        # \xNN
+        hi := digit_value(peek(lx, cast(usize, 0)))
+        lo := digit_value(peek(lx, cast(usize, 1)))
+        if hi < 0 || hi >= 16 || lo < 0 || lo >= 16 {
+            lx^.errors += 1
+            return false
+        }
+        advance(lx); advance(lx); push_text(lx, cast(u8, hi * 16 + lo)); return false
+    }
+    lx^.errors += 1
+    push_text(lx, e)    # best effort, as in Stage 0
+    return false
+}
+
+lex_string :: fn(lx: ^Lexer) {
+    begin := lx^.pos
+    advance(lx)                 # opening quote
+    text_begin := lx^.text_len
+    while true {
+        if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
+            lx^.errors += 1     # unterminated
+            break
+        }
+        if peek(lx, cast(usize, 0)) == 34 {
+            advance(lx)
+            break
+        }
+        lex_escape(lx)
+    }
+    t := make_token(token.K_STRING_LIT, begin, lx^.pos)
+    t.text_begin = text_begin
+    t.text_len = lx^.text_len - text_begin
+    emit(lx, t)
+}
+
+lex_char :: fn(lx: ^Lexer) {
+    begin := lx^.pos
+    advance(lx)                 # opening quote
+    text_begin := lx^.text_len
+    logical := 0
+    terminated := false
+    non_ascii := false
+    while true {
+        if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
+            break
+        }
+        if peek(lx, cast(usize, 0)) == 39 {
+            advance(lx)
+            terminated = true
+            break
+        }
+        if lex_escape(lx) {
+            non_ascii = true
+        }
+        logical += 1
+    }
+
+    decoded := lx^.text_len - text_begin
+    if !terminated || logical == 0 || non_ascii || logical > 1 {
+        lx^.errors += 1
+    }
+
+    t := make_token(token.K_CHAR_LIT, begin, lx^.pos)
+    if decoded == cast(usize, 1) {
+        t.int_value = cast(u64, lx^.text[text_begin])
+    }
+    # A character literal's bytes are not kept: only its value is.
+    lx^.text_len = text_begin
+    emit(lx, t)
+}
+
+# ---------------------------------------------------------------------------
+# Operators and the main loop
+# ---------------------------------------------------------------------------
+
+# Maximal munch over the operator table. Returns false when the byte starts no
+# operator at all, leaving the cursor untouched.
+lex_operator :: fn(lx: ^Lexer) -> bool {
+    begin := lx^.pos
+    c := peek(lx, cast(usize, 0))
+    n := peek(lx, cast(usize, 1))
+    n2 := peek(lx, cast(usize, 2))
+
+    if c == 59 {                                        # ;
+        advance(lx); emit_simple(lx, token.K_TERMINATOR, begin); return true
+    }
+    if c == 58 {                                        # :
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_COLON_EQ, begin); return true }
+        if n == 58 { advance(lx); emit_simple(lx, token.K_COLON_COLON, begin); return true }
+        emit_simple(lx, token.K_COLON, begin); return true
+    }
+    if c == 61 {                                        # =
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_EQ_EQ, begin); return true }
+        emit_simple(lx, token.K_ASSIGN, begin); return true
+    }
+    if c == 43 {                                        # +
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_PLUS_EQ, begin); return true }
+        emit_simple(lx, token.K_PLUS, begin); return true
+    }
+    if c == 45 {                                        # -
+        advance(lx)
+        if n == 62 { advance(lx); emit_simple(lx, token.K_ARROW, begin); return true }
+        if n == 61 { advance(lx); emit_simple(lx, token.K_MINUS_EQ, begin); return true }
+        emit_simple(lx, token.K_MINUS, begin); return true
+    }
+    if c == 42 {                                        # *
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_STAR_EQ, begin); return true }
+        emit_simple(lx, token.K_STAR, begin); return true
+    }
+    if c == 47 {                                        # /
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_SLASH_EQ, begin); return true }
+        emit_simple(lx, token.K_SLASH, begin); return true
+    }
+    if c == 37 {                                        # %
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_PERCENT_EQ, begin); return true }
+        emit_simple(lx, token.K_PERCENT, begin); return true
+    }
+    if c == 46 {                                        # .
+        advance(lx)
+        if n == 46 { advance(lx); emit_simple(lx, token.K_DOT_DOT, begin); return true }
+        emit_simple(lx, token.K_DOT, begin); return true
+    }
+    if c == 60 {                                        # <
+        advance(lx)
+        if n == 60 {
+            advance(lx)
+            if n2 == 61 { advance(lx); emit_simple(lx, token.K_SHL_EQ, begin); return true }
+            emit_simple(lx, token.K_SHL, begin); return true
+        }
+        if n == 61 { advance(lx); emit_simple(lx, token.K_LT_EQ, begin); return true }
+        emit_simple(lx, token.K_LT, begin); return true
+    }
+    if c == 62 {                                        # >
+        advance(lx)
+        if n == 62 {
+            advance(lx)
+            if n2 == 61 { advance(lx); emit_simple(lx, token.K_SHR_EQ, begin); return true }
+            emit_simple(lx, token.K_SHR, begin); return true
+        }
+        if n == 61 { advance(lx); emit_simple(lx, token.K_GT_EQ, begin); return true }
+        emit_simple(lx, token.K_GT, begin); return true
+    }
+    if c == 38 {                                        # &
+        advance(lx)
+        if n == 38 { advance(lx); emit_simple(lx, token.K_AND_AND, begin); return true }
+        if n == 61 { advance(lx); emit_simple(lx, token.K_AMP_EQ, begin); return true }
+        emit_simple(lx, token.K_AMP, begin); return true
+    }
+    if c == 124 {                                       # |
+        advance(lx)
+        if n == 124 { advance(lx); emit_simple(lx, token.K_OR_OR, begin); return true }
+        if n == 61 { advance(lx); emit_simple(lx, token.K_PIPE_EQ, begin); return true }
+        emit_simple(lx, token.K_PIPE, begin); return true
+    }
+    if c == 126 {                                       # ~
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_TILDE_EQ, begin); return true }
+        emit_simple(lx, token.K_TILDE, begin); return true
+    }
+    if c == 33 {                                        # !
+        advance(lx)
+        if n == 61 { advance(lx); emit_simple(lx, token.K_NOT_EQ, begin); return true }
+        emit_simple(lx, token.K_BANG, begin); return true
+    }
+    if c == 94 { advance(lx); emit_simple(lx, token.K_CARET, begin); return true }   # ^
+    if c == 44 { advance(lx); emit_simple(lx, token.K_COMMA, begin); return true }   # ,
+    if c == 40 { advance(lx); emit_simple(lx, token.K_L_PAREN, begin); return true }   # (
+    if c == 41 { advance(lx); emit_simple(lx, token.K_R_PAREN, begin); return true }   # )
+    if c == 91 { advance(lx); emit_simple(lx, token.K_L_BRACKET, begin); return true }   # [
+    if c == 93 { advance(lx); emit_simple(lx, token.K_R_BRACKET, begin); return true }   # ]
+    if c == 123 { advance(lx); emit_simple(lx, token.K_L_BRACE, begin); return true }   # {
+    if c == 125 { advance(lx); emit_simple(lx, token.K_R_BRACE, begin); return true }   # }
+    return false
+}
+
+# A byte that starts no token at all: report it and skip the whole UTF-8
+# sequence, so one bad character yields one error.
+skip_invalid :: fn(lx: ^Lexer) {
+    c := peek(lx, cast(usize, 0))
+    width := cast(usize, 1)
+    if c >= 192 { width = cast(usize, 2) }
+    if c >= 224 { width = cast(usize, 3) }
+    if c >= 240 { width = cast(usize, 4) }
+    for i in cast(usize, 0)..width {
+        if !at_end(lx) {
+            advance(lx)
+        }
+    }
+    lx^.errors += 1
+}
+
+# Lexes the whole source, ending with exactly one Eof token.
+run :: fn(lx: ^Lexer) {
+    while true {
+        if at_end(lx) {
+            # End of file terminates a trailing statement, then Eof.
+            if can_end_statement(lx^.last_kind) {
+                emit(lx, make_token(token.K_TERMINATOR, lx^.pos, lx^.pos))
+            }
+            emit(lx, make_token(token.K_EOF, lx^.pos, lx^.pos)); return
+        }
+
+        c := peek(lx, cast(usize, 0))
+
+        if c == 32 || c == 9 || c == 13 {       # space, tab, CR
+            advance(lx)
+            continue
+        }
+        if c == 10 {                            # newline
+            begin := lx^.pos
+            advance(lx)
+            if can_end_statement(lx^.last_kind) {
+                emit(lx, make_token(token.K_TERMINATOR, begin, lx^.pos))
+            }
+            continue
+        }
+        if c == 35 {                            # '#' comment to end of line
+            while !at_end(lx) && peek(lx, cast(usize, 0)) != 10 {
+                advance(lx)
+            }
+            continue
+        }
+
+        if is_ident_start(c) {
+            lex_identifier(lx)
+            continue
+        }
+        if is_digit(c) {
+            lex_number(lx)
+            continue
+        }
+        if c == 34 {                            # '"'
+            lex_string(lx)
+            continue
+        }
+        if c == 39 {                            # '\''
+            lex_char(lx)
+            continue
+        }
+        if lex_operator(lx) {
+            continue
+        }
+        skip_invalid(lx)
+    }
+}

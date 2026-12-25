@@ -1,0 +1,27 @@
+module corpus.literals
+# Numeric and text literal edge cases.
+A :: 0
+B :: 42
+C :: 1_000_000
+D :: 0xFF
+E :: 0xff_ff
+F :: 0o755
+G :: 0b1010
+H :: 18446744073709551615
+f :: fn() {
+    pi := 3.14
+    e1 := 1e5
+    e2 := 1.5e-3
+    e3 := 2E+10
+    e4 := 1_000.5
+    r := 1..5          # must stay IntLit DotDot IntLit
+    t := 5.            # must stay IntLit Dot
+    s1 := "plain"
+    s2 := "a\nb\tc\\d\"e\0f\x41"
+    s3 := "h\xC3\xA9llo"
+    c1 := 'a'
+    c2 := '\n'
+    c3 := '\x41'
+    c4 := '\''
+    c5 := '\\'
+}

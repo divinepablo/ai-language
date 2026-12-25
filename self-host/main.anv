@@ -1,0 +1,102 @@
+module main
+
+# Stage 1 token dumper: reads a .anv file, lexes it with the Anvil lexer, and
+# prints the same `<Kind> <begin>-<end>[ payload]` stream that
+# `anvilc --emit=tokens` prints. The bootstrap test diffs the two (D-0022).
+
+use std.io
+use std.mem
+use token
+use lexer
+
+# libc argv access, so the dumper can take a path like any other tool.
+print_usize :: fn(value: usize) {
+    io.print_u64(cast(u64, value))
+}
+
+# Mirrors escapeTokenText in the Stage 0 driver, byte for byte.
+print_escaped :: fn(lx: ^lexer.Lexer, begin: usize, len: usize) {
+    hex := "0123456789ABCDEF"
+    for i in cast(usize, 0)..len {
+        c := lx^.text[begin + i]
+        if c == 10 {
+            io.print("\\n")
+        } else {
+            if c == 9 {
+                io.print("\\t")
+            } else {
+                if c == 13 {
+                    io.print("\\r")
+                } else {
+                    if c == 0 {
+                        io.print("\\0")
+                    } else {
+                        if c == 92 {
+                            io.print("\\\\")
+                        } else {
+                            if c == 34 {
+                                io.print("\\\"")
+                            } else {
+                                if c < 32 || c >= 127 {
+                                    io.print("\\x")
+                                    io.putchar(cast(i32, hex[cast(usize, c / 16)]))
+                                    io.putchar(cast(i32, hex[cast(usize, c % 16)]))
+                                } else {
+                                    io.putchar(cast(i32, c))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+dump :: fn(lx: ^lexer.Lexer) {
+    for i in cast(usize, 0)..lx^.count {
+        t := lx^.tokens[i]
+        io.print(token.name_of(t.kind))
+        io.putchar(32)
+        print_usize(t.begin)
+        io.putchar(45)                      # '-'
+        print_usize(t.end)
+        if t.kind == token.K_INT_LIT || t.kind == token.K_CHAR_LIT {
+            io.putchar(32)
+            io.print_u64(t.int_value)
+        }
+        if t.kind == token.K_STRING_LIT {
+            io.print(" \"")
+            print_escaped(lx, t.text_begin, t.text_len)
+            io.putchar(34)                  # '"'
+        }
+        io.newline()
+    }
+}
+
+main :: fn(argc: i32, argv: ^^u8) -> i32 {
+    if argc < 2 {
+        io.println("usage: anvil-tokens <file.anv>")
+        return 2
+    }
+
+    match io.read_file(argv[1]) {
+        Ok(source) -> {
+            lx := lexer.new_lexer(source.ptr, source.len)
+            lexer.run(&lx)
+            dump(&lx)
+            errors := lx.errors
+            lexer.release(&lx)
+            mem.free(source.ptr)
+            if errors > 0 {
+                return 1
+            }
+            return 0
+        }
+        Err(code) -> {
+            io.println("cannot open input file")
+            return 1
+        }
+    }
+    return 0
+}

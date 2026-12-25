@@ -369,10 +369,13 @@ on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do
   functions keep their C names — and duplicate extern declarations across modules
   share one LLVM declaration. The root module's `main` stays `main` for the C
   runtime.
-- Known v1 gaps, on purpose: cross-module *struct literals* (`io.Point{...}`) don't
-  parse (construct via a function in the owning module), and module-qualified
-  constants don't literal-adapt. Both are recorded here so they're deliberate, not
-  accidental.
+- Known v1 gap, on purpose: cross-module *struct literals* (`io.Point{...}`) don't
+  parse — construct via a function in the owning module. Recorded here so it's
+  deliberate, not accidental.
+- *Superseded:* module-qualified constants originally did not literal-adapt. That
+  turned out to be untenable the moment real Anvil code used a module of constants
+  (every `token.K_*` compared against a `u32` failed for no visible reason), so
+  qualified constants now adapt exactly as unqualified ones do (D-0022).
 
 ## D-0019 — Cross-compilation: wasm32 as the proving target, target-aware linking (2026-07-23)
 
@@ -475,3 +478,44 @@ It also closes the hazard called out in the user guide, where a hand-computed
   still genuinely exercising `sizeof` on each.
 - **Not added:** `alignof`, or `sizeof` of an expression. Neither is needed to
   write the compiler, and both can be added compatibly later.
+
+## D-0022 — Stage 1 begins with the lexer, proven by token-stream diffing (2026-12-25)
+
+**Status:** accepted (Phase 7, first increment)
+
+The charter's bootstrap order is lexer → parser → sema → MIR lowering, lexer
+first because it is the most mechanical and lowest risk. The open question was
+how to *know* the port is faithful before any of it can compile a program.
+
+- **The proof is a differential test, not a unit-test rewrite.** Stage 0 gained
+  `anvilc --emit=tokens`, and the Anvil lexer plus a dumper
+  (`self-host/main.anv`) prints the same format. `bootstrap.lexer_diff` builds
+  the Anvil lexer with Stage 0 and requires byte-identical token streams on
+  every `.anv` file in the tree. That is a far stronger statement than a
+  hand-written test suite: the two implementations are compared on thousands of
+  real tokens, including **the Anvil lexer's own 684-line source**, which it
+  lexes correctly.
+- **The dump format is byte-offset based**, `<Kind> <begin>-<end>[ payload]`.
+  Offsets rather than line/column removes a whole class of divergence that has
+  nothing to do with lexing. Payloads cover integer and character values and
+  escaped string text; **float values are deliberately omitted**, because
+  matching `printf("%g")` in two languages would test formatting rather than
+  lexing. Float *spans* and kinds are still compared, and float value parsing
+  stays covered by the Stage 0 unit tests.
+- **Token emission runs before the parser.** A file with syntax errors still
+  has a well-defined token stream, and some of the most interesting lexer
+  inputs (`1..5`, `5.`) are deliberately not parseable. The corpus under
+  `tests/bootstrap/corpus/` exercises what real sources do not reach: every
+  operator including the three-character ones, all numeric bases with
+  underscores, every escape, and terminator insertion.
+- **Scope of this increment.** The Stage 1 lexer recognizes every token kind
+  faithfully and recovers from malformed input the same way Stage 0 does, but it
+  *counts* errors rather than formatting diagnostics — spans, messages, and
+  notes stay with Stage 0 for now. That is enough for the parser port to build
+  on, and keeps this increment reviewable.
+- **Two language gaps surfaced while writing it**, both fixed rather than worked
+  around: `sizeof` (D-0021), without which a growable array of `Token` could not
+  be allocated portably, and module-qualified constants not adapting to the
+  expected type, which made every `token.K_*` comparison against a `u32` fail
+  for no visible reason. Writing the compiler in its own language is already
+  paying for itself as a language test.
