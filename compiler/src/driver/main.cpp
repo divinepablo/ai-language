@@ -12,6 +12,7 @@
 #include "anvil/diagnostics/diagnostics.hpp"
 #include "anvil/diagnostics/source_manager.hpp"
 #include "anvil/lexer/lexer.hpp"
+#include "anvil/loader/module_loader.hpp"
 #include "anvil/mir/lower.hpp"
 #include "anvil/mir/print.hpp"
 #include "anvil/parser/parser.hpp"
@@ -47,25 +48,25 @@ struct Options {
 };
 
 void printUsage() {
-    std::fputs(
-        "usage: anvilc [options] <input.anv>\n"
-        "\n"
-        "options:\n"
-        "  -o <path>            write output to <path>\n"
-        "  --emit=<kind>        tokens | ast | types | mir | llvm-ir | asm | obj | exe\n"
-        "                       (default: exe)\n"
-        "  --check              parse and type-check only; no code generation\n"
-        "  --from-mir           input is MIR text (as --emit=mir writes it), not\n"
-        "                       Anvil source; skips the front end entirely\n"
-        "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
-        "  --target=<triple>    target triple (default: host)\n"
-        "  --print-targets      list the target architectures this build supports\n"
-        "  -Xlink <arg>         pass <arg> straight to the linker (repeatable)\n"
-        "  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n"
-        "  --keep-temps         keep the intermediate object file\n"
-        "  --version            print version information\n"
-        "  -h, --help           print this help\n",
-        stdout);
+    std::fputs("usage: anvilc [options] <input.anv>\n"
+               "       anvilc explain [<code>]    explain an error code, or list them all\n"
+               "\n"
+               "options:\n"
+               "  -o <path>            write output to <path>\n"
+               "  --emit=<kind>        tokens | ast | types | mir | llvm-ir | asm | obj | exe\n"
+               "                       (default: exe)\n"
+               "  --check              parse and type-check only; no code generation\n"
+               "  --from-mir           input is MIR text (as --emit=mir writes it), not\n"
+               "                       Anvil source; skips the front end entirely\n"
+               "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
+               "  --target=<triple>    target triple (default: host)\n"
+               "  --print-targets      list the target architectures this build supports\n"
+               "  -Xlink <arg>         pass <arg> straight to the linker (repeatable)\n"
+               "  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n"
+               "  --keep-temps         keep the intermediate object file\n"
+               "  --version            print version information\n"
+               "  -h, --help           print this help\n",
+               stdout);
 }
 
 /// wasm targets are freestanding here: no libc, no C runtime, and `extern`
@@ -269,9 +270,10 @@ void appendPosition(std::string& out, const anvil::SourceManager& sources, anvil
     out += ",\"endCol\":" + std::to_string(end.col);
 }
 
-/// {"version":1,"diagnostics":[{severity,message[,position][,notes:[...]]}]}
-/// Notes are secondary locations ("previous declaration here") and carry the
-/// same position fields.
+/// {"version":1,"diagnostics":[{severity[,code],message[,position]
+///                              [,notes:[...]][,help:[...]]}]}
+/// Every error has a code. Notes are secondary locations ("previous declaration
+/// here") and carry the same position fields; help entries are plain strings.
 std::string diagnosticsToJson(const anvil::DiagnosticEngine& diags,
                               const anvil::SourceManager& sources) {
     std::string out = "{\"version\":1,\"diagnostics\":[";
@@ -282,7 +284,10 @@ std::string diagnosticsToJson(const anvil::DiagnosticEngine& diags,
         first = false;
         out += "{\"severity\":\"";
         out += anvil::severityName(d.severity);
-        out += "\",\"message\":\"" + jsonEscape(d.message) + "\"";
+        out += "\"";
+        if (d.code)
+            out += ",\"code\":\"" + anvil::codeName(*d.code) + "\"";
+        out += ",\"message\":\"" + jsonEscape(d.message) + "\"";
         appendPosition(out, sources, d.span);
         if (!d.notes.empty()) {
             out += ",\"notes\":[";
@@ -294,6 +299,14 @@ std::string diagnosticsToJson(const anvil::DiagnosticEngine& diags,
                 out += "{\"message\":\"" + jsonEscape(note.message) + "\"";
                 appendPosition(out, sources, note.span);
                 out += "}";
+            }
+            out += "]";
+        }
+        if (!d.helps.empty()) {
+            out += ",\"help\":[";
+            for (size_t i = 0; i < d.helps.size(); ++i) {
+                out += i == 0 ? "\"" : ",\"";
+                out += jsonEscape(d.helps[i]) + "\"";
             }
             out += "]";
         }
@@ -311,6 +324,14 @@ void printDiagnostics(const Options& options, const anvil::DiagnosticEngine& dia
         return;
     }
     std::string text = diags.renderAll();
+    for (const anvil::Diagnostic& d : diags.diagnostics()) {
+        if (d.code) {
+            text += "For more about an error, run 'anvilc explain <code>', for example 'anvilc "
+                    "explain " +
+                    anvil::codeName(*d.code) + "'.\n";
+            break;
+        }
+    }
     std::fwrite(text.data(), 1, text.size(), stderr);
 }
 
@@ -327,8 +348,9 @@ bool link(const std::string& objectPath, const std::string& outputPath,
     if (isWasmTarget(options.targetTriple)) {
         linker = anvil::platform::findTool("wasm-ld", "ANVIL_WASM_LD");
         if (linker.empty()) {
-            diags.error({}, "no 'wasm-ld' found for linking wasm targets; set ANVIL_WASM_LD "
-                            "or put wasm-ld on PATH");
+            diags.error(anvil::DiagCode::LinkerUnavailable, {},
+                        "no 'wasm-ld' found for linking wasm targets; set ANVIL_WASM_LD "
+                        "or put wasm-ld on PATH");
             return false;
         }
         args = {objectPath, "-o", outputPath,
@@ -341,8 +363,9 @@ bool link(const std::string& objectPath, const std::string& outputPath,
     } else {
         linker = anvil::platform::findLinkerDriver();
         if (linker.empty()) {
-            diags.error({}, "no C toolchain driver found for linking; set ANVIL_CC or put "
-                            "clang/gcc/cc on PATH");
+            diags.error(anvil::DiagCode::LinkerUnavailable, {},
+                        "no C toolchain driver found for linking; set ANVIL_CC or put "
+                        "clang/gcc/cc on PATH");
             return false;
         }
         args = {objectPath, "-o", outputPath};
@@ -355,151 +378,19 @@ bool link(const std::string& objectPath, const std::string& outputPath,
 
     anvil::platform::ProcessResult result = anvil::platform::runProcess(linker, args);
     if (!result.launched) {
-        diags.error({}, "could not run the linker '" + linker + "'");
+        diags.error(anvil::DiagCode::LinkerUnavailable, {},
+                    "could not run the linker '" + linker + "'");
         return false;
     }
     if (result.exitCode != 0) {
         std::fwrite(result.output.data(), 1, result.output.size(), stderr);
-        diags.error({}, "linking failed (" + linker + " exited with " +
-                            std::to_string(result.exitCode) + ")");
+        diags.error(anvil::DiagCode::LinkFailed, {},
+                    "linking failed (" + linker + " exited with " +
+                        std::to_string(result.exitCode) + ")");
         return false;
     }
     return true;
 }
-
-std::string joinModulePath(const std::vector<std::string>& parts) {
-    std::string out;
-    for (size_t i = 0; i < parts.size(); ++i) {
-        if (i > 0)
-            out += ".";
-        out += parts[i];
-    }
-    return out;
-}
-
-/// Loads the root file plus every transitively `use`d module (D-0018).
-/// `use a.b` maps to a/b.anv, searched in the importing file's directory,
-/// each ANVIL_PATH entry, then the stdlib next to the compiler. Whole-program:
-/// the result is one vector of parsed files, root first.
-class ModuleLoader {
-public:
-    ModuleLoader(anvil::SourceManager& sources, anvil::DiagnosticEngine& diags)
-        : sources_(sources), diags_(diags) {
-        if (const char* env = std::getenv("ANVIL_PATH")) {
-            std::string paths = env;
-            size_t start = 0;
-            while (start <= paths.size()) {
-                size_t end = paths.find(';', start);
-                if (end == std::string::npos)
-                    end = paths.size();
-                if (end > start)
-                    envDirs_.emplace_back(paths.substr(start, end - start));
-                start = end + 1;
-            }
-        }
-        std::filesystem::path exe = anvil::platform::executablePath();
-        if (!exe.empty()) {
-            // Build layout (build/compiler/anvilc -> repo/stdlib), then a
-            // conventional installed layout (anvilc next to stdlib/).
-            stdlibDirs_.push_back(exe.parent_path() / ".." / ".." / "stdlib");
-            stdlibDirs_.push_back(exe.parent_path() / "stdlib");
-        }
-    }
-
-    bool load(const std::string& rootPath, std::vector<anvil::ast::SourceFile>& out) {
-        auto rootUnit = parseFile(rootPath);
-        if (!rootUnit)
-            return false;
-        rootDir_ = std::filesystem::path(rootPath).parent_path();
-        std::string rootName = joinModulePath(rootUnit->moduleName);
-        if (!rootName.empty())
-            state_[rootName] = State::Loaded;
-        out.push_back(std::move(*rootUnit));
-        // Breadth of the import graph, depth-first for cycle detection.
-        if (!loadImports(out[0], rootDir_, out))
-            return false;
-        return !diags_.hadError();
-    }
-
-private:
-    enum class State { Loading, Loaded };
-
-    std::optional<anvil::ast::SourceFile> parseFile(const std::string& path) {
-        auto fileId = sources_.addFileFromDisk(path);
-        if (!fileId) {
-            diags_.error({}, "cannot open '" + path + "'");
-            return std::nullopt;
-        }
-        anvil::Parser parser(sources_, *fileId, diags_);
-        return parser.parseFile();
-    }
-
-    bool loadImports(const anvil::ast::SourceFile& unit,
-                     const std::filesystem::path& unitDir,
-                     std::vector<anvil::ast::SourceFile>& out) {
-        for (const anvil::ast::UseDecl& use : unit.uses) {
-            std::string name = joinModulePath(use.path);
-            auto it = state_.find(name);
-            if (it != state_.end()) {
-                if (it->second == State::Loading)
-                    diags_.error(use.span, "cyclic import of module '" + name + "'");
-                continue;
-            }
-
-            std::filesystem::path relative;
-            for (const std::string& part : use.path)
-                relative /= part;
-            relative += ".anv";
-
-            std::filesystem::path found;
-            std::vector<std::filesystem::path> candidates{unitDir, rootDir_};
-            candidates.insert(candidates.end(), envDirs_.begin(), envDirs_.end());
-            candidates.insert(candidates.end(), stdlibDirs_.begin(), stdlibDirs_.end());
-            for (const std::filesystem::path& dir : candidates) {
-                std::error_code ec;
-                std::filesystem::path candidate = dir / relative;
-                if (std::filesystem::exists(candidate, ec)) {
-                    found = candidate;
-                    break;
-                }
-            }
-            if (found.empty()) {
-                diags_.error(use.span, "cannot find module '" + name + "' (looked for " +
-                                           relative.generic_string() +
-                                           " next to the importing file, in ANVIL_PATH, and "
-                                           "in the stdlib)");
-                continue;
-            }
-
-            state_[name] = State::Loading;
-            auto imported = parseFile(found.string());
-            if (!imported)
-                continue;
-            if (joinModulePath(imported->moduleName) != name) {
-                diags_.error(use.span, "file '" + found.generic_string() +
-                                           "' declares module '" +
-                                           joinModulePath(imported->moduleName) +
-                                           "', expected '" + name + "'");
-            }
-            anvil::ast::SourceFile moved = std::move(*imported);
-            std::filesystem::path importedDir = found.parent_path();
-            out.push_back(std::move(moved));
-            // Recurse on the just-added file (index stays valid: we only append).
-            size_t index = out.size() - 1;
-            if (!loadImports(out[index], importedDir, out))
-                return false;
-            state_[name] = State::Loaded;
-        }
-        return true;
-    }
-
-    anvil::SourceManager& sources_;
-    anvil::DiagnosticEngine& diags_;
-    std::filesystem::path rootDir_;
-    std::vector<std::filesystem::path> envDirs_;
-    std::vector<std::filesystem::path> stdlibDirs_;
-    std::unordered_map<std::string, State> state_;
-};
 
 /// Escapes a string literal's resolved value for the token dump. Both the
 /// Stage 0 lexer and the self-hosted one must produce this byte for byte.
@@ -763,7 +654,8 @@ int compile(const Options& options, anvil::SourceManager& sources,
     if (options.fromMir) {
         auto fileId = sources.addFileFromDisk(options.inputPath);
         if (!fileId) {
-            diags.error({}, "cannot open '" + options.inputPath + "'");
+            diags.error(anvil::DiagCode::CannotOpenFile, {},
+                        "cannot open '" + options.inputPath + "'");
             return 1;
         }
         // The parsed module owns the types and symbols it refers to, so it has
@@ -786,7 +678,8 @@ int compile(const Options& options, anvil::SourceManager& sources,
     if (options.emit == EmitOption::Tokens && !options.checkOnly) {
         auto fileId = sources.addFileFromDisk(options.inputPath);
         if (!fileId) {
-            diags.error({}, "cannot open '" + options.inputPath + "'");
+            diags.error(anvil::DiagCode::CannotOpenFile, {},
+                        "cannot open '" + options.inputPath + "'");
             return 1;
         }
         std::string path =
@@ -795,7 +688,7 @@ int compile(const Options& options, anvil::SourceManager& sources,
     }
 
     std::vector<anvil::ast::SourceFile> files;
-    ModuleLoader loader(sources, diags);
+    anvil::ModuleLoader loader(sources, diags);
     if (!loader.load(options.inputPath, files) || diags.hadError())
         return 1;
 
@@ -876,7 +769,7 @@ int emitModule(const anvil::mir::Module& module, const Options& options,
 
     std::string error;
     if (!backend->emit(module, targetOptions, emitKind, emitTarget, error)) {
-        diags.error({}, error);
+        diags.error(anvil::DiagCode::BackendFailed, {}, error);
         return 1;
     }
 
@@ -906,9 +799,34 @@ int emitModule(const anvil::mir::Module& module, const Options& options,
     return 0;
 }
 
+/// `anvilc explain [<code>]`. Without a code, lists every code and its title.
+int explain(int argc, char** argv) {
+    if (argc > 3) {
+        std::fputs("anvilc: error: 'explain' takes one error code\n", stderr);
+        return 2;
+    }
+    std::string text;
+    if (argc == 2) {
+        for (const anvil::DiagInfo& info : anvil::allDiagInfos())
+            text += anvil::codeName(info.code) + "  " + std::string(info.title) + "\n";
+    } else if (const anvil::DiagInfo* info = anvil::findDiagInfo(argv[2])) {
+        text = anvil::explainText(*info);
+    } else {
+        std::fprintf(stderr,
+                     "anvilc: error: unknown error code '%s'; run 'anvilc explain' to list them\n",
+                     argv[2]);
+        return 2;
+    }
+    std::fwrite(text.data(), 1, text.size(), stdout);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc >= 2 && std::string(argv[1]) == "explain")
+        return explain(argc, argv);
+
     Options options;
     bool wantsExit = false;
     if (!parseArgs(argc, argv, options, wantsExit))

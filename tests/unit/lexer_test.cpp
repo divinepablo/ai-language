@@ -276,7 +276,7 @@ TEST_CASE("unterminated string has a precise location", "[lexer]") {
 
     // The rendered form carries file:line:col (Phase 1 DoD: located error).
     std::string rendered = lx.diags.render(d);
-    REQUIRE(rendered.find("test.anv:2:6: error: unterminated string literal") == 0);
+    REQUIRE(rendered.find("error[E0002]: unterminated string literal\n  --> test.anv:2:6\n") == 0);
 
     // Lexing recovers: the z-line still produces sane tokens.
     auto ks = lx.kinds();
@@ -403,4 +403,19 @@ TEST_CASE("a multi-byte invalid character yields one diagnostic", "[lexer]") {
     REQUIRE(lx.diags.errorCount() == 1);
     REQUIRE(lx.diags.diagnostics()[0].message == "invalid character in source");
     REQUIRE(lx.diags.diagnostics()[0].span.length() == 2);
+}
+
+TEST_CASE("comment styles from other languages are named and skipped", "[lexer]") {
+    Lexed line("x := 1 // don't lex this\ny := 2\n");
+    REQUIRE(line.diags.errorCount() == 1);
+    REQUIRE(line.diags.diagnostics()[0].message == "'//' does not start a comment");
+
+    Lexed block("/* it's\ntwo lines */ y := 2\n");
+    REQUIRE(block.diags.errorCount() == 1);
+    REQUIRE(block.diags.diagnostics()[0].message == "'/*' does not start a comment");
+    auto ks = block.kinds();
+    REQUIRE(std::count(ks.begin(), ks.end(), K::Identifier) == 1); // y survives
+
+    // Division is untouched.
+    REQUIRE_FALSE(Lexed("x := a / b\nx /= 2\n").diags.hadError());
 }

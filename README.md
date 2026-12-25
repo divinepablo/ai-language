@@ -26,12 +26,22 @@ $ echo $?
 76
 ```
 
+Day to day you use `anvil`, which creates, runs, tests and formats projects:
+
+```console
+$ anvil new hello && cd hello
+$ anvil run
+Hello from Anvil!
+$ anvil test && anvil fmt
+```
+
 ## Documentation
 
 | Document                                            | What it is                                                     |
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
 | [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
+| [DIAGNOSTICS.md](DIAGNOSTICS.md)                    | Every error code, and the rules for writing error messages     |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |
 | [DECISIONS.md](DECISIONS.md)                         | Design decisions and the reasoning behind them                 |
 | [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md)      | The project charter and phase plan                             |
@@ -121,10 +131,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 Linking an executable shells out to a C toolchain driver (`clang`/`gcc`/`cc`, or
 whatever `ANVIL_CC` points at) — see D-0015. The other `--emit` modes need no linker.
 
+## Using `anvil`
+
+```
+anvil new <name>              create a project
+anvil run [file] [-- args]    compile and run
+anvil test [--filter <text>]  run every function named test_...
+anvil check | build           report errors | write an executable to build/
+anvil fmt [--check]           rewrite files in the standard layout
+anvil watch [check|run|test]  repeat a command whenever a file is saved
+```
+
+`anvil help` has the full list and [the guide](docs/GUIDE.md#2-working-with-the-compiler)
+the details.
+
 ## Using the compiler
 
 ```
 anvilc [options] <input.anv>
+anvilc explain [<code>]                explain an error code, or list them all
+
   -o <path>            write output to <path>
   --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe   (default: exe)
   --check              parse and type-check only; no code generation
@@ -169,19 +195,18 @@ source, one binary with 64-bit pointers and one with 32-bit.
 
 ## Editor support
 
-[`tools/vscode-anvil/`](tools/vscode-anvil/README.md) is a VS Code extension with
-TextMate syntax highlighting and a language server: diagnostics as you type
-(straight from `anvilc --check`), outline symbols, completion with snippets, and
-hover docs. Build it with `npm install && npm run compile` in that directory, or
-install the packaged `.vsix`:
+`anvil-lsp`, built with the compiler, is a language server for any editor that
+supports the protocol: errors as you type, go to definition, types on hover,
+completion and formatting. It is the compiler's own front end, so it never disagrees
+with `anvilc`.
+
+For VS Code, [`tools/vscode-anvil/`](tools/vscode-anvil/README.md) adds highlighting
+and snippets and starts the server without any settings:
 
 ```console
-$ cd tools/vscode-anvil && npx @vscode/vsce package
-$ code --install-extension anvil-0.1.0.vsix
+$ cd tools/vscode-anvil && npm install && npx @vscode/vsce package
+$ code --install-extension anvil-0.2.0.vsix
 ```
-
-Opening this repository in VS Code picks up `.vscode/settings.json`, which points
-the extension at `build/compiler/anvilc.exe`.
 
 ## Repository layout
 
@@ -193,7 +218,7 @@ the extension at `build/compiler/anvilc.exe`.
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
 | `tests/golden/`       | End-to-end `.anv` programs + expected output (Phase 4+)     |
 | `tests/bootstrap/`    | Stage 0/1/2 bootstrap comparison scripts (Phase 8)          |
-| `tools/`              | Developer scripts                                           |
+| `tools/`              | The `anvil` command, language server, VS Code extension, scripts |
 | `docs/`               | Project charter and supporting documents                    |
 
 Naming note: "Anvil" / `.anv` / `anvilc` are the project's working names (kept from

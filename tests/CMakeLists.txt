@@ -8,10 +8,11 @@ add_executable(anvil_unit_tests
     unit/lexer_test.cpp
     unit/parser_test.cpp
     unit/sema_test.cpp
-    unit/mir_test.cpp)
+    unit/mir_test.cpp
+    unit/tool_test.cpp)
 
 target_link_libraries(anvil_unit_tests PRIVATE catch2 anvil_backend_llvm anvil_parser
-                                               anvil_sema anvil_mir)
+                                               anvil_sema anvil_mir anvil_tool)
 
 add_test(NAME unit_tests COMMAND anvil_unit_tests)
 
@@ -65,6 +66,28 @@ if(Python3_Interpreter_FOUND)
                      "${CMAKE_SOURCE_DIR}/tools/check_layering.py"
                      "${CMAKE_SOURCE_DIR}")
 
+    # Error codes: each explanation's examples must behave as described, and
+    # DIAGNOSTICS.md must list exactly the codes the compiler has.
+    add_test(NAME driver.explain
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/explain_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --registry "${CMAKE_SOURCE_DIR}/DIAGNOSTICS.md"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/explain")
+
+    # The `anvil` command, end to end, and the formatter over every source here.
+    add_test(NAME tool.anvil
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tool/anvil_tool_test.py"
+                     --anvil $<TARGET_FILE:anvil>
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/tool")
+    add_test(NAME tool.fmt_sources
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tool/fmt_sources_test.py"
+                     --anvil $<TARGET_FILE:anvil>
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/fmt_sources")
+
     # Phase 7: the self-hosted front end must agree with the C++ one - same
     # tokens, ASTs, types and MIR - on every source in the tree.
     add_test(NAME bootstrap.stage1_diff
@@ -111,6 +134,14 @@ if(Python3_Interpreter_FOUND)
     # ---------------------------------------------------------------------
     find_program(ANVIL_NODE_EXECUTABLE NAMES node)
     find_program(ANVIL_WASM_LD_EXECUTABLE NAMES wasm-ld)
+
+    if(ANVIL_NODE_EXECUTABLE)
+        # The language server, spoken to as an editor would.
+        add_test(NAME tool.lsp
+                 COMMAND "${ANVIL_NODE_EXECUTABLE}"
+                         "${CMAKE_CURRENT_SOURCE_DIR}/tool/lsp_test.mjs"
+                         $<TARGET_FILE:anvil-lsp>)
+    endif()
 
     if(ANVIL_NODE_EXECUTABLE AND ANVIL_WASM_LD_EXECUTABLE)
         file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS

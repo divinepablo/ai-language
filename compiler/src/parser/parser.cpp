@@ -54,6 +54,22 @@ bool isPrimitiveTypeKw(TokenKind kind) {
     }
 }
 
+/// Keywords that can only begin a statement, never continue an expression.
+bool tokenStartsStatement(TokenKind kind) {
+    switch (kind) {
+    case TokenKind::KwIf:
+    case TokenKind::KwWhile:
+    case TokenKind::KwFor:
+    case TokenKind::KwMatch:
+    case TokenKind::KwReturn:
+    case TokenKind::KwBreak:
+    case TokenKind::KwContinue:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool isAssignOp(TokenKind kind) {
     switch (kind) {
     case TokenKind::Assign:
@@ -133,6 +149,14 @@ Parser::Parser(const SourceManager& sm, FileID file, DiagnosticEngine& diags)
     Lexer lexer(sm, file, diags);
     tokens_ = lexer.lexAll();
     assert(!tokens_.empty() && tokens_.back().kind == TokenKind::Eof);
+    int64_t depth = 0;
+    for (const Token& token : tokens_) {
+        if (token.kind == TokenKind::LBrace)
+            ++depth;
+        else if (token.kind == TokenKind::RBrace)
+            --depth;
+    }
+    bracesUnbalanced_ = depth > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -165,7 +189,8 @@ bool Parser::match(TokenKind kind) {
 bool Parser::expect(TokenKind kind, const char* what) {
     if (match(kind))
         return true;
-    errorAtCurrent(std::string("expected ") + what + ", found " + describe(current().kind));
+    errorAtCurrent(std::string("expected ") + what + ", found " + describe(current().kind),
+                   codeForUnexpected(kind), helpForUnexpected(kind));
     return false;
 }
 
@@ -184,8 +209,156 @@ Span Parser::spanFrom(uint32_t begin) const { return Span{file_, begin, previous
 // Diagnostics & recovery
 // ---------------------------------------------------------------------------
 
-void Parser::errorAtCurrent(std::string message) {
-    diags_.error(current().span, std::move(message));
+void Parser::errorAt(DiagCode code, Span span, std::string message, std::string help) {
+    diags_.error(code, span, std::move(message)).help(std::move(help));
+}
+
+void Parser::errorAtCurrent(std::string message, DiagCode code, std::string help) {
+    if (pos_ == lastErrorPos_)
+        return; // already reported, and the file is already rejected
+    lastErrorPos_ = pos_;
+    errorAt(code, current().span, std::move(message), std::move(help));
+}
+
+DiagCode Parser::codeForUnexpected(TokenKind wanted) const {
+    return helpForUnexpected(wanted).empty() ? DiagCode::UnexpectedToken : DiagCode::ForeignSyntax;
+}
+
+/// A suggestion for the token that stands where `wanted` should be, when that
+/// combination has one likely cause.
+std::string Parser::helpForUnexpected(TokenKind wanted) const {
+    if (check(TokenKind::Assign) && (wanted == TokenKind::LBrace || wanted == TokenKind::RParen))
+        return "'=' assigns; use '==' to compare";
+    return {};
+}
+
+void Parser::synchronizeTopLevel() {
+    int depth = 0;
+    while (!check(TokenKind::Eof)) {
+        bool declHere = check(TokenKind::Identifier) && peek(1).kind == TokenKind::ColonColon &&
+                        sm_.lineCol(file_, current().span.begin).col == 1;
+        if (declHere && pos_ != lastErrorPos_)
+            return;
+        if (check(TokenKind::LBrace)) {
+            ++depth;
+        } else if (check(TokenKind::RBrace)) {
+            if (depth == 0)
+                return; // stray; parseFile reports it
+            if (--depth == 0) {
+                advance();
+                return;
+            }
+        } else if (check(TokenKind::Terminator) && depth == 0) {
+            advance();
+            return;
+        }
+        advance();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Brace matching
+// ---------------------------------------------------------------------------
+
+uint32_t Parser::lineOf(Span span) const {
+    return sm_.lineCol(file_, span.begin).line;
+}
+
+uint32_t Parser::indentOf(Span span) const {
+    std::string_view line = sm_.lineText(file_, lineOf(span));
+    size_t indent = line.find_first_not_of(" \t");
+    return static_cast<uint32_t>(indent == std::string_view::npos ? line.size() : indent);
+}
+
+bool Parser::startsLine(const Token& token) const {
+    return sm_.lineCol(file_, token.span.begin).col == indentOf(token.span) + 1;
+}
+
+/// True where the enclosing '{' can no longer be closed: at the end of the file,
+/// or at an unindented 'name :: fn' in a file that has more '{' than '}'. The
+/// second case catches the problem at the next declaration instead of at the end.
+bool Parser::atMissingBrace() const {
+    if (check(TokenKind::Eof))
+        return true;
+    if (!bracesUnbalanced_ || !check(TokenKind::Identifier) ||
+        peek(1).kind != TokenKind::ColonColon || sm_.lineCol(file_, current().span.begin).col != 1)
+        return false;
+    TokenKind kw = peek(2).kind;
+    return kw == TokenKind::KwFn || kw == TokenKind::KwExtern || kw == TokenKind::KwStruct ||
+           kw == TokenKind::KwChoice;
+}
+
+/// Consumes the '}' for `open`, or reports it missing. The '}' that is there may
+/// have been written for an outer '{', in which case the pair is remembered: the
+/// inner '{' is the one to blame if the file runs out of braces.
+void Parser::closeBrace(Span open, const char* what) {
+    if (check(TokenKind::RBrace)) {
+        Token close = advance();
+        if (lineOf(open) != lineOf(close.span) && startsLine(close) &&
+            indentOf(close.span) < indentOf(open))
+            misindented_.push_back({open, close.span});
+        return;
+    }
+    if (missingBraceReportedAt_ == pos_)
+        return; // an inner block already reported it
+    missingBraceReportedAt_ = pos_;
+    lastErrorPos_ = pos_;
+
+    const BracePair* suspect = nullptr;
+    for (const BracePair& pair : misindented_) {
+        if (pair.open.begin > open.begin) {
+            suspect = &pair;
+            break;
+        }
+    }
+    auto diag = diags_.error(DiagCode::UnclosedBrace, suspect ? suspect->open : open,
+                             std::string("unclosed ") + (suspect ? "block" : what) +
+                                 "; expected a matching '}'");
+    if (suspect)
+        diag.note(suspect->close, "this '}' closes it, but is indented to close an outer block");
+    else if (!check(TokenKind::Eof))
+        diag.note(current().span, "the next declaration starts here, before any '}'");
+}
+
+/// Expects the '{' of a block. When it is not there, reports once and resumes at
+/// the '{' further along the line, so a mistake in a header costs one error and
+/// the body is still checked.
+bool Parser::openBlock(Span& open) {
+    if (check(TokenKind::Terminator) && peek(1).kind == TokenKind::LBrace) {
+        advance();
+        errorAtCurrent("'{' must sit on the same line as what it opens", DiagCode::BracePlacement,
+                       "move it to the end of the line above");
+    } else if (!check(TokenKind::LBrace)) {
+        errorAtCurrent("expected '{', found " + describe(current().kind),
+                       codeForUnexpected(TokenKind::LBrace), helpForUnexpected(TokenKind::LBrace));
+        size_t start = pos_;
+        uint32_t line = lineOf(current().span);
+        while (!check(TokenKind::LBrace) && !check(TokenKind::Eof) &&
+               lineOf(current().span) == line)
+            advance();
+        if (!check(TokenKind::LBrace) || lineOf(current().span) != line) {
+            pos_ = start;
+            return false;
+        }
+    }
+    open = advance().span;
+    return true;
+}
+
+/// Expects the ')' for the '(' at `open`, pointing back at it when it is on
+/// another line.
+void Parser::expectParen(Span open, const char* what) {
+    if (match(TokenKind::RParen))
+        return;
+    if (pos_ == lastErrorPos_)
+        return;
+    lastErrorPos_ = pos_;
+    auto diag =
+        diags_.error(codeForUnexpected(TokenKind::RParen), current().span,
+                     std::string("expected ") + what + ", found " + describe(current().kind));
+    diag.help(helpForUnexpected(TokenKind::RParen));
+    if (lineOf(open) != lineOf(current().span))
+        diag.note(open, "to match this '('");
 }
 
 void Parser::synchronize() {
@@ -216,6 +389,8 @@ void Parser::skipTerminators() {
 bool Parser::expectStatementEnd() {
     if (match(TokenKind::Terminator))
         return true;
+    if (pos_ == justRejected_)
+        return true; // 'x++' at the end of a line: the statement did end here
     if (check(TokenKind::RBrace) || check(TokenKind::Eof))
         return true; // implicit before '}' and at end of file
     errorAtCurrent("expected end of statement, found " + describe(current().kind));
@@ -242,7 +417,8 @@ ast::SourceFile Parser::parseFile() {
             synchronize();
         }
     } else {
-        errorAtCurrent("expected 'module' declaration at start of file");
+        errorAtCurrent("expected 'module' declaration at start of file", DiagCode::ModuleHeader,
+                       "add a first line such as 'module main'");
     }
 
     skipTerminators();
@@ -259,12 +435,16 @@ ast::SourceFile Parser::parseFile() {
         if (check(TokenKind::RBrace)) {
             // synchronize() deliberately stops at '}' for block contexts; at the top
             // level it is garbage and must be consumed or the loop cannot progress.
-            errorAtCurrent("unexpected '}' at top level");
+            errorAtCurrent("unexpected '}' at top level", DiagCode::UnexpectedToken,
+                           "it has no matching '{'; remove it, or check the block above for an "
+                           "extra '}'");
             advance();
             continue;
         }
         if (check(TokenKind::KwUse)) {
-            errorAtCurrent("use declarations must appear before other declarations");
+            errorAtCurrent("use declarations must appear before other declarations",
+                           DiagCode::DeclarationPlacement,
+                           "move this line up, below the 'module' line");
             if (auto use = parseUseDecl())
                 file.uses.push_back(std::move(*use));
             continue;
@@ -312,24 +492,32 @@ std::optional<ast::Decl> Parser::parseDecl() {
         if (after == TokenKind::ColonColon || after == TokenKind::Colon ||
             after == TokenKind::ColonEq)
             return parseNamedDecl();
-        errorAtCurrent("expected declaration; top-level statements are not allowed");
-        synchronize();
+        errorAtCurrent("expected declaration; top-level statements are not allowed",
+                       DiagCode::DeclarationPlacement,
+                       "functions are declared 'name :: fn() { ... }' and variables "
+                       "'name := value'; statements go inside a function");
+        synchronizeTopLevel();
         return std::nullopt;
     }
     if (check(TokenKind::KwFn) || check(TokenKind::KwStruct) || check(TokenKind::KwChoice) ||
         check(TokenKind::KwExtern)) {
-        errorAtCurrent("declarations are name-first in Anvil: 'name :: " +
-                       std::string(tokenKindName(current().kind)) + " ...'");
-        synchronize();
+        std::string keyword(tokenKindName(current().kind));
+        std::string help;
+        if (peek(1).kind == TokenKind::Identifier)
+            help = "write '" + text(peek(1)) + " :: " + keyword + " ...'";
+        errorAtCurrent("declarations are name-first in Anvil: 'name :: " + keyword + " ...'",
+                       DiagCode::NameFirst, std::move(help));
+        synchronizeTopLevel();
         return std::nullopt;
     }
     if (check(TokenKind::KwModule)) {
-        errorAtCurrent("duplicate 'module' declaration");
+        errorAtCurrent("duplicate 'module' declaration", DiagCode::ModuleHeader,
+                       "a file is one module; remove this line");
         synchronize();
         return std::nullopt;
     }
     errorAtCurrent("expected declaration, found " + describe(current().kind));
-    synchronize();
+    synchronizeTopLevel();
     return std::nullopt;
 }
 
@@ -390,7 +578,7 @@ std::optional<ast::Decl> Parser::parseNamedDecl() {
 std::optional<ast::FnDecl> Parser::parseFnSignatureAndBody(const Token& name, bool isExtern) {
     advance(); // 'fn'
     if (!expect(TokenKind::LParen, "'(' after 'fn'")) {
-        synchronize();
+        synchronizeTopLevel();
         return std::nullopt;
     }
 
@@ -428,14 +616,14 @@ std::optional<ast::FnDecl> Parser::parseFnSignatureAndBody(const Token& name, bo
         }
     }
     if (!expect(TokenKind::RParen, "')' after parameters")) {
-        synchronize();
+        synchronizeTopLevel();
         return std::nullopt;
     }
 
     if (match(TokenKind::Arrow)) {
         auto ret = parseType();
         if (!ret) {
-            synchronize();
+            synchronizeTopLevel();
             return std::nullopt;
         }
         fn.returnType = std::move(*ret);
@@ -448,7 +636,7 @@ std::optional<ast::FnDecl> Parser::parseFnSignatureAndBody(const Token& name, bo
 
     auto body = parseBlock();
     if (!body) {
-        synchronize();
+        synchronizeTopLevel();
         return std::nullopt;
     }
     fn.body = std::move(*body);
@@ -457,29 +645,31 @@ std::optional<ast::FnDecl> Parser::parseFnSignatureAndBody(const Token& name, bo
 
 std::optional<ast::StructDecl> Parser::parseStructDecl(const Token& name) {
     if (!expect(TokenKind::LBrace, "'{' after 'struct'")) {
-        synchronize();
+        synchronizeTopLevel();
         return std::nullopt;
     }
     ast::StructDecl decl;
     decl.name = text(name);
     decl.nameSpan = name.span;
+    Span open = previous().span;
     parseFieldList(decl.fields, TokenKind::RBrace);
-    expect(TokenKind::RBrace, "'}' at end of struct");
+    closeBrace(open, "struct");
     return decl;
 }
 
 std::optional<ast::ChoiceDecl> Parser::parseChoiceDecl(const Token& name) {
     if (!expect(TokenKind::LBrace, "'{' after 'choice'")) {
-        synchronize();
+        synchronizeTopLevel();
         return std::nullopt;
     }
+    Span open = previous().span;
     ast::ChoiceDecl decl;
     decl.name = text(name);
     decl.nameSpan = name.span;
 
     while (true) {
         skipTerminators();
-        if (check(TokenKind::RBrace) || check(TokenKind::Eof))
+        if (check(TokenKind::RBrace) || atMissingBrace())
             break;
         auto cname = expectIdentifier("case name");
         if (!cname) {
@@ -505,14 +695,14 @@ std::optional<ast::ChoiceDecl> Parser::parseChoiceDecl(const Token& name) {
         skipUntil({TokenKind::Comma, TokenKind::Terminator, TokenKind::RBrace, TokenKind::Eof});
         match(TokenKind::Comma);
     }
-    expect(TokenKind::RBrace, "'}' at end of choice");
+    closeBrace(open, "choice");
     return decl;
 }
 
 void Parser::parseFieldList(std::vector<ast::FieldDef>& out, TokenKind closing) {
     while (true) {
         skipTerminators();
-        if (check(closing) || check(TokenKind::Eof))
+        if (check(closing) || atMissingBrace())
             return;
         auto fname = expectIdentifier("field name");
         if (!fname) {
@@ -549,21 +739,18 @@ void Parser::parseFieldList(std::vector<ast::FieldDef>& out, TokenKind closing) 
 
 std::optional<ast::Block> Parser::parseBlock() {
     uint32_t begin = current().span.begin;
-    if (!expect(TokenKind::LBrace, "'{'"))
+    Span open;
+    if (!openBlock(open))
         return std::nullopt;
     ast::Block block;
     while (true) {
         skipTerminators();
-        if (check(TokenKind::RBrace))
+        if (check(TokenKind::RBrace) || atMissingBrace())
             break;
-        if (check(TokenKind::Eof)) {
-            errorAtCurrent("unclosed block; expected '}'");
-            break;
-        }
         if (auto stmt = parseStmt())
             block.stmts.push_back(std::move(*stmt));
     }
-    match(TokenKind::RBrace);
+    closeBrace(open, "block");
     block.span = spanFrom(begin);
     return block;
 }
@@ -572,10 +759,18 @@ std::optional<ast::Stmt> Parser::parseStmt() {
     uint32_t begin = current().span.begin;
 
     if (check(TokenKind::KwElse)) {
-        errorAtCurrent("'else' must sit on the same line as the preceding '}'");
-        synchronize();
+        errorAtCurrent("'else' must sit on the same line as the preceding '}'",
+                       DiagCode::BracePlacement, "write '} else {' on one line");
+        // Check the branch as if it were in place; its own mistakes still count.
+        advance();
+        if (check(TokenKind::KwIf))
+            parseIfStmt();
+        else
+            parseBlock();
         return std::nullopt;
     }
+    if (rejectForeignStatement())
+        return std::nullopt;
     if (check(TokenKind::KwReturn)) {
         advance();
         std::optional<ast::Expr> value;
@@ -619,9 +814,12 @@ std::optional<ast::Stmt> Parser::parseStmt() {
     }
     if (check(TokenKind::KwFor)) {
         advance();
+        if (check(TokenKind::LParen))
+            errorAtCurrent("'for' takes a range, without parentheses", DiagCode::ForeignSyntax,
+                           "write 'for i in 0..n { ... }', or use 'while' for other loops");
         auto var = expectIdentifier("loop variable");
         if (!var) {
-            synchronize();
+            skipHeaderedBlock();
             return std::nullopt;
         }
         if (!expect(TokenKind::KwIn, "'in'")) {
@@ -653,14 +851,15 @@ std::optional<ast::Stmt> Parser::parseStmt() {
             StructLitGuard guard(*this, false);
             return parseExpr();
         }();
-        if (!expect(TokenKind::LBrace, "'{' after match scrutinee")) {
+        Span open;
+        if (!openBlock(open)) {
             synchronize();
             return std::nullopt;
         }
         ast::MatchStmt matchStmt{std::move(scrutinee), {}};
         while (true) {
             skipTerminators();
-            if (check(TokenKind::RBrace) || check(TokenKind::Eof))
+            if (check(TokenKind::RBrace) || atMissingBrace())
                 break;
             auto pattern = parsePattern();
             if (!pattern) {
@@ -678,7 +877,7 @@ std::optional<ast::Stmt> Parser::parseStmt() {
             }
             matchStmt.arms.push_back(ast::MatchArm{std::move(*pattern), std::move(*body)});
         }
-        expect(TokenKind::RBrace, "'}' at end of match");
+        closeBrace(open, "match");
         return ast::Stmt{spanFrom(begin), std::move(matchStmt)};
     }
 
@@ -694,8 +893,19 @@ std::optional<ast::Stmt> Parser::parseStmt() {
             return stmt;
         }
         if (after == TokenKind::ColonColon) {
+            TokenKind kw = peek(2).kind;
+            if (kw == TokenKind::KwFn || kw == TokenKind::KwExtern || kw == TokenKind::KwStruct ||
+                kw == TokenKind::KwChoice) {
+                errorAtCurrent("functions and types can only be declared at the top level",
+                               DiagCode::DeclarationPlacement,
+                               "move '" + text(current()) + "' out of this function");
+                parseNamedDecl(); // its own mistakes still count
+                return std::nullopt;
+            }
             errorAtCurrent(
-                "constant declarations ('name :: value') are only allowed at the top level");
+                "constant declarations ('name :: value') are only allowed at the top level",
+                DiagCode::DeclarationPlacement,
+                "use '" + text(current()) + " := ...' here, or move it out of the function");
             synchronize();
             return std::nullopt;
         }
@@ -714,6 +924,48 @@ std::optional<ast::Stmt> Parser::parseStmt() {
     ast::Stmt stmt{spanFrom(begin), ast::ExprStmt{std::move(expr)}};
     expectStatementEnd();
     return stmt;
+}
+
+/// Statements that start the way another language would: 'let x = 1', 'int x = 1',
+/// 'elif x {'. Two names in a row never start an Anvil statement, and neither does
+/// a primitive type, so nothing valid is caught here.
+bool Parser::rejectForeignStatement() {
+    if (peek(1).kind != TokenKind::Identifier || lineOf(peek(1).span) != lineOf(current().span))
+        return false;
+    bool typeFirst = isPrimitiveTypeKw(current().kind);
+    if (!typeFirst && !check(TokenKind::Identifier))
+        return false;
+
+    std::string first = text(current());
+    std::string name = text(peek(1));
+    if (first == "elif" || first == "elsif" || first == "elseif" || first == "switch") {
+        errorAtCurrent("'" + first + "' is not an Anvil keyword", DiagCode::ForeignSyntax,
+                       first == "switch" ? "use 'match value { pattern -> { ... } }'"
+                                         : "write 'else if'");
+        skipHeaderedBlock();
+        return true;
+    }
+    if (first == "and" || first == "or" || first == "not")
+        return false; // parseBinary explains these
+    if (first == "let" || first == "var" || first == "const" || first == "auto" || first == "mut") {
+        errorAtCurrent("variables are declared without '" + first + "'", DiagCode::NameFirst,
+                       "write '" + name + " := ...'");
+    } else {
+        errorAtCurrent("the name comes before the type in a declaration", DiagCode::NameFirst,
+                       "write '" + name + ": " + first + "'");
+    }
+    synchronize();
+    return true;
+}
+
+/// Gives up on a statement that has a body: skips to the '{' on this line, then
+/// parses the block only for its own errors.
+void Parser::skipHeaderedBlock() {
+    uint32_t line = lineOf(current().span);
+    while (!check(TokenKind::Eof) && !check(TokenKind::LBrace) && lineOf(current().span) == line)
+        advance();
+    if (check(TokenKind::LBrace) && lineOf(current().span) == line)
+        parseBlock();
 }
 
 std::optional<ast::IfStmt> Parser::parseIfStmt() {
@@ -792,7 +1044,8 @@ std::optional<ast::Pattern> Parser::parsePattern() {
         return ast::Pattern{spanFrom(begin),
                             ast::CasePattern{std::move(name), token.span, std::move(binders)}};
     }
-    errorAtCurrent("expected pattern, found " + describe(current().kind));
+    errorAtCurrent("expected pattern, found " + describe(current().kind), DiagCode::UnexpectedToken,
+                   "a pattern is a number, a case such as 'Circle(r)', or '_'");
     return std::nullopt;
 }
 
@@ -806,7 +1059,22 @@ ast::Expr Parser::parseBinary(int minPrec) {
     ast::Expr lhs = parseUnary();
     while (true) {
         auto info = binOpInfo(current().kind);
+        if (!info && check(TokenKind::Identifier) &&
+            lineOf(previous().span) == lineOf(current().span)) {
+            // A name never follows an expression, so these can only be meant as operators.
+            std::string word = text(current());
+            if (word == "and" || word == "or") {
+                info = word == "and" ? BinOpInfo{2, ast::BinaryOp::LogAnd}
+                                     : BinOpInfo{1, ast::BinaryOp::LogOr};
+                if (info->prec >= minPrec)
+                    errorAtCurrent("'" + word + "' is not an Anvil operator",
+                                   DiagCode::ForeignSyntax,
+                                   word == "and" ? "use '&&'" : "use '||'");
+            }
+        }
         if (!info || info->prec < minPrec)
+            return lhs;
+        if (rejectIncrement(lhs))
             return lhs;
         Token op = advance();
         ast::Expr rhs = parseBinary(info->prec + 1);
@@ -814,6 +1082,37 @@ ast::Expr Parser::parseBinary(int minPrec) {
         ast::BinaryExpr node{info->op, op.span, box(std::move(lhs)), box(std::move(rhs))};
         lhs = ast::Expr{span, std::move(node)};
     }
+}
+
+/// 'x++' and 'x--'. '++' is never valid; '--' can be ('a --b' subtracts a negated
+/// b), so it is only reported where no operand follows.
+bool Parser::rejectIncrement(const ast::Expr& operand) {
+    TokenKind kind = current().kind;
+    if ((kind != TokenKind::Plus && kind != TokenKind::Minus) || peek(1).kind != kind ||
+        current().span.end != peek(1).span.begin)
+        return false;
+    if (kind == TokenKind::Minus) {
+        const Token& after = peek(2);
+        bool nothingLeft = after.kind == TokenKind::RBrace || after.kind == TokenKind::RParen ||
+                           after.kind == TokenKind::Terminator || after.kind == TokenKind::Eof;
+        bool nextStatement = lineOf(after.span) != lineOf(current().span) &&
+                             after.kind != TokenKind::Identifier &&
+                             tokenStartsStatement(after.kind);
+        bool nextDeclaration = after.kind == TokenKind::Identifier &&
+                               (peek(3).kind == TokenKind::ColonEq ||
+                                peek(3).kind == TokenKind::Colon || isAssignOp(peek(3).kind));
+        if (!nothingLeft && !nextStatement && !nextDeclaration)
+            return false;
+    }
+    std::string op = kind == TokenKind::Plus ? "+" : "-";
+    errorAt(DiagCode::ForeignSyntax, Span::merge(current().span, peek(1).span),
+            "Anvil has no '" + op + op + "' operator",
+            "write '" + std::string(sm_.text(operand.span)) + " " + op + "= 1'");
+    advance();
+    advance();
+    lastErrorPos_ = pos_; // the newline was swallowed; do not complain about that too
+    justRejected_ = pos_;
+    return true;
 }
 
 ast::Expr Parser::parseUnary() {
@@ -844,7 +1143,7 @@ ast::Expr Parser::parsePostfix(ast::Expr base) {
     while (true) {
         switch (current().kind) {
         case TokenKind::LParen: {
-            advance();
+            Span open = advance().span;
             std::vector<ast::Expr> args;
             {
                 StructLitGuard guard(*this, true);
@@ -860,7 +1159,7 @@ ast::Expr Parser::parsePostfix(ast::Expr base) {
                     }
                 }
             }
-            expect(TokenKind::RParen, "')' after arguments");
+            expectParen(open, "')' after arguments");
             Span span = spanFrom(base.span.begin);
             base = ast::Expr{span, ast::CallExpr{box(std::move(base)), std::move(args)}};
             continue;
@@ -887,6 +1186,18 @@ ast::Expr Parser::parsePostfix(ast::Expr base) {
                              ast::FieldExpr{box(std::move(base)), text(*field), field->span}};
             continue;
         }
+        case TokenKind::Arrow: { // never follows an expression
+            if (peek(1).kind != TokenKind::Identifier)
+                return base;
+            std::string pointer(sm_.text(base.span));
+            errorAtCurrent("Anvil has no '->' member access", DiagCode::ForeignSyntax,
+                           "dereference, then use '.': '" + pointer + "^." + text(peek(1)) + "'");
+            advance();
+            Token field = advance();
+            Span span = spanFrom(base.span.begin);
+            base = ast::Expr{span, ast::FieldExpr{box(std::move(base)), text(field), field.span}};
+            continue;
+        }
         case TokenKind::Caret: {
             advance();
             Span span = spanFrom(base.span.begin);
@@ -901,11 +1212,11 @@ ast::Expr Parser::parsePostfix(ast::Expr base) {
                 return base;
             std::string typeName = ident->name;
             Span typeSpan = base.span;
-            advance(); // '{'
+            Span open = advance().span; // '{'
             std::vector<ast::StructLitField> fields;
             while (true) {
                 skipTerminators();
-                if (check(TokenKind::RBrace) || check(TokenKind::Eof))
+                if (check(TokenKind::RBrace) || atMissingBrace())
                     break;
                 auto fname = expectIdentifier("field name");
                 if (!fname) {
@@ -936,7 +1247,7 @@ ast::Expr Parser::parsePostfix(ast::Expr base) {
                            TokenKind::Eof});
                 match(TokenKind::Comma);
             }
-            expect(TokenKind::RBrace, "'}' at end of struct literal");
+            closeBrace(open, "struct literal");
             Span span = spanFrom(base.span.begin);
             base = ast::Expr{span, ast::StructLitExpr{std::move(typeName), typeSpan,
                                                       std::move(fields)}};
@@ -977,12 +1288,12 @@ ast::Expr Parser::parsePrimary() {
         return ast::Expr{token.span, ast::IdentExpr{text(token)}};
     }
     case TokenKind::LParen: {
-        advance();
+        Span open = advance().span;
         ast::Expr inner = [&] {
             StructLitGuard guard(*this, true);
             return parseExpr();
         }();
-        expect(TokenKind::RParen, "')'");
+        expectParen(open, "')'");
         return inner;
     }
     case TokenKind::KwCast: {
@@ -1016,6 +1327,15 @@ ast::Expr Parser::parsePrimary() {
         auto targetPtr = std::make_unique<ast::TypeExpr>(std::move(*target));
         return ast::Expr{spanFrom(begin), ast::SizeOfExpr{std::move(targetPtr)}};
     }
+    case TokenKind::Star: {
+        // '*' has no prefix meaning; read it as the dereference it was meant to be.
+        std::string pointer =
+            peek(1).kind == TokenKind::Identifier ? text(peek(1)) : std::string("p");
+        errorAtCurrent("dereference is written after the pointer, not before",
+                       DiagCode::ForeignSyntax, "write '" + pointer + "^'");
+        advance();
+        return parseUnary();
+    }
     default:
         errorAtCurrent("expected expression, found " + describe(current().kind));
         return errorExpr();
@@ -1044,6 +1364,32 @@ ast::Expr Parser::errorExpr() {
 // ---------------------------------------------------------------------------
 
 std::optional<ast::TypeExpr> Parser::parseType() {
+    uint32_t begin = current().span.begin;
+    auto type = parseTypeCore();
+    if (!type)
+        return std::nullopt;
+
+    // Neither token can follow a type, so these are C declarators: 'i32*', 'i32[4]'.
+    while (check(TokenKind::Star) || check(TokenKind::LBracket)) {
+        std::string element(sm_.text(type->span));
+        if (match(TokenKind::Star)) {
+            errorAt(DiagCode::ForeignSyntax, spanFrom(begin),
+                    "'^' comes before the type in a pointer type", "write '^" + element + "'");
+        } else {
+            skipUntil(
+                {TokenKind::RBracket, TokenKind::Terminator, TokenKind::RBrace, TokenKind::Eof});
+            match(TokenKind::RBracket);
+            std::string suffix(sm_.text(Span{file_, type->span.end, previous().span.end}));
+            errorAt(DiagCode::ForeignSyntax, spanFrom(begin),
+                    "the size comes before the element type in an array type",
+                    "write '" + suffix + element + "'");
+        }
+        type->span = spanFrom(begin);
+    }
+    return type;
+}
+
+std::optional<ast::TypeExpr> Parser::parseTypeCore() {
     uint32_t begin = current().span.begin;
 
     if (isPrimitiveTypeKw(current().kind)) {
@@ -1119,6 +1465,14 @@ std::optional<ast::TypeExpr> Parser::parseType() {
             fnType.returnType = std::make_unique<ast::TypeExpr>(std::move(*ret));
         }
         return ast::TypeExpr{spanFrom(begin), std::move(fnType)};
+    }
+
+    if (check(TokenKind::Star) || check(TokenKind::Amp)) {
+        std::string pointee = peek(1).kind == TokenKind::Eof ? "" : text(peek(1));
+        errorAtCurrent("pointer types are written with '^'", DiagCode::ForeignSyntax,
+                       "write '^" + pointee + "'");
+        advance();
+        return parseTypeCore();
     }
 
     errorAtCurrent("expected a type, found " + describe(current().kind));

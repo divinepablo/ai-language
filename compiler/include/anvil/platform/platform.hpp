@@ -18,6 +18,17 @@ struct ProcessResult {
 /// Runs `program` with `args`, waits, and captures its output.
 ProcessResult runProcess(const std::string& program, const std::vector<std::string>& args);
 
+/// Runs `program` with `args` on the caller's own terminal: nothing is captured, so
+/// interactive programs work. A program killed by a signal reports 128 + the signal.
+ProcessResult runInteractive(const std::string& program, const std::vector<std::string>& args);
+
+/// Sets an environment variable for this process and the ones it starts.
+void setEnvironment(const std::string& name, const std::string& value);
+
+/// Stops Windows from translating line endings on stdin and stdout, for protocols that
+/// count bytes.
+void useBinaryStdio();
+
 /// Absolute path of the running executable (used to locate sibling tools).
 std::filesystem::path executablePath();
 

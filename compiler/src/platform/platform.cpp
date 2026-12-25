@@ -5,9 +5,12 @@
 #include <cstdlib>
 
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
 #include <windows.h>
 #else
 #include <limits.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -41,11 +44,13 @@ std::string quoteArg(const std::string& arg) {
 #endif
 }
 
-std::string buildCommand(const std::string& program, const std::vector<std::string>& args) {
+std::string buildCommand(const std::string& program, const std::vector<std::string>& args,
+                         bool mergeStderr) {
     std::string command = quoteArg(program);
     for (const std::string& arg : args)
         command += " " + quoteArg(arg);
-    command += " 2>&1";
+    if (mergeStderr)
+        command += " 2>&1";
 #ifdef _WIN32
     // cmd.exe strips the outer quotes of a command that starts with one unless
     // the whole thing is wrapped again.
@@ -63,11 +68,48 @@ bool commandExists(const std::string& program) {
     return std::system(probe.c_str()) == 0;
 }
 
+#ifndef _WIN32
+/// The shell's convention: 128 + N for a program killed by signal N.
+int exitCodeOf(int status) {
+    if (status == -1)
+        return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+#endif
+
 } // namespace
+
+ProcessResult runInteractive(const std::string& program, const std::vector<std::string>& args) {
+    ProcessResult result;
+    std::fflush(nullptr); // our own output comes first
+    int status = std::system(buildCommand(program, args, /*mergeStderr=*/false).c_str());
+    result.launched = status != -1;
+#ifdef _WIN32
+    result.exitCode = status;
+#else
+    result.exitCode = exitCodeOf(status);
+#endif
+    return result;
+}
+
+void setEnvironment(const std::string& name, const std::string& value) {
+#ifdef _WIN32
+    _putenv_s(name.c_str(), value.c_str());
+#else
+    setenv(name.c_str(), value.c_str(), /*overwrite=*/1);
+#endif
+}
+
+void useBinaryStdio() {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
+}
 
 ProcessResult runProcess(const std::string& program, const std::vector<std::string>& args) {
     ProcessResult result;
-    std::string command = buildCommand(program, args);
+    std::string command = buildCommand(program, args, /*mergeStderr=*/true);
 
 #ifdef _WIN32
     FILE* pipe = _popen(command.c_str(), "r");
@@ -86,7 +128,7 @@ ProcessResult runProcess(const std::string& program, const std::vector<std::stri
     result.exitCode = _pclose(pipe);
 #else
     int status = pclose(pipe);
-    result.exitCode = (status == -1) ? -1 : (WIFEXITED(status) ? WEXITSTATUS(status) : -1);
+    result.exitCode = exitCodeOf(status);
 #endif
     return result;
 }

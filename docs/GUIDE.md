@@ -43,8 +43,25 @@ Anvil is a young language: §12 lists the rough edges you will actually hit, and
 ## 1. Getting started
 
 Build the compiler first — see [README.md](../README.md#building-windows-host)
-for prerequisites and the exact commands. Once `anvilc` exists, save this as
-`hello.anv`:
+for prerequisites and the exact commands. That gives you two programs in
+`build/compiler/`: `anvil`, the command you will use every day, and `anvilc`,
+the compiler it runs. Put that directory on your `PATH`, then:
+
+```console
+$ anvil new hello
+$ cd hello
+$ anvil run
+Hello from Anvil!
+$ anvil test
+ok    greeting_test.test_greeting_has_text
+
+1 passed, 0 failed
+```
+
+`src/main.anv` is the program and `tests/` holds its tests. `anvil help` lists
+everything else.
+
+A project is optional. A single file works too. Save this as `hello.anv`:
 
 ```anvil
 module hello
@@ -59,15 +76,8 @@ main :: fn() -> i32 {
 
 Compile and run it:
 
-```powershell
-anvilc hello.anv -o hello.exe
-```
-
-```powershell
-.\hello.exe
-```
-
-```
+```console
+$ anvil run hello.anv
 Hello from Anvil!
 ```
 
@@ -89,8 +99,69 @@ calling into C needs no glue (§11).
 
 ## 2. Working with the compiler
 
-The command you will use most is the plain one — compile and link an
-executable:
+### The `anvil` command
+
+| Command                    | What it does                                                  |
+| -------------------------- | ------------------------------------------------------------- |
+| `anvil new <name>`         | create a project: manifest, `src/main.anv`, one test          |
+| `anvil run [file]`         | compile and run; arguments for the program go after `--`      |
+| `anvil test [file]`        | run every test; `--filter <text>` picks some by name          |
+| `anvil check [file]`       | report errors without building                                |
+| `anvil build [file]`       | write the executable to `build/`; `--release` optimizes it    |
+| `anvil fmt [paths]`        | rewrite files in the standard layout; `--check` only reports  |
+| `anvil watch [command]`    | repeat `check` (the default), `run` or `test` on every save   |
+| `anvil explain <code>`     | explain an error code such as `E0300`                         |
+
+Commands work from any directory inside the project. They exit with 0 for
+success, 1 for failure (an error, a failed test, an unformatted file) and 2 for
+wrong usage, except that `anvil run` returns the program's own exit code.
+
+**Tests** are functions named `test_...` that take nothing and return nothing.
+They can sit in any file, next to the code they test or under `tests/`:
+
+```anvil
+module doubling
+
+use std.testing
+
+double :: fn(x: i64) -> i64 {
+    return x * 2
+}
+
+test_double :: fn() {
+    testing.expect_eq(double(21), 42, "double(21)")
+    testing.expect(double(0) == 0, "zero stays zero")
+}
+```
+
+A failed check is reported and the test carries on. Each test runs in its own
+process, so a crash fails that test and not the run.
+
+**Formatting** has no settings. `anvil fmt` fixes indentation, spacing, blank
+lines and the alignment of trailing comments. Where lines break is up to you.
+
+**The manifest**, `anvil.toml`, marks the project's root:
+
+```toml
+[package]
+name = "hello"
+entry = "src/main.anv"        # optional; this is the default
+
+[dependencies]
+shapes = { path = "../shapes" }
+```
+
+A dependency is another directory with an `anvil.toml`. The modules in its
+source directory can be imported with `use`, and so can those of its own
+dependencies.
+
+`anvil watch run` waits for the program to finish before it looks for changes,
+so stop a server or a game yourself.
+
+### The compiler, `anvilc`
+
+`anvil` runs `anvilc` for you. Used directly, it compiles and links one
+program:
 
 ```powershell
 anvilc program.anv -o program.exe
@@ -154,7 +225,7 @@ The rules that follow from this:
   **top-level only** — inside a function you will get:
 
   ```
-  error: constant declarations ('name :: value') are only allowed at the top level
+  error[E0105]: constant declarations ('name :: value') are only allowed at the top level
   ```
 
   Use `:=` for a local that never changes.
@@ -180,7 +251,7 @@ f :: fn() -> i32 {
 Declaring `x` twice in *one* scope is an error, and the compiler points at both:
 
 ```
-error: redeclaration of 'x'
+error[E0202]: redeclaration of 'x'
 note: previous declaration of 'x' here
 ```
 
@@ -225,7 +296,7 @@ f :: fn(x: bool) -> i32 {
 Writing `}` and `else` on separate lines gives you a precise complaint:
 
 ```
-error: 'else' must sit on the same line as the preceding '}'
+error[E0102]: 'else' must sit on the same line as the preceding '}'
 ```
 
 Opening braces follow the same rule — they go on the line of the thing they
@@ -264,7 +335,7 @@ f :: fn() -> i64 {
 Without the cast you get:
 
 ```
-error: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
 ```
 
 `cast(T, expr)` is the *only* conversion form. It covers numeric↔numeric,
@@ -290,7 +361,7 @@ f :: fn() {
 If it does not fit, you are told so rather than silently truncated:
 
 ```
-error: integer literal does not fit in type 'u8'
+error[E0302]: integer literal does not fit in type 'u8'
 ```
 
 With no context to guide them, integer literals default to `i32`, float literals
@@ -369,7 +440,7 @@ f :: fn(s: str) -> i32 {
 Writing `for i in 0..s.len` instead gets you:
 
 ```
-error: for-range bounds must be integers of the same type
+error[E0301]: for-range bounds must be integers of the same type
 ```
 
 This is a known rough edge, not a deep rule — see §12.
@@ -412,7 +483,7 @@ is deliberately conservative — an `if` without an `else` does not count as
 covering all paths, even when you can see that it does:
 
 ```
-error: function 'f' must return a value on all paths
+error[E0400]: function 'f' must return a value on all paths
 ```
 
 ### Function pointers
@@ -449,7 +520,7 @@ main :: fn() -> i32 {
 Argument type errors point at the parameter that set the expectation:
 
 ```
-error: argument 1 to 'combine': expected 'fn(i32, i32) -> i32', found 'bool'
+error[E0300]: argument 1 to 'combine': expected 'fn(i32, i32) -> i32', found 'bool'
 note: parameter declared here
 ```
 
@@ -522,7 +593,7 @@ main :: fn() -> i32 {
 Pass `^Point` when you want mutation or want to avoid the copy.
 
 A struct may contain itself only **through a pointer**. A by-value cycle is
-rejected (`error: struct 'A' contains itself by value`).
+rejected (`error[E0308]: struct 'A' contains itself by value`).
 
 ### Choices and `match`
 
@@ -571,11 +642,11 @@ The rules worth memorizing:
   listed every possible value:
 
   ```
-  error: match on integers requires a '_' arm
+  error[E0403]: match on integers requires a '_' arm
   ```
 
 - Typos in case names get suggestions:
-  `error: 'Circel' is not a case of 'Shape'; did you mean 'Circle'?`
+  `error[E0203]: 'Circel' is not a case of 'Shape'; did you mean 'Circle'?`
 
 `match` is a statement, not an expression — assign into a variable from inside
 the arms, as above.
@@ -800,7 +871,7 @@ main :: fn() -> i32 {
 
 > **Watch out:** `use std.str` binds the alias `str` to *the module*, which
 > shadows the built-in `str` **type** for the rest of the file — `tail: str`
-> then fails with `error: 'str' is not a type`. There is no alias-renaming
+> then fails with `error[E0204]: 'str' is not a type`. There is no alias-renaming
 > syntax in v1, so a file cannot both import `std.str` and write `str` as a
 > type annotation. Either skip the import (as above) and let `:=` infer your
 > string types, or keep the annotations in a different module from the one
@@ -990,6 +1061,15 @@ main :: fn() -> i32 {
 | `to_cstr(s: str) -> ^u8`       | NUL-terminated copy for C. **Caller frees.**          |
 | `from_cstr(p: ^u8) -> str`     | wraps a C string by scanning for NUL; no copy         |
 
+#### `std.testing` — checks for `anvil test`
+
+| Signature                                       | Notes                                   |
+| ----------------------------------------------- | --------------------------------------- |
+| `expect(ok: bool, what: str)`                   | fails the test unless `ok` holds        |
+| `expect_eq(got: i64, want: i64, what: str)`     | prints both numbers when they differ    |
+| `expect_str(got: str, want: str, what: str)`    | prints both strings when they differ    |
+| `failed() -> i32`                               | how many checks have failed so far      |
+
 #### `std.buf` — a growable byte buffer
 
 | Signature                              | Notes                                            |
@@ -1055,7 +1135,7 @@ Two rules govern the boundary:
   convention is not the platform's C struct ABI. Pass a pointer instead:
 
   ```
-  error: extern functions cannot take 'Point' by value; pass a pointer instead
+  error[E0309]: extern functions cannot take 'Point' by value; pass a pointer instead
   ```
 
 - **No variadic functions.** An `extern` declaration describes a fixed parameter
@@ -1099,12 +1179,26 @@ Honest list of things that will cost you time, and what to do about each.
 | a `str` variable is rejected where `^u8` is expected              | literals adapt at the literal itself, so `p := "x"` is a `str` permanently           | annotate: `p: ^u8 = "x"`, or `std.str.to_cstr(s)`     |
 
 The compiler tries hard to be specific. Typos get suggestions
-(`did you mean 'count'?`), and errors that involve two places show both:
+(`did you mean 'count'?`), likely fixes are spelled out under `help`, and errors that
+involve two places show both:
 
 ```
-error: redeclaration of 'count'
+error[E0202]: redeclaration of 'count'
+  --> demo.anv:5:5
+   |
+ 5 |     count := 2
+   |     ^~~~~
+   = help: to change the existing variable, use '=' instead of ':='
 note: previous declaration of 'count' here
+  --> demo.anv:4:5
+   |
+ 4 |     count := 1
+   |     ^~~~~
 ```
+
+The code in brackets is stable. `anvilc explain E0202` prints a longer explanation
+with a wrong and a corrected program, and [DIAGNOSTICS.md](../DIAGNOSTICS.md) lists
+every code.
 
 ---
 

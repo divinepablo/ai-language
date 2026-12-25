@@ -994,6 +994,89 @@ growable table across a call that can grow it.
 
 **Still open for Phase 7's DoD.** The Stage 1 driver (D-0038).
 
+---
+
+## D-0032 — Diagnostics: stable codes, `anvilc explain`, one error per mistake (2026-12-25)
+
+**Status:** accepted. Tier 0 of the developer experience brief. Extends D-0020 and
+replaces its rendering format.
+
+- **Every error has a permanent code, and there is no API to report one without it.**
+  The registry is one X-macro file (`diagnostics/codes.def`) holding the number, title,
+  explanation and a wrong/right pair of programs. The `driver.explain` test compiles
+  every pair, so an explanation cannot drift from the compiler. Ranges and rules are in
+  DIAGNOSTICS.md, whose table is generated.
+- **The rendered form is now a header, `--> file:line:col`, and a numbered snippet**,
+  instead of `file:line:col: error: message`. The headline is what people read, and long
+  paths used to push it off the line. Tools were never meant to parse the text: they
+  have JSON, which gained `code` and `help` without a version bump, because both only
+  add keys.
+- **`help` is separate from `note`.** A note is a second location; a help is a fix, quoting
+  the user's own source. "did you mean" stays in the headline, where D-0020 put it.
+- **One mistake, one error.** The parser reports at most once per token, resumes at the
+  '{' of a broken header so the body is still checked, and skips whole bodies after a
+  broken declaration. `if x = 5 {` used to give an error per following statement.
+- **A missing '}' is found by layout, but only once the file is known to be unbalanced.**
+  Blame goes to a '{' whose '}' is indented for an outer block, and the scan stops at the
+  next unindented `name :: fn`. Layout never affects a file whose braces balance, so
+  unindented code stays valid.
+- **Syntax from other languages is recognised where it cannot be valid Anvil**, such as
+  `x++`, `let x`, `i32 x`, `*p`, `p->x`, `//`. `a --b` is valid, so `--` is only reported
+  where no operand can follow. The set of accepted programs did not change: 5,000 randomly
+  mutated sources got the same verdict from the compiler before and after.
+- **Stage 1 is unaffected.** It counts errors without formatting them, and no token, AST,
+  type or MIR dump changed.
+
+---
+
+## D-0033 — The `anvil` command, one format, `anvil.toml` (2026-12-25)
+
+**Status:** accepted. Tier 1 of the developer experience brief.
+
+- **`anvil` is a second executable, not new modes of `anvilc`.** The compiler stays a
+  plain source-to-output program, which is what Phase 8 has to replace. `anvil` links the
+  same lexer and parser for formatting and finding tests, and runs `anvilc` to compile.
+- **The formatter has no settings and keeps the author's line breaks.** It decides
+  indentation, spacing, blank lines and comment alignment. Newlines are syntax in Anvil,
+  so a formatter that joined or split lines would be choosing statements.
+- **The formatter may not change a program.** It works on tokens, lexes its own output, and
+  refuses to write unless tokens and comments are the same ones (E0604).
+- **Continuation lines get one extra indent, never alignment under a bracket.** Alignment
+  breaks when a name changes length. This is visibly different from how `self-host/` is
+  written; that code is left alone until its port settles.
+- **A test is a function named `test_*` with no parameters and no result.** No new syntax.
+  Each runs in its own process, because a language with raw pointers needs a crash to
+  fail one test rather than all of them.
+- **`anvil.toml` holds a name, an entry file and dependencies by path.** Dependencies reach
+  the compiler as extra module roots through `ANVIL_PATH`, so `anvilc` knows nothing of
+  packages. Two packages that both define a module of the same name are not told apart.
+- **`anvil watch` polls modification times** four times a second. It needs no code per
+  platform and an Anvil project has few files.
+
+---
+
+## D-0034 — `anvil-lsp` replaces the TypeScript server (2026-12-25)
+
+**Status:** accepted. Tier 2 of the developer experience brief. Completes D-0016.
+
+- **The language server is a C++ program linked against the front end.** The TypeScript
+  server guessed symbols and completions with regular expressions, which is a second front
+  end. It is gone; the extension only starts `anvil-lsp`.
+- **`ModuleLoader` moved out of the driver into `anvil_loader`,** so the compiler and its
+  tools agree on which file a module name means. An overlay supplies unsaved buffers.
+- **Every open file is analyzed as the root of its own program**, from scratch, on each
+  change. The largest file in the repository takes about 20 ms, so incremental analysis
+  would buy nothing yet.
+- **After a syntax error the rest is still type-checked, but silently.** Hover and
+  completion keep working while a line is half typed, and the errors shown stay exactly
+  those of `anvilc --check`. Sema therefore has to survive any tree the parser returns.
+- **Completion parses the file with a placeholder at the cursor**, so member completion
+  comes from the type checker and not from pattern matching.
+- **An error in an imported file is shown on the `use` that brings it in**, with a link.
+- **The server is found, not configured**: the workspace's build directory, then `PATH`.
+
+---
+
 ## D-0038 — the Stage 1 driver: a separate process for code generation
 
 **Context.** Phase 7's Definition of Done is "a Stage 1 `anvilc`, written
@@ -1060,3 +1143,40 @@ would make constants the only top-level names with an order. Folding also accept
 
 **Verification.** `golden.const_order` and `golden.bad_const_cycle` fail with the
 compilers from before the change and pass after it, in both stages.
+
+---
+
+## D-0042 — Stage 1 follows D-0032, and `explain` stays with Stage 0
+
+**Context.** D-0032 gave every error a code, a new layout, help lines and a parser
+that reports one mistake once. It called Stage 1 unaffected, because Stage 1 only
+counted errors then. By the time the two met, Stage 1 printed Stage 0's messages
+word for word (D-0038), so it had to follow.
+
+**Decision.** Stage 1 prints what Stage 0 prints, in text and JSON, including the
+parser's recovery. Two choices were open:
+
+- **A message's id contains its code.** In `self-host/messages.anv` an error's id
+  is its code times 100 plus a number. The code is therefore part of adding a
+  message, as it is in Stage 0, where the reporting function requires one.
+- **`anvilc1 explain` is answered by the code generator,** as `--version` and
+  `--print-targets` are. The explanations are a thousand lines of prose that no
+  phase of the front end reads. A second copy could only fall out of step, and
+  the binary holding the first is needed for every build anyway. Without a code
+  generator `explain` fails with E0603, which says how to provide one.
+
+**Consequences.**
+
+- Changing a message, code or help line in Stage 0 needs the same change in
+  `self-host/`, and `bootstrap.diagnostics` fails until it is made.
+- A name declared again as another kind of thing gets a symbol of its own, as in
+  Stage 0, so the first declaration is checked against itself. The case
+  `redeclared_kinds` failed before Stage 1 did this.
+- The three errors only Stage 1 has - no code generator, one that does not start,
+  no temporary file - are E0603, "code generation failed".
+
+**Verification.** `bootstrap.diagnostics` compares 72 cases, which reach every
+message and help line, and 400 random mutants. Three deliberately broken Stage 1
+builds each fail it: one wrong code, a wrong margin, and reporting twice at one
+token. `bootstrap.stage1_driver` runs `explain_test.py` against Stage 1, so every
+example program gives its code there too.

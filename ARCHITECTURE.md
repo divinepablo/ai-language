@@ -17,9 +17,9 @@ time against it as `stage1.<name>`, with the same expectations. `unit_tests` doe
 not: it links Stage 0's C++ internals, so it says nothing about Stage 1.
 
 Stage 1 now also **reports errors as Stage 0 does**: same words, same places,
-same notes and suggestions, in text and JSON. `bootstrap.diagnostics` compares
-the complete output over a case file that reaches every front-end message and
-over 400 randomly damaged programs. Getting there added a dozen checks Stage 1
+same codes, notes, help and suggestions, in text and JSON (D-0032, D-0042).
+`bootstrap.diagnostics` compares the complete output over a case file that reaches
+every front-end message and over 400 randomly damaged programs. Getting there added a dozen checks Stage 1
 was silently missing, such as a missing `return` and a struct containing itself.
 
 What follows is how the port got here, stage by stage. The **Stage 1 lexer**:
@@ -222,15 +222,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 
 | CMake target        | Kind       | Contents                                                     |
 | ------------------- | ---------- | ------------------------------------------------------------ |
-| `anvil_diagnostics` | static lib | `SourceManager`, `Span`, `DiagnosticEngine` + caret renderer (LLVM-free) |
+| `anvil_diagnostics` | static lib | `SourceManager`, `Span`, `DiagnosticEngine`, error-code registry (`codes.def`) + snippet renderer (LLVM-free) |
 | `anvil_lexer`       | static lib | `Token`/`TokenKind`, pull `Lexer` with terminator insertion (LLVM-free) |
 | `anvil_ast`         | static lib | `ast::` node set (variant-based) + S-expression printer (LLVM-free) |
 | `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
 | `anvil_sema`        | static lib | interned `Type`s, symbol tables, checker producing `SemaResult` (LLVM-free) |
 | `anvil_mir`         | static lib | `mir::Module`, AST→MIR lowering, MIR text printer (LLVM-free) |
+| `anvil_loader`      | static lib | `ModuleLoader`: follows `use` from a root file to a whole parsed program; shared by the driver and tools (LLVM-free) |
 | `anvil_platform`    | static lib | the only code that branches on OS: subprocess, exe path, linker discovery |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver: parse → sema → MIR → backend → link                  |
+| `anvil_tool`        | static lib | the `anvil` command's parts: manifest, formatter, commands (LLVM-free) |
+| `anvil`             | executable | project tool; runs the `anvilc` beside it to compile (D-0033) |
+| `anvil-lsp`         | executable | language server over stdio (LLVM-free) |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
@@ -243,9 +247,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
+| `driver.explain`  | Every error code's wrong/right examples, and that DIAGNOSTICS.md is current |
+| `tool.anvil`      | The `anvil` command end to end: new, run, test, fmt, watch, dependencies, exit codes |
+| `tool.lsp`        | The language server over its real protocol: diagnostics, hover, definition, completion, and every prefix of a program as if typed (needs `node`) |
+| `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
-| `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 43 command lines in step with Stage 0; the golden runner fails when the code generator is broken |
+| `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 49 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
@@ -270,12 +278,13 @@ sees no LLVM type).
 - **`anvilc --check --diagnostics=json`** — the machine-readable interface for
   editors and tools (D-0016): parse + sema only (never lowering, so no false
   "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
-- **`tools/vscode-anvil/`** — the VS Code extension: TextMate syntax highlighting
-  for `.anv`, plus an LSP server (TypeScript) that gets diagnostics from
-  `anvilc --check`, and computes outline symbols, completion, and hover locally.
-  `npm test` there runs a protocol-level test against the compiled server and the
-  real compiler. The repo's `.vscode/settings.json` points `anvil.compilerPath` at
-  `build/compiler/anvilc.exe`, so the extension works immediately in this checkout.
+- **`tools/anvil/`** — the `anvil` command. Formatting and test discovery use the
+  compiler's own lexer and parser; compiling runs `anvilc` as a separate process.
+- **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
+  parser and sema on the file being edited and answers from their results;
+  `server.cpp` is only the protocol.
+- **`tools/vscode-anvil/`** — the VS Code extension: TextMate highlighting, snippets,
+  and a client that finds and starts `anvil-lsp`.
 
 ### Toolchain fixup (Windows)
 
