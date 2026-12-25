@@ -35,6 +35,7 @@ Symbol :: struct {
     name_begin: usize
     name_len: usize
     type: u32
+    unit: u32               # the module it was declared in
     is_global: bool
     const_is_float: bool
     const_int: u64
@@ -303,6 +304,7 @@ declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize, type_id: u32) ->
     s: Symbol
     s.kind = kind
     s.name_src = c^.cur_src
+    s.unit = c^.cur_unit
     s.name_begin = begin
     s.name_len = len
     s.type = type_id
