@@ -85,6 +85,7 @@ PASS_ON   :: 3              # only the code generator can answer
 
 usage :: fn() {
     io.print("usage: anvilc [options] <input.anv>\n")
+    io.print("       anvilc explain [<code>]    explain an error code, or list them all\n")
     io.print("\n")
     io.print("options:\n")
     io.print("  -o <path>            write output to <path>\n")
@@ -150,6 +151,13 @@ emit_kind :: fn(kind: str) -> i32 {
 }
 
 parse_args :: fn(o: ^Options, argc: i32, argv: ^^u8) -> i32 {
+    # The explanations are Stage 0's: one copy, compiled into the binary that is
+    # needed for everything but --check and the dumps anyway (D-0042).
+    if argc > 1 {
+        if same(loader.cstr(argv[1]), "explain") {
+            return PASS_ON
+        }
+    }
     i := 1
     while i < argc {
         raw := argv[i]
@@ -407,7 +415,7 @@ generate :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
 }
 
 # Everything the command line asked for is the code generator's business:
-# --from-mir, --version, --print-targets.
+# --from-mir, --version, --print-targets, explain.
 pass_on :: fn(argc: i32, argv: ^^u8, d: ^diag.Engine) -> i32 {
     args: Args
     i := 0
