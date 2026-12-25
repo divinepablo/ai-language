@@ -6,6 +6,16 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
+**Phase 8: the compiler compiles itself, and the result is the same compiler
+(D-0043).** Stage 0 builds `self-host/` into Stage 1, Stage 1 builds it into
+Stage 2, and Stage 2 into Stage 3. Stages 1 to 3 are the same bytes, at `-O0` and at
+`-O2`, apart from the link time in a Windows executable's header, and Stage 0 gives
+the same MIR for the compiler as they do. `bootstrap.stages` checks this, and the
+suite runs a third time against Stage 2 as `stage2.<name>`. Code generation is not
+self-hosted: every stage uses Stage 0's C++ backend through `--from-mir`. Stage 0 is
+still where the language is developed; the charter's step of freezing it has not been
+taken.
+
 **Phase 7: the Stage 1 `anvilc` exists.** `anvilc1` is a compiler whose whole
 front end is Anvil (`self-host/`), built by Stage 0 as part of the normal build
 and taking the same command line (D-0038). It loads, parses, checks and lowers a
@@ -102,8 +112,7 @@ Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
 portably — it resolves in the backend from the target's data layout, so
 `sizeof(Node)` is 16 on x86-64 and 8 on wasm32 from one MIR module — and making
-module-qualified constants adapt to the expected type (D-0022). Next in the
-charter's order: Phase 8, bootstrap verification.
+module-qualified constants adapt to the expected type (D-0022).
 
 | Stage 1 component | Source                    | State                               |
 | ----------------- | ------------------------- | ----------------------------------- |
@@ -259,6 +268,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.playground` | The playground's server and runtime: every tour example, panics, limits |
 | `docs.*_examples` | Compiles every example in the guide, the tour and the C comparison, and runs those that show their output |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
+| `bootstrap.stages` | The compiler built by itself is the same compiler: MIR, objects and executables of Stages 0 to 3 at `-O0` and `-O2`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
+| `stage2.<name>`   | What `stage1.<name>` runs, plus `stage2.driver` and `stage2.diagnostics` (against Stage 1), on the compiler that Stage 1 built. `ctest` runs `bootstrap.stages` first, which builds it |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
 | `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 49 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |

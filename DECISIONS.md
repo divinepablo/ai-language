@@ -1284,3 +1284,49 @@ message and help line, and 400 random mutants. Three deliberately broken Stage 1
 builds each fail it: one wrong code, a wrong margin, and reporting twice at one
 token. `bootstrap.stage1_driver` runs `explain_test.py` against Stage 1, so every
 example program gives its code there too.
+
+---
+
+## D-0043 — Phase 8: a self-built compiler must be the same bytes
+
+**Context.** The charter asks for a scripted Stage 0 → 1 → 2 build in which Stages 1
+and 2 behave identically over the test suite, with identical object code as a stretch
+goal. Behaviour alone is a weak test: it says nothing about code the suite does not
+reach.
+
+**Decision.** `tests/bootstrap/bootstrap_test.py` requires identical MIR from Stages 0
+to 3, and identical objects and executables from Stages 1 to 3, at `-O0` and `-O2`. The
+stretch goal held on the first attempt, so it is a requirement and not a report.
+
+- **One thing is excused:** `TimeDateStamp`, four bytes in the COFF header of a Windows
+  executable, where the linker writes the time. An ELF build ID needs no exception,
+  because it is a hash of the contents.
+- **Each stage writes its MIR with no code generator available,** so no other compiler
+  can have done its work, and generating code from that text by hand gives the object
+  that the normal build gave.
+- **Behaviour is compared between unlike binaries,** Stage 1 at `-O2` and Stage 2 at
+  `-O0`. Two builds at one level are the same bytes and could not disagree.
+- **The suite runs on Stage 2 as well,** as `stage2.*`. It adds little to identical
+  bytes, but it is what the charter asks for, and it tests the binary directly.
+
+**What this does not show.**
+
+- **Nothing about the backend.** Every stage hands its MIR to the same C++ backend, so
+  a code generation bug would be the same in all of them.
+- **Nothing about a mistake that both front ends make.** Stages 1 to 3 agree with each
+  other by construction once Stage 1 is right; what tests Stage 1 is that Stage 0,
+  written separately, gives the same MIR.
+- `-g` and `--checks` are not covered, because Stage 1 refuses them (D-0042).
+
+**Consequences.** `unit_tests`, `golden_debug.*`, `driver.debug`, `tool.*`, `layering`
+and `bootstrap.mir_roundtrip` do not run on Stage 2: they test Stage 0's C++ code, its
+debug builds or its MIR reader. `bootstrap.stage1_diff` does not either, because check 5
+of the script compares the same dumps between Stages 1 and 2 more strictly.
+
+**Verification.** The script's own controls fail the comparison with a compiler that
+compiles `-` as `+`, a Stage 2 with one instruction changed, an executable with one byte
+changed, and Stage 0 in the place of a later stage. Run on a source tree with that `-`
+fault, the whole script fails, because the resulting Stage 2 crashes.
+
+**Not decided here.** The charter's next step is to freeze Stage 0 to bug fixes and
+develop the language in `self-host/`. That is the owner's to take.

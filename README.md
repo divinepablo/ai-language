@@ -227,7 +227,7 @@ $ code --install-extension anvil-0.2.0.vsix
 | `self-host/`          | Self-hosted compiler source (Phase 7+)                      |
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
 | `tests/golden/`       | End-to-end `.anv` programs + expected output (Phase 4+)     |
-| `tests/bootstrap/`    | Stage 0/1/2 bootstrap comparison scripts (Phase 8)          |
+| `tests/bootstrap/`    | Checks that the self-hosted compiler matches `anvilc` and can build itself |
 | `tools/`              | The `anvil` command, language server, VS Code extension, scripts |
 | `docs/`               | Project charter and supporting documents                    |
 

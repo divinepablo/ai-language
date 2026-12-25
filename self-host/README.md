@@ -13,6 +13,12 @@ different one.
 | `sink` | collects printed output |
 | `platform/windows`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
 
+Compiled by itself, it gives the same compiler again (D-0043):
+
+```
+python tests/bootstrap/bootstrap_test.py
+```
+
 To check a file here by hand, put a platform directory on the path:
 
 ```
