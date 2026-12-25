@@ -138,6 +138,12 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::Cast:
         out += v(inst.result) + " = cast." + castName(inst.castKind) + "." +
                typeSuffix(inst.type) + " " + args();
+        // `int` is the one kind whose result depends on the source type: widths
+        // are only known to a backend, so it picks trunc/sext/zext, and the
+        // extension follows the SOURCE signedness. Recording it keeps the text
+        // complete (D-0027); the other kinds derive entirely from the target.
+        if (inst.castKind == CastKind::IntCast)
+            out += ", " + typeSuffix(inst.auxType);
         break;
     case Op::SlotAddr:
         out += v(inst.result) + " = slotaddr %" + std::to_string(inst.imm);
@@ -178,7 +184,10 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::CallIndirect:
         if (inst.result)
             out += v(inst.result) + " = ";
-        out += "calli " + v(inst.args[0]) + "(" + args(1) + ")";
+        // The callee is a value, so its signature is not recoverable from the
+        // operands the way a direct call's is from its symbol (D-0027).
+        out += "calli " + v(inst.args[0]) + "(" + args(1) + "), " +
+               typeSuffix(inst.auxType);
         break;
     case Op::Br:
         out += "br b" + std::to_string(inst.target0);

@@ -588,6 +588,13 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         io.putchar(32)
         print_args(m, n, cast(usize, 0))
+        # `int` is the one kind whose result depends on the source type: the
+        # backend picks trunc/sext/zext, and extension follows the SOURCE
+        # signedness (D-0027). Other kinds derive from the target alone.
+        if n^.cast_kind == CAST_INT {
+            io.print(", ")
+            print_type_suffix(m, table, n^.aux_type)
+        }
         io.newline()
         return
     }
@@ -691,6 +698,10 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         io.putchar(40)
         print_args(m, n, cast(usize, 1))
         io.putchar(41)
+        # The callee is a value, so its signature is not recoverable from the
+        # operands the way a direct call's is from its symbol (D-0027).
+        io.print(", ")
+        print_type_suffix(m, table, n^.aux_type)
         io.newline()
         return
     }

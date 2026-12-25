@@ -395,3 +395,43 @@ TEST_CASE("the type section omits structural types", "[mir]") {
     REQUIRE(text.find("slot %0: [4]i32") != std::string::npos); // aggregates present
     REQUIRE(text.find("type @") == std::string::npos);
 }
+
+TEST_CASE("an int cast records its source type", "[mir]") {
+    // Widths are only known to a backend, so it picks trunc/sext/zext and
+    // follows the SOURCE type's signedness. Without the source type in the
+    // text, a module read back from MIR would zero-extend a negative value
+    // (D-0027).
+    std::string text = mirOf("x: i32 = -5\ny := cast(i64, x)\nreturn cast(i32, y)");
+    REQUIRE(text.find("cast.int.i64 v") != std::string::npos);
+    REQUIRE(text.find(", i32\n") != std::string::npos); // the i32 -> i64 widening
+    REQUIRE(text.find("cast.int.i32 v") != std::string::npos);
+    REQUIRE(text.find(", i64\n") != std::string::npos); // and the narrowing back
+}
+
+TEST_CASE("casts that do not depend on the source type omit it", "[mir]") {
+    // `boolext` and the float conversions derive entirely from the target, so
+    // recording a source type would be noise.
+    std::string text = mirOf("b := true\nn := cast(i32, b)\nf := cast(f64, n)\nreturn n");
+    REQUIRE(text.find("cast.boolext.i32 v") != std::string::npos);
+    REQUIRE(text.find("cast.sitofp.f64 v") != std::string::npos);
+    // Neither carries a trailing type; only `cast.int` does.
+    REQUIRE(text.find("cast.boolext.i32 v0, ") == std::string::npos);
+}
+
+TEST_CASE("an indirect call records the callee signature", "[mir]") {
+    // A direct call recovers its signature from the callee symbol; an indirect
+    // one has only a value, so the signature is printed (D-0027).
+    Lowered lowered("module t\n"
+                    "add :: fn(a: i32, b: i32) -> i32 {\n"
+                    "    return a + b\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    f := add\n"
+                    "    return f(2, 3)\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("calli v") != std::string::npos);
+    REQUIRE(text.find("), fn(i32, i32) -> i32\n") != std::string::npos);
+}

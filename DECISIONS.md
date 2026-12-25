@@ -726,3 +726,41 @@ print in full wherever they appear, so a declaration would be redundant.
 
 **Still open.** The reader itself (`anvilc --from-mir`) and cross-module
 support in Stage 1; both are needed before the Phase 7 DoD is met.
+
+## D-0027 — record the last two backend-required operands in MIR text
+
+**Context.** Writing the `--from-mir` reader surfaced two more places where the
+printed MIR was not enough to rebuild a module the backend could consume. Both
+are operands the backend reads but the printer dropped:
+
+- `cast.int` — `IntCast` is the one cast kind whose *result* depends on the
+  source type. Widths are only known to a backend (`usize`/`isize` are symbolic
+  in MIR), so it picks trunc/sext/zext itself, and the extension follows the
+  **source** type's signedness via `auxType`.
+- `calli` — a direct call recovers its signature from the callee symbol, but an
+  indirect call has only a value, and the backend reads `auxType` for the
+  function type it must call through.
+
+**Decision.** Print both as a trailing `, <type>`, matching the existing style
+of `fieldaddr v1, Shape.0`:
+
+```
+v4 = cast.int.i64 v3, i32
+v7 = calli v2(v5, v6), fn(i32, i32) -> i32
+```
+
+**Consequences.**
+
+- **The source type is printed for `cast.int` only.** Every other kind derives
+  entirely from the target, so recording it would be noise —
+  `cast.same.i32 v1, i32` says nothing. The asymmetry is deliberate and is the
+  reason a round-trip still reprints identically: `auxType` is null after
+  reading a cast that never needed it.
+- **Unambiguous without changing the line shape.** Operands are always `vN`, so
+  a trailing type token cannot be mistaken for one; for `calli` the signature
+  follows the closing paren of the argument list, which contains only `vN`.
+- **Found by writing the reader, not by the differential test.** The
+  stage0/stage1 diff compares two printers, so anything *neither* prints agrees
+  perfectly. That is a structural blind spot: a differential test proves the
+  stages agree, not that the artifact is complete. Completeness is what the
+  round-trip test in D-0028 is for.
