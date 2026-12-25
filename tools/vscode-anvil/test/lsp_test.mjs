@@ -224,6 +224,8 @@ async function main() {
     const noted = await notedPromise;
     const redecl = noted.diagnostics[0];
     assert(redecl.message.includes('redeclaration'), `message: ${redecl.message}`);
+    assert(redecl.code === 'E0202', `code: ${redecl.code}`);
+    assert(redecl.message.includes('\nhelp: '), `no help line in: ${redecl.message}`);
     const related = redecl.relatedInformation;
     assert(Array.isArray(related) && related.length === 1, 'one related information entry');
     assert(

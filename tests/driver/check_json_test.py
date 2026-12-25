@@ -45,6 +45,8 @@ def main() -> int:
     first = diags[0]
     if first["severity"] != "error":
         return fail(f"bad_types: first severity {first['severity']!r}")
+    if first.get("code") != "E0301":
+        return fail(f"bad_types: first code {first.get('code')!r}")
     if "operator '+'" not in first["message"]:
         return fail(f"bad_types: unexpected first message {first['message']!r}")
     if (first["line"], first["col"]) != (11, 14):
@@ -108,6 +110,10 @@ def main() -> int:
         return fail(f"noted: unexpected note {notes[0]['message']!r}")
     if (notes[0].get("line"), notes[0].get("col")) != (3, 5):
         return fail(f"noted: note at {notes[0].get('line')}:{notes[0].get('col')}, want 3:5")
+
+    # 3c. Suggested fixes are separate from the message.
+    if diags[0].get("help") != ["to change the existing variable, use '=' instead of ':='"]:
+        return fail(f"noted: unexpected help {diags[0].get('help')!r}")
 
     # 4. A span-less diagnostic (missing file) still forms valid JSON.
     result = run(args.anvilc, "--check", "--diagnostics=json", str(workdir / "no_such.anv"))

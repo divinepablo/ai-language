@@ -5,7 +5,8 @@
 # ---------------------------------------------------------------------------
 add_library(anvil_diagnostics STATIC
     src/diagnostics/source_manager.cpp
-    src/diagnostics/diagnostics.cpp)
+    src/diagnostics/diagnostics.cpp
+    src/diagnostics/codes.cpp)
 target_include_directories(anvil_diagnostics PUBLIC include)
 
 add_library(anvil_lexer STATIC

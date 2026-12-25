@@ -136,8 +136,10 @@ interface CompilerNote extends CompilerPosition {
 
 interface CompilerDiagnostic extends CompilerPosition {
     severity: 'error' | 'warning' | 'note';
+    code?: string; // "E0300"; see DIAGNOSTICS.md
     message: string;
     notes?: CompilerNote[];
+    help?: string[];
 }
 
 function tempPathFor(uri: string): string {
@@ -154,6 +156,11 @@ function severityOf(diag: CompilerDiagnostic): DiagnosticSeverity {
         default:
             return DiagnosticSeverity.Error;
     }
+}
+
+/// The headline plus any suggested fixes, one per line.
+function messageOf(diag: CompilerDiagnostic): string {
+    return [ diag.message, ...(diag.help ?? []).map((help) => `help: ${help}`) ].join('\n');
 }
 
 function rangeOf(position: CompilerPosition): Range {
@@ -244,13 +251,16 @@ function validate(document: TextDocument): void {
                 return;
             }
 
-            const diagnostics: Diagnostic[] = (parsed.diagnostics ?? []).map((d) => ({
-                severity: severityOf(d),
-                range: rangeOf(d),
-                source: 'anvil',
-                message: d.message,
-                relatedInformation: relatedInformation(d.notes, document.uri, tmp),
-            }));
+            const diagnostics: Diagnostic[] =
+                (parsed.diagnostics ??
+                 []).map((d) => ({
+                             severity : severityOf(d),
+                             range : rangeOf(d),
+                             source : 'anvil',
+                             code : d.code,
+                             message : messageOf(d),
+                             relatedInformation : relatedInformation(d.notes, document.uri, tmp),
+                         }));
             connection.sendDiagnostics({ uri: document.uri, diagnostics });
         }
     );

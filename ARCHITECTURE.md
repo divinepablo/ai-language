@@ -196,7 +196,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 
 | CMake target        | Kind       | Contents                                                     |
 | ------------------- | ---------- | ------------------------------------------------------------ |
-| `anvil_diagnostics` | static lib | `SourceManager`, `Span`, `DiagnosticEngine` + caret renderer (LLVM-free) |
+| `anvil_diagnostics` | static lib | `SourceManager`, `Span`, `DiagnosticEngine`, error-code registry (`codes.def`) + snippet renderer (LLVM-free) |
 | `anvil_lexer`       | static lib | `Token`/`TokenKind`, pull `Lexer` with terminator insertion (LLVM-free) |
 | `anvil_ast`         | static lib | `ast::` node set (variant-based) + S-expression printer (LLVM-free) |
 | `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
@@ -217,6 +217,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
+| `driver.explain`  | Every error code's wrong/right examples, and that DIAGNOSTICS.md is current |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs on every checkable one and identical MIR on the import-free ones (D-0022..D-0030), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |

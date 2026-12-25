@@ -542,3 +542,68 @@ TEST_CASE("typed AST annotations are recorded", "[sema]") {
     REQUIRE(sema::typeToString(c.result.exprTypes.at(&xInit)) == "i32");
     REQUIRE(sema::typeToString(c.result.exprTypes.at(&yInit)) == "bool");
 }
+
+TEST_CASE("errors suggest a concrete fix", "[sema][diagnostics]") {
+    auto help = [](const Checked& c) {
+        const auto& diags = c.diags.diagnostics();
+        INFO(c.diags.renderAll());
+        REQUIRE(diags.size() == 1); // one mistake, one error
+        return diags[0].helps.empty() ? std::string{} : diags[0].helps[0];
+    };
+    auto stmt = [&](const std::string& body) { return help(Checked(wrapped(body))); };
+
+    // Conversions quote the offending expression, and only where the cast exists.
+    REQUIRE(stmt("a: i32 = 1\nb: i64 = a") == "convert it explicitly: 'cast(i64, a)'");
+    REQUIRE(stmt("a: i32 = 1\nb: i64 = 2\nc := a + b") ==
+            "convert one side, for example 'cast(i64, a)'");
+    REQUIRE(stmt("a: i32 = 1\nb: f64 = 2\nc := b * a") ==
+            "convert one side, for example 'cast(f64, a)'");
+    REQUIRE(stmt("a: i32 = 1\nif a {\n}") == "compare it with something: 'a != 0'");
+    REQUIRE(stmt("a: i32 = 1\np: ^i32 = a") == "take its address: '&a'");
+    REQUIRE(stmt("a: i32 = 1\np := &a\nb: i32 = p") == "dereference it: 'p^'");
+    REQUIRE(stmt("a: i32 = true && false") == "convert it explicitly: 'cast(i32, true && false)'");
+    REQUIRE(stmt("p: ^i32\nq: bool = p") == ""); // nothing obvious to suggest
+
+    REQUIRE(stmt("a: u8 = 256") == "'u8' holds 0 to 255");
+    REQUIRE(stmt("p := cast(^i32, 0)") == "go through usize: 'cast(^i32, cast(usize, 0))'");
+    REQUIRE(stmt("a := 1\na := 2") == "to change the existing variable, use '=' instead of ':='");
+    REQUIRE(stmt("a = 1") == "to declare a new variable, use ':=' instead of '='");
+    REQUIRE(stmt("io.println(1)") ==
+            "if 'io' is a module, import it at the top of the file with 'use'");
+    REQUIRE(stmt("p := null") == "there is no null literal; write 'cast(^T, cast(usize, 0))'");
+    REQUIRE(stmt("x := missing") == "");
+
+    // A cast would not make these operators applicable, so none is offered.
+    REQUIRE(stmt("a: i32 = 1\nb: i64 = 2\nc := a && b") == "");
+    REQUIRE(stmt("a: i32 = 1\nb: f64 = 2\nc := a % b") == "");
+    REQUIRE(stmt("a: i32 = 1\nb: f64 = 2\na %= b") == "");
+    REQUIRE(stmt("a: i32 = 1\nb: i64 = 2\nc := a % b") ==
+            "convert one side, for example 'cast(i64, a)'");
+
+    REQUIRE(help(Checked("module t\nP :: struct {\nx: i32\n}\n"
+                         "f :: fn(p: ^P) -> i32 {\nreturn p.x\n}\n")) ==
+            "dereference the pointer first: 'p^.x'");
+    REQUIRE(help(Checked("module t\nC :: choice {\nA\nB\nD\n}\n"
+                         "f :: fn(c: C) {\nmatch c {\nB -> {\n}\n}\n}\n")) ==
+            "add arms for 'A' and 'D', or a '_' arm for the rest");
+}
+
+TEST_CASE("type names from other languages map to Anvil's", "[sema][diagnostics]") {
+    REQUIRE(semaError("x: int") == "unknown type 'int'; did you mean 'i32'?");
+    REQUIRE(semaError("x: string") == "unknown type 'string'; did you mean 'str'?");
+    REQUIRE(semaError("x: uint8_t") == "unknown type 'uint8_t'; did you mean 'u8'?");
+    REQUIRE(semaError("x: usiz") == "unknown type 'usiz'; did you mean 'usize'?");
+}
+
+TEST_CASE("a duplicate parameter is one error", "[sema][diagnostics]") {
+    Checked c("module t\nf :: fn(a: i32, a: i32) {\n}\n");
+    INFO(c.diags.renderAll());
+    REQUIRE(c.diags.errorCount() == 1);
+}
+
+TEST_CASE("a wrong argument count points at the function", "[sema][diagnostics]") {
+    Checked c("module t\nf :: fn(a: i32) {\n}\nmain :: fn() {\nf()\n}\n");
+    REQUIRE(c.firstError() == "function 'f' takes 1 argument(s), 0 given");
+    REQUIRE(c.diags.diagnostics()[0].notes.size() == 1);
+    REQUIRE(c.diags.diagnostics()[0].notes[0].message == "'f' is declared here");
+}

@@ -46,6 +46,15 @@ if(Python3_Interpreter_FOUND)
                      --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/driver")
 
+    # Error codes: each explanation's examples must behave as described, and
+    # DIAGNOSTICS.md must list exactly the codes the compiler has.
+    add_test(NAME driver.explain
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/explain_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --registry "${CMAKE_SOURCE_DIR}/DIAGNOSTICS.md"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/explain")
+
     # Every Anvil example in the user guide must still compile, so the
     # documentation cannot rot silently as the language changes.
     add_test(NAME docs.guide_examples

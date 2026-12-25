@@ -189,7 +189,9 @@ private:
 
     Cursor cursorFor(const Line& line) const { return Cursor(line.text, file_, line.start); }
 
-    void error(Span span, std::string message) { diags_.error(span, std::move(message)); }
+    void error(Span span, std::string message) {
+        diags_.error(DiagCode::InvalidMir, span, std::move(message));
+    }
 
     // --- pass 1: create named types and symbols -------------------------
 
