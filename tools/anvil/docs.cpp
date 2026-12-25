@@ -62,6 +62,12 @@ std::string joined(const std::vector<std::string>& parts) {
 }
 
 struct Module {
+    // Moved only, never copied, and said so: a map's move may throw in some standard
+    // libraries, and a growing vector then tries to copy the syntax tree.
+    Module() = default;
+    Module(Module&&) = default;
+    Module& operator=(Module&&) = default;
+
     FileID file;
     ast::SourceFile ast;
     std::string name;
