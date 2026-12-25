@@ -1,0 +1,368 @@
+module messages
+
+# Every diagnostic Stage 1 can print, in one table.
+#
+# The wording is Stage 0's, word for word; bootstrap.diagnostics compares the
+# two. Keeping it here rather than at the reporting sites means a change to
+# Stage 0's wording is an edit to this file only.
+#
+# `$1`..`$9` are filled from the arguments staged with diag.arg_*, in the order
+# they were staged.
+
+# lexer
+M_UNEXPECTED_CHAR :: 1
+M_INVALID_CHAR :: 2
+M_UNDERSCORE :: 3
+M_NO_DIGITS :: 4
+M_NO_EXPONENT :: 5
+M_BAD_DIGIT :: 6
+M_NUMBER_SUFFIX :: 7
+M_INT_TOO_LARGE :: 8
+M_HEX_ESCAPE :: 9
+M_BAD_ESCAPE :: 10
+M_STR_UNTERMINATED :: 11
+M_CHAR_UNTERMINATED :: 12
+M_CHAR_EMPTY :: 13
+M_CHAR_NOT_ASCII :: 14
+M_CHAR_TOO_LONG :: 15
+
+# parser
+M_EXPECTED :: 16
+M_STATEMENT_END :: 17
+M_NO_MODULE :: 18
+M_STRAY_BRACE :: 19
+M_LATE_USE :: 20
+M_TOP_LEVEL_STATEMENT :: 21
+M_NAME_FIRST :: 22
+M_DUPLICATE_MODULE :: 23
+M_CASE_SEPARATOR :: 24
+M_FIELD_SEPARATOR :: 25
+M_VALUE_SEPARATOR :: 26
+M_UNCLOSED_BLOCK :: 27
+M_STRANDED_ELSE :: 28
+M_LOCAL_CONST :: 29
+
+# parser: what EXPECTED was looking for ($1)
+M_W_MODULE_NAME :: 30
+M_W_USE_PATH :: 31
+M_W_DOTTED_NAME :: 32
+M_W_DECLARATION :: 33
+M_W_EXTERN_FN :: 34
+M_W_FN_PAREN :: 35
+M_W_PARAM_NAME :: 36
+M_W_PARAM_COLON :: 37
+M_W_PARAMS_END :: 38
+M_W_STRUCT_BRACE :: 39
+M_W_STRUCT_END :: 40
+M_W_CHOICE_BRACE :: 41
+M_W_CHOICE_END :: 42
+M_W_CASE_NAME :: 43
+M_W_PAYLOAD_END :: 44
+M_W_FIELD_NAME :: 45
+M_W_FIELD_COLON :: 46
+M_W_BLOCK :: 47
+M_W_LOOP_VAR :: 48
+M_W_IN :: 49
+M_W_DOT_DOT :: 50
+M_W_MATCH_BRACE :: 51
+M_W_MATCH_ARROW :: 52
+M_W_MATCH_END :: 53
+M_W_BINDER :: 54
+M_W_BINDERS_END :: 55
+M_W_PATTERN :: 56
+M_W_ARGS_END :: 57
+M_W_INDEX_END :: 58
+M_W_MEMBER_NAME :: 59
+M_W_LITERAL_END :: 60
+M_W_PAREN_END :: 61
+M_W_CAST_PAREN :: 62
+M_W_CAST_COMMA :: 63
+M_W_CAST_END :: 64
+M_W_SIZEOF_PAREN :: 65
+M_W_SIZEOF_END :: 66
+M_W_EXPRESSION :: 67
+M_W_TYPE_NAME :: 68
+M_W_ARRAY_END :: 69
+M_W_FNTYPE_PAREN :: 70
+M_W_FNTYPE_END :: 71
+M_W_TYPE :: 72
+
+# loader
+M_CANNOT_OPEN :: 73
+M_CYCLIC_IMPORT :: 74
+M_NO_SUCH_MODULE :: 75
+M_WRONG_MODULE :: 76
+
+# names and declarations
+M_SUGGEST :: 77
+M_REDECLARED :: 78
+M_PREVIOUS_HERE :: 79
+M_FIRST_HERE :: 80
+M_DECLARED_HERE :: 81
+M_PARAM_HERE :: 82
+M_NOT_IN_PROGRAM :: 83
+M_DUPLICATE_FIELD :: 84
+M_DUPLICATE_CASE :: 85
+M_DUPLICATE_PAYLOAD_FIELD :: 86
+M_STRUCT_CYCLE :: 87
+M_CHOICE_CYCLE :: 88
+M_DUPLICATE_PARAM :: 89
+M_EXTERN_PARAM :: 90
+M_EXTERN_RETURN :: 91
+M_CONST_INIT :: 92
+M_GLOBAL_INIT :: 93
+M_INFER_VOID :: 94
+
+# types
+M_NOT_A_MODULE :: 95
+M_NO_MODULE_TYPE :: 96
+M_UNKNOWN_TYPE :: 97
+M_NOT_A_TYPE :: 98
+M_ARRAY_SIZE_CONST :: 99
+M_ARRAY_SIZE_POSITIVE :: 100
+
+# type mismatches: $1 expected, $2 found, then whatever names the place
+M_MISMATCH_INIT :: 101
+M_MISMATCH_RETURN :: 102
+M_MISMATCH_ASSIGN :: 103
+M_MISMATCH_ARG :: 104
+M_MISMATCH_ARG_OF :: 105
+M_MISMATCH_CASE_ARG :: 106
+M_MISMATCH_FIELD :: 107
+
+# statements
+M_MISSING_RETURN :: 108
+M_BREAK_OUTSIDE :: 109
+M_CONTINUE_OUTSIDE :: 110
+M_CONDITION :: 111
+M_FOR_BOUNDS :: 112
+M_RETURN_VOID :: 113
+M_RETURN_NOTHING :: 114
+M_ASSIGN_CONST :: 115
+M_ASSIGN_FN :: 116
+M_NOT_ASSIGNABLE :: 117
+M_MATCH_TYPE :: 118
+M_PATTERN_TYPE :: 119
+M_DUPLICATE_VALUE_ARM :: 120
+M_DUPLICATE_CASE_ARM :: 121
+M_NOT_A_CASE :: 122
+M_BINDER_COUNT :: 123
+M_MATCH_CASES :: 124
+M_MATCH_WILDCARD :: 125
+
+# expressions
+M_OPERANDS_NUMERIC :: 126
+M_OPERANDS_INTEGER :: 127
+M_OPERANDS_SHIFT :: 128
+M_OPERANDS_BOOL :: 129
+M_COMPARE_TYPES :: 130
+M_NOT_COMPARABLE :: 131
+M_NOT_ORDERED :: 132
+M_NEGATE :: 133
+M_NOT_BOOL :: 134
+M_COMPLEMENT :: 135
+M_ADDRESS_OF :: 136
+M_NOT_ADDRESSABLE :: 137
+M_DEREF :: 138
+M_INT_FIT :: 139
+M_UNDECLARED :: 140
+M_TYPE_AS_VALUE :: 141
+M_MODULE_AS_VALUE :: 142
+M_EMPTY_CASE_CALL :: 143
+M_CASE_ARGS :: 144
+M_CASE_NEEDS_PAYLOAD :: 145
+M_NOT_CALLABLE :: 146
+M_ARG_COUNT :: 147
+M_ARG_COUNT_OF :: 148
+M_INDEX_TYPE :: 149
+M_NOT_INDEXABLE :: 150
+M_NO_MEMBER :: 151
+M_QUALIFIED_TYPE_AS_VALUE :: 152
+M_SLICE_MEMBER :: 153
+M_NEEDS_STRUCT :: 154
+M_NO_FIELD :: 155
+M_BAD_CAST :: 156
+M_NOT_A_STRUCT :: 157
+M_REPEATED_FIELD :: 158
+M_UNKNOWN_FIELD :: 159
+
+# driver
+M_NO_BACKEND :: 160
+M_BACKEND_LAUNCH :: 161
+M_NO_TEMP :: 162
+
+text :: fn(id: u32) -> str {
+    # lexer
+    if id == M_UNEXPECTED_CHAR { return "unexpected character '$1'" }
+    if id == M_INVALID_CHAR { return "invalid character in source" }
+    if id == M_UNDERSCORE { return "'_' in a numeric literal must sit between digits" }
+    if id == M_NO_DIGITS { return "expected digits after '0$1'" }
+    if id == M_NO_EXPONENT { return "exponent requires at least one digit" }
+    if id == M_BAD_DIGIT { return "invalid digit '$1' in numeric literal" }
+    if id == M_NUMBER_SUFFIX { return "numeric literals take no suffix (found '$1')" }
+    if id == M_INT_TOO_LARGE { return "integer literal too large for u64" }
+    if id == M_HEX_ESCAPE { return "\\x escape requires two hex digits" }
+    if id == M_BAD_ESCAPE { return "unknown escape sequence '\\$1'" }
+    if id == M_STR_UNTERMINATED { return "unterminated string literal" }
+    if id == M_CHAR_UNTERMINATED { return "unterminated character literal" }
+    if id == M_CHAR_EMPTY { return "empty character literal" }
+    if id == M_CHAR_NOT_ASCII { return "character literal must be a single ASCII character or escape" }
+    if id == M_CHAR_TOO_LONG { return "character literal contains more than one character" }
+    # parser
+    if id == M_EXPECTED { return "expected $1, found $2" }
+    if id == M_STATEMENT_END { return "expected end of statement, found $1" }
+    if id == M_NO_MODULE { return "expected 'module' declaration at start of file" }
+    if id == M_STRAY_BRACE { return "unexpected '}' at top level" }
+    if id == M_LATE_USE { return "use declarations must appear before other declarations" }
+    if id == M_TOP_LEVEL_STATEMENT { return "expected declaration; top-level statements are not allowed" }
+    if id == M_NAME_FIRST { return "declarations are name-first in Anvil: 'name :: $1 ...'" }
+    if id == M_DUPLICATE_MODULE { return "duplicate 'module' declaration" }
+    if id == M_CASE_SEPARATOR { return "expected ',' or end of line after case, found $1" }
+    if id == M_FIELD_SEPARATOR { return "expected ',' or end of line after field, found $1" }
+    if id == M_VALUE_SEPARATOR { return "expected ',' or end of line after field value, found $1" }
+    if id == M_UNCLOSED_BLOCK { return "unclosed block; expected '}'" }
+    if id == M_STRANDED_ELSE { return "'else' must sit on the same line as the preceding '}'" }
+    if id == M_LOCAL_CONST { return "constant declarations ('name :: value') are only allowed at the top level" }
+    # parser: what EXPECTED was looking for ($1)
+    if id == M_W_MODULE_NAME { return "module name" }
+    if id == M_W_USE_PATH { return "module path after 'use'" }
+    if id == M_W_DOTTED_NAME { return "name after '.'" }
+    if id == M_W_DECLARATION { return "declaration" }
+    if id == M_W_EXTERN_FN { return "'fn' after 'extern'" }
+    if id == M_W_FN_PAREN { return "'(' after 'fn'" }
+    if id == M_W_PARAM_NAME { return "parameter name" }
+    if id == M_W_PARAM_COLON { return "':' after parameter name" }
+    if id == M_W_PARAMS_END { return "')' after parameters" }
+    if id == M_W_STRUCT_BRACE { return "'{' after 'struct'" }
+    if id == M_W_STRUCT_END { return "'}' at end of struct" }
+    if id == M_W_CHOICE_BRACE { return "'{' after 'choice'" }
+    if id == M_W_CHOICE_END { return "'}' at end of choice" }
+    if id == M_W_CASE_NAME { return "case name" }
+    if id == M_W_PAYLOAD_END { return "')' after case payload" }
+    if id == M_W_FIELD_NAME { return "field name" }
+    if id == M_W_FIELD_COLON { return "':' after field name" }
+    if id == M_W_BLOCK { return "'{'" }
+    if id == M_W_LOOP_VAR { return "loop variable" }
+    if id == M_W_IN { return "'in'" }
+    if id == M_W_DOT_DOT { return "'..' in for range" }
+    if id == M_W_MATCH_BRACE { return "'{' after match scrutinee" }
+    if id == M_W_MATCH_ARROW { return "'->' after pattern" }
+    if id == M_W_MATCH_END { return "'}' at end of match" }
+    if id == M_W_BINDER { return "binder name" }
+    if id == M_W_BINDERS_END { return "')' after binders" }
+    if id == M_W_PATTERN { return "pattern" }
+    if id == M_W_ARGS_END { return "')' after arguments" }
+    if id == M_W_INDEX_END { return "']' after index" }
+    if id == M_W_MEMBER_NAME { return "field name after '.'" }
+    if id == M_W_LITERAL_END { return "'}' at end of struct literal" }
+    if id == M_W_PAREN_END { return "')'" }
+    if id == M_W_CAST_PAREN { return "'(' after 'cast'" }
+    if id == M_W_CAST_COMMA { return "',' between cast type and value" }
+    if id == M_W_CAST_END { return "')' at end of cast" }
+    if id == M_W_SIZEOF_PAREN { return "'(' after 'sizeof'" }
+    if id == M_W_SIZEOF_END { return "')' at end of sizeof" }
+    if id == M_W_EXPRESSION { return "expression" }
+    if id == M_W_TYPE_NAME { return "type name after '.'" }
+    if id == M_W_ARRAY_END { return "']' after array size" }
+    if id == M_W_FNTYPE_PAREN { return "'(' in function type" }
+    if id == M_W_FNTYPE_END { return "')' in function type" }
+    if id == M_W_TYPE { return "a type" }
+    # loader
+    if id == M_CANNOT_OPEN { return "cannot open '$1'" }
+    if id == M_CYCLIC_IMPORT { return "cyclic import of module '$1'" }
+    if id == M_NO_SUCH_MODULE { return "cannot find module '$1' (looked for $2 next to the importing file, in ANVIL_PATH, and in the stdlib)" }
+    if id == M_WRONG_MODULE { return "file '$1' declares module '$2', expected '$3'" }
+    # names and declarations
+    if id == M_SUGGEST { return "; did you mean '$1'?" }
+    if id == M_REDECLARED { return "redeclaration of '$1'" }
+    if id == M_PREVIOUS_HERE { return "previous declaration of '$1' here" }
+    if id == M_FIRST_HERE { return "first declared here" }
+    if id == M_DECLARED_HERE { return "'$1' declared here" }
+    if id == M_PARAM_HERE { return "parameter declared here" }
+    if id == M_NOT_IN_PROGRAM { return "module '$1' is not part of this compilation" }
+    if id == M_DUPLICATE_FIELD { return "duplicate field '$1' in struct '$2'" }
+    if id == M_DUPLICATE_CASE { return "duplicate case '$1' in choice '$2'" }
+    if id == M_DUPLICATE_PAYLOAD_FIELD { return "duplicate field '$1' in case '$2'" }
+    if id == M_STRUCT_CYCLE { return "struct '$1' contains itself by value" }
+    if id == M_CHOICE_CYCLE { return "choice '$1' contains itself by value" }
+    if id == M_DUPLICATE_PARAM { return "duplicate parameter '$1'" }
+    if id == M_EXTERN_PARAM { return "extern functions cannot take '$1' by value; pass a pointer instead" }
+    if id == M_EXTERN_RETURN { return "extern functions cannot return '$1' by value" }
+    if id == M_CONST_INIT { return "constant initializer must be a constant expression" }
+    if id == M_GLOBAL_INIT { return "global initializer must be a constant expression" }
+    if id == M_INFER_VOID { return "cannot infer a type from an expression that returns nothing" }
+    # types
+    if id == M_NOT_A_MODULE { return "'$1' is not an imported module" }
+    if id == M_NO_MODULE_TYPE { return "module '$1' has no type '$2'" }
+    if id == M_UNKNOWN_TYPE { return "unknown type '$1'" }
+    if id == M_NOT_A_TYPE { return "'$1' is not a type" }
+    if id == M_ARRAY_SIZE_CONST { return "array size must be a constant expression" }
+    if id == M_ARRAY_SIZE_POSITIVE { return "array size must be positive" }
+    # type mismatches: $1 expected, $2 found, then whatever names the place
+    if id == M_MISMATCH_INIT { return "initializer: expected '$1', found '$2'" }
+    if id == M_MISMATCH_RETURN { return "return value: expected '$1', found '$2'" }
+    if id == M_MISMATCH_ASSIGN { return "assignment: expected '$1', found '$2'" }
+    if id == M_MISMATCH_ARG { return "argument $3: expected '$1', found '$2'" }
+    if id == M_MISMATCH_ARG_OF { return "argument $3 to '$4': expected '$1', found '$2'" }
+    if id == M_MISMATCH_CASE_ARG { return "argument $3 to '$4.$5': expected '$1', found '$2'" }
+    if id == M_MISMATCH_FIELD { return "field '$3': expected '$1', found '$2'" }
+    # statements
+    if id == M_MISSING_RETURN { return "function '$1' must return a value on all paths" }
+    if id == M_BREAK_OUTSIDE { return "break outside of a loop" }
+    if id == M_CONTINUE_OUTSIDE { return "continue outside of a loop" }
+    if id == M_CONDITION { return "condition must be 'bool', found '$1'" }
+    if id == M_FOR_BOUNDS { return "for-range bounds must be integers of the same type" }
+    if id == M_RETURN_VOID { return "this function does not return a value" }
+    if id == M_RETURN_NOTHING { return "return without a value in a function returning '$1'" }
+    if id == M_ASSIGN_CONST { return "cannot assign to constant '$1'" }
+    if id == M_ASSIGN_FN { return "cannot assign to a function" }
+    if id == M_NOT_ASSIGNABLE { return "left side of assignment is not assignable" }
+    if id == M_MATCH_TYPE { return "match requires an integer or choice value, found '$1'" }
+    if id == M_PATTERN_TYPE { return "pattern does not match the scrutinee type" }
+    if id == M_DUPLICATE_VALUE_ARM { return "duplicate match arm for value $1" }
+    if id == M_DUPLICATE_CASE_ARM { return "duplicate match arm for case '$1'" }
+    if id == M_NOT_A_CASE { return "'$1' is not a case of '$2'" }
+    if id == M_BINDER_COUNT { return "case '$1' has $2 payload field(s), but the pattern binds $3" }
+    if id == M_MATCH_CASES { return "match on '$1' does not cover all cases" }
+    if id == M_MATCH_WILDCARD { return "match on integers requires a '_' arm" }
+    # expressions
+    if id == M_OPERANDS_NUMERIC { return "operator '$1' requires matching numeric operands, found '$2' and '$3'" }
+    if id == M_OPERANDS_INTEGER { return "operator '$1' requires matching integer operands, found '$2' and '$3'" }
+    if id == M_OPERANDS_SHIFT { return "operator '$1' requires integer operands, found '$2' and '$3'" }
+    if id == M_OPERANDS_BOOL { return "operator '$1' requires 'bool' operands, found '$2' and '$3'" }
+    if id == M_COMPARE_TYPES { return "comparison requires matching operand types, found '$1' and '$2'" }
+    if id == M_NOT_COMPARABLE { return "values of type '$1' cannot be compared" }
+    if id == M_NOT_ORDERED { return "values of type '$1' cannot be ordered" }
+    if id == M_NEGATE { return "cannot negate a value of type '$1'" }
+    if id == M_NOT_BOOL { return "operator '!' requires 'bool', found '$1'" }
+    if id == M_COMPLEMENT { return "operator '~' requires an integer, found '$1'" }
+    if id == M_ADDRESS_OF { return "cannot take the address of this expression" }
+    if id == M_NOT_ADDRESSABLE { return "this expression is not addressable" }
+    if id == M_DEREF { return "cannot dereference a value of type '$1'" }
+    if id == M_INT_FIT { return "integer literal does not fit in type '$1'" }
+    if id == M_UNDECLARED { return "undeclared identifier '$1'" }
+    if id == M_TYPE_AS_VALUE { return "type '$1' cannot be used as a value" }
+    if id == M_MODULE_AS_VALUE { return "module '$1' cannot be used as a value" }
+    if id == M_EMPTY_CASE_CALL { return "case '$1' has no payload; write '$2.$1'" }
+    if id == M_CASE_ARGS { return "case '$1' expects $2 argument(s), $3 given" }
+    if id == M_CASE_NEEDS_PAYLOAD { return "case '$1' takes a payload; construct it with '$2.$1(...)'" }
+    if id == M_NOT_CALLABLE { return "cannot call a value of type '$1'" }
+    if id == M_ARG_COUNT { return "function takes $1 argument(s), $2 given" }
+    if id == M_ARG_COUNT_OF { return "function '$3' takes $1 argument(s), $2 given" }
+    if id == M_INDEX_TYPE { return "index must be an integer, found '$1'" }
+    if id == M_NOT_INDEXABLE { return "cannot index a value of type '$1'" }
+    if id == M_NO_MEMBER { return "module '$1' has no member '$2'" }
+    if id == M_QUALIFIED_TYPE_AS_VALUE { return "type '$1.$2' cannot be used as a value" }
+    if id == M_SLICE_MEMBER { return "type '$1' has only '.ptr' and '.len'" }
+    if id == M_NEEDS_STRUCT { return "member access requires a struct, found '$1'" }
+    if id == M_NO_FIELD { return "type '$1' has no field '$2'" }
+    if id == M_BAD_CAST { return "invalid cast from '$1' to '$2'" }
+    if id == M_NOT_A_STRUCT { return "'$1' is not a struct type" }
+    if id == M_REPEATED_FIELD { return "duplicate field '$1' in struct literal" }
+    if id == M_UNKNOWN_FIELD { return "unknown field '$1' in struct literal of '$2'" }
+    # driver
+    if id == M_NO_BACKEND { return "no code generator found; put the Stage 0 anvilc next to this compiler or set ANVIL_BACKEND" }
+    if id == M_BACKEND_LAUNCH { return "could not run the code generator '$1'" }
+    if id == M_NO_TEMP { return "cannot create a temporary file for the intermediate code" }
+    return "?"
+}

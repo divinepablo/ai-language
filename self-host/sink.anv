@@ -1,0 +1,53 @@
+module sink
+
+# Where the dumps and the MIR printer write.
+#
+# Everything printed is collected in memory and written out at the end, because
+# the driver decides afterwards where it goes: stdout, the `-o` path, or the
+# temporary file the code generator reads (D-0038).
+
+use std.io
+use std.buf
+
+pending: buf.ByteBuf
+started: bool
+
+buffer :: fn() -> ^buf.ByteBuf {
+    if !started {
+        pending = buf.new_buf()
+        started = true
+    }
+    return &pending
+}
+
+putchar :: fn(c: i32) {
+    buf.push(buffer(), cast(u8, c))
+}
+
+print :: fn(s: str) {
+    buf.push_str(buffer(), s)
+}
+
+newline :: fn() {
+    putchar(10)
+}
+
+print_u64 :: fn(value: u64) {
+    write_u64(buffer(), value)
+}
+
+write_u64 :: fn(b: ^buf.ByteBuf, value: u64) {
+    if value >= 10 {
+        write_u64(b, value / 10)
+    }
+    buf.push(b, cast(u8, value % 10) + 48)
+}
+
+# Writes everything collected so far to a file. False when it cannot be written.
+save :: fn(path: ^u8) -> bool {
+    return io.write_file(path, buf.view(buffer()))
+}
+
+to_stdout :: fn() {
+    io.print(buf.view(buffer()))
+}

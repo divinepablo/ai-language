@@ -1,106 +1,486 @@
 module main
 
-# Stage 1 front-end dumper: loads a .anv file and its imports, runs the Anvil
-# lexer, parser and type checker over them, and prints the same canonical dumps
-# `anvilc --emit=tokens|ast|types|mir` prints. The bootstrap test diffs the two
-# (D-0022).
+# The Stage 1 `anvilc` (D-0038): Anvil's front end, written in Anvil, behind the
+# same command line as Stage 0 (compiler/src/driver/main.cpp).
+#
+# Loading, lexing, parsing, checking and lowering all happen here. Code
+# generation does not: LLVM stays behind the C++ backend, so the lowered program
+# is written as MIR text to a temporary file and handed to Stage 0's
+# `anvilc --from-mir`, which emits and links it (D-0028). Stage 0's own front end
+# is never involved.
+#
+# Diagnostics are printed exactly once. Either this process has some to print,
+# or the front end succeeded and the code generator prints whatever there is.
 
+use std.buf
 use std.io
 use std.mem
-use token
-use lexer
 use ast
-use parser
+use diag
+use lexer
 use loader
-use types
-use sema
-use mir
 use lower
+use messages
+use mir
+use platform
+use sema
+use sink
+use token
+use types
 
-# libc argv access, so the dumper can take a path like any other tool.
-print_usize :: fn(value: usize) {
-    io.print_u64(cast(u64, value))
+fflush :: extern fn(file: ^u8) -> i32
+
+EMIT_TOKENS :: 0
+EMIT_AST    :: 1
+EMIT_TYPES  :: 2
+EMIT_MIR    :: 3
+EMIT_IR     :: 4
+EMIT_ASM    :: 5
+EMIT_OBJ    :: 6
+EMIT_EXE    :: 7
+
+# --- argument vectors ------------------------------------------------------
+
+Args :: struct {
+    items: ^^u8             # NULL-terminated, as the platform layer wants it
+    count: usize
+    cap: usize
 }
 
-# Mirrors escapeTokenText in the Stage 0 driver, byte for byte.
-print_escaped :: fn(lx: ^lexer.Lexer, begin: usize, len: usize) {
-    hex := "0123456789ABCDEF"
-    for i in cast(usize, 0)..len {
-        c := lx^.text[begin + i]
-        if c == 10 {
-            io.print("\\n")
-        } else {
-            if c == 9 {
-                io.print("\\t")
-            } else {
-                if c == 13 {
-                    io.print("\\r")
-                } else {
-                    if c == 0 {
-                        io.print("\\0")
-                    } else {
-                        if c == 92 {
-                            io.print("\\\\")
-                        } else {
-                            if c == 34 {
-                                io.print("\\\"")
-                            } else {
-                                if c < 32 || c >= 127 {
-                                    io.print("\\x")
-                                    io.putchar(cast(i32, hex[cast(usize, c / 16)]))
-                                    io.putchar(cast(i32, hex[cast(usize, c % 16)]))
-                                } else {
-                                    io.putchar(cast(i32, c))
-                                }
-                            }
-                        }
-                    }
-                }
+push_arg :: fn(a: ^Args, arg: ^u8) {
+    if a^.count + 1 >= a^.cap {
+        bigger_cap := a^.cap * 2 + 16
+        bigger := cast(^^u8, mem.alloc_zeroed(bigger_cap * sizeof(^u8)))
+        mem.copy(cast(^u8, bigger), cast(^u8, a^.items), a^.count * sizeof(^u8))
+        mem.free(cast(^u8, a^.items))
+        a^.items = bigger
+        a^.cap = bigger_cap
+    }
+    a^.items[a^.count] = arg
+    a^.count += 1
+}
+
+# --- options ---------------------------------------------------------------
+
+Options :: struct {
+    input: str
+    output: str             # empty when -o was not given
+    target: str
+    emit: u32
+    json: bool
+    check_only: bool
+    opt_level: ^u8          # the `-O<n>` argument itself, or null
+    diagnostics: ^u8        # the last `--diagnostics=` argument, or null
+    target_arg: ^u8
+    link_args: Args
+    keep_temps: bool
+    from_mir: bool
+}
+
+# What parsing the command line decided to do next.
+RUN       :: 0
+EXIT_OK   :: 1
+EXIT_BAD  :: 2
+PASS_ON   :: 3              # only the code generator can answer
+
+usage :: fn() {
+    io.print("usage: anvilc [options] <input.anv>\n")
+    io.print("\n")
+    io.print("options:\n")
+    io.print("  -o <path>            write output to <path>\n")
+    io.print("  --emit=<kind>        tokens | ast | types | mir | llvm-ir | asm | obj | exe\n")
+    io.print("                       (default: exe)\n")
+    io.print("  --check              parse and type-check only; no code generation\n")
+    io.print("  --from-mir           input is MIR text (as --emit=mir writes it), not\n")
+    io.print("                       Anvil source; skips the front end entirely\n")
+    io.print("  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n")
+    io.print("  --target=<triple>    target triple (default: host)\n")
+    io.print("  --print-targets      list the target architectures this build supports\n")
+    io.print("  -Xlink <arg>         pass <arg> straight to the linker (repeatable)\n")
+    io.print("  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n")
+    io.print("  --keep-temps         keep the intermediate object file\n")
+    io.print("  --version            print version information\n")
+    io.print("  -h, --help           print this help\n")
+}
+
+# "anvilc: error: <before><detail><after>" on stderr.
+complain :: fn(before: str, detail: str, after: str) {
+    b := buf.new_buf()
+    buf.push_str(&b, "anvilc: error: ")
+    buf.push_str(&b, before)
+    buf.push_str(&b, detail)
+    buf.push_str(&b, after)
+    buf.push(&b, '\n')
+    platform.write_stderr(buf.view(&b))
+    buf.release(&b)
+}
+
+starts_with :: fn(s: str, prefix: str) -> bool {
+    if s.len < prefix.len {
+        return false
+    }
+    return loader.bytes_equal(s.ptr, 0, prefix.len, prefix.ptr, 0, prefix.len)
+}
+
+same :: fn(a: str, b: str) -> bool {
+    return a.len == b.len && starts_with(a, b)
+}
+
+after :: fn(s: str, skip: usize) -> str {
+    out: str
+    out.ptr = s.ptr + skip
+    out.len = s.len - skip
+    return out
+}
+
+is_null :: fn(p: ^u8) -> bool {
+    return cast(usize, p) == 0
+}
+
+emit_kind :: fn(kind: str) -> i32 {
+    if same(kind, "tokens") { return 0 }
+    if same(kind, "ast") { return 1 }
+    if same(kind, "types") { return 2 }
+    if same(kind, "mir") { return 3 }
+    if same(kind, "llvm-ir") { return 4 }
+    if same(kind, "asm") { return 5 }
+    if same(kind, "obj") { return 6 }
+    if same(kind, "exe") { return 7 }
+    return -1
+}
+
+parse_args :: fn(o: ^Options, argc: i32, argv: ^^u8) -> i32 {
+    i := 1
+    while i < argc {
+        raw := argv[i]
+        arg := loader.cstr(raw)
+        i += 1
+        if same(arg, "-h") || same(arg, "--help") {
+            usage()
+            return EXIT_OK
+        }
+        if same(arg, "--version") {
+            io.print("anvilc 0.1.0-dev (stage 1, self-hosted front end)\n")
+            io.print("code generator: ")
+            return PASS_ON
+        }
+        if same(arg, "--print-targets") {
+            return PASS_ON
+        }
+        if same(arg, "-o") {
+            if i >= argc {
+                complain("-o requires a path", "", "")
+                return EXIT_BAD
+            }
+            o^.output = loader.cstr(argv[i])
+            i += 1
+            continue
+        }
+        if same(arg, "-Xlink") {
+            if i >= argc {
+                complain("-Xlink requires an argument", "", "")
+                return EXIT_BAD
+            }
+            push_arg(&o^.link_args, argv[i])
+            i += 1
+            continue
+        }
+        if same(arg, "--keep-temps") {
+            o^.keep_temps = true
+            continue
+        }
+        if same(arg, "--check") {
+            o^.check_only = true
+            continue
+        }
+        if same(arg, "--from-mir") {
+            o^.from_mir = true
+            continue
+        }
+        if starts_with(arg, "--diagnostics=") {
+            format := after(arg, 14)
+            o^.json = same(format, "json")
+            if !o^.json && !same(format, "text") {
+                complain("unknown diagnostics format '", format, "'")
+                return EXIT_BAD
+            }
+            o^.diagnostics = raw
+            continue
+        }
+        if starts_with(arg, "--emit=") {
+            kind := emit_kind(after(arg, 7))
+            if kind < 0 {
+                complain("unknown --emit kind '", after(arg, 7), "'")
+                return EXIT_BAD
+            }
+            o^.emit = cast(u32, kind)
+            continue
+        }
+        if starts_with(arg, "--target=") {
+            o^.target = after(arg, 9)
+            o^.target_arg = raw
+            continue
+        }
+        if arg.len == 3 && starts_with(arg, "-O") {
+            if arg[2] >= '0' && arg[2] <= '3' {
+                o^.opt_level = raw
+                continue
             }
         }
+        if starts_with(arg, "-") {
+            complain("unknown option '", arg, "'")
+            return EXIT_BAD
+        }
+        if o^.input.len > 0 {
+            complain("only one input file is supported", "", "")
+            return EXIT_BAD
+        }
+        o^.input = arg
+    }
+    if o^.input.len == 0 {
+        complain("no input file", "", "")
+        usage()
+        return EXIT_BAD
+    }
+    return RUN
+}
+
+# --- outputs ---------------------------------------------------------------
+
+# The input path with its extension replaced, NUL-terminated.
+derived_output :: fn(o: ^Options, b: ^buf.ByteBuf) {
+    path := o^.input
+    name := path.len
+    while name > 0 {
+        if platform.ends_open(loader.head(path, name)) {
+            break
+        }
+        name -= 1
+    }
+    # A leading dot is part of the name, not an extension.
+    end := path.len
+    i := path.len
+    while i > name + 1 {
+        i -= 1
+        if path[i] == '.' {
+            end = i
+            break
+        }
+    }
+    buf.push_str(b, loader.head(path, end))
+    if o^.emit == EMIT_ASM {
+        buf.push_str(b, ".s")
+    } else if o^.emit == EMIT_OBJ {
+        buf.push_str(b, ".o")
+    } else if starts_with(o^.target, "wasm32") || starts_with(o^.target, "wasm64") {
+        # A wasm "executable" is a module for an embedder, not a host binary.
+        buf.push_str(b, ".wasm")
+    } else {
+        buf.push_str(b, platform.exe_suffix())
+    }
+    buf.push(b, 0)
+}
+
+# Sends everything printed so far to the -o path, or to stdout without one.
+write_dump :: fn(o: ^Options) -> i32 {
+    if o^.output.len == 0 {
+        sink.to_stdout()
+        return 0
+    }
+    if !sink.save(o^.output.ptr) {
+        complain("cannot write '", o^.output, "'")
+        return 1
+    }
+    return 0
+}
+
+print_diagnostics :: fn(o: ^Options, d: ^diag.Engine) {
+    b := buf.new_buf()
+    if o^.json {
+        diag.render_json(d, &b)
+        io.print(buf.view(&b))
+    } else {
+        diag.render_text(d, &b)
+        platform.write_stderr(buf.view(&b))
+    }
+    buf.release(&b)
+}
+
+# --- the code generator ----------------------------------------------------
+
+# Finds Stage 0's anvilc: ANVIL_BACKEND, or the one next to this executable.
+find_backend :: fn(b: ^buf.ByteBuf) -> bool {
+    named := loader.getenv("ANVIL_BACKEND")
+    if !is_null(named) {
+        if named[0] != 0 {
+            buf.push_str(b, loader.cstr(named))
+            buf.push(b, 0)
+            return true
+        }
+    }
+    exe := buf.new_buf()
+    found := false
+    if platform.executable_path(&exe) {
+        buf.push_str(b, loader.dir_of(buf.view(&exe)))
+        loader.push_segment(b, "anvilc")
+        buf.push_str(b, platform.exe_suffix())
+        buf.push(b, 0)
+        found = loader.exists(b^.data)
+    }
+    buf.release(&exe)
+    return found
+}
+
+# Runs the code generator with `args`, whose first slot is left for its path,
+# and gives its exit code. Failing to run it at all is a diagnostic.
+run_backend :: fn(args: ^Args, d: ^diag.Engine) -> i32 {
+    path := buf.new_buf()
+    code := -1
+    # This is set below for whatever this process runs. Finding it already set
+    # means this Stage 1 was run as another one's code generator, and passing
+    # the work on again could go around forever.
+    if !is_null(loader.getenv("ANVIL_STAGE1_CHILD")) || !find_backend(&path) {
+        diag.error_nowhere(d, messages.M_NO_BACKEND)
+    } else {
+        args^.items[0] = path.data
+        platform.set_env("ANVIL_STAGE1_CHILD=1")
+        # What this process printed has to come out before what the child does.
+        fflush(cast(^u8, cast(usize, 0)))
+        code = platform.run(args^.items)
+        if code == -1 {
+            diag.arg_str(d, loader.cstr(path.data))
+            diag.error_nowhere(d, messages.M_BACKEND_LAUNCH)
+        }
+    }
+    buf.release(&path)
+    return code
+}
+
+# Hands the MIR in the sink over for code generation, through a temporary file
+# that is gone again whatever happens.
+generate :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
+    temp := buf.new_buf()
+    if !platform.temp_file(&temp) {
+        diag.error_nowhere(d, messages.M_NO_TEMP)
+        buf.release(&temp)
+        return -1
+    }
+    code := -1
+    if sink.save(temp.data) {
+        out := buf.new_buf()
+        args: Args
+        push_arg(&args, temp.data)            # replaced by the program's path
+        push_arg(&args, "--from-mir")
+        push_arg(&args, temp.data)
+        if o^.emit == EMIT_IR { push_arg(&args, "--emit=llvm-ir") }
+        if o^.emit == EMIT_ASM { push_arg(&args, "--emit=asm") }
+        if o^.emit == EMIT_OBJ { push_arg(&args, "--emit=obj") }
+        # Without -o the default comes from the input's name, and the input the
+        # code generator sees is the temporary. IR without -o goes to stdout.
+        if o^.output.len > 0 {
+            push_arg(&args, "-o")
+            push_arg(&args, o^.output.ptr)
+        } else if o^.emit != EMIT_IR {
+            derived_output(o, &out)
+            push_arg(&args, "-o")
+            push_arg(&args, out.data)
+        }
+        if !is_null(o^.target_arg) { push_arg(&args, o^.target_arg) }
+        if !is_null(o^.opt_level) { push_arg(&args, o^.opt_level) }
+        if !is_null(o^.diagnostics) { push_arg(&args, o^.diagnostics) }
+        if o^.keep_temps { push_arg(&args, "--keep-temps") }
+        i := cast(usize, 0)
+        while i < o^.link_args.count {
+            push_arg(&args, "-Xlink")
+            push_arg(&args, o^.link_args.items[i])
+            i += 1
+        }
+        code = run_backend(&args, d)
+        mem.free(cast(^u8, args.items))
+        buf.release(&out)
+    } else {
+        diag.error_nowhere(d, messages.M_NO_TEMP)
+    }
+    io.remove(temp.data)
+    buf.release(&temp)
+    return code
+}
+
+# Everything the command line asked for is the code generator's business:
+# --from-mir, --version, --print-targets.
+pass_on :: fn(argc: i32, argv: ^^u8, d: ^diag.Engine) -> i32 {
+    args: Args
+    i := 0
+    while i < argc {
+        push_arg(&args, argv[i])
+        i += 1
+    }
+    code := run_backend(&args, d)
+    mem.free(cast(^u8, args.items))
+    return code
+}
+
+# --- dumps -----------------------------------------------------------------
+
+# Mirrors escapeTokenText in the Stage 0 driver, byte for byte.
+print_escaped :: fn(text: ^u8, len: usize) {
+    hex := "0123456789ABCDEF"
+    for i in cast(usize, 0)..len {
+        c := text[i]
+        if c == '\n' { sink.print("\\n"); continue }
+        if c == '\t' { sink.print("\\t"); continue }
+        if c == '\r' { sink.print("\\r"); continue }
+        if c == 0 { sink.print("\\0"); continue }
+        if c == '\\' { sink.print("\\\\"); continue }
+        if c == '"' { sink.print("\\\""); continue }
+        if c < 32 || c >= 127 {
+            sink.print("\\x")
+            sink.putchar(cast(i32, hex[cast(usize, c / 16)]))
+            sink.putchar(cast(i32, hex[cast(usize, c % 16)]))
+            continue
+        }
+        sink.putchar(cast(i32, c))
     }
 }
 
-dump :: fn(lx: ^lexer.Lexer) {
-    for i in cast(usize, 0)..lx^.count {
-        t := lx^.tokens[i]
-        io.print(token.name_of(t.kind))
-        io.putchar(32)
-        print_usize(t.begin)
-        io.putchar(45)                      # '-'
-        print_usize(t.end)
-        if t.kind == token.K_INT_LIT || t.kind == token.K_CHAR_LIT {
-            io.putchar(32)
-            io.print_u64(t.int_value)
+# The token dump is of one file: `use`d modules are not loaded for it.
+dump_tokens :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
+    match loader.read_source(o^.input.ptr) {
+        Ok(source) -> {
+            file := diag.add_file(d, o^.input, source.ptr, source.len)
+            lx := lexer.new_lexer(source.ptr, source.len, d, file)
+            lexer.run(&lx)
+            for i in cast(usize, 0)..lx.count {
+                t := lx.tokens[i]
+                sink.print(token.name_of(t.kind))
+                sink.putchar(' ')
+                sink.print_u64(cast(u64, t.begin))
+                sink.putchar('-')
+                sink.print_u64(cast(u64, t.end))
+                if t.kind == token.K_INT_LIT || t.kind == token.K_CHAR_LIT {
+                    sink.putchar(' ')
+                    sink.print_u64(t.int_value)
+                }
+                if t.kind == token.K_STRING_LIT {
+                    sink.print(" \"")
+                    print_escaped(lx.text + t.text_begin, t.text_len)
+                    sink.putchar('"')
+                }
+                sink.newline()
+            }
+            lexer.release(&lx)
+            return write_dump(o)
         }
-        if t.kind == token.K_STRING_LIT {
-            io.print(" \"")
-            print_escaped(lx, t.text_begin, t.text_len)
-            io.putchar(34)                  # '"'
+        Err(code) -> {
+            loader.report_unreadable(d, o^.input)
+            return 1
         }
-        io.newline()
     }
-}
-
-# Compares a NUL-terminated C string with a str.
-cstr_eq :: fn(p: ^u8, s: str) -> bool {
-    i := cast(usize, 0)
-    while i < s.len {
-        if p[i] == 0 {
-            return false
-        }
-        if p[i] != s[i] {
-            return false
-        }
-        i += cast(usize, 1)
-    }
-    return p[i] == 0
 }
 
 # Stage 0 prints one `(file ...)` block per module in the import graph, root
 # first; so does this.
-dump_ast :: fn(prog: ^loader.Program) {
-    arena := prog^.arena
+dump_ast :: fn(arena: ^ast.Arena) {
     i := cast(usize, 0)
     while i < arena^.unit_count {
         u := ast.unit_at(arena, cast(u32, i))
@@ -109,119 +489,94 @@ dump_ast :: fn(prog: ^loader.Program) {
         pr.src = u^.src
         pr.text = u^.text
         ast.print_file(&pr, u^.root)
-        i += cast(usize, 1)
+        i += 1
     }
 }
 
-# The typed-AST dump covers the root module only, as Stage 0's does, even
-# though the whole program is checked.
-dump_types :: fn(prog: ^loader.Program) -> u32 {
-    arena := prog^.arena
-    root_unit := ast.unit_at(arena, cast(u32, 0))
+# --- the pipeline ----------------------------------------------------------
+
+# Checks a loaded program and produces whatever was asked for.
+compile_program :: fn(o: ^Options, arena: ^ast.Arena, d: ^diag.Engine) -> i32 {
+    if o^.emit == EMIT_AST && !o^.check_only {
+        dump_ast(arena)
+        return write_dump(o)
+    }
 
     table := types.new_table()
-    ck := sema.new_checker(arena, &table)
+    ck := sema.new_checker(arena, &table, d)
     sema.run(&ck)
-    sema.dump_types(&ck)
-
-    errors := ck.errors + prog^.errors
-    sema.release(&ck)
-    types.release(&table)
-    return errors
-}
-
-# One MIR module for the whole program, as in Stage 0 (D-0031).
-dump_mir :: fn(prog: ^loader.Program) -> u32 {
-    arena := prog^.arena
-
-    table := types.new_table()
-    ck := sema.new_checker(arena, &table)
-    sema.run(&ck)
+    if d^.errors > 0 {
+        return 1
+    }
+    if o^.emit == EMIT_TYPES {
+        # The root module only, as in Stage 0, though all of them were checked.
+        sema.dump_types(&ck)
+        return write_dump(o)
+    }
+    if o^.check_only {
+        return 0
+    }
 
     m := mir.new_module()
     lw := lower.new_lowerer(&m, arena, &ck, &table)
     lower.run(&lw)
+    if d^.errors > 0 {
+        return 1
+    }
     mir.print_module(&m, &table)
-
-    errors := ck.errors + prog^.errors + lw.errors
-    lower.release(&lw)
-    mir.release(&m)
-    sema.release(&ck)
-    types.release(&table)
-    return errors
+    if o^.emit == EMIT_MIR {
+        return write_dump(o)
+    }
+    return generate(o, d)
 }
 
+compile :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
+    if o^.emit == EMIT_TOKENS && !o^.check_only {
+        return dump_tokens(o, d)
+    }
+    arena := ast.new_arena()
+    program := loader.new_program(&arena, d)
+    loaded := loader.load(&program, o^.input.ptr)
+    if !loaded || d^.errors > 0 {
+        return 1
+    }
+    return compile_program(o, &arena, d)
+}
+
+# Whether the code generator ran, in which case it has printed the diagnostics.
+generates :: fn(o: ^Options) -> bool {
+    return o^.emit >= EMIT_IR && !o^.check_only
+}
+
+# Memory is left to the operating system: the process is about to end, and the
+# diagnostics borrow from the sources until it does.
 main :: fn(argc: i32, argv: ^^u8) -> i32 {
-    if argc < 2 {
-        io.println("usage: anvil-tools [--ast|--types|--mir] <file.anv>")
+    o: Options
+    o.emit = EMIT_EXE
+    d := diag.new_engine()
+
+    next := parse_args(&o, argc, argv)
+    if next == EXIT_OK {
+        return 0
+    }
+    if next == EXIT_BAD {
         return 2
     }
 
-    want_ast := false
-    want_types := false
-    want_mir := false
-    path_index := 1
-    if argc >= 3 {
-        if cstr_eq(argv[1], "--ast") {
-            want_ast = true
-            path_index = 2
-        }
-        if cstr_eq(argv[1], "--types") {
-            want_types = true
-            path_index = 2
-        }
-        if cstr_eq(argv[1], "--mir") {
-            want_mir = true
-            path_index = 2
-        }
+    delegated := next == PASS_ON || o.from_mir
+    code := 0
+    if delegated {
+        code = pass_on(argc, argv, &d)
+    } else {
+        code = compile(&o, &d)
+        delegated = generates(&o)
     }
-
-    # Everything past the lexer works on the whole import graph, so it goes
-    # through the loader; the token dump is per file and needs none of it.
-    if want_ast || want_types || want_mir {
-        arena := ast.new_arena()
-        prog := loader.new_program(&arena, argv[0])
-        if !loader.load(&prog, argv[path_index]) {
-            io.println("cannot open input file")
-            loader.release(&prog)
-            ast.release(&arena)
-            return 1
-        }
-        errors := cast(u32, 0)
-        if want_ast {
-            dump_ast(&prog)
-        }
-        if want_types {
-            errors = dump_types(&prog)
-        }
-        if want_mir {
-            errors = dump_mir(&prog)
-        }
-        loader.release(&prog)
-        ast.release(&arena)
-        if errors > 0 {
-            return 1
-        }
-        return 0
+    if delegated && d.errors == 0 {
+        return code
     }
-
-    match io.read_file(argv[path_index]) {
-        Ok(source) -> {
-            lx := lexer.new_lexer(source.ptr, source.len)
-            lexer.run(&lx)
-            dump(&lx)
-            errors := lx.errors
-            lexer.release(&lx)
-            mem.free(source.ptr)
-            if errors > 0 {
-                return 1
-            }
-            return 0
-        }
-        Err(code) -> {
-            io.println("cannot open input file")
-            return 1
-        }
+    print_diagnostics(&o, &d)
+    if d.errors > 0 {
+        return 1
     }
-    return 0
+    return code
 }
