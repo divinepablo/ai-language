@@ -5,8 +5,9 @@ Phase 7 ports the compiler into Anvil one stage at a time. This test covers the
 stages ported so far — the lexer and the parser. It builds `self-host/main.anv`
 with Stage 0, then over every .anv file in the tree requires:
 
-  * identical token streams (`--emit=tokens`, D-0022), and
-  * identical ASTs (`--emit=ast`, D-0023).
+  * identical token streams (`--emit=tokens`, D-0022),
+  * identical ASTs (`--emit=ast`, D-0023), and
+  * identical typed ASTs (`--emit=types`, D-0024).
 
 `anvilc --emit=tokens` is the contract both sides print:
 
@@ -155,6 +156,42 @@ def main() -> int:
                         break
             mismatches.append("\n".join(detail))
 
+    # --- types ----------------------------------------------------------
+    # The Stage 1 checker is single-module for now, so files with imports are
+    # out of scope; cross-module resolution is the next slice (D-0024).
+    types_compared = 0
+    for source in sources:
+        if any(line.startswith("use ") for line in
+               source.read_text(encoding="utf-8").splitlines()):
+            continue
+        stage0 = subprocess.run(
+            [anvilc, "--emit=types", str(source)], capture_output=True, text=True
+        )
+        if stage0.returncode != 0 or not stage0.stdout:
+            continue  # does not parse or does not type-check
+        stage1 = subprocess.run(
+            [str(dumper), "--types", str(source)], capture_output=True, text=True
+        )
+
+        expected = normalize(stage0.stdout)
+        actual = normalize(stage1.stdout)
+        types_compared += 1
+
+        if expected != actual:
+            expected_lines = expected.splitlines()
+            actual_lines = actual.splitlines()
+            detail = [f"{source.relative_to(root)} (types):"]
+            for index in range(max(len(expected_lines), len(actual_lines))):
+                want = expected_lines[index] if index < len(expected_lines) else "<missing>"
+                got = actual_lines[index] if index < len(actual_lines) else "<missing>"
+                if want != got:
+                    detail.append(f"  line {index + 1}: stage0 {want!r}")
+                    detail.append(f"            stage1 {got!r}")
+                    if len(detail) > 7:
+                        detail.append("  ...")
+                        break
+            mismatches.append("\n".join(detail))
+
     if mismatches:
         print(f"FAIL: {len(mismatches)} mismatch(es):\n", file=sys.stderr)
         for mismatch in mismatches:
@@ -163,7 +200,8 @@ def main() -> int:
 
     print(
         f"stage0/stage1 agree: tokens on all {len(sources)} file(s), "
-        f"ASTs on {ast_compared} parseable file(s)"
+        f"ASTs on {ast_compared} parseable file(s), "
+        f"types on {types_compared} single-module file(s)"
     )
     return 0
 

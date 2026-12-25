@@ -563,3 +563,42 @@ how to *know* the port is faithful before any of it can compile a program.
   ever compares files that parse cleanly; what the Stage 1 parser must
   guarantee on bad input is termination, not fidelity. Every loop that can see
   malformed input checks that the cursor advanced.
+
+## D-0024 — Stage 1 sema: index-keyed results, verified by a typed-AST dump (2026-12-25)
+
+**Status:** accepted (Phase 7, third increment)
+
+- **The oracle had to be built first.** Tokens and ASTs already had dumps to
+  compare against; a type checker's output is side tables, which nothing
+  printed. Stage 0 gained `--emit=types`, a flat dump — `D`/`V`/`F`/`C` lines
+  for declared symbols and members, `E <begin>-<end> <type>` for every
+  expression — emitted in a fixed pre-order walk. The walk can be that simple
+  precisely *because* the ASTs are already proven identical (D-0023), so both
+  sides visit the same nodes in the same order.
+- **Results are arrays indexed by AST node id**, where Stage 0 needs hash maps
+  keyed by node address. That is the dividend of the flat arena from D-0023:
+  `expr_types[node]` and `node_syms[node]` are plain parallel arrays.
+- **Types are interned in a flat table and identity is the index**, giving the
+  same property as Stage 0's pointer equality — type equality is `==` on a
+  `u32`. Nominal types get a fresh id per declaration and are never interned.
+- **Scope: a single module.** Cross-module resolution needs the driver to load
+  the import graph, so files with `use` are skipped by the diff; 12 of the 26
+  sources qualify, and they are the dense ones — structs, choices with `match`
+  and binders, slices, `sizeof`, casts, pointer arithmetic, literal
+  adaptation, every control-flow form. 1,661 lines of type annotations agree
+  exactly. Cross-module resolution is the next slice.
+- **`?` in the dump is expected, not a failure.** Constant initializers are
+  *folded* rather than type-checked, on both sides, so they carry no
+  expression type — 84 of them in `self-host/token.anv` alone. Making that
+  visible seemed better than hiding it.
+- **The dump caught a bug the AST diff could not.** Composite nodes in the
+  Stage 1 parser never set their `end` span, which the AST comparison missed
+  because the AST printer does not print spans. The type dump prints them, so
+  it surfaced immediately. The fix also had to reproduce Stage 0's two
+  different span rules: most composite nodes end at the last token consumed,
+  but a binary or unary expression *merges its operands' spans* — and a
+  parenthesized operand's span stops before the closing paren, so using the
+  last token would overshoot by one.
+- **The negative control was run deliberately this time** (see D-0023 for why):
+  disabling integer-literal adaptation produces 7 mismatches with precise
+  line-level reports.

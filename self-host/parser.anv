@@ -131,12 +131,30 @@ named_node :: fn(kind: u32, t: ^lexer.Token) -> ast.Node {
     return n
 }
 
+# End of the last consumed token: Stage 0's spanFrom(begin) ends a composite
+# node here, and merging lhs/rhs spans comes to the same thing.
+prev_end :: fn(p: ^Parser) -> usize {
+    if p^.pos == cast(usize, 0) {
+        return cast(usize, 0)
+    }
+    return token_at(p, p^.pos - cast(usize, 1))^.end
+}
+
+node_end_of :: fn(p: ^Parser, index: u32) -> usize {
+    return (p^.arena^.nodes + cast(usize, index))^.end
+}
+
+set_end :: fn(p: ^Parser, index: u32, value: usize) {
+    (p^.arena^.nodes + cast(usize, index))^.end = value
+}
+
 # Attaches children collected since `mark` to a node, then adds it.
 finish :: fn(p: ^Parser, n: ast.Node, mark: usize) -> u32 {
     span := ast.take_kids(p^.arena, mark)
     node := n
     node.kids = span.begin
     node.nkids = span.count
+    node.end = prev_end(p)
     return ast.add_node(p^.arena, node)
 }
 
@@ -327,7 +345,9 @@ parse_binary :: fn(p: ^Parser, min_prec: i32) -> u32 {
         n := blank(ast.N_BINARY)
         n.aux = info.op
         n.begin = node_begin_of(p, lhs)
-        lhs = finish(p, n, mark)
+        combined := finish(p, n, mark)
+        set_end(p, combined, node_end_of(p, rhs))
+        lhs = combined
     }
     return lhs
 }
@@ -352,7 +372,9 @@ parse_unary :: fn(p: ^Parser) -> u32 {
     n := blank(ast.N_UNARY)
     n.aux = op
     n.begin = t^.begin
-    return finish(p, n, mark)
+    index := finish(p, n, mark)
+    set_end(p, index, node_end_of(p, operand))
+    return index
 }
 
 parse_struct_literal :: fn(p: ^Parser, base: u32) -> u32 {

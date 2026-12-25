@@ -1,0 +1,411 @@
+module types
+
+# The Stage 1 type representation (D-0024).
+#
+# Stage 0 interns types in a TypeContext and uses pointer equality. Here types
+# live in a flat table and identity is the table index, which gives the same
+# property: two structurally identical types are the same id, so equality is
+# `==` on a u32. Nominal types (struct, choice) get a fresh id per declaration
+# and are never interned.
+#
+# Ids 0..14 are fixed so the common lookups need no search.
+
+use std.io
+use std.mem
+use token
+
+TY_ERROR :: 0
+TY_VOID  :: 1
+TY_I8    :: 2
+TY_I16   :: 3
+TY_I32   :: 4
+TY_I64   :: 5
+TY_U8    :: 6
+TY_U16   :: 7
+TY_U32   :: 8
+TY_U64   :: 9
+TY_F32   :: 10
+TY_F64   :: 11
+TY_BOOL  :: 12
+TY_USIZE :: 13
+TY_ISIZE :: 14
+FIRST_FREE :: 15
+
+K_ERROR   :: 0
+K_VOID    :: 1
+K_PRIM    :: 2
+K_POINTER :: 3
+K_ARRAY   :: 4
+K_SLICE   :: 5
+K_FN      :: 6
+K_STRUCT  :: 7
+K_CHOICE  :: 8
+
+Type :: struct {
+    kind: u32
+    prim: u32            # for K_PRIM: the type id itself, so TY_I8..TY_ISIZE
+    element: u32         # pointee, or array/slice element
+    array_size: u64
+    params: u32          # K_FN: window into the params list
+    nparams: u32
+    ret: u32
+    name_begin: usize    # nominal name, as a window into the source
+    name_len: usize
+    members: u32         # K_STRUCT: window into the member list
+    nmembers: u32
+    cases: u32           # K_CHOICE: window into the case list
+    ncases: u32
+}
+
+Member :: struct {
+    name_begin: usize
+    name_len: usize
+    type: u32
+}
+
+CaseInfo :: struct {
+    name_begin: usize
+    name_len: usize
+    members: u32
+    nmembers: u32
+    payload: u32         # synthesized struct of the payload, 0 when empty
+}
+
+Table :: struct {
+    types: ^Type
+    count: usize
+    cap: usize
+    members: ^Member
+    member_count: usize
+    member_cap: usize
+    cases: ^CaseInfo
+    case_count: usize
+    case_cap: usize
+    params: ^u32
+    param_count: usize
+    param_cap: usize
+    src: ^u8             # for printing nominal names
+}
+
+new_table :: fn(src: ^u8) -> Table {
+    t: Table
+    t.src = src
+    t.cap = cast(usize, 64)
+    t.types = cast(^Type, mem.alloc_zeroed(t.cap * sizeof(Type)))
+    t.count = cast(usize, FIRST_FREE)
+    t.member_cap = cast(usize, 64)
+    t.members = cast(^Member, mem.alloc_zeroed(t.member_cap * sizeof(Member)))
+    t.member_count = cast(usize, 0)
+    t.case_cap = cast(usize, 32)
+    t.cases = cast(^CaseInfo, mem.alloc_zeroed(t.case_cap * sizeof(CaseInfo)))
+    t.case_count = cast(usize, 0)
+    t.param_cap = cast(usize, 64)
+    t.params = cast(^u32, mem.alloc_zeroed(t.param_cap * sizeof(u32)))
+    t.param_count = cast(usize, 0)
+
+    t.types[TY_ERROR].kind = K_ERROR
+    t.types[TY_VOID].kind = K_VOID
+    i := cast(usize, TY_I8)
+    while i <= cast(usize, TY_ISIZE) {
+        t.types[i].kind = K_PRIM
+        t.types[i].prim = cast(u32, i)
+        i += cast(usize, 1)
+    }
+    return t
+}
+
+release :: fn(t: ^Table) {
+    mem.free(cast(^u8, t^.types))
+    mem.free(cast(^u8, t^.members))
+    mem.free(cast(^u8, t^.cases))
+    mem.free(cast(^u8, t^.params))
+    t^.count = cast(usize, 0)
+}
+
+at :: fn(t: ^Table, id: u32) -> ^Type {
+    return t^.types + cast(usize, id)
+}
+
+add :: fn(t: ^Table, n: Type) -> u32 {
+    if t^.count == t^.cap {
+        bigger_cap := t^.cap * 2
+        bigger := cast(^Type, mem.alloc_zeroed(bigger_cap * sizeof(Type)))
+        mem.copy(cast(^u8, bigger), cast(^u8, t^.types), t^.count * sizeof(Type))
+        mem.free(cast(^u8, t^.types))
+        t^.types = bigger
+        t^.cap = bigger_cap
+    }
+    id := cast(u32, t^.count)
+    t^.types[t^.count] = n
+    t^.count += cast(usize, 1)
+    return id
+}
+
+add_member :: fn(t: ^Table, m: Member) {
+    if t^.member_count == t^.member_cap {
+        bigger_cap := t^.member_cap * 2
+        bigger := cast(^Member, mem.alloc_zeroed(bigger_cap * sizeof(Member)))
+        mem.copy(cast(^u8, bigger), cast(^u8, t^.members), t^.member_count * sizeof(Member))
+        mem.free(cast(^u8, t^.members))
+        t^.members = bigger
+        t^.member_cap = bigger_cap
+    }
+    t^.members[t^.member_count] = m
+    t^.member_count += cast(usize, 1)
+}
+
+add_case :: fn(t: ^Table, c: CaseInfo) {
+    if t^.case_count == t^.case_cap {
+        bigger_cap := t^.case_cap * 2
+        bigger := cast(^CaseInfo, mem.alloc_zeroed(bigger_cap * sizeof(CaseInfo)))
+        mem.copy(cast(^u8, bigger), cast(^u8, t^.cases), t^.case_count * sizeof(CaseInfo))
+        mem.free(cast(^u8, t^.cases))
+        t^.cases = bigger
+        t^.case_cap = bigger_cap
+    }
+    t^.cases[t^.case_count] = c
+    t^.case_count += cast(usize, 1)
+}
+
+add_param :: fn(t: ^Table, id: u32) {
+    if t^.param_count == t^.param_cap {
+        bigger_cap := t^.param_cap * 2
+        bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, t^.params), t^.param_count * sizeof(u32))
+        mem.free(cast(^u8, t^.params))
+        t^.params = bigger
+        t^.param_cap = bigger_cap
+    }
+    t^.params[t^.param_count] = id
+    t^.param_count += cast(usize, 1)
+}
+
+# --- interning -------------------------------------------------------------
+
+pointer_to :: fn(t: ^Table, pointee: u32) -> u32 {
+    i := cast(usize, FIRST_FREE)
+    while i < t^.count {
+        e := t^.types + i
+        if e^.kind == K_POINTER && e^.element == pointee {
+            return cast(u32, i)
+        }
+        i += cast(usize, 1)
+    }
+    n: Type
+    n.kind = K_POINTER
+    n.element = pointee
+    return add(t, n)
+}
+
+slice_of :: fn(t: ^Table, element: u32) -> u32 {
+    i := cast(usize, FIRST_FREE)
+    while i < t^.count {
+        e := t^.types + i
+        if e^.kind == K_SLICE && e^.element == element {
+            return cast(u32, i)
+        }
+        i += cast(usize, 1)
+    }
+    n: Type
+    n.kind = K_SLICE
+    n.element = element
+    return add(t, n)
+}
+
+array_of :: fn(t: ^Table, element: u32, size: u64) -> u32 {
+    i := cast(usize, FIRST_FREE)
+    while i < t^.count {
+        e := t^.types + i
+        if e^.kind == K_ARRAY && e^.element == element && e^.array_size == size {
+            return cast(u32, i)
+        }
+        i += cast(usize, 1)
+    }
+    n: Type
+    n.kind = K_ARRAY
+    n.element = element
+    n.array_size = size
+    return add(t, n)
+}
+
+# Params must already have been appended with add_param; `begin` and `count`
+# describe that window.
+fn_type :: fn(t: ^Table, begin: u32, count: u32, ret: u32) -> u32 {
+    i := cast(usize, FIRST_FREE)
+    while i < t^.count {
+        e := t^.types + i
+        if e^.kind == K_FN && e^.nparams == count && e^.ret == ret {
+            same := true
+            j := cast(usize, 0)
+            while j < cast(usize, count) {
+                if t^.params[cast(usize, e^.params) + j] != t^.params[cast(usize, begin) + j] {
+                    same = false
+                }
+                j += cast(usize, 1)
+            }
+            if same {
+                # Drop the duplicate window we just appended.
+                if cast(usize, begin) + cast(usize, count) == t^.param_count {
+                    t^.param_count = cast(usize, begin)
+                }
+                return cast(u32, i)
+            }
+        }
+        i += cast(usize, 1)
+    }
+    n: Type
+    n.kind = K_FN
+    n.params = begin
+    n.nparams = count
+    n.ret = ret
+    return add(t, n)
+}
+
+# --- predicates ------------------------------------------------------------
+
+is_integer :: fn(id: u32) -> bool {
+    if id >= TY_I8 && id <= TY_U64 { return true }
+    return id == TY_USIZE || id == TY_ISIZE
+}
+
+is_signed :: fn(id: u32) -> bool {
+    if id >= TY_I8 && id <= TY_I64 { return true }
+    return id == TY_ISIZE
+}
+
+is_float :: fn(id: u32) -> bool {
+    return id == TY_F32 || id == TY_F64
+}
+
+is_numeric :: fn(id: u32) -> bool {
+    return is_integer(id) || is_float(id)
+}
+
+is_aggregate :: fn(t: ^Table, id: u32) -> bool {
+    k := at(t, id)^.kind
+    return k == K_STRUCT || k == K_CHOICE || k == K_ARRAY || k == K_SLICE
+}
+
+# Whether an integer literal of this magnitude fits, mirroring Stage 0.
+fits :: fn(value: u64, id: u32) -> bool {
+    if id == TY_I8 { return value <= cast(u64, 127) }
+    if id == TY_I16 { return value <= cast(u64, 32767) }
+    if id == TY_I32 { return value <= cast(u64, 2147483647) }
+    if id == TY_I64 || id == TY_ISIZE { return value <= cast(u64, 9223372036854775807) }
+    if id == TY_U8 { return value <= cast(u64, 255) }
+    if id == TY_U16 { return value <= cast(u64, 65535) }
+    if id == TY_U32 { return value <= cast(u64, 4294967295) }
+    if id == TY_U64 || id == TY_USIZE { return true }
+    return false
+}
+
+neg_fits :: fn(magnitude: u64, id: u32) -> bool {
+    if id == TY_I8 { return magnitude <= cast(u64, 128) }
+    if id == TY_I16 { return magnitude <= cast(u64, 32768) }
+    if id == TY_I32 { return magnitude <= cast(u64, 2147483648) }
+    if id == TY_I64 || id == TY_ISIZE { return magnitude <= cast(u64, 9223372036854775807) }
+    return false
+}
+
+prim_for_token :: fn(kind: u32) -> u32 {
+    if kind == token.K_KW_I8 { return TY_I8 }
+    if kind == token.K_KW_I16 { return TY_I16 }
+    if kind == token.K_KW_I32 { return TY_I32 }
+    if kind == token.K_KW_I64 { return TY_I64 }
+    if kind == token.K_KW_U8 { return TY_U8 }
+    if kind == token.K_KW_U16 { return TY_U16 }
+    if kind == token.K_KW_U32 { return TY_U32 }
+    if kind == token.K_KW_U64 { return TY_U64 }
+    if kind == token.K_KW_F32 { return TY_F32 }
+    if kind == token.K_KW_F64 { return TY_F64 }
+    if kind == token.K_KW_BOOL { return TY_BOOL }
+    if kind == token.K_KW_USIZE { return TY_USIZE }
+    if kind == token.K_KW_ISIZE { return TY_ISIZE }
+    return TY_ERROR
+}
+
+# --- printing --------------------------------------------------------------
+# Must match typeToString() in compiler/src/sema/type.cpp exactly: it is what
+# the typed-AST dump compares.
+
+prim_name :: fn(id: u32) -> str {
+    if id == TY_I8 { return "i8" }
+    if id == TY_I16 { return "i16" }
+    if id == TY_I32 { return "i32" }
+    if id == TY_I64 { return "i64" }
+    if id == TY_U8 { return "u8" }
+    if id == TY_U16 { return "u16" }
+    if id == TY_U32 { return "u32" }
+    if id == TY_U64 { return "u64" }
+    if id == TY_F32 { return "f32" }
+    if id == TY_F64 { return "f64" }
+    if id == TY_BOOL { return "bool" }
+    if id == TY_USIZE { return "usize" }
+    if id == TY_ISIZE { return "isize" }
+    return "?"
+}
+
+print_u64_dec :: fn(value: u64) {
+    if value >= cast(u64, 10) {
+        print_u64_dec(value / cast(u64, 10))
+    }
+    io.putchar(cast(i32, value % cast(u64, 10)) + 48)
+}
+
+print_type :: fn(t: ^Table, id: u32) {
+    e := at(t, id)
+    k := e^.kind
+
+    if k == K_ERROR {
+        io.print("<error>")
+        return
+    }
+    if k == K_VOID {
+        io.print("void")
+        return
+    }
+    if k == K_PRIM {
+        io.print(prim_name(id))
+        return
+    }
+    if k == K_POINTER {
+        io.putchar(94)                      # '^'
+        print_type(t, e^.element)
+        return
+    }
+    if k == K_ARRAY {
+        io.putchar(91)                      # '['
+        print_u64_dec(e^.array_size)
+        io.putchar(93)                      # ']'
+        print_type(t, e^.element)
+        return
+    }
+    if k == K_SLICE {
+        io.print("[]")
+        print_type(t, e^.element)
+        return
+    }
+    if k == K_FN {
+        io.print("fn(")
+        i := cast(usize, 0)
+        while i < cast(usize, e^.nparams) {
+            if i > cast(usize, 0) {
+                io.print(", ")
+            }
+            print_type(t, t^.params[cast(usize, e^.params) + i])
+            i += cast(usize, 1)
+        }
+        io.putchar(41)                      # ')'
+        if at(t, e^.ret)^.kind != K_VOID {
+            io.print(" -> ")
+            print_type(t, e^.ret)
+        }
+        return
+    }
+    # struct and choice print as their declared name
+    i := cast(usize, 0)
+    while i < e^.name_len {
+        io.putchar(cast(i32, t^.src[e^.name_begin + i]))
+        i += cast(usize, 1)
+    }
+}

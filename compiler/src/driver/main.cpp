@@ -29,7 +29,7 @@
 
 namespace {
 
-enum class EmitOption { Tokens, Ast, Mir, LlvmIr, Assembly, Object, Executable };
+enum class EmitOption { Tokens, Ast, Types, Mir, LlvmIr, Assembly, Object, Executable };
 enum class DiagFormat { Text, Json };
 
 struct Options {
@@ -50,7 +50,7 @@ void printUsage() {
         "\n"
         "options:\n"
         "  -o <path>            write output to <path>\n"
-        "  --emit=<kind>        tokens | ast | mir | llvm-ir | asm | obj | exe\n"
+        "  --emit=<kind>        tokens | ast | types | mir | llvm-ir | asm | obj | exe\n"
         "                       (default: exe)\n"
         "  --check              parse and type-check only; no code generation\n"
         "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
@@ -141,6 +141,8 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
                 options.emit = EmitOption::Tokens;
             else if (kind == "ast")
                 options.emit = EmitOption::Ast;
+            else if (kind == "types")
+                options.emit = EmitOption::Types;
             else if (kind == "mir")
                 options.emit = EmitOption::Mir;
             else if (kind == "llvm-ir")
@@ -189,6 +191,7 @@ std::string defaultOutputPath(const Options& options) {
     switch (options.emit) {
     case EmitOption::Tokens:
     case EmitOption::Ast:
+    case EmitOption::Types:
     case EmitOption::Mir:
     case EmitOption::LlvmIr:
         return {}; // textual dumps go to stdout unless -o is given
@@ -544,6 +547,205 @@ std::string tokensToText(const anvil::SourceManager& sources, anvil::FileID file
     return out;
 }
 
+/// Emits one line per resolved type, in a fixed pre-order walk:
+///
+///   D <name> <type>          a declaration's resolved type
+///   F <name> <type>          a struct field or choice payload field
+///   C <name>                 a choice case
+///   V <name> <type>          a local, parameter, loop variable or binder
+///   E <begin>-<end> <type>   an expression's type
+///
+/// Type expressions are deliberately not walked: sema folds an array size
+/// rather than type-checking it, so those nodes carry no type on either side.
+class TypeDumper {
+public:
+    TypeDumper(const anvil::sema::SemaResult& sema, std::string& out)
+        : sema_(sema), out_(out) {}
+
+    void file(const anvil::ast::SourceFile& unit) {
+        for (const anvil::ast::Decl& decl : unit.decls)
+            this->decl(decl);
+    }
+
+private:
+    const anvil::sema::SemaResult& sema_;
+    std::string& out_;
+
+    template <class... Ts> struct Overloaded : Ts... {
+        using Ts::operator()...;
+    };
+    template <class... Ts> Overloaded(Ts...) -> Overloaded<Ts...>;
+
+    std::string typeOf(const anvil::sema::Type* type) {
+        return type ? anvil::sema::typeToString(type) : std::string("?");
+    }
+
+    const anvil::sema::Type* declType(const void* node) {
+        auto it = sema_.declSymbols.find(node);
+        return it == sema_.declSymbols.end() ? nullptr : it->second->type;
+    }
+
+    void line(const char* tag, const std::string& name, const std::string& type) {
+        out_ += tag;
+        out_ += " " + name + " " + type + "\n";
+    }
+
+    void decl(const anvil::ast::Decl& d) {
+        std::visit(
+            Overloaded{
+                [&](const anvil::ast::FnDecl& fn) {
+                    line("D", fn.name, typeOf(declType(&fn)));
+                    // Parameters only get symbols for functions with a body:
+                    // sema never opens a scope for an extern declaration.
+                    if (fn.body) {
+                        for (const anvil::ast::Param& param : fn.params)
+                            line("V", param.name, typeOf(declType(&param)));
+                        block(*fn.body);
+                    }
+                },
+                [&](const anvil::ast::StructDecl& s) {
+                    const anvil::sema::Type* type = nullptr;
+                    for (const auto& symbol : sema_.symbols) {
+                        if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
+                            symbol->name == s.name)
+                            type = symbol->type;
+                    }
+                    line("D", s.name, typeOf(type));
+                    if (type) {
+                        for (const auto& field : type->fields)
+                            line("F", field.name, typeOf(field.type));
+                    }
+                },
+                [&](const anvil::ast::ChoiceDecl& c) {
+                    const anvil::sema::Type* type = nullptr;
+                    for (const auto& symbol : sema_.symbols) {
+                        if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
+                            symbol->name == c.name)
+                            type = symbol->type;
+                    }
+                    line("D", c.name, typeOf(type));
+                    if (type) {
+                        for (const auto& one : type->cases) {
+                            out_ += "C " + one.name + "\n";
+                            for (const auto& field : one.fields)
+                                line("F", field.name, typeOf(field.type));
+                        }
+                    }
+                },
+                [&](const anvil::ast::ConstDecl& c) {
+                    line("D", c.name, typeOf(declType(&c)));
+                    expr(c.value);
+                },
+                [&](const anvil::ast::GlobalDecl& g) {
+                    line("D", g.decl.name, typeOf(declType(&g.decl)));
+                    if (g.decl.init)
+                        expr(*g.decl.init);
+                },
+            },
+            d.node);
+    }
+
+    void block(const anvil::ast::Block& b) {
+        for (const anvil::ast::Stmt& s : b.stmts)
+            stmt(s);
+    }
+
+    void ifStmt(const anvil::ast::IfStmt& s) {
+        expr(s.cond);
+        block(s.thenBlock);
+        if (s.elseBranch) {
+            std::visit(Overloaded{
+                           [&](const anvil::ast::Block& b) { block(b); },
+                           [&](const std::unique_ptr<anvil::ast::IfStmt>& elif) {
+                               ifStmt(*elif);
+                           },
+                       },
+                       *s.elseBranch);
+        }
+    }
+
+    void stmt(const anvil::ast::Stmt& s) {
+        std::visit(
+            Overloaded{
+                [&](const anvil::ast::ExprStmt& e) { expr(e.expr); },
+                [&](const anvil::ast::VarDeclStmt& v) {
+                    line("V", v.decl.name, typeOf(declType(&v.decl)));
+                    if (v.decl.init)
+                        expr(*v.decl.init);
+                },
+                [&](const anvil::ast::AssignStmt& a) {
+                    expr(a.target);
+                    expr(a.value);
+                },
+                [&](const anvil::ast::ReturnStmt& r) {
+                    if (r.value)
+                        expr(*r.value);
+                },
+                [&](const anvil::ast::IfStmt& i) { ifStmt(i); },
+                [&](const anvil::ast::WhileStmt& w) {
+                    expr(w.cond);
+                    block(w.body);
+                },
+                [&](const anvil::ast::ForStmt& f) {
+                    line("V", f.var, typeOf(declType(&s.node)));
+                    expr(f.rangeBegin);
+                    expr(f.rangeEnd);
+                    block(f.body);
+                },
+                [&](const anvil::ast::BreakStmt&) {},
+                [&](const anvil::ast::ContinueStmt&) {},
+                [&](const anvil::ast::MatchStmt& m) {
+                    expr(m.scrutinee);
+                    for (const anvil::ast::MatchArm& arm : m.arms) {
+                        if (const auto* pattern =
+                                std::get_if<anvil::ast::CasePattern>(&arm.pattern.node)) {
+                            auto binders = sema_.patternBinders.find(pattern);
+                            if (binders != sema_.patternBinders.end()) {
+                                for (const anvil::sema::Symbol* binder : binders->second)
+                                    line("V", binder->name, typeOf(binder->type));
+                            }
+                        }
+                        block(arm.body);
+                    }
+                },
+            },
+            s.node);
+    }
+
+    void expr(const anvil::ast::Expr& e) {
+        auto found = sema_.exprTypes.find(&e);
+        out_ += "E " + std::to_string(e.span.begin) + "-" + std::to_string(e.span.end) + " " +
+                typeOf(found == sema_.exprTypes.end() ? nullptr : found->second) + "\n";
+
+        std::visit(
+            Overloaded{
+                [&](const anvil::ast::UnaryExpr& u) { expr(*u.operand); },
+                [&](const anvil::ast::BinaryExpr& b) {
+                    expr(*b.lhs);
+                    expr(*b.rhs);
+                },
+                [&](const anvil::ast::CallExpr& c) {
+                    expr(*c.callee);
+                    for (const anvil::ast::Expr& arg : c.args)
+                        expr(arg);
+                },
+                [&](const anvil::ast::IndexExpr& i) {
+                    expr(*i.base);
+                    expr(*i.index);
+                },
+                [&](const anvil::ast::FieldExpr& f) { expr(*f.base); },
+                [&](const anvil::ast::DerefExpr& d) { expr(*d.operand); },
+                [&](const anvil::ast::CastExpr& c) { expr(*c.value); },
+                [&](const anvil::ast::StructLitExpr& s) {
+                    for (const anvil::ast::StructLitField& field : s.fields)
+                        expr(*field.value);
+                },
+                [&](const auto&) {},
+            },
+            e.node);
+    }
+};
+
 /// The pipeline. Reports everything through `diags`; the caller prints once.
 int compile(const Options& options, anvil::SourceManager& sources,
             anvil::DiagnosticEngine& diags) {
@@ -580,6 +782,15 @@ int compile(const Options& options, anvil::SourceManager& sources,
     anvil::sema::SemaResult checked = sema.analyzeProgram(filePtrs);
     if (diags.hadError())
         return 1;
+
+    if (options.emit == EmitOption::Types) {
+        std::string text;
+        TypeDumper dumper(checked, text);
+        dumper.file(files[0]);
+        std::string path =
+            options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+        return writeTextOutput(text, path) ? 0 : 1;
+    }
 
     if (options.checkOnly)
         return 0;
