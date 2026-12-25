@@ -1,0 +1,114 @@
+module platform
+
+# The Stage 1 driver's OS layer, POSIX version. platform/windows/platform.anv
+# has the same functions; the build picks one by putting its directory on
+# ANVIL_PATH, because Anvil has no conditional compilation (D-0038).
+
+use std.buf
+
+SEPARATOR :: 47                 # '/'
+
+write :: extern fn(fd: i32, data: ^u8, count: usize) -> isize
+close :: extern fn(fd: i32) -> i32
+readlink :: extern fn(path: ^u8, out: ^u8, size: usize) -> isize
+mkstemp :: extern fn(template: ^u8) -> i32
+putenv :: extern fn(assignment: ^u8) -> i32
+getenv :: extern fn(name: ^u8) -> ^u8
+fork :: extern fn() -> i32
+execvp :: extern fn(program: ^u8, argv: ^^u8) -> i32
+waitpid :: extern fn(pid: i32, status: ^i32, options: i32) -> i32
+_exit :: extern fn(code: i32)
+
+exe_suffix :: fn() -> str {
+    return ""
+}
+
+is_separator :: fn(c: u8) -> bool {
+    return c == '/'
+}
+
+# Whether a directory path already ends where a file name can follow.
+ends_open :: fn(dir: str) -> bool {
+    return is_separator(dir[dir.len - 1])
+}
+
+write_stderr :: fn(s: str) {
+    done := cast(usize, 0)
+    while done < s.len {
+        got := write(2, s.ptr + done, s.len - done)
+        if got <= 0 {
+            return
+        }
+        done += cast(usize, got)
+    }
+}
+
+# The running executable's full path, NUL-terminated; false when unknown.
+executable_path :: fn(out: ^buf.ByteBuf) -> bool {
+    size := cast(usize, 4096)
+    buf.reserve(out, size)
+    got := readlink("/proc/self/exe", out^.data, size - 1)
+    if got <= 0 {
+        return false
+    }
+    out^.len = cast(usize, got)
+    out^.data[out^.len] = 0
+    return true
+}
+
+# Creates a new empty file in the temporary directory and gives its path,
+# NUL-terminated.
+temp_file :: fn(out: ^buf.ByteBuf) -> bool {
+    out^.len = 0
+    dir := getenv("TMPDIR")
+    if cast(usize, dir) == 0 {
+        buf.push_str(out, "/tmp")
+    } else {
+        i := 0
+        while dir[i] != 0 {
+            buf.push(out, dir[i])
+            i += 1
+        }
+    }
+    buf.push_str(out, "/anvXXXXXX")
+    buf.push(out, 0)
+    out^.len -= 1
+    fd := mkstemp(out^.data)
+    if fd < 0 {
+        return false
+    }
+    close(fd)
+    return true
+}
+
+# The string becomes part of the environment, so it must stay alive.
+set_env :: fn(assignment: ^u8) {
+    putenv(assignment)
+}
+
+# Runs argv[0] with a NULL-terminated argument vector and waits for it. The
+# child shares this process's stdout and stderr. Returns its exit code, or -1
+# when it could not be started.
+run :: fn(argv: ^^u8) -> i32 {
+    pid := fork()
+    if pid < 0 {
+        return -1
+    }
+    if pid == 0 {
+        execvp(argv[0], argv)
+        _exit(127)
+    }
+    status := 0
+    if waitpid(pid, &status, 0) < 0 {
+        return -1
+    }
+    signal := status & 127
+    if signal != 0 {
+        return 128 + signal
+    }
+    code := (status >> 8) & 255
+    if code == 127 {
+        return -1
+    }
+    return code
+}

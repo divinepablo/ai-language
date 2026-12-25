@@ -16,8 +16,9 @@ module types
 # Both print differently (`?` against `<error>`), and a zeroed side table has to
 # mean the first.
 
-use std.io
+use std.buf
 use std.mem
+use sink
 use token
 
 TY_NONE  :: 0
@@ -66,6 +67,9 @@ Type :: struct {
     nmembers: u32
     cases: u32           # K_CHOICE: window into the case list
     ncases: u32
+    # The declaring AST node and its module, 0 for synthesized structs.
+    decl: u32
+    unit: u32
 }
 
 # Field of a struct or of a choice case; the name is a pool window.
@@ -419,7 +423,7 @@ neg_fits :: fn(magnitude: u64, id: u32) -> bool {
     if id == TY_I8 { return magnitude <= cast(u64, 128) }
     if id == TY_I16 { return magnitude <= cast(u64, 32768) }
     if id == TY_I32 { return magnitude <= cast(u64, 2147483648) }
-    if id == TY_I64 || id == TY_ISIZE { return magnitude <= cast(u64, 9223372036854775807) }
+    if id == TY_I64 || id == TY_ISIZE { return magnitude <= cast(u64, 9223372036854775808) }
     return false
 }
 
@@ -461,67 +465,68 @@ prim_name :: fn(id: u32) -> str {
     return "?"
 }
 
-print_u64_dec :: fn(value: u64) {
-    if value >= cast(u64, 10) {
-        print_u64_dec(value / cast(u64, 10))
-    }
-    io.putchar(cast(i32, value % cast(u64, 10)) + 48)
+print_type :: fn(t: ^Table, id: u32) {
+    write_type(t, id, sink.buffer())
 }
 
-print_type :: fn(t: ^Table, id: u32) {
+write_type :: fn(t: ^Table, id: u32, b: ^buf.ByteBuf) {
     e := at(t, id)
     k := e^.kind
 
     if k == K_ERROR {
-        io.print("<error>")
+        buf.push_str(b, "<error>")
         return
     }
     if k == K_VOID {
-        io.print("void")
+        buf.push_str(b, "void")
         return
     }
     if k == K_PRIM {
-        io.print(prim_name(id))
+        buf.push_str(b, prim_name(id))
         return
     }
     if k == K_POINTER {
-        io.putchar(94)                      # '^'
-        print_type(t, e^.element)
+        buf.push(b, '^')
+        write_type(t, e^.element, b)
         return
     }
     if k == K_ARRAY {
-        io.putchar(91)                      # '['
-        print_u64_dec(e^.array_size)
-        io.putchar(93)                      # ']'
-        print_type(t, e^.element)
+        buf.push(b, '[')
+        sink.write_u64(b, e^.array_size)
+        buf.push(b, ']')
+        write_type(t, e^.element, b)
         return
     }
     if k == K_SLICE {
-        io.print("[]")
-        print_type(t, e^.element)
+        buf.push_str(b, "[]")
+        write_type(t, e^.element, b)
         return
     }
     if k == K_FN {
-        io.print("fn(")
+        buf.push_str(b, "fn(")
         i := cast(usize, 0)
         while i < cast(usize, e^.nparams) {
             if i > cast(usize, 0) {
-                io.print(", ")
+                buf.push_str(b, ", ")
             }
-            print_type(t, t^.params[cast(usize, e^.params) + i])
+            write_type(t, t^.params[cast(usize, e^.params) + i], b)
             i += cast(usize, 1)
         }
-        io.putchar(41)                      # ')'
+        buf.push(b, ')')
         if at(t, e^.ret)^.kind != K_VOID {
-            io.print(" -> ")
-            print_type(t, e^.ret)
+            buf.push_str(b, " -> ")
+            write_type(t, e^.ret, b)
         }
         return
     }
     # struct and choice print as their declared name
-    i := cast(usize, 0)
-    while i < e^.name_len {
-        io.putchar(cast(i32, t^.names[e^.name_begin + i]))
-        i += cast(usize, 1)
-    }
+    buf.push_str(b, pool_name(t, e^.name_begin, e^.name_len))
+}
+
+# A name in the table's pool, as a str; valid until the next name is added.
+pool_name :: fn(t: ^Table, begin: usize, len: usize) -> str {
+    s: str
+    s.ptr = t^.names + begin
+    s.len = len
+    return s
 }

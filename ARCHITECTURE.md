@@ -6,13 +6,29 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 7 in progress (self-hosting port).** The **Stage 1 lexer now exists**:
+**Phase 7: the Stage 1 `anvilc` exists.** `anvilc1` is a compiler whose whole
+front end is Anvil (`self-host/`), built by Stage 0 as part of the normal build
+and taking the same command line (D-0038). It loads, parses, checks and lowers a
+program itself, writes the result as MIR text to a temporary file, and runs
+`anvilc --from-mir` on it for code generation and linking; Stage 0's front end is
+never involved. Every suite that drives a compiler from outside - the golden
+tests, `driver.check_json`, `docs.guide_examples` and `cross.*` - runs a second
+time against it as `stage1.<name>`, with the same expectations. `unit_tests` does
+not: it links Stage 0's C++ internals, so it says nothing about Stage 1.
+
+Stage 1 now also **reports errors as Stage 0 does**: same words, same places,
+same notes and suggestions, in text and JSON. `bootstrap.diagnostics` compares
+the complete output over a case file that reaches every front-end message and
+over 400 randomly damaged programs. Getting there added a dozen checks Stage 1
+was silently missing, such as a missing `return` and a struct containing itself.
+
+What follows is how the port got here, stage by stage. The **Stage 1 lexer**:
 `self-host/{token,lexer,main}.anv` is the Anvil lexer plus a token dumper,
 compiled by Stage 0. `bootstrap.stage1_diff` requires its token stream to be
 byte-identical to `anvilc --emit=tokens` on every `.anv` file in the tree —
 including the Anvil lexer's own 684-line source, which it lexes correctly
 (D-0022). It recognizes every token kind and recovers from malformed input as
-Stage 0 does, but counts errors rather than formatting diagnostics.
+Stage 0 does.
 
 The port now reaches **MIR**: `self-host/{mir,lower}.anv` lowers the typed AST
 to the same three-address form Stage 0 produces, and the differential test
@@ -82,9 +98,6 @@ and `corpus/parts/` are the inputs written for it. Stage 1's MIR for
 `multi_file` and for the self-hosted front end itself has been compiled through
 `--from-mir` and behaves like the Stage 0 build.
 
-What remains for Phase 7's Definition of Done is the Stage 1 driver: a
-self-hosted `anvilc` that hands its MIR to the backend and links the result.
-
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
 portably — it resolves in the backend from the target's data layout, so
@@ -96,7 +109,9 @@ charter's order: Phase 8, bootstrap verification.
 | ----------------- | ------------------------- | ----------------------------------- |
 | Token kinds       | `self-host/token.anv`     | **done**, names pinned to Stage 0   |
 | Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
-| Dumper / driver   | `self-host/main.anv`      | **done** (`--ast` and token modes)   |
+| Driver            | `self-host/main.anv`      | **done**, same command line as Stage 0 |
+| Diagnostics       | `self-host/{diag,messages,suggest}.anv` | **done**, output identical to Stage 0's |
+| OS layer          | `self-host/platform/{windows,posix}/` | Windows **done**; POSIX compiles but has never run |
 | Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
@@ -241,6 +256,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
 | `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
+| `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
+| `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
+| `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 43 command lines in step with Stage 0; the golden runner fails when the code generator is broken |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |

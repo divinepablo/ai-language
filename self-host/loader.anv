@@ -15,14 +15,16 @@ module loader
 # source buffer, so a name window is only meaningful together with the unit it
 # came from; ast.Unit pairs the two.
 #
-# Diagnostics are counted, not formatted, as elsewhere in the port. Stage 0
-# also leaves a module that failed to open marked as in-progress, so a second
-# `use` of it reports a cycle; nothing here reproduces that bookkeeping,
-# because it only shows up in a compilation that already failed.
+# Stage 0 leaves a module that was found but could not be opened marked as
+# in-progress, so a second `use` of it reports a cycle; nothing here reproduces
+# that bookkeeping.
 
 use std.io
 use std.mem
 use std.buf
+use diag
+use messages
+use platform
 use lexer
 use ast
 use parser
@@ -51,7 +53,7 @@ Program :: struct {
     # Fallback search directories, each NUL-terminated: ANVIL_PATH entries
     # first, then the stdlib relative to the executable.
     dirs: buf.ByteBuf
-    errors: u32
+    diags: ^diag.Engine
 }
 
 # --- small helpers ---------------------------------------------------------
@@ -80,20 +82,33 @@ own :: fn(s: str) -> str {
 }
 
 # Everything before the last path separator; empty when there is none.
+# Everything before the file name, without the separator unless that is all
+# there is to it ("/", "C:\"); empty when there is no directory.
 dir_of :: fn(path: str) -> str {
     i := path.len
     while i > cast(usize, 0) {
-        i -= cast(usize, 1)
-        if path[i] == 47 || path[i] == 92 {     # '/' or '\'
-            out: str
-            out.ptr = path.ptr
-            out.len = i
-            return out
+        if platform.ends_open(head(path, i)) {
+            break
         }
+        i -= cast(usize, 1)
     }
+    while i > cast(usize, 1) {
+        shorter := head(path, i - cast(usize, 1))
+        if !platform.is_separator(path[i - cast(usize, 1)]) {
+            break
+        }
+        if platform.ends_open(shorter) && !platform.is_separator(path[i - cast(usize, 2)]) {
+            break
+        }
+        i -= cast(usize, 1)
+    }
+    return head(path, i)
+}
+
+head :: fn(s: str, len: usize) -> str {
     out: str
-    out.ptr = path.ptr
-    out.len = cast(usize, 0)
+    out.ptr = s.ptr
+    out.len = len
     return out
 }
 
@@ -159,35 +174,44 @@ push_env_dirs :: fn(p: ^Program) {
 
 # The build layout (build/compiler/anvilc -> repo/stdlib) and then the
 # conventional installed one (anvilc beside stdlib/), exactly as Stage 0.
-push_stdlib_dirs :: fn(p: ^Program, exe: ^u8) {
-    if cast(usize, exe) == 0 {
-        return
+push_stdlib_dirs :: fn(p: ^Program) {
+    exe := buf.new_buf()
+    if platform.executable_path(&exe) {
+        b := buf.new_buf()
+        buf.push_str(&b, dir_of(buf.view(&exe)))
+        parent_len := b.len
+        push_segment(&b, "..")
+        push_segment(&b, "..")
+        push_segment(&b, "stdlib")
+        push_dir(p, buf.view(&b))
+        b.len = parent_len
+        push_segment(&b, "stdlib")
+        push_dir(p, buf.view(&b))
+        buf.release(&b)
     }
-    parent := dir_of(cstr(exe))
-    if parent.len == cast(usize, 0) {
-        return
-    }
-    b := buf.new_buf()
-    buf.push_str(&b, parent)
-    buf.push_str(&b, "/../../stdlib")
-    push_dir(p, buf.view(&b))
-    b.len = cast(usize, 0)
-    buf.push_str(&b, parent)
-    buf.push_str(&b, "/stdlib")
-    push_dir(p, buf.view(&b))
-    buf.release(&b)
+    buf.release(&exe)
 }
 
-new_program :: fn(arena: ^ast.Arena, exe: ^u8) -> Program {
+# Appends a path segment, with a separator when one is needed.
+push_segment :: fn(b: ^buf.ByteBuf, segment: str) {
+    if b^.len > cast(usize, 0) {
+        if !platform.ends_open(buf.view(b)) {
+            buf.push(b, platform.SEPARATOR)
+        }
+    }
+    buf.push_str(b, segment)
+}
+
+new_program :: fn(arena: ^ast.Arena, diags: ^diag.Engine) -> Program {
     p: Program
     p.arena = arena
     p.cap = cast(usize, 8)
     p.units = cast(^Source, mem.alloc_zeroed(p.cap * sizeof(Source)))
     p.count = cast(usize, 0)
     p.dirs = buf.new_buf()
-    p.errors = 0
+    p.diags = diags
     push_env_dirs(&p)
-    push_stdlib_dirs(&p, exe)
+    push_stdlib_dirs(&p)
     return p
 }
 
@@ -241,12 +265,42 @@ find_unit :: fn(p: ^Program, src: ^u8, begin: usize, len: usize) -> usize {
 
 # --- parsing ---------------------------------------------------------------
 
+# Reads a source file, dropping a UTF-8 byte order mark if it starts with one.
+read_source :: fn(path: ^u8) -> io.ReadResult {
+    match io.read_file(path) {
+        Ok(data) -> {
+            if data.len >= cast(usize, 3) {
+                if data[0] == 239 && data[1] == 187 && data[2] == 191 {
+                    trimmed := own_tail(data, cast(usize, 3))
+                    mem.free(data.ptr)
+                    return io.ReadResult.Ok(trimmed)
+                }
+            }
+            return io.ReadResult.Ok(data)
+        }
+        Err(code) -> { return io.ReadResult.Err(code) }
+    }
+}
+
+own_tail :: fn(s: str, skip: usize) -> str {
+    tail: str
+    tail.ptr = s.ptr + skip
+    tail.len = s.len - skip
+    return own(tail)
+}
+
+# "cannot open", which has no location: there is no source to point into.
+report_unreadable :: fn(d: ^diag.Engine, path: str) {
+    diag.arg_str(d, path)
+    diag.error_nowhere(d, messages.M_CANNOT_OPEN)
+}
+
 # Reads, lexes and parses one file, appending it to the program. Returns the
 # unit index plus one, or 0 when the file could not be read.
 load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
                 key_len: usize) -> usize {
     owned_path := own(path)
-    match io.read_file(owned_path.ptr) {
+    match read_source(owned_path.ptr) {
         Ok(data) -> {
             s: Source
             s.bytes = data
@@ -256,7 +310,9 @@ load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
             s.key_begin = key_begin
             s.key_len = key_len
             s.loading = true
-            s.lx = lexer.new_lexer(data.ptr, data.len)
+            # File ids follow load order, so a unit's is its index plus one.
+            file := diag.add_file(p^.diags, owned_path, data.ptr, data.len)
+            s.lx = lexer.new_lexer(data.ptr, data.len, p^.diags, file)
             lexer.run(&s.lx)
             index := add_source(p, s)
             # The lexer struct was copied into the array, so parse from the
@@ -264,7 +320,6 @@ load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
             held := p^.units + index
             ps := parser.new_parser(&held^.lx, p^.arena)
             root := parser.parse_file(&ps)
-            p^.errors += held^.lx.errors + ps.errors
 
             held = p^.units + index
             u: ast.Unit
@@ -278,8 +333,8 @@ load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
             return index + cast(usize, 1)
         }
         Err(code) -> {
+            report_unreadable(p^.diags, owned_path)
             mem.free(owned_path.ptr)
-            p^.errors += 1
             return cast(usize, 0)
         }
     }
@@ -290,22 +345,29 @@ load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
 # relative path stands alone, as std::filesystem's operator/ gives.
 build_candidate :: fn(b: ^buf.ByteBuf, dir: str, src: ^u8, begin: usize, len: usize) {
     b^.len = cast(usize, 0)
+    buf.push_str(b, dir)
     if dir.len > cast(usize, 0) {
-        buf.push_str(b, dir)
-        buf.push(b, 47)                         # '/'
+        if !platform.ends_open(dir) {
+            buf.push(b, platform.SEPARATOR)
+        }
     }
+    push_module_path(b, src, begin, len, platform.SEPARATOR)
+    buf.push(b, 0)
+    b^.len -= cast(usize, 1)                    # the NUL is for fopen only
+}
+
+# "a.b" as "a/b.anv".
+push_module_path :: fn(b: ^buf.ByteBuf, src: ^u8, begin: usize, len: usize, separator: u8) {
     i := cast(usize, 0)
     while i < len {
         ch := src[begin + i]
         if ch == 46 {                           # '.' separates path segments
-            ch = 47
+            ch = separator
         }
         buf.push(b, ch)
         i += cast(usize, 1)
     }
     buf.push_str(b, ".anv")
-    buf.push(b, 0)
-    b^.len -= cast(usize, 1)                    # the NUL is for fopen only
 }
 
 # Walks the candidate directories in Stage 0's order and returns the first
@@ -339,6 +401,11 @@ find_module :: fn(p: ^Program, b: ^buf.ByteBuf, importer_dir: str,
     return empty
 }
 
+report_use :: fn(p: ^Program, importer: usize, use_index: u32, id: u32) {
+    n := p^.arena^.nodes + cast(usize, use_index)
+    diag.error(p^.diags, id, cast(u32, importer) + 1, n^.begin, n^.end)
+}
+
 # Loads every module `use`d by unit `index`, depth-first.
 load_imports :: fn(p: ^Program, index: usize) {
     candidate := buf.new_buf()
@@ -358,7 +425,8 @@ load_imports :: fn(p: ^Program, index: usize) {
         found := find_unit(p, src, begin, len)
         if found != cast(usize, 0) {
             if unit(p, found - cast(usize, 1))^.loading {
-                p^.errors += 1                  # cyclic import
+                diag.arg_window(p^.diags, src, begin, len)
+                report_use(p, index, use_index, messages.M_CYCLIC_IMPORT)
             }
             i += cast(usize, 1)
             continue
@@ -366,7 +434,11 @@ load_imports :: fn(p: ^Program, index: usize) {
 
         path := find_module(p, &candidate, importer_dir, src, begin, len)
         if path.len == cast(usize, 0) {
-            p^.errors += 1                      # no such module
+            candidate.len = cast(usize, 0)
+            push_module_path(&candidate, src, begin, len, '/')
+            diag.arg_window(p^.diags, src, begin, len)
+            diag.arg_str(p^.diags, buf.view(&candidate))
+            report_use(p, index, use_index, messages.M_NO_SUCH_MODULE)
             i += cast(usize, 1)
             continue
         }
@@ -380,7 +452,17 @@ load_imports :: fn(p: ^Program, index: usize) {
         declared := ast.unit_at(p^.arena, cast(u32, child))
         if !bytes_equal(declared^.src, declared^.name_begin, declared^.name_len,
                         src, begin, len) {
-            p^.errors += 1                      # file declares another module
+            i_byte := cast(usize, 0)
+            while i_byte < candidate.len {
+                if platform.is_separator(candidate.data[i_byte]) {
+                    candidate.data[i_byte] = '/'
+                }
+                i_byte += cast(usize, 1)
+            }
+            diag.arg_str(p^.diags, buf.view(&candidate))
+            diag.arg_window(p^.diags, declared^.src, declared^.name_begin, declared^.name_len)
+            diag.arg_window(p^.diags, src, begin, len)
+            report_use(p, index, use_index, messages.M_WRONG_MODULE)
         }
         load_imports(p, child)
         unit(p, child)^.loading = false

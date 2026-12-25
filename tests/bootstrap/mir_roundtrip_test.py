@@ -20,9 +20,11 @@ omitted a type the backend reads, so a round-trip was perfect and the compiled
 program crashed.
 
 Usage: mir_roundtrip_test.py --anvilc <path> --root <repo> --workdir <dir>
+                             --platform <dir>
 """
 
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -40,12 +42,16 @@ def main() -> int:
     parser.add_argument("--anvilc", required=True)
     parser.add_argument("--root", required=True)
     parser.add_argument("--workdir", required=True)
+    parser.add_argument("--platform", required=True)
     args = parser.parse_args()
 
     anvilc = str(pathlib.Path(args.anvilc).resolve())
     root = pathlib.Path(args.root).resolve()
     workdir = pathlib.Path(args.workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
+
+    # self-host/ does not compile without its platform layer.
+    os.environ["ANVIL_PATH"] = str(pathlib.Path(args.platform).resolve())
 
     failures = []
 
