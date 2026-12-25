@@ -1,0 +1,17 @@
+module corpus.module_scope
+
+# Module scopes are separate, and `use` is the only way across.
+#
+# `print` is a member of std.io, not of this module, so reaching it unqualified
+# is an error on both sides. It exists because the typed-AST comparison can
+# only see programs that are *valid*: a Stage 1 whose lookup walked every
+# module's scope rather than this one's and the builtins would accept this and
+# still print exactly the same thing for every well-formed program in the tree.
+# What catches it is the two stages having to agree on the verdict.
+
+use std.io
+
+main :: fn() -> i32 {
+    print("unqualified")
+    return 0
+}

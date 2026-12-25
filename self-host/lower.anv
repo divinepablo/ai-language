@@ -351,7 +351,7 @@ link_is_qualified :: fn(l: ^Lowerer, sym_id: u32) -> bool {
             return false                      # extern
         }
     }
-    if sema.name_is(l^.ck, s^.name_begin, s^.name_len, "main") {
+    if sema.name_is(l^.ck, s^.name_src, s^.name_begin, s^.name_len, "main") {
         return false
     }
     return true
@@ -662,7 +662,8 @@ lower_struct_lit :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
     i := cast(usize, 0)
     while i < cast(usize, n^.nkids) {
         field := node(l, kid(l, n, i))
-        slot_index := sema.find_member(l^.ck, type_id, field^.name_begin, field^.name_len)
+        slot_index := sema.find_member(l^.ck, l^.src, type_id,
+                                      field^.name_begin, field^.name_len)
         if slot_index != 0 {
             member := l^.table^.members + cast(usize, e^.members) +
                       cast(usize, slot_index - 1)
@@ -698,7 +699,7 @@ choice_case_of :: fn(l: ^Lowerer, index: u32) -> u32 {
     if types.at(l^.table, s^.type)^.kind != types.K_CHOICE {
         return 0
     }
-    return sema.find_case(l^.ck, s^.type, n^.name_begin, n^.name_len)
+    return sema.find_case(l^.ck, l^.src, s^.type, n^.name_begin, n^.name_len)
 }
 
 choice_type_of :: fn(l: ^Lowerer, index: u32) -> u32 {
@@ -842,13 +843,14 @@ lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
         base := lower_expr(l, base_index)
         if types.at(l^.table, base_type)^.kind == types.K_SLICE {
             element := types.at(l^.table, base_type)^.element
-            if sema.name_is(l^.ck, n^.name_begin, n^.name_len, "ptr") {
+            if sema.name_is(l^.ck, l^.src, n^.name_begin, n^.name_len, "ptr") {
                 return field_addr(l, base, base_type, 0,
                                   types.pointer_to(l^.table, element))
             }
             return field_addr(l, base, base_type, 1, types.TY_USIZE)
         }
-        slot_index := sema.find_member(l^.ck, base_type, n^.name_begin, n^.name_len)
+        slot_index := sema.find_member(l^.ck, l^.src, base_type,
+                                      n^.name_begin, n^.name_len)
         if slot_index == 0 {
             return base
         }
@@ -1119,7 +1121,8 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
             emit_cond_br(l, c.result, arm_block, next_block)
         }
         if pattern^.kind == ast.N_PATCASE {
-            case_slot = sema.find_case(l^.ck, st, pattern^.name_begin, pattern^.name_len)
+            case_slot = sema.find_case(l^.ck, l^.src, st,
+                                       pattern^.name_begin, pattern^.name_len)
             tag := cast(u64, 0)
             if case_slot != 0 {
                 tag = cast(u64, case_slot - 1)

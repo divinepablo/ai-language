@@ -119,10 +119,10 @@ dump_types :: fn(prog: ^loader.Program) -> u32 {
     arena := prog^.arena
     root_unit := ast.unit_at(arena, cast(u32, 0))
 
-    table := types.new_table(root_unit^.src)
-    ck := sema.new_checker(arena, &table, root_unit^.src)
-    sema.run(&ck, root_unit^.root)
-    sema.dump_types(&ck, root_unit^.root)
+    table := types.new_table()
+    ck := sema.new_checker(arena, &table)
+    sema.run(&ck)
+    sema.dump_types(&ck)
 
     errors := ck.errors + prog^.errors
     sema.release(&ck)
@@ -134,9 +134,11 @@ dump_mir :: fn(prog: ^loader.Program) -> u32 {
     arena := prog^.arena
     root_unit := ast.unit_at(arena, cast(u32, 0))
 
-    table := types.new_table(root_unit^.src)
-    ck := sema.new_checker(arena, &table, root_unit^.src)
-    sema.run(&ck, root_unit^.root)
+    table := types.new_table()
+    ck := sema.new_checker(arena, &table)
+    sema.run(&ck)
+    # Lowering is still per module: the root is what the MIR dump covers.
+    sema.enter_module(&ck, cast(u32, 0))
 
     m := mir.new_module(root_unit^.src)
     lw := lower.new_lowerer(&m, arena, &ck, &table, root_unit^.src, root_unit^.text)

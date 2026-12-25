@@ -1,0 +1,82 @@
+module corpus.fn_pointers
+
+# Function types in every position a signature can nest one.
+#
+# It exists because `fn(^IntList, fn(i32, i32) -> bool)` was being resolved as
+# `fn(^IntList, i32)`: Stage 1 appended each parameter's type id straight to the
+# table's shared parameter list, and resolving a function-pointer parameter
+# appends a window of its own right in the middle of the outer one, so the
+# outer signature read the inner signature's first parameter as its second.
+#
+# Nothing in the tree caught it. The one file with a function-pointer parameter
+# was tests/golden/modules/intlist.anv, which has an import, and the typed-AST
+# comparison skipped every file with an import while Stage 1's checker was
+# single-module. A single-module case belongs here instead, where it is checked
+# whatever the rest of the port can reach.
+
+ascending :: fn(a: i32, b: i32) -> bool {
+    return a < b
+}
+
+descending :: fn(a: i32, b: i32) -> bool {
+    return a > b
+}
+
+double :: fn(x: i32) -> i32 {
+    return x * 2
+}
+
+# The parameter that started it: a function type between two others.
+pick :: fn(flag: bool, cmp: fn(i32, i32) -> bool, fallback: i32) -> i32 {
+    if cmp(fallback, 10) {
+        return fallback
+    }
+    return 10
+}
+
+# Two in a row, so a leaked window would be visible in either slot.
+fold :: fn(step: fn(i32) -> i32, cmp: fn(i32, i32) -> bool, seed: i32) -> i32 {
+    moved := step(seed)
+    if cmp(moved, seed) {
+        return moved
+    }
+    return seed
+}
+
+# A function type nested inside another function type, and one returning a
+# function type by name.
+choose :: fn(outer: fn(fn(i32) -> i32, i32) -> i32) -> i32 {
+    return outer(double, 3)
+}
+
+apply :: fn(f: fn(i32) -> i32, x: i32) -> i32 {
+    return f(x)
+}
+
+# As struct fields, where the same signature is spelled twice and so must
+# intern to one type.
+Table :: struct {
+    less: fn(i32, i32) -> bool
+    more: fn(i32, i32) -> bool
+    step: fn(i32) -> i32
+}
+
+build :: fn() -> Table {
+    t: Table
+    t.less = ascending
+    t.more = descending
+    t.step = double
+    return t
+}
+
+main :: fn() -> i32 {
+    t := build()
+    total := pick(true, t.less, 4)
+    total += fold(t.step, t.more, 5)
+    total += choose(apply)
+    named: fn(i32, i32) -> bool = ascending
+    if named(1, 2) {
+        total += 1
+    }
+    return total
+}

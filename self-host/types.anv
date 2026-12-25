@@ -8,28 +8,35 @@ module types
 # `==` on a u32. Nominal types (struct, choice) get a fresh id per declaration
 # and are never interned.
 #
-# Ids 0..14 are fixed so the common lookups need no search.
+# Ids 0..15 are fixed so the common lookups need no search.
+#
+# Id 0 is TY_NONE - not a type at all, but "nothing recorded here": no expected
+# type at a use site, no type stored for a node. It is deliberately distinct
+# from TY_ERROR, which is a type a node really was given after a failed check.
+# Both print differently (`?` against `<error>`), and a zeroed side table has to
+# mean the first.
 
 use std.io
 use std.mem
 use token
 
-TY_ERROR :: 0
-TY_VOID  :: 1
-TY_I8    :: 2
-TY_I16   :: 3
-TY_I32   :: 4
-TY_I64   :: 5
-TY_U8    :: 6
-TY_U16   :: 7
-TY_U32   :: 8
-TY_U64   :: 9
-TY_F32   :: 10
-TY_F64   :: 11
-TY_BOOL  :: 12
-TY_USIZE :: 13
-TY_ISIZE :: 14
-FIRST_FREE :: 15
+TY_NONE  :: 0
+TY_ERROR :: 1
+TY_VOID  :: 2
+TY_I8    :: 3
+TY_I16   :: 4
+TY_I32   :: 5
+TY_I64   :: 6
+TY_U8    :: 7
+TY_U16   :: 8
+TY_U32   :: 9
+TY_U64   :: 10
+TY_F32   :: 11
+TY_F64   :: 12
+TY_BOOL  :: 13
+TY_USIZE :: 14
+TY_ISIZE :: 15
+FIRST_FREE :: 16
 
 K_ERROR   :: 0
 K_VOID    :: 1
@@ -49,11 +56,10 @@ Type :: struct {
     params: u32          # K_FN: window into the params list
     nparams: u32
     ret: u32
-    # Nominal name. Usually a window into the source, but payload structs are
-    # synthesized ("Shape.Circle" is not contiguous anywhere), so a flag says
-    # which buffer the window refers to. A flag rather than a pointer because
-    # the synthesized-name buffer can reallocate as it grows.
-    name_synth: bool
+    # Nominal name, as a window into the table's own name pool. Names are
+    # copied there rather than left pointing into a source buffer because a
+    # program has one buffer per module (D-0029), and because payload struct
+    # names are synthesized ("Shape.Circle" is not contiguous anywhere).
     name_begin: usize
     name_len: usize
     members: u32         # K_STRUCT: window into the member list
@@ -62,6 +68,7 @@ Type :: struct {
     ncases: u32
 }
 
+# Field of a struct or of a choice case; the name is a pool window.
 Member :: struct {
     name_begin: usize
     name_len: usize
@@ -69,7 +76,7 @@ Member :: struct {
 }
 
 CaseInfo :: struct {
-    name_begin: usize
+    name_begin: usize       # pool window
     name_len: usize
     members: u32
     nmembers: u32
@@ -89,15 +96,22 @@ Table :: struct {
     params: ^u32
     param_count: usize
     param_cap: usize
-    src: ^u8             # source buffer, for names taken from it
-    names: ^u8           # synthesized names
+    # Staging area for a signature being built. Resolving one parameter can
+    # itself resolve a whole signature - a function-pointer parameter has
+    # parameters of its own - so ids cannot be appended straight to `params`:
+    # the inner window would land inside the outer one. They are pushed here
+    # and moved across in a block, which is what Stage 0 gets for free from a
+    # local std::vector.
+    scratch: ^u32
+    scratch_count: usize
+    scratch_cap: usize
+    names: ^u8           # every nominal, field and case name, concatenated
     name_len: usize
     name_cap: usize
 }
 
-new_table :: fn(src: ^u8) -> Table {
+new_table :: fn() -> Table {
     t: Table
-    t.src = src
     t.cap = cast(usize, 64)
     t.types = cast(^Type, mem.alloc_zeroed(t.cap * sizeof(Type)))
     t.count = cast(usize, FIRST_FREE)
@@ -110,10 +124,14 @@ new_table :: fn(src: ^u8) -> Table {
     t.param_cap = cast(usize, 64)
     t.params = cast(^u32, mem.alloc_zeroed(t.param_cap * sizeof(u32)))
     t.param_count = cast(usize, 0)
+    t.scratch_cap = cast(usize, 32)
+    t.scratch = cast(^u32, mem.alloc_zeroed(t.scratch_cap * sizeof(u32)))
+    t.scratch_count = cast(usize, 0)
     t.name_cap = cast(usize, 256)
     t.names = mem.alloc_zeroed(t.name_cap)
     t.name_len = cast(usize, 0)
 
+    t.types[TY_NONE].kind = K_ERROR
     t.types[TY_ERROR].kind = K_ERROR
     t.types[TY_VOID].kind = K_VOID
     i := cast(usize, TY_I8)
@@ -130,6 +148,7 @@ release :: fn(t: ^Table) {
     mem.free(cast(^u8, t^.members))
     mem.free(cast(^u8, t^.cases))
     mem.free(cast(^u8, t^.params))
+    mem.free(cast(^u8, t^.scratch))
     mem.free(t^.names)
     t^.count = cast(usize, 0)
 }
@@ -179,6 +198,25 @@ add_case :: fn(t: ^Table, c: CaseInfo) {
     t^.case_count += cast(usize, 1)
 }
 
+# Stages one parameter type of the signature being built.
+push_param :: fn(t: ^Table, id: u32) {
+    if t^.scratch_count == t^.scratch_cap {
+        bigger_cap := t^.scratch_cap * 2
+        bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, t^.scratch), t^.scratch_count * sizeof(u32))
+        mem.free(cast(^u8, t^.scratch))
+        t^.scratch = bigger
+        t^.scratch_cap = bigger_cap
+    }
+    t^.scratch[t^.scratch_count] = id
+    t^.scratch_count += cast(usize, 1)
+}
+
+# Where the signature being built starts on the scratch stack.
+param_mark :: fn(t: ^Table) -> usize {
+    return t^.scratch_count
+}
+
 add_param :: fn(t: ^Table, id: u32) {
     if t^.param_count == t^.param_cap {
         bigger_cap := t^.param_cap * 2
@@ -206,8 +244,36 @@ push_name_byte :: fn(t: ^Table, byte: u8) {
     t^.name_len += cast(usize, 1)
 }
 
-# Builds "<owner>.<case>" in the synthesized-name buffer and returns where it
-# starts; the caller knows the length.
+# Copies a name into the pool and returns where it starts; the caller already
+# knows its length.
+intern_name :: fn(t: ^Table, src: ^u8, begin: usize, len: usize) -> usize {
+    at_offset := t^.name_len
+    i := cast(usize, 0)
+    while i < len {
+        push_name_byte(t, src[begin + i])
+        i += cast(usize, 1)
+    }
+    return at_offset
+}
+
+# Whether a pool name equals a window in some other buffer.
+name_matches :: fn(t: ^Table, begin: usize, len: usize,
+                   src: ^u8, src_begin: usize, src_len: usize) -> bool {
+    if len != src_len {
+        return false
+    }
+    i := cast(usize, 0)
+    while i < len {
+        if t^.names[begin + i] != src[src_begin + i] {
+            return false
+        }
+        i += cast(usize, 1)
+    }
+    return true
+}
+
+# Builds "<owner>.<case>" in the name pool and returns where it starts; the
+# caller knows the length.
 synth_dotted_name :: fn(t: ^Table, src: ^u8, owner_begin: usize, owner_len: usize,
                         case_begin: usize, case_len: usize) -> usize {
     begin := t^.name_len
@@ -273,9 +339,10 @@ array_of :: fn(t: ^Table, element: u32, size: u64) -> u32 {
     return add(t, n)
 }
 
-# Params must already have been appended with add_param; `begin` and `count`
-# describe that window.
-fn_type :: fn(t: ^Table, begin: u32, count: u32, ret: u32) -> u32 {
+# The signature staged on the scratch stack since `mark`, interned. The staged
+# ids are consumed either way, so every push must be matched by one of these.
+fn_type :: fn(t: ^Table, mark: usize, ret: u32) -> u32 {
+    count := cast(u32, t^.scratch_count - mark)
     i := cast(usize, FIRST_FREE)
     while i < t^.count {
         e := t^.types + i
@@ -283,21 +350,25 @@ fn_type :: fn(t: ^Table, begin: u32, count: u32, ret: u32) -> u32 {
             same := true
             j := cast(usize, 0)
             while j < cast(usize, count) {
-                if t^.params[cast(usize, e^.params) + j] != t^.params[cast(usize, begin) + j] {
+                if t^.params[cast(usize, e^.params) + j] != t^.scratch[mark + j] {
                     same = false
                 }
                 j += cast(usize, 1)
             }
             if same {
-                # Drop the duplicate window we just appended.
-                if cast(usize, begin) + cast(usize, count) == t^.param_count {
-                    t^.param_count = cast(usize, begin)
-                }
+                t^.scratch_count = mark
                 return cast(u32, i)
             }
         }
         i += cast(usize, 1)
     }
+    begin := cast(u32, t^.param_count)
+    j := cast(usize, 0)
+    while j < cast(usize, count) {
+        add_param(t, t^.scratch[mark + j])
+        j += cast(usize, 1)
+    }
+    t^.scratch_count = mark
     n: Type
     n.kind = K_FN
     n.params = begin
@@ -450,11 +521,7 @@ print_type :: fn(t: ^Table, id: u32) {
     # struct and choice print as their declared name
     i := cast(usize, 0)
     while i < e^.name_len {
-        if e^.name_synth {
-            io.putchar(cast(i32, t^.names[e^.name_begin + i]))
-        } else {
-            io.putchar(cast(i32, t^.src[e^.name_begin + i]))
-        }
+        io.putchar(cast(i32, t^.names[e^.name_begin + i]))
         i += cast(usize, 1)
     }
 }

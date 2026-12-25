@@ -8,10 +8,11 @@ module sema
 # the flat arena: where Stage 0 needs hash maps keyed by node address, this
 # needs a parallel array.
 #
-# Scope of this increment: a single module. Cross-module resolution (`use`)
-# needs the driver to load the import graph and is the next slice; files with
-# imports are skipped by the differential test. Diagnostics are counted, not
-# formatted, as in the lexer and parser ports.
+# The checker works on the whole program the loader built (D-0029): every
+# module gets its own top-level scope, `use` binds an alias for another
+# module's scope, and a name window is only meaningful paired with the unit it
+# came from. Diagnostics are counted, not formatted, as in the lexer and
+# parser ports.
 
 use std.io
 use std.mem
@@ -26,6 +27,7 @@ SYM_PARAM    :: 1
 SYM_FN       :: 2
 SYM_CONST    :: 3
 SYM_TYPENAME :: 4
+SYM_MODULE   :: 5
 
 Symbol :: struct {
     kind: u32
@@ -38,12 +40,17 @@ Symbol :: struct {
     const_int: u64
     fn_node: u32            # for SYM_FN: the declaring AST node
     decl_node: u32          # for SYM_CONST: the declaring AST node
+    module_unit: u32        # for SYM_MODULE: the unit the alias names
 }
 
 Checker :: struct {
     arena: ^ast.Arena
     table: ^types.Table
-    src: ^u8
+    # The module currently being worked on. Every name window resolved by this
+    # pass is a window into cur_src; a symbol carries its own buffer, so one
+    # module can still be compared against another's names.
+    cur_src: ^u8
+    cur_unit: u32
 
     symbols: ^Symbol
     sym_count: usize
@@ -52,12 +59,22 @@ Checker :: struct {
     # Scope stack: `scope_syms` holds symbol ids, `scope_marks` the start of
     # each open scope. Lookup is a linear walk from the innermost outwards,
     # which is fine at this scale and keeps the data trivially inspectable.
+    #
+    # The layout is [builtins][module 0][module 1]...[locals]: the collect pass
+    # fills one module's scope at a time, so each module's names occupy a
+    # contiguous range, and a lookup walks the locals, then the current
+    # module's range, then the builtins - skipping every other module, which is
+    # only reachable through a `use` alias.
     scope_syms: ^u32
     scope_count: usize
     scope_cap: usize
     scope_marks: ^usize
     mark_count: usize
     mark_cap: usize
+    builtin_end: usize
+    locals_base: usize
+    unit_scope_begin: ^usize
+    unit_scope_end: ^usize
 
     # Per-node results, indexed by AST node id.
     expr_types: ^u32
@@ -70,11 +87,10 @@ Checker :: struct {
     errors: u32
 }
 
-new_checker :: fn(arena: ^ast.Arena, table: ^types.Table, src: ^u8) -> Checker {
+new_checker :: fn(arena: ^ast.Arena, table: ^types.Table) -> Checker {
     c: Checker
     c.arena = arena
     c.table = table
-    c.src = src
     c.sym_cap = cast(usize, 64)
     c.symbols = cast(^Symbol, mem.alloc_zeroed(c.sym_cap * sizeof(Symbol)))
     c.sym_count = cast(usize, 1)          # symbol 0 is "none"
@@ -87,6 +103,9 @@ new_checker :: fn(arena: ^ast.Arena, table: ^types.Table, src: ^u8) -> Checker {
     c.node_count = arena^.count
     c.expr_types = cast(^u32, mem.alloc_zeroed(c.node_count * sizeof(u32)))
     c.node_syms = cast(^u32, mem.alloc_zeroed(c.node_count * sizeof(u32)))
+    units := arena^.unit_count + cast(usize, 1)
+    c.unit_scope_begin = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
+    c.unit_scope_end = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
     c.builtin_names = mem.alloc(cast(usize, 4))
     builtin := "str"
     mem.copy(c.builtin_names, builtin.ptr, builtin.len)
@@ -102,6 +121,8 @@ release :: fn(c: ^Checker) {
     mem.free(cast(^u8, c^.scope_marks))
     mem.free(cast(^u8, c^.expr_types))
     mem.free(cast(^u8, c^.node_syms))
+    mem.free(cast(^u8, c^.unit_scope_begin))
+    mem.free(cast(^u8, c^.unit_scope_end))
     mem.free(c^.builtin_names)
 }
 
@@ -174,14 +195,17 @@ bind :: fn(c: ^Checker, id: u32) {
     c^.scope_count += cast(usize, 1)
 }
 
-names_equal :: fn(c: ^Checker, a_begin: usize, a_len: usize,
-                  b_begin: usize, b_len: usize) -> bool {
+# Two name windows, each in its own buffer: with one arena per program and one
+# source buffer per module, nothing can be compared without saying where it
+# came from.
+bytes_equal :: fn(a: ^u8, a_begin: usize, a_len: usize,
+                  b: ^u8, b_begin: usize, b_len: usize) -> bool {
     if a_len != b_len {
         return false
     }
     i := cast(usize, 0)
     while i < a_len {
-        if c^.src[a_begin + i] != c^.src[b_begin + i] {
+        if a[a_begin + i] != b[b_begin + i] {
             return false
         }
         i += cast(usize, 1)
@@ -189,13 +213,13 @@ names_equal :: fn(c: ^Checker, a_begin: usize, a_len: usize,
     return true
 }
 
-name_is :: fn(c: ^Checker, begin: usize, len: usize, word: str) -> bool {
+name_is :: fn(c: ^Checker, src: ^u8, begin: usize, len: usize, word: str) -> bool {
     if len != word.len {
         return false
     }
     i := cast(usize, 0)
     while i < len {
-        if c^.src[begin + i] != word[i] {
+        if src[begin + i] != word[i] {
             return false
         }
         i += cast(usize, 1)
@@ -203,23 +227,44 @@ name_is :: fn(c: ^Checker, begin: usize, len: usize, word: str) -> bool {
     return true
 }
 
+# Symbols are compared against a name in the module being checked.
 sym_name_is :: fn(c: ^Checker, s: ^Symbol, begin: usize, len: usize) -> bool {
-    if s^.name_len != len {
-        return false
-    }
-    i := cast(usize, 0)
-    while i < len {
-        if s^.name_src[s^.name_begin + i] != c^.src[begin + i] {
-            return false
-        }
-        i += cast(usize, 1)
-    }
-    return true
+    return bytes_equal(s^.name_src, s^.name_begin, s^.name_len,
+                       c^.cur_src, begin, len)
 }
 
-# Innermost binding of a name, or 0.
+# A top-level name of one module, or 0. This is the only way into another
+# module's scope, and `use` is the only thing that hands out the unit index.
+module_member :: fn(c: ^Checker, unit: u32, begin: usize, len: usize) -> u32 {
+    start := c^.unit_scope_begin[cast(usize, unit)]
+    i := c^.unit_scope_end[cast(usize, unit)]
+    while i > start {
+        i -= cast(usize, 1)
+        id := c^.scope_syms[i]
+        if sym_name_is(c, sym(c, id), begin, len) {
+            return id
+        }
+    }
+    return 0
+}
+
+# Innermost binding of a name visible to the current module, or 0: locals from
+# the innermost scope outwards, then this module's own top level, then the
+# builtins.
 lookup :: fn(c: ^Checker, begin: usize, len: usize) -> u32 {
     i := c^.scope_count
+    while i > c^.locals_base {
+        i -= cast(usize, 1)
+        id := c^.scope_syms[i]
+        if sym_name_is(c, sym(c, id), begin, len) {
+            return id
+        }
+    }
+    own := module_member(c, c^.cur_unit, begin, len)
+    if own != 0 {
+        return own
+    }
+    i = c^.builtin_end
     while i > cast(usize, 0) {
         i -= cast(usize, 1)
         id := c^.scope_syms[i]
@@ -230,9 +275,11 @@ lookup :: fn(c: ^Checker, begin: usize, len: usize) -> u32 {
     return 0
 }
 
-# Whether a name is already bound in the innermost scope only.
+# Whether a name is already bound in the innermost scope only. With no local
+# scope open the innermost scope is the current module's top level, which is
+# where the collect pass declares.
 bound_here :: fn(c: ^Checker, begin: usize, len: usize) -> u32 {
-    start := cast(usize, 0)
+    start := c^.unit_scope_begin[cast(usize, c^.cur_unit)]
     if c^.mark_count > cast(usize, 0) {
         start = c^.scope_marks[c^.mark_count - cast(usize, 1)]
     }
@@ -255,7 +302,7 @@ declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize, type_id: u32) ->
     }
     s: Symbol
     s.kind = kind
-    s.name_src = c^.src
+    s.name_src = c^.cur_src
     s.name_begin = begin
     s.name_len = len
     s.type = type_id
@@ -278,8 +325,26 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
     }
     if k == ast.N_NAMED {
         if n^.qual_len > cast(usize, 0) {
-            fail(c)               # cross-module types are the next slice
-            return types.TY_ERROR
+            alias := lookup(c, n^.qual_begin, n^.qual_len)
+            if alias == 0 {
+                fail(c)           # not an imported module
+                return types.TY_ERROR
+            }
+            if sym(c, alias)^.kind != SYM_MODULE {
+                fail(c)
+                return types.TY_ERROR
+            }
+            member := module_member(c, sym(c, alias)^.module_unit,
+                                    n^.name_begin, n^.name_len)
+            if member == 0 {
+                fail(c)           # that module has no such type
+                return types.TY_ERROR
+            }
+            if sym(c, member)^.kind != SYM_TYPENAME {
+                fail(c)
+                return types.TY_ERROR
+            }
+            return sym(c, member)^.type
         }
         id := lookup(c, n^.name_begin, n^.name_len)
         if id == 0 {
@@ -312,19 +377,17 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
         return types.array_of(c^.table, element, folded.value)
     }
     if k == ast.N_FNTYPE {
-        begin := cast(u32, c^.table^.param_count)
-        count := cast(u32, 0)
+        mark := types.param_mark(c^.table)
         i := cast(usize, 1)
         while i < cast(usize, n^.nkids) {
-            types.add_param(c^.table, resolve_type(c, kid(c, n, i)))
-            count += 1
+            types.push_param(c^.table, resolve_type(c, kid(c, n, i)))
             i += cast(usize, 1)
         }
         ret: u32 = types.TY_VOID
         if kid(c, n, cast(usize, 0)) != 0 {
             ret = resolve_type(c, kid(c, n, cast(usize, 0)))
         }
-        return types.fn_type(c^.table, begin, count, ret)
+        return types.fn_type(c^.table, mark, ret)
     }
     fail(c)
     return types.TY_ERROR
@@ -476,7 +539,7 @@ check_expr :: fn(c: ^Checker, index: u32, expected: u32) -> u32 {
         return annotate(c, index, check_index(c, n))
     }
     if k == ast.N_FIELD {
-        return annotate(c, index, check_field(c, index, n))
+        return annotate(c, index, check_field(c, index, n, expected))
     }
     if k == ast.N_DEREF {
         operand := check_expr(c, kid(c, n, cast(usize, 0)), 0)
@@ -768,13 +831,15 @@ check_binary :: fn(c: ^Checker, n: ^ast.Node, expected: u32) -> u32 {
     return types.TY_ERROR
 }
 
-# Finds a case of a choice by name; returns its index + 1, or 0.
-find_case :: fn(c: ^Checker, choice_id: u32, begin: usize, len: usize) -> u32 {
+# Finds a case of a choice by name; returns its index + 1, or 0. The name
+# being looked for lives in `src`, the case's own in the table's name pool,
+# because the two can come from different modules.
+find_case :: fn(c: ^Checker, src: ^u8, choice_id: u32, begin: usize, len: usize) -> u32 {
     e := types.at(c^.table, choice_id)
     i := cast(usize, 0)
     while i < cast(usize, e^.ncases) {
         ci := c^.table^.cases + cast(usize, e^.cases) + i
-        if names_equal(c, ci^.name_begin, ci^.name_len, begin, len) {
+        if types.name_matches(c^.table, ci^.name_begin, ci^.name_len, src, begin, len) {
             return cast(u32, i) + 1
         }
         i += cast(usize, 1)
@@ -782,12 +847,12 @@ find_case :: fn(c: ^Checker, choice_id: u32, begin: usize, len: usize) -> u32 {
     return 0
 }
 
-find_member :: fn(c: ^Checker, owner: u32, begin: usize, len: usize) -> u32 {
+find_member :: fn(c: ^Checker, src: ^u8, owner: u32, begin: usize, len: usize) -> u32 {
     e := types.at(c^.table, owner)
     i := cast(usize, 0)
     while i < cast(usize, e^.nmembers) {
         m := c^.table^.members + cast(usize, e^.members) + i
-        if names_equal(c, m^.name_begin, m^.name_len, begin, len) {
+        if types.name_matches(c^.table, m^.name_begin, m^.name_len, src, begin, len) {
             return cast(u32, i) + 1
         }
         i += cast(usize, 1)
@@ -795,10 +860,23 @@ find_member :: fn(c: ^Checker, owner: u32, begin: usize, len: usize) -> u32 {
     return 0
 }
 
-# `Choice.Case` used as a constructor: the base identifier names a choice type.
-# Returns the case index + 1, or 0 when this is not one.
-case_constructor :: fn(c: ^Checker, field_index: u32) -> u32 {
-    n := node(c, field_index)
+# An expression used where a type name is meant: a bare `Shape`, or a
+# module-qualified `shapes.Shape`. Returns the symbol, or 0, annotating the
+# nodes it walks exactly as Stage 0's resolveTypeNameExpr does.
+resolve_type_name_expr :: fn(c: ^Checker, index: u32) -> u32 {
+    n := node(c, index)
+    if n^.kind == ast.N_IDENT {
+        id := lookup(c, n^.name_begin, n^.name_len)
+        if id == 0 {
+            return 0
+        }
+        if sym(c, id)^.kind != SYM_TYPENAME {
+            return 0
+        }
+        c^.node_syms[cast(usize, index)] = id
+        annotate(c, index, sym(c, id)^.type)
+        return id
+    }
     if n^.kind != ast.N_FIELD {
         return 0
     }
@@ -807,26 +885,51 @@ case_constructor :: fn(c: ^Checker, field_index: u32) -> u32 {
     if base^.kind != ast.N_IDENT {
         return 0
     }
-    id := lookup(c, base^.name_begin, base^.name_len)
+    alias := lookup(c, base^.name_begin, base^.name_len)
+    if alias == 0 {
+        return 0
+    }
+    if sym(c, alias)^.kind != SYM_MODULE {
+        return 0
+    }
+    member := module_member(c, sym(c, alias)^.module_unit, n^.name_begin, n^.name_len)
+    if member == 0 {
+        return 0
+    }
+    if sym(c, member)^.kind != SYM_TYPENAME {
+        return 0
+    }
+    # The module alias itself has no value type, so it carries the error type;
+    # the dump compares that, so it is not an implementation detail.
+    c^.node_syms[cast(usize, base_index)] = alias
+    annotate(c, base_index, types.TY_ERROR)
+    c^.node_syms[cast(usize, index)] = member
+    annotate(c, index, sym(c, member)^.type)
+    return member
+}
+
+# `Choice.Case` used as a constructor: the base names a choice type.
+# Returns the case index + 1, or 0 when this is not one.
+case_constructor :: fn(c: ^Checker, field_index: u32) -> u32 {
+    n := node(c, field_index)
+    if n^.kind != ast.N_FIELD {
+        return 0
+    }
+    base_index := kid(c, n, cast(usize, 0))
+    id := resolve_type_name_expr(c, base_index)
     if id == 0 {
         return 0
     }
     s := sym(c, id)
-    if s^.kind != SYM_TYPENAME {
-        return 0
-    }
     if types.at(c^.table, s^.type)^.kind != types.K_CHOICE {
         return 0
     }
-    c^.node_syms[cast(usize, base_index)] = id
-    annotate(c, base_index, s^.type)
-    return find_case(c, s^.type, n^.name_begin, n^.name_len)
+    return find_case(c, c^.cur_src, s^.type, n^.name_begin, n^.name_len)
 }
 
 choice_of_constructor :: fn(c: ^Checker, field_index: u32) -> u32 {
-    base := node(c, kid(c, node(c, field_index), cast(usize, 0)))
-    id := lookup(c, base^.name_begin, base^.name_len)
-    return sym(c, id)^.type
+    base_index := kid(c, node(c, field_index), cast(usize, 0))
+    return sym(c, c^.node_syms[cast(usize, base_index)])^.type
 }
 
 check_call :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
@@ -845,15 +948,14 @@ check_call :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
             fail(c)
         }
         # The callee is given the constructor's signature, as Stage 0 does.
-        begin := cast(u32, c^.table^.param_count)
+        mark := types.param_mark(c^.table)
         j := cast(usize, 0)
         while j < cast(usize, ci^.nmembers) {
-            types.add_param(c^.table,
-                            (c^.table^.members + cast(usize, ci^.members) + j)^.type)
+            types.push_param(c^.table,
+                             (c^.table^.members + cast(usize, ci^.members) + j)^.type)
             j += cast(usize, 1)
         }
-        annotate(c, callee_index,
-                 types.fn_type(c^.table, begin, ci^.nmembers, choice_id))
+        annotate(c, callee_index, types.fn_type(c^.table, mark, choice_id))
         i := cast(usize, 1)
         while i < cast(usize, n^.nkids) {
             want: u32 = types.TY_ERROR
@@ -894,7 +996,7 @@ check_call :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
     }
     i := cast(usize, 1)
     while i < cast(usize, n^.nkids) {
-        want := cast(u32, 0)
+        want: u32 = types.TY_NONE
         if i - cast(usize, 1) < cast(usize, e^.nparams) {
             want = c^.table^.params[cast(usize, e^.params) + (i - cast(usize, 1))]
         }
@@ -924,7 +1026,7 @@ check_index :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
     return types.TY_ERROR
 }
 
-check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node) -> u32 {
+check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node, expected: u32) -> u32 {
     # A bare `Choice.Case` with no payload.
     found := case_constructor(c, index)
     if found != 0 {
@@ -938,16 +1040,51 @@ check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node) -> u32 {
         return choice_id
     }
 
-    base := check_expr(c, kid(c, n, cast(usize, 0)), 0)
+    # Module member access: io.print(...), io.MAX, io.SomeType.
+    base_index := kid(c, n, cast(usize, 0))
+    base_node := node(c, base_index)
+    if base_node^.kind == ast.N_IDENT {
+        alias := lookup(c, base_node^.name_begin, base_node^.name_len)
+        if alias != 0 && sym(c, alias)^.kind == SYM_MODULE {
+            c^.node_syms[cast(usize, base_index)] = alias
+            annotate(c, base_index, types.TY_ERROR)
+            member := module_member(c, sym(c, alias)^.module_unit,
+                                    n^.name_begin, n^.name_len)
+            if member == 0 {
+                fail(c)                       # no such member
+                return types.TY_ERROR
+            }
+            c^.node_syms[cast(usize, index)] = member
+            m := sym(c, member)
+            if m^.kind == SYM_TYPENAME {
+                fail(c)                       # a type is not a value
+                return types.TY_ERROR
+            }
+            # A module-qualified constant is still a constant, so it adapts to
+            # the expected type exactly as an unqualified one does (D-0012).
+            if m^.kind == SYM_CONST && expected != 0 {
+                if types.is_integer(expected) && !m^.const_is_float &&
+                        types.fits(m^.const_int, expected) {
+                    return expected
+                }
+                if types.is_float(expected) {
+                    return expected
+                }
+            }
+            return m^.type
+        }
+    }
+
+    base := check_expr(c, base_index, 0)
     if base == types.TY_ERROR {
         return base
     }
     e := types.at(c^.table, base)
     if e^.kind == types.K_SLICE {
-        if name_is(c, n^.name_begin, n^.name_len, "ptr") {
+        if name_is(c, c^.cur_src, n^.name_begin, n^.name_len, "ptr") {
             return types.pointer_to(c^.table, e^.element)
         }
-        if name_is(c, n^.name_begin, n^.name_len, "len") {
+        if name_is(c, c^.cur_src, n^.name_begin, n^.name_len, "len") {
             return types.TY_USIZE
         }
         fail(c)
@@ -957,7 +1094,7 @@ check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node) -> u32 {
         fail(c)
         return types.TY_ERROR
     }
-    slot := find_member(c, base, n^.name_begin, n^.name_len)
+    slot := find_member(c, c^.cur_src, base, n^.name_begin, n^.name_len)
     if slot == 0 {
         fail(c)
         return types.TY_ERROR
@@ -990,7 +1127,7 @@ check_struct_lit :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
     i := cast(usize, 0)
     while i < cast(usize, n^.nkids) {
         field := node(c, kid(c, n, i))
-        slot := find_member(c, owner, field^.name_begin, field^.name_len)
+        slot := find_member(c, c^.cur_src, owner, field^.name_begin, field^.name_len)
         if slot == 0 {
             fail(c)
             check_expr(c, kid(c, field, cast(usize, 0)), 0)
@@ -1032,6 +1169,11 @@ is_lvalue :: fn(c: ^Checker, index: u32) -> bool {
         return is_lvalue(c, base)
     }
     if k == ast.N_FIELD {
+        # A module-qualified name resolved to a symbol behaves like an ident.
+        id := c^.node_syms[cast(usize, index)]
+        if id != 0 {
+            return sym(c, id)^.kind == SYM_VAR
+        }
         return is_lvalue(c, kid(c, n, cast(usize, 0)))
     }
     return false
@@ -1210,7 +1352,8 @@ check_match :: fn(c: ^Checker, index: u32) {
                 fail(c)
             }
             if on_choice {
-                found := find_case(c, scrutinee, pattern^.name_begin, pattern^.name_len)
+                found := find_case(c, c^.cur_src, scrutinee,
+                                   pattern^.name_begin, pattern^.name_len)
                 if found == 0 {
                     fail(c)
                 } else {
@@ -1342,10 +1485,70 @@ check_stmt :: fn(c: ^Checker, index: u32) {
 # --- top-level passes ------------------------------------------------------
 # Same order as Stage 0: collect names, resolve type definitions, resolve
 # signatures and constants, then check bodies. Declaration order never matters
-# because names are all collected first.
+# because names are all collected first - and with several modules, neither
+# does module order, because each pass runs over the whole program before the
+# next one starts.
 
-collect_top_level :: fn(c: ^Checker, file_index: u32) {
-    f := node(c, file_index)
+unit_root :: fn(c: ^Checker, unit: u32) -> u32 {
+    return ast.unit_at(c^.arena, unit)^.root
+}
+
+# Points the checker at one module: its source buffer and its top-level scope.
+enter_module :: fn(c: ^Checker, unit: u32) {
+    c^.cur_unit = unit
+    c^.cur_src = ast.unit_at(c^.arena, unit)^.src
+}
+
+# The unit declaring this module name, or unit_count when there is none. Stage 0
+# keys a map by module name, so a repeated name resolves to the last file.
+unit_named :: fn(c: ^Checker, src: ^u8, begin: usize, len: usize) -> u32 {
+    found := cast(u32, c^.arena^.unit_count)
+    i := cast(usize, 0)
+    while i < c^.arena^.unit_count {
+        u := ast.unit_at(c^.arena, cast(u32, i))
+        if u^.name_len > cast(usize, 0) {
+            if bytes_equal(u^.src, u^.name_begin, u^.name_len, src, begin, len) {
+                found = cast(u32, i)
+            }
+        }
+        i += cast(usize, 1)
+    }
+    return found
+}
+
+# `use a.b` binds the last path segment as an alias for that module's scope.
+bind_uses :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
+    uses := cast(usize, f^.aux)
+    i := cast(usize, 0)
+    while i < uses {
+        use_index := kid(c, f, i)
+        u := node(c, use_index)
+        target := unit_named(c, c^.cur_src, u^.name_begin, u^.name_len)
+        if target == cast(u32, c^.arena^.unit_count) {
+            fail(c)                   # not part of this compilation
+        } else {
+            begin := u^.name_begin
+            len := u^.name_len
+            j := u^.name_len
+            while j > cast(usize, 0) {
+                j -= cast(usize, 1)
+                if c^.cur_src[u^.name_begin + j] == 46 {       # '.'
+                    begin = u^.name_begin + j + cast(usize, 1)
+                    len = u^.name_len - j - cast(usize, 1)
+                    break
+                }
+            }
+            id := declare(c, SYM_MODULE, begin, len, types.TY_ERROR)
+            sym(c, id)^.module_unit = target
+            c^.node_syms[cast(usize, use_index)] = id
+        }
+        i += cast(usize, 1)
+    }
+}
+
+collect_top_level :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
     i := cast(usize, f^.aux)                  # skip the `use` children
     while i < cast(usize, f^.nkids) {
         decl_index := kid(c, f, i)
@@ -1361,7 +1564,8 @@ collect_top_level :: fn(c: ^Checker, file_index: u32) {
         if k == ast.N_STRUCT {
             n: types.Type
             n.kind = types.K_STRUCT
-            n.name_begin = d^.name_begin
+            n.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                             d^.name_begin, d^.name_len)
             n.name_len = d^.name_len
             type_id := types.add(c^.table, n)
             id := declare(c, SYM_TYPENAME, d^.name_begin, d^.name_len, type_id)
@@ -1370,7 +1574,8 @@ collect_top_level :: fn(c: ^Checker, file_index: u32) {
         if k == ast.N_CHOICE {
             n: types.Type
             n.kind = types.K_CHOICE
-            n.name_begin = d^.name_begin
+            n.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                             d^.name_begin, d^.name_len)
             n.name_len = d^.name_len
             type_id := types.add(c^.table, n)
             id := declare(c, SYM_TYPENAME, d^.name_begin, d^.name_len, type_id)
@@ -1393,8 +1598,8 @@ collect_top_level :: fn(c: ^Checker, file_index: u32) {
     }
 }
 
-resolve_type_defs :: fn(c: ^Checker, file_index: u32) {
-    f := node(c, file_index)
+resolve_type_defs :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
     i := cast(usize, f^.aux)
     while i < cast(usize, f^.nkids) {
         decl_index := kid(c, f, i)
@@ -1408,7 +1613,8 @@ resolve_type_defs :: fn(c: ^Checker, file_index: u32) {
             while j < cast(usize, d^.nkids) {
                 field := node(c, kid(c, d, j))
                 m: types.Member
-                m.name_begin = field^.name_begin
+                m.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                                 field^.name_begin, field^.name_len)
                 m.name_len = field^.name_len
                 m.type = resolve_type(c, kid(c, field, cast(usize, 0)))
                 types.add_member(c^.table, m)
@@ -1432,7 +1638,9 @@ resolve_type_defs :: fn(c: ^Checker, file_index: u32) {
                 while m < cast(usize, one^.nkids) {
                     field := node(c, kid(c, one, m))
                     entry: types.Member
-                    entry.name_begin = field^.name_begin
+                    entry.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                                         field^.name_begin,
+                                                         field^.name_len)
                     entry.name_len = field^.name_len
                     entry.type = resolve_type(c, kid(c, field, cast(usize, 0)))
                     types.add_member(c^.table, entry)
@@ -1440,16 +1648,16 @@ resolve_type_defs :: fn(c: ^Checker, file_index: u32) {
                     m += cast(usize, 1)
                 }
                 ci: types.CaseInfo
-                ci.name_begin = one^.name_begin
+                ci.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                                  one^.name_begin, one^.name_len)
                 ci.name_len = one^.name_len
                 ci.members = member_begin
                 ci.nmembers = member_count
                 if member_count > 0 {
                     payload: types.Type
                     payload.kind = types.K_STRUCT
-                    payload.name_synth = true
                     payload.name_begin = types.synth_dotted_name(
-                        c^.table, c^.src, d^.name_begin, d^.name_len,
+                        c^.table, c^.cur_src, d^.name_begin, d^.name_len,
                         one^.name_begin, one^.name_len)
                     payload.name_len = d^.name_len + cast(usize, 1) + one^.name_len
                     payload.members = member_begin
@@ -1467,16 +1675,15 @@ resolve_type_defs :: fn(c: ^Checker, file_index: u32) {
     }
 }
 
-resolve_signatures :: fn(c: ^Checker, file_index: u32) {
-    f := node(c, file_index)
+resolve_signatures :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
     i := cast(usize, f^.aux)
     while i < cast(usize, f^.nkids) {
         decl_index := kid(c, f, i)
         d := node(c, decl_index)
 
         if d^.kind == ast.N_FN {
-            begin := cast(u32, c^.table^.param_count)
-            count := cast(u32, 0)
+            mark := types.param_mark(c^.table)
             j := cast(usize, 2)
             while j < cast(usize, d^.nkids) {
                 param := node(c, kid(c, d, j))
@@ -1486,8 +1693,7 @@ resolve_signatures :: fn(c: ^Checker, file_index: u32) {
                         fail(c)       # extern cannot take aggregates by value
                     }
                 }
-                types.add_param(c^.table, param_type)
-                count += 1
+                types.push_param(c^.table, param_type)
                 j += cast(usize, 1)
             }
             ret: u32 = types.TY_VOID
@@ -1500,7 +1706,7 @@ resolve_signatures :: fn(c: ^Checker, file_index: u32) {
                 }
             }
             sym(c, c^.node_syms[cast(usize, decl_index)])^.type =
-                types.fn_type(c^.table, begin, count, ret)
+                types.fn_type(c^.table, mark, ret)
         }
 
         if d^.kind == ast.N_CONST {
@@ -1591,8 +1797,8 @@ resolve_signatures :: fn(c: ^Checker, file_index: u32) {
     }
 }
 
-check_bodies :: fn(c: ^Checker, file_index: u32) {
-    f := node(c, file_index)
+check_bodies :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
     i := cast(usize, f^.aux)
     while i < cast(usize, f^.nkids) {
         decl_index := kid(c, f, i)
@@ -1634,9 +1840,9 @@ check_bodies :: fn(c: ^Checker, file_index: u32) {
     }
 }
 
-run :: fn(c: ^Checker, file_index: u32) {
-    push_scope(c)                             # module scope
-    # `str` is the builtin name for []u8.
+run :: fn(c: ^Checker) {
+    # `str` is the builtin name for []u8. Builtins live below every module
+    # scope, so they come first and are never popped.
     str_type := types.slice_of(c^.table, types.TY_U8)
     s: Symbol
     s.kind = SYM_TYPENAME
@@ -1645,11 +1851,41 @@ run :: fn(c: ^Checker, file_index: u32) {
     s.name_begin = cast(usize, 0)
     s.name_len = cast(usize, 3)
     bind(c, add_symbol(c, s))
+    c^.builtin_end = c^.scope_count
 
-    collect_top_level(c, file_index)
-    resolve_type_defs(c, file_index)
-    resolve_signatures(c, file_index)
-    check_bodies(c, file_index)
+    units := c^.arena^.unit_count
+    # One module's names at a time, so each module's scope is a contiguous
+    # range. Aliases are bound with the names because a `use` only needs the
+    # import graph, which the loader already built.
+    i := cast(usize, 0)
+    while i < units {
+        enter_module(c, cast(u32, i))
+        c^.unit_scope_begin[i] = c^.scope_count
+        collect_top_level(c)
+        bind_uses(c)
+        c^.unit_scope_end[i] = c^.scope_count
+        i += cast(usize, 1)
+    }
+    c^.locals_base = c^.scope_count
+
+    i = cast(usize, 0)
+    while i < units {
+        enter_module(c, cast(u32, i))
+        resolve_type_defs(c)
+        i += cast(usize, 1)
+    }
+    i = cast(usize, 0)
+    while i < units {
+        enter_module(c, cast(u32, i))
+        resolve_signatures(c)
+        i += cast(usize, 1)
+    }
+    i = cast(usize, 0)
+    while i < units {
+        enter_module(c, cast(u32, i))
+        check_bodies(c)
+        i += cast(usize, 1)
+    }
 }
 
 # --- typed-AST dump --------------------------------------------------------
@@ -1659,15 +1895,16 @@ run :: fn(c: ^Checker, file_index: u32) {
 print_name_of :: fn(c: ^Checker, n: ^ast.Node) {
     i := cast(usize, 0)
     while i < n^.name_len {
-        io.putchar(cast(i32, c^.src[n^.name_begin + i]))
+        io.putchar(cast(i32, c^.cur_src[n^.name_begin + i]))
         i += cast(usize, 1)
     }
 }
 
+# Field and case names live in the type table's pool, not in any source.
 print_member_name :: fn(c: ^Checker, m: ^types.Member) {
     i := cast(usize, 0)
     while i < m^.name_len {
-        io.putchar(cast(i32, c^.src[m^.name_begin + i]))
+        io.putchar(cast(i32, c^.table^.names[m^.name_begin + i]))
         i += cast(usize, 1)
     }
 }
@@ -1675,7 +1912,7 @@ print_member_name :: fn(c: ^Checker, m: ^types.Member) {
 # `?` means no type was recorded, which is expected for constant initializers:
 # Stage 0 folds those rather than type-checking them.
 print_type_or_unknown :: fn(c: ^Checker, type_id: u32) {
-    if type_id == 0 {
+    if type_id == types.TY_NONE {
         io.putchar(63)                        # '?'
         return
     }
@@ -1773,7 +2010,7 @@ dump_stmt :: fn(c: ^Checker, index: u32) {
     }
     if k == ast.N_VAR {
         id := c^.node_syms[cast(usize, index)]
-        type_id := cast(u32, 0)
+        type_id: u32 = types.TY_NONE
         if id != 0 {
             type_id = sym(c, id)^.type
         }
@@ -1801,7 +2038,7 @@ dump_stmt :: fn(c: ^Checker, index: u32) {
     }
     if k == ast.N_FOR {
         id := c^.node_syms[cast(usize, index)]
-        type_id := cast(u32, 0)
+        type_id: u32 = types.TY_NONE
         if id != 0 {
             type_id = sym(c, id)^.type
         }
@@ -1820,7 +2057,7 @@ dump_stmt :: fn(c: ^Checker, index: u32) {
             if pattern^.kind == ast.N_PATCASE {
                 scrutinee := c^.expr_types[cast(usize, kid(c, n, cast(usize, 0)))]
                 if types.at(c^.table, scrutinee)^.kind == types.K_CHOICE {
-                    found := find_case(c, scrutinee,
+                    found := find_case(c, c^.cur_src, scrutinee,
                                        pattern^.name_begin, pattern^.name_len)
                     if found != 0 {
                         e := types.at(c^.table, scrutinee)
@@ -1853,7 +2090,7 @@ dump_decl :: fn(c: ^Checker, index: u32) {
 
     if k == ast.N_FN {
         id := c^.node_syms[cast(usize, index)]
-        type_id := cast(u32, 0)
+        type_id: u32 = types.TY_NONE
         if id != 0 {
             type_id = sym(c, id)^.type
         }
@@ -1902,7 +2139,7 @@ dump_decl :: fn(c: ^Checker, index: u32) {
             io.print("C ")
             i := cast(usize, 0)
             while i < ci^.name_len {
-                io.putchar(cast(i32, c^.src[ci^.name_begin + i]))
+                io.putchar(cast(i32, c^.table^.names[ci^.name_begin + i]))
                 i += cast(usize, 1)
             }
             io.newline()
@@ -1922,7 +2159,7 @@ dump_decl :: fn(c: ^Checker, index: u32) {
     }
     if k == ast.N_CONST {
         id := c^.node_syms[cast(usize, index)]
-        type_id := cast(u32, 0)
+        type_id: u32 = types.TY_NONE
         if id != 0 {
             type_id = sym(c, id)^.type
         }
@@ -1934,7 +2171,7 @@ dump_decl :: fn(c: ^Checker, index: u32) {
         var_index := kid(c, d, cast(usize, 0))
         v := node(c, var_index)
         id := c^.node_syms[cast(usize, var_index)]
-        type_id := cast(u32, 0)
+        type_id: u32 = types.TY_NONE
         if id != 0 {
             type_id = sym(c, id)^.type
         }
@@ -1944,8 +2181,11 @@ dump_decl :: fn(c: ^Checker, index: u32) {
     }
 }
 
-dump_types :: fn(c: ^Checker, file_index: u32) {
-    f := node(c, file_index)
+# The root module only, as Stage 0's TypeDumper does, even though the whole
+# program was checked.
+dump_types :: fn(c: ^Checker) {
+    enter_module(c, cast(u32, 0))
+    f := node(c, unit_root(c, cast(u32, 0)))
     i := cast(usize, f^.aux)
     while i < cast(usize, f^.nkids) {
         dump_decl(c, kid(c, f, i))

@@ -7,8 +7,13 @@ every .anv file in the tree requires:
 
   * identical token streams (`--emit=tokens`, D-0022),
   * identical ASTs (`--emit=ast`, D-0023),
-  * identical typed ASTs (`--emit=types`, D-0024), and
+  * identical typed ASTs (`--emit=types`, D-0024),
+  * the same verdict on whether the program is valid at all, and
   * identical MIR (`--emit=mir`, D-0025).
+
+The verdict is checked separately from the dumps because the dumps can only
+compare programs both stages accept: a Stage 1 that accepts *more* than Stage 0
+prints exactly the same thing for every valid program.
 
 `anvilc --emit=tokens` is the contract both sides print:
 
@@ -198,21 +203,31 @@ def main() -> int:
             mismatches.append("\n".join(detail))
 
     # --- types ----------------------------------------------------------
-    # The Stage 1 checker is single-module for now, so files with imports are
-    # out of scope; cross-module resolution is the next slice (D-0024).
+    # Whole-program, both sides: every module in the import graph is checked,
+    # and the root module's typed AST is what gets dumped (D-0030).
     types_compared = 0
+    verdicts_compared = 0
     for source in sources:
-        if any(line.startswith("use ") for line in
-               source.read_text(encoding="utf-8").splitlines()):
-            continue
         stage0 = subprocess.run(
             [anvilc, "--emit=types", str(source)], capture_output=True, text=True
         )
-        if stage0.returncode != 0 or not stage0.stdout:
-            continue  # does not parse or does not type-check
         stage1 = subprocess.run(
             [str(dumper), "--types", str(source)], capture_output=True, text=True, env=env
         )
+
+        # Agreeing on accept-or-reject is what keeps a too-permissive Stage 1
+        # honest; the dumps below can only speak for programs both accept.
+        verdicts_compared += 1
+        if (stage0.returncode == 0) != (stage1.returncode == 0):
+            accepted, rejected = ("Stage 0", "Stage 1") if stage0.returncode == 0 \
+                else ("Stage 1", "Stage 0")
+            mismatches.append(
+                f"{source.relative_to(root)} (verdict): {accepted} accepts it, "
+                f"{rejected} rejects it"
+            )
+
+        if stage0.returncode != 0 or not stage0.stdout:
+            continue  # does not parse or does not type-check
 
         expected = normalize(stage0.stdout)
         actual = normalize(stage1.stdout)
@@ -234,8 +249,9 @@ def main() -> int:
             mismatches.append("\n".join(detail))
 
     # --- MIR ------------------------------------------------------------
-    # Single-module, like the type checker: lowering reads the typed AST, so
-    # the comparison set is the same (D-0025).
+    # Still single-module: sema now checks the whole program, but lowering only
+    # walks the root, while Stage 0 lowers every module into one MIR module
+    # (D-0025).
     mir_compared = 0
     for source in sources:
         if any(line.startswith("use ") for line in
@@ -278,7 +294,8 @@ def main() -> int:
     print(
         f"stage0/stage1 agree: tokens on all {len(sources)} file(s), "
         f"ASTs on {ast_compared} parseable file(s), "
-        f"types on {types_compared} single-module file(s), "
+        f"the accept/reject verdict on all {verdicts_compared} file(s), "
+        f"typed ASTs on {types_compared} checkable file(s), "
         f"MIR on {mir_compared} single-module file(s)"
     )
     return 0

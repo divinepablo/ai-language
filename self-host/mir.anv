@@ -493,7 +493,7 @@ print_sym :: fn(m: ^Module, qualified: bool, begin: usize, len: usize) {
 }
 
 print_type_suffix :: fn(m: ^Module, table: ^types.Table, type_id: u32) {
-    if type_id == 0 {
+    if type_id == types.TY_NONE {
         io.putchar(63)                        # '?'
         return
     }
@@ -817,7 +817,7 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
 # `seen` is indexed by type id; `ordered` collects the nominal ones.
 visit_type :: fn(table: ^types.Table, seen: ^u8, ordered: ^u32, count: ^usize,
                  type_id: u32) {
-    if type_id == 0 {
+    if type_id == types.TY_NONE {
         return
     }
     if seen[cast(usize, type_id)] != 0 {
@@ -946,7 +946,7 @@ print_type_decl :: fn(table: ^types.Table, type_id: u32) {
             io.putchar(32)
         }
         ci := table^.cases + cast(usize, e^.cases) + i
-        print_window(table^.src, ci^.name_begin, ci^.name_len)
+        print_window(table^.names, ci^.name_begin, ci^.name_len)
         io.putchar(40)                        # '('
         j := cast(usize, 0)
         while j < cast(usize, ci^.nmembers) {

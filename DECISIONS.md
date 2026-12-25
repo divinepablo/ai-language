@@ -865,3 +865,77 @@ windows point into — its source bytes and its lexer's decoded-text arena.
   parsing it, so a module whose file cannot be opened is later reported as a
   cyclic import. Nothing here reproduces that, because it only shows up in a
   compilation that already failed.
+
+---
+
+## D-0030 — Stage 1's checker goes whole-program
+
+**Date.** 2026-12-25
+**Status.** Accepted
+**Phase.** 7 (self-hosting port)
+
+**Context.** D-0029 gave Stage 1 the whole import graph in one arena. The
+checker still looked at the root file alone: `use` was unimplemented, qualified
+types were an error, and the differential test skipped every file with an
+import — 13 of 32.
+
+**Decision.** Follow Stage 0's structure: one top-level scope per module, `use`
+binding an alias to another module's scope, and each pass running over the whole
+program before the next one starts.
+
+**Consequences.**
+
+- **The scope stack is laid out `[builtins][module 0][module 1]…[locals]`.**
+  Stage 0 keeps a `vector<Scope>` of hash maps and re-points a scope-pointer
+  stack per module; Stage 1 has one flat array of symbol ids, so the collect
+  pass fills one module's names at a time and each module's range is
+  contiguous. A lookup walks the locals, then *this* module's range, then the
+  builtins — every other module's range is skipped, and `use` is the only thing
+  that hands out a unit index.
+- **`use` aliases are bound with each module's own names, not in a later pass.**
+  Stage 0 collects all files and then binds all `use`s; doing that here would
+  append aliases past the next module's range. Binding them inside the same step
+  is equivalent, because a `use` only needs the import graph, which the loader
+  already built.
+- **Nominal names moved into the type table's own pool.** A `Type`'s name used
+  to be a window into the source, with a flag for synthesized payload names.
+  With one source buffer per module that no longer identifies anything, so
+  struct, choice, field and case names are all copied into the pool on
+  declaration and the flag is gone. Comparing a name now always says which
+  buffer each side came from.
+- **"No type" and "the error type" had to stop being the same value.** Both were
+  id 0, which a single-module checker never had to tell apart: a program that is
+  valid has no node carrying the error type. A module alias does — Stage 0
+  annotates `io` in `io.print` with the error type, and the typed-AST dump
+  prints `<error>` for it against `?` for a node with nothing recorded. Id 0 is
+  now `TY_NONE` and the fixed ids shift by one.
+- **The test gained an accept-or-reject comparison.** The dumps can only speak
+  for programs both stages accept, so a Stage 1 that accepts *more* than Stage 0
+  prints exactly the same thing for every valid program. Both stages must now
+  agree on the verdict for all 32 files.
+  `tests/bootstrap/corpus/module_scope.anv` is the input that needs it: a
+  reference to `print` without the `io.` alias. Making lookup walk every
+  module's scope was the negative control, and that file was the only one to
+  catch it in the "Stage 1 accepts too much" direction — the other six verdict
+  failures were Stage 1 wrongly *rejecting*, from name collisions this tree
+  happens to be full of (`emit`, `print_window`, `release`).
+
+**The bug opening those files up found.** `fn(^IntList, fn(i32, i32) -> bool)`
+resolved as `fn(^IntList, i32)`. Parameter type ids were appended straight to
+the table's shared parameter list, and resolving a function-pointer parameter
+appends a window of its own right in the middle of the outer one, so the outer
+signature read the inner signature's first parameter as its second. The fix is a
+scratch stack with a mark, as in D-0025's call operands — the same shape as
+D-0023, and the third place a shared append-only buffer has been interleaved by
+nested construction. Anywhere Stage 0 builds a `std::vector` locally and hands
+it over, Stage 1 needs mark-and-take.
+
+That it survived the sema port is the fourth time a gap in the corpus hid a real
+defect: the one file in the tree with a function-pointer parameter
+(`tests/golden/modules/intlist.anv`) also has an import, and the typed-AST
+comparison skipped every file with an import.
+`tests/bootstrap/corpus/fn_pointers.anv` is the single-module case, which fails
+on its own under the negative control.
+
+**Still open for Phase 7's DoD.** Lowering is still per module: Stage 1 lowers
+the root, Stage 0 lowers every module into one MIR module.

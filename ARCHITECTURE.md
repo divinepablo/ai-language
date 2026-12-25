@@ -52,8 +52,27 @@ differential test now compares the `--emit=ast` dump of *every* module in the
 graph rather than the root block alone, which pins the loader's search order and
 its depth-first walk order to Stage 0's.
 
-One piece remains before a Stage 1 `anvilc` exists: cross-module name resolution
-in Stage 1's sema, which still checks the root module alone.
+Stage 1's checker now works on **the whole program**: each module gets its own
+top-level scope, `use` binds an alias for another module's, and a name window
+means something only paired with the unit it came from (D-0030). The typed-AST
+comparison no longer skips files with imports — it covers 28 of the 32 `.anv`
+files in the tree rather than 13, the whole self-host front end and stdlib
+included. It also gained a property the dumps cannot express: both stages must
+agree on **whether a program is valid at all**, because a Stage 1 that accepts
+more than Stage 0 prints the same thing for every program that *is* valid.
+
+Opening those files up found a bug that had been there since the sema port:
+`fn(^IntList, fn(i32, i32) -> bool)` resolved as `fn(^IntList, i32)`. Parameter
+type ids were appended straight to the type table's shared list, and resolving a
+function-pointer parameter appends a window of its own in the middle of the
+outer one — the same shape as D-0023 and the MIR call-operand bug, and the
+fourth time a gap in the corpus hid a real defect. The one file in the tree with
+a function-pointer parameter also had an import, so nothing compared it.
+`tests/bootstrap/corpus/fn_pointers.anv` is the single-module case that now
+does.
+
+What remains for Phase 7's Definition of Done is lowering: Stage 1 lowers only
+the root module, while Stage 0 lowers every module into one MIR module.
 
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
@@ -69,7 +88,7 @@ charter's order: Phase 8, bootstrap verification.
 | Dumper / driver   | `self-host/main.anv`      | **done** (`--ast` and token modes)   |
 | Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
-| Sema              | `self-host/{types,sema}.anv` | **done** for a single module      |
+| Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
 | MIR lowering      | `self-host/{mir,lower}.anv` | **done** for a single module      |
 
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
@@ -200,7 +219,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
-| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0026). `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs on every checkable one and identical MIR on the import-free ones (D-0022..D-0030), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
 
