@@ -111,6 +111,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ValueError:
             size = -1
         if size < 0 or size > MAX_SOURCE:
+            # Closing with input unread would cut the reply off.
+            self.rfile.read(min(max(size, 0), 1 << 20))
             self.close_connection = True
             return self.reply(413, b"Programs may have up to 64 KB.\n")
         ok, body = compile_program(self.anvilc, self.rfile.read(size))

@@ -7,15 +7,20 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { run } from '../../playground/runtime.js';
 
 const [python, anvilc] = process.argv.slice(2);
 const root = new URL('../../', import.meta.url);
-const server = spawn(python, [new URL('playground/server.py', root).pathname, '--port', '0',
-  '--anvilc', anvilc], { stdio: ['ignore', 'pipe', 'ignore'] });
+const server = spawn(python, [fileURLToPath(new URL('playground/server.py', root)), '--port', '0',
+  '--anvilc', anvilc], { stdio: ['ignore', 'pipe', 'inherit'] });
 process.on('exit', () => server.kill());
 const address = await new Promise((resolve, reject) => {
-  server.stdout.on('data', (data) => resolve(String(data).match(/http\S+/)[0]));
+  let greeting = '';
+  server.stdout.on('data', (data) => { // may come in pieces
+    greeting += data;
+    if (greeting.includes('\n')) resolve(greeting.match(/http\S+/)[0]);
+  });
   server.on('exit', () => reject(new Error('the server ended')));
 });
 
@@ -32,7 +37,7 @@ async function output(code) {
 const program = (body, uses = '') =>
   `module program\n\nuse std.io\n${uses}\nmain :: fn() -> i32 {\n${body}\n    return 0\n}\n`;
 
-const tour = readFileSync(new URL('docs/TOUR.md', root), 'utf8');
+const tour = readFileSync(new URL('docs/TOUR.md', root), 'utf8').replaceAll('\r\n', '\n');
 const examples = await (await fetch(address + 'examples.json')).json();
 assert(examples.length >= 9, 'the tour has examples');
 for (const { title, code } of examples) {
