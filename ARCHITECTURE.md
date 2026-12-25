@@ -256,6 +256,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
 | `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
+| `tool.playground` | The playground's server and runtime: every tour example, panics, limits |
 | `docs.*_examples` | Compiles every example in the guide, the tour and the C comparison, and runs those that show their output |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
@@ -290,6 +291,8 @@ sees no LLVM type).
 - **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
   CodeView for MSVC targets.
 - **`tools/anvil/docs.cpp`** — doc comments, for `anvil doc` and the language server (D-0037).
+- **`playground/`** — a Python server that compiles to wasm, and the page and C runtime
+  that run the result in the browser (D-0040).
 - **`tools/anvil-repl/`** — `anvil repl`, on `backend::JitSession` (LLVM ORC; D-0036).
 - **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
   parser and sema on the file being edited and answers from their results;

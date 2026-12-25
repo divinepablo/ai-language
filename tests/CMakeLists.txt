@@ -172,6 +172,10 @@ if(Python3_Interpreter_FOUND)
     endif()
 
     if(ANVIL_NODE_EXECUTABLE AND ANVIL_WASM_LD_EXECUTABLE)
+        add_test(NAME tool.playground
+                 COMMAND "${ANVIL_NODE_EXECUTABLE}"
+                         "${CMAKE_CURRENT_SOURCE_DIR}/tool/playground_test.mjs"
+                         "${Python3_EXECUTABLE}" $<TARGET_FILE:anvilc>)
         file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")
         foreach(cross_test IN LISTS ANVIL_CROSS_TESTS)

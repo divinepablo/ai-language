@@ -1141,6 +1141,42 @@ replaces its rendering format.
 
 ---
 
+## D-0039 — Packages are Git repositories, pinned in the manifest (2026-12-25)
+
+**Status:** accepted. Tier 5 of the developer experience brief. D-0038 belongs to the
+Stage 1 lowering work.
+
+- **`{ git = "...", rev = "..." }` next to `{ path = "..." }`.** No registry and no
+  resolver. Those can come when there are packages to fill them, and nothing here is in
+  their way.
+- **`rev` is a tag or a commit; branches are refused.** The manifest then pins the build
+  by itself and no lock file is needed. A tag that its owner moves goes unnoticed by those
+  who already fetched it, which the documentation says.
+- **One revision of each package in a program.** Imports have no version in them, so two
+  copies could not be told apart. A conflict is an error that names both.
+- **Commands fetch what is missing; the editor never does.** Opening a file should not
+  start a download.
+- **Packages are kept in the project's `build/packages/`**, not in a shared cache. It is
+  simpler, and deleting `build/` always gives a clean start.
+
+---
+
+## D-0040 — The playground compiles on the server and runs in the browser (2026-12-25)
+
+**Status:** accepted. Tier 5 of the developer experience brief.
+
+- **Programs run as wasm in the visitor's browser.** Running strangers' native code on a
+  server needs a sandbox that has to be right. This way the browser is the sandbox, and
+  the server only runs the compiler, under limits on time, memory and size.
+- **The compiler itself is not built to wasm.** That would mean shipping LLVM to the
+  page. The self-hosted compiler may make it practical later.
+- **`--checks` now works for wasm targets**, so the playground shows located panics. The
+  C functions that `std.panic` uses are imports, like any other `extern` (D-0019).
+- **The examples are the tour's programs**, read from the document, and a shared link
+  contains the program. The server stores nothing.
+
+---
+
 ## D-0038 — the Stage 1 driver: a separate process for code generation
 
 **Context.** Phase 7's Definition of Done is "a Stage 1 `anvilc`, written

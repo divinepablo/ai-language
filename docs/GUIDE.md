@@ -153,9 +153,11 @@ entry = "src/main.anv"        # optional; this is the default
 
 [dependencies]
 shapes = { path = "../shapes" }
+units = { git = "https://example.com/ana/units.git", rev = "v1.0.0" }
 ```
 
-A dependency is another directory with an `anvil.toml`. The modules in its
+A dependency is another directory with an `anvil.toml`, or a Git repository that has one
+at its root ([PACKAGES.md](PACKAGES.md)). The modules in its
 source directory can be imported with `use`, and so can those of its own
 dependencies.
 

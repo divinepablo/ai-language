@@ -1,0 +1,29 @@
+# Changelog
+
+What changed for people who use Anvil. [docs/VERSIONING.md](docs/VERSIONING.md) says what
+version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECISIONS.md).
+
+## Unreleased
+
+This will be 0.1.0, the first numbered release.
+
+### Added
+
+- The language: structs, choices with `match`, arrays, slices, pointers with manual
+  memory, function pointers, modules, and calls to C.
+- `anvilc`, which compiles to native code and WebAssembly through LLVM.
+- `anvil`, for everyday work: `new`, `run`, `test`, `check`, `build`, `fmt`, `watch`,
+  `repl`, `doc` and `explain`.
+- Projects with an `anvil.toml`, and packages from directories and Git repositories.
+- Numbered errors with suggested fixes and longer explanations.
+- `anvil-lsp`, a language server, and an extension for Visual Studio Code.
+- Debug builds that stop with a location at an index out of bounds, a null pointer or a
+  division by zero, and that work with gdb and lldb.
+- A playground, a tour of the language, and a guide for C programmers.
+
+### Fixed
+
+- An integer literal used as a float, as in `x: f64 = 2`, became 0.0 or stopped the
+  compiler.
+- A global of function type did not compile.
+- A name declared both as a function and as something else crashed the compiler.

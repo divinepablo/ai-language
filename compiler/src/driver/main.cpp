@@ -200,10 +200,6 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
         options.inputPath = arg;
     }
 
-    if (options.runtimeChecks && isWasmTarget(options.targetTriple)) {
-        std::fputs("anvilc: error: --checks needs a C library, which wasm targets lack\n", stderr);
-        return false;
-    }
     if (options.runtimeChecks && options.fromMir) {
         std::fputs("anvilc: error: --checks needs Anvil source, not MIR text\n", stderr);
         return false;
