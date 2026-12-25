@@ -126,7 +126,8 @@ def got_text(compiler, args, cwd, env):
 def want_text(result):
     diagnostics = json.loads(result[1].decode(errors="replace"))["diagnostics"]
     return "\n".join(
-        entry["message"] for d in diagnostics for entry in [d, *d.get("notes", [])]
+        text for d in diagnostics
+        for text in [d["message"], *(n["message"] for n in d.get("notes", [])), *d.get("help", [])]
     )
 
 
