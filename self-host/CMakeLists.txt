@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+# anvilc1 — the Stage 1 compiler: the Anvil sources here, built by Stage 0.
+# It lands next to anvilc, which is where it looks for its code generator
+# (D-0038).
+# ---------------------------------------------------------------------------
+if(WIN32)
+    set(ANVIL_STAGE1_PLATFORM windows)
+else()
+    set(ANVIL_STAGE1_PLATFORM posix)
+endif()
+set(ANVIL_STAGE1_PLATFORM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/platform/${ANVIL_STAGE1_PLATFORM}")
+set(ANVIL_STAGE1 "${CMAKE_BINARY_DIR}/compiler/anvilc1${CMAKE_EXECUTABLE_SUFFIX}")
+
+file(GLOB_RECURSE ANVIL_STAGE1_SOURCES CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/*.anv"
+     "${CMAKE_SOURCE_DIR}/stdlib/*.anv")
+
+add_custom_command(
+    OUTPUT "${ANVIL_STAGE1}"
+    COMMAND ${CMAKE_COMMAND} -E env "ANVIL_PATH=${ANVIL_STAGE1_PLATFORM_DIR}"
+            $<TARGET_FILE:anvilc> -O2 "${CMAKE_CURRENT_SOURCE_DIR}/main.anv"
+            -o "${ANVIL_STAGE1}"
+    DEPENDS anvilc ${ANVIL_STAGE1_SOURCES}
+    COMMENT "Building the Stage 1 anvilc with Stage 0"
+    VERBATIM)
+add_custom_target(anvilc1 ALL DEPENDS "${ANVIL_STAGE1}")
+
+# For the tests, which run the suite against this binary too.
+set(ANVIL_STAGE1 "${ANVIL_STAGE1}" PARENT_SCOPE)
+set(ANVIL_STAGE1_PLATFORM_DIR "${ANVIL_STAGE1_PLATFORM_DIR}" PARENT_SCOPE)

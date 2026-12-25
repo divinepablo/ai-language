@@ -1,0 +1,402 @@
+module diag
+
+# The diagnostics engine: collects errors from every phase and renders them at
+# the end, as text or as JSON, byte for byte as Stage 0 does
+# (compiler/src/diagnostics/diagnostics.cpp and diagnosticsToJson in
+# compiler/src/driver/main.cpp).
+#
+# Reporting is two steps: stage the arguments a message mentions, then report
+# it by id. The wording lives in messages.anv.
+#
+#     diag.arg_window(d, src, begin, len)
+#     diag.error(d, messages.M_UNDECLARED, file, begin, end)
+
+use std.buf
+use std.mem
+use messages
+use sink
+
+MAX_ARGS :: 9
+
+File :: struct {
+    name: str
+    src: ^u8
+    len: usize
+}
+
+# A file id is its index in `files` plus one; 0 means "no location".
+Entry :: struct {
+    file: u32
+    begin: usize
+    end: usize
+    is_note: bool           # belongs to the closest error before it
+    text_begin: usize
+    text_len: usize
+}
+
+Engine :: struct {
+    files: ^File
+    file_count: usize
+    file_cap: usize
+    entries: ^Entry
+    count: usize
+    cap: usize
+    text: buf.ByteBuf       # every rendered message, concatenated
+    args: buf.ByteBuf       # the staged arguments, concatenated
+    arg_ends: [9]usize      # MAX_ARGS; a field cannot use a named size
+    nargs: usize
+    errors: u32
+}
+
+new_engine :: fn() -> Engine {
+    d: Engine
+    d.file_cap = 8
+    d.files = cast(^File, mem.alloc_zeroed(d.file_cap * sizeof(File)))
+    d.cap = 16
+    d.entries = cast(^Entry, mem.alloc_zeroed(d.cap * sizeof(Entry)))
+    d.text = buf.new_buf()
+    d.args = buf.new_buf()
+    return d
+}
+
+release :: fn(d: ^Engine) {
+    mem.free(cast(^u8, d^.files))
+    mem.free(cast(^u8, d^.entries))
+    buf.release(&d^.text)
+    buf.release(&d^.args)
+}
+
+# Registers a source file. `name` and `src` are borrowed and must outlive the
+# engine's last render.
+add_file :: fn(d: ^Engine, name: str, src: ^u8, len: usize) -> u32 {
+    if d^.file_count == d^.file_cap {
+        bigger_cap := d^.file_cap * 2
+        bigger := cast(^File, mem.alloc_zeroed(bigger_cap * sizeof(File)))
+        mem.copy(cast(^u8, bigger), cast(^u8, d^.files), d^.file_count * sizeof(File))
+        mem.free(cast(^u8, d^.files))
+        d^.files = bigger
+        d^.file_cap = bigger_cap
+    }
+    f: File
+    f.name = name
+    f.src = src
+    f.len = len
+    d^.files[d^.file_count] = f
+    d^.file_count += 1
+    return cast(u32, d^.file_count)
+}
+
+# --- staging arguments -----------------------------------------------------
+
+end_arg :: fn(d: ^Engine) {
+    if d^.nargs < MAX_ARGS {
+        d^.arg_ends[d^.nargs] = d^.args.len
+        d^.nargs += 1
+    }
+}
+
+arg_str :: fn(d: ^Engine, s: str) {
+    buf.push_str(&d^.args, s)
+    end_arg(d)
+}
+
+arg_window :: fn(d: ^Engine, src: ^u8, begin: usize, len: usize) {
+    s: str
+    s.ptr = src + begin
+    s.len = len
+    arg_str(d, s)
+}
+
+arg_byte :: fn(d: ^Engine, c: u8) {
+    buf.push(&d^.args, c)
+    end_arg(d)
+}
+
+arg_u64 :: fn(d: ^Engine, value: u64) {
+    sink.write_u64(&d^.args, value)
+    end_arg(d)
+}
+
+arg_message :: fn(d: ^Engine, id: u32) {
+    arg_str(d, messages.text(id))
+}
+
+# --- reporting -------------------------------------------------------------
+
+# Appends message `id` with its `$n` holes filled, and drops the arguments.
+expand :: fn(d: ^Engine, id: u32) {
+    template := messages.text(id)
+    i := cast(usize, 0)
+    while i < template.len {
+        c := template[i]
+        i += 1
+        if c != '$' {
+            buf.push(&d^.text, c)
+            continue
+        }
+        slot := cast(usize, template[i] - '1')
+        i += 1
+        if slot < d^.nargs {
+            from := cast(usize, 0)
+            if slot > 0 {
+                from = d^.arg_ends[slot - 1]
+            }
+            arg: str
+            arg.ptr = d^.args.data + from
+            arg.len = d^.arg_ends[slot] - from
+            buf.push_str(&d^.text, arg)
+        }
+    }
+    d^.nargs = 0
+    d^.args.len = 0
+}
+
+add_entry :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize, is_note: bool) {
+    if d^.count == d^.cap {
+        bigger_cap := d^.cap * 2
+        bigger := cast(^Entry, mem.alloc_zeroed(bigger_cap * sizeof(Entry)))
+        mem.copy(cast(^u8, bigger), cast(^u8, d^.entries), d^.count * sizeof(Entry))
+        mem.free(cast(^u8, d^.entries))
+        d^.entries = bigger
+        d^.cap = bigger_cap
+    }
+    e: Entry
+    e.file = file
+    e.begin = begin
+    e.end = end
+    e.is_note = is_note
+    e.text_begin = d^.text.len
+    expand(d, id)
+    e.text_len = d^.text.len - e.text_begin
+    d^.entries[d^.count] = e
+    d^.count += 1
+}
+
+error :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
+    d^.errors += 1
+    add_entry(d, id, file, begin, end, false)
+}
+
+# An error about the compilation as a whole, with no source location.
+error_nowhere :: fn(d: ^Engine, id: u32) {
+    error(d, id, 0, 0, 0)
+}
+
+# A secondary location for the error just reported.
+note :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
+    add_entry(d, id, file, begin, end, true)
+}
+
+# Extends the message just reported.
+append :: fn(d: ^Engine, id: u32) {
+    e := d^.entries + (d^.count - 1)
+    expand(d, id)
+    e^.text_len = d^.text.len - e^.text_begin
+}
+
+# --- positions -------------------------------------------------------------
+
+Position :: struct {
+    line: usize             # 1-based
+    col: usize              # 1-based, in bytes
+    line_begin: usize
+}
+
+position_of :: fn(f: ^File, offset: usize) -> Position {
+    p: Position
+    p.line = 1
+    i := cast(usize, 0)
+    while i < offset {
+        if f^.src[i] == '\n' {
+            p.line += 1
+            p.line_begin = i + 1
+        }
+        i += 1
+    }
+    p.col = offset - p.line_begin + 1
+    return p
+}
+
+message_of :: fn(d: ^Engine, e: ^Entry) -> str {
+    s: str
+    s.ptr = d^.text.data + e^.text_begin
+    s.len = e^.text_len
+    return s
+}
+
+# --- text ------------------------------------------------------------------
+
+#   test.anv:3:8: error: unterminated string literal
+#       msg := "abc
+#              ^~~~
+render_entry :: fn(d: ^Engine, e: ^Entry, b: ^buf.ByteBuf) {
+    severity := "error"
+    if e^.is_note {
+        severity = "note"
+    }
+    if e^.file == 0 {
+        buf.push_str(b, severity)
+        buf.push_str(b, ": ")
+        buf.push_str(b, message_of(d, e))
+        buf.push(b, '\n')
+        return
+    }
+    f := d^.files + cast(usize, e^.file - 1)
+    at := position_of(f, e^.begin)
+    buf.push_str(b, f^.name)
+    buf.push(b, ':')
+    sink.write_u64(b, cast(u64, at.line))
+    buf.push(b, ':')
+    sink.write_u64(b, cast(u64, at.col))
+    buf.push_str(b, ": ")
+    buf.push_str(b, severity)
+    buf.push_str(b, ": ")
+    buf.push_str(b, message_of(d, e))
+    buf.push(b, '\n')
+
+    line: str
+    line.ptr = f^.src + at.line_begin
+    line.len = 0
+    while at.line_begin + line.len < f^.len {
+        if line[line.len] == '\n' {
+            break
+        }
+        line.len += 1
+    }
+    if line.len > 0 {
+        if line[line.len - 1] == '\r' {
+            line.len -= 1
+        }
+    }
+    buf.push_str(b, "    ")
+    buf.push_str(b, line)
+    buf.push(b, '\n')
+
+    # Pad with the line's own tabs so the caret stays aligned.
+    buf.push_str(b, "    ")
+    caret := at.col - 1
+    i := cast(usize, 0)
+    while i < caret && i < line.len {
+        if line[i] == '\t' {
+            buf.push(b, '\t')
+        } else {
+            buf.push(b, ' ')
+        }
+        i += 1
+    }
+    width := e^.end - e^.begin
+    remaining := cast(usize, 0)
+    if caret <= line.len {
+        remaining = line.len - caret
+    }
+    if width > remaining {
+        width = remaining
+    }
+    buf.push(b, '^')
+    i = 1
+    while i < width {
+        buf.push(b, '~')
+        i += 1
+    }
+    buf.push(b, '\n')
+}
+
+render_text :: fn(d: ^Engine, b: ^buf.ByteBuf) {
+    i := cast(usize, 0)
+    while i < d^.count {
+        render_entry(d, d^.entries + i, b)
+        i += 1
+    }
+    if d^.errors > 0 {
+        sink.write_u64(b, cast(u64, d^.errors))
+        if d^.errors == 1 {
+            buf.push_str(b, " error generated.\n")
+        } else {
+            buf.push_str(b, " errors generated.\n")
+        }
+    }
+}
+
+# --- JSON (D-0016) ---------------------------------------------------------
+
+json_string :: fn(b: ^buf.ByteBuf, s: str) {
+    hex := "0123456789ABCDEF"
+    buf.push(b, '"')
+    i := cast(usize, 0)
+    while i < s.len {
+        c := s[i]
+        i += 1
+        if c == '"' { buf.push_str(b, "\\\""); continue }
+        if c == '\\' { buf.push_str(b, "\\\\"); continue }
+        if c == '\n' { buf.push_str(b, "\\n"); continue }
+        if c == '\r' { buf.push_str(b, "\\r"); continue }
+        if c == '\t' { buf.push_str(b, "\\t"); continue }
+        if c < 32 {
+            buf.push_str(b, "\\u00")
+            buf.push(b, hex[cast(usize, c / 16)])
+            buf.push(b, hex[cast(usize, c % 16)])
+            continue
+        }
+        buf.push(b, c)
+    }
+    buf.push(b, '"')
+}
+
+json_number :: fn(b: ^buf.ByteBuf, key: str, value: usize) {
+    buf.push_str(b, ",\"")
+    buf.push_str(b, key)
+    buf.push_str(b, "\":")
+    sink.write_u64(b, cast(u64, value))
+}
+
+json_body :: fn(d: ^Engine, e: ^Entry, b: ^buf.ByteBuf) {
+    buf.push_str(b, "\"message\":")
+    json_string(b, message_of(d, e))
+    if e^.file == 0 {
+        return
+    }
+    f := d^.files + cast(usize, e^.file - 1)
+    begin := position_of(f, e^.begin)
+    end := position_of(f, e^.end)
+    buf.push_str(b, ",\"file\":")
+    json_string(b, f^.name)
+    json_number(b, "line", begin.line)
+    json_number(b, "col", begin.col)
+    json_number(b, "endLine", end.line)
+    json_number(b, "endCol", end.col)
+}
+
+render_json :: fn(d: ^Engine, b: ^buf.ByteBuf) {
+    buf.push_str(b, "{\"version\":1,\"diagnostics\":[")
+    i := cast(usize, 0)
+    while i < d^.count {
+        if i > 0 {
+            buf.push(b, ',')
+        }
+        buf.push_str(b, "{\"severity\":\"error\",")
+        json_body(d, d^.entries + i, b)
+        i += 1
+        first := true
+        while i < d^.count {
+            n := d^.entries + i
+            if !n^.is_note {
+                break
+            }
+            if first {
+                buf.push_str(b, ",\"notes\":[")
+            } else {
+                buf.push(b, ',')
+            }
+            first = false
+            buf.push(b, '{')
+            json_body(d, n, b)
+            buf.push(b, '}')
+            i += 1
+        }
+        if !first {
+            buf.push(b, ']')
+        }
+        buf.push(b, '}')
+    }
+    buf.push_str(b, "]}\n")
+}

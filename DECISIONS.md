@@ -992,7 +992,7 @@ observed; the three sites were found by reading, and now copy what they need
 first. The rule is the companion of mark-and-take: do not hold a pointer into a
 growable table across a call that can grow it.
 
-**Still open for Phase 7's DoD.** The Stage 1 driver.
+**Still open for Phase 7's DoD.** The Stage 1 driver (D-0038).
 
 ---
 
@@ -1138,3 +1138,72 @@ replaces its rendering format.
 - **The stdlib page is generated, not committed.** The guide's tables stay as an overview.
 - **Documents show real output.** A `text output` block after an example is compared with
   what the example prints when run.
+
+---
+
+## D-0038 — the Stage 1 driver: a separate process for code generation
+
+**Context.** Phase 7's Definition of Done is "a Stage 1 `anvilc`, written
+substantially in Anvil, [that] builds via Stage 0 and passes the full existing
+test suite". The front end was ported, but only as a dumper that counted errors.
+
+**Decision.** `self-host/main.anv` is a compiler driver with Stage 0's command
+line and exit codes. It writes MIR text to a temporary file and runs Stage 0's
+binary with `--from-mir` for object emission and linking. The build puts it at
+`build/compiler/anvilc1`, beside the `anvilc` it looks for; `ANVIL_BACKEND` names
+another one.
+
+**Consequences.**
+
+- **Diagnostics are printed once, by one process.** If the front end failed, by
+  Stage 1; otherwise by the code generator, which gets `--diagnostics=` passed on.
+- **The code generator never sees source.** `bootstrap.stage1_driver` replaces it
+  with a stub to check that, so the suite cannot pass by falling back to Stage 0's
+  front end. An environment variable stops a Stage 1 that is mistakenly named as
+  its own code generator from running itself forever.
+- **OS differences are chosen by module path.** Anvil has no conditional
+  compilation, so `platform/windows/` and `platform/posix/` each hold a `platform`
+  module, and the build puts one of the directories on `ANVIL_PATH`. Only the
+  Windows one has been run.
+- **All diagnostic text is in `self-host/messages.anv`,** so a change to Stage 0's
+  wording has one place to be repeated, and `bootstrap.diagnostics` fails until it
+  is.
+- **Checks run in Stage 0's pass order,** each pass over the whole program before
+  the next, because the order errors are reported in is part of the output.
+
+**Verification.** The external suite passes against both compilers. Two sabotaged
+Stage 1 builds, one with a reworded message and one without the return-path check,
+both fail `bootstrap.diagnostics`. "did you mean" can still differ from Stage 0
+when two candidates are equally close, since Stage 0 takes them in hash-map order.
+
+**Found in Stage 0, not fixed here.** `--emit=mir` prints floats with six digits,
+so `1.23456789` read back through `--from-mir` is a different number; Stage 1
+prints the literal itself. A constant that uses a later constant folds it as 0.
+Named constants are rejected as array sizes in struct fields and signatures.
+Stage 1 reproduces the last two. (Both were fixed in both stages by D-0041.)
+
+## D-0041 — constants are evaluated when first needed
+
+**Context.** Constants were folded in one pass, in declaration order, and a name
+not folded yet read as 0. `B :: A + 1` before `A :: 5` silently gave 1. Struct
+fields and signatures are resolved before that pass, so there *every* named array
+size was 0 and rejected as "must be positive".
+
+**Decision.** Folding a name evaluates that constant first, in the module that
+declares it, and remembers the result. Order stops mattering, for constants,
+globals and array sizes alike. The alternative, requiring definition before use,
+would make constants the only top-level names with an order. Folding also accepts
+`module.NAME`, which was rejected before.
+
+**Consequences.**
+
+- **A constant reached again while it is being evaluated is a cycle:** "constant
+  'A' is defined in terms of itself", at its name. It is reported once.
+- **A constant that failed has no value,** so an expression using it is not
+  reported again. Before, it counted as 0, which could cause a second, misleading
+  error.
+- **An error in a constant can be reported earlier than its place in the file,**
+  when a type needs it. Both stages do this in the same order.
+
+**Verification.** `golden.const_order` and `golden.bad_const_cycle` fail with the
+compilers from before the change and pass after it, in both stages.
