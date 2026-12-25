@@ -43,8 +43,25 @@ Anvil is a young language: §12 lists the rough edges you will actually hit, and
 ## 1. Getting started
 
 Build the compiler first — see [README.md](../README.md#building-windows-host)
-for prerequisites and the exact commands. Once `anvilc` exists, save this as
-`hello.anv`:
+for prerequisites and the exact commands. That gives you two programs in
+`build/compiler/`: `anvil`, the command you will use every day, and `anvilc`,
+the compiler it runs. Put that directory on your `PATH`, then:
+
+```console
+$ anvil new hello
+$ cd hello
+$ anvil run
+Hello from Anvil!
+$ anvil test
+ok    greeting_test.test_greeting_has_text
+
+1 passed, 0 failed
+```
+
+`src/main.anv` is the program and `tests/` holds its tests. `anvil help` lists
+everything else.
+
+A project is optional. A single file works too. Save this as `hello.anv`:
 
 ```anvil
 module hello
@@ -59,15 +76,8 @@ main :: fn() -> i32 {
 
 Compile and run it:
 
-```powershell
-anvilc hello.anv -o hello.exe
-```
-
-```powershell
-.\hello.exe
-```
-
-```
+```console
+$ anvil run hello.anv
 Hello from Anvil!
 ```
 
@@ -89,8 +99,69 @@ calling into C needs no glue (§11).
 
 ## 2. Working with the compiler
 
-The command you will use most is the plain one — compile and link an
-executable:
+### The `anvil` command
+
+| Command                    | What it does                                                  |
+| -------------------------- | ------------------------------------------------------------- |
+| `anvil new <name>`         | create a project: manifest, `src/main.anv`, one test          |
+| `anvil run [file]`         | compile and run; arguments for the program go after `--`      |
+| `anvil test [file]`        | run every test; `--filter <text>` picks some by name          |
+| `anvil check [file]`       | report errors without building                                |
+| `anvil build [file]`       | write the executable to `build/`; `--release` optimizes it    |
+| `anvil fmt [paths]`        | rewrite files in the standard layout; `--check` only reports  |
+| `anvil watch [command]`    | repeat `check` (the default), `run` or `test` on every save   |
+| `anvil explain <code>`     | explain an error code such as `E0300`                         |
+
+Commands work from any directory inside the project. They exit with 0 for
+success, 1 for failure (an error, a failed test, an unformatted file) and 2 for
+wrong usage, except that `anvil run` returns the program's own exit code.
+
+**Tests** are functions named `test_...` that take nothing and return nothing.
+They can sit in any file, next to the code they test or under `tests/`:
+
+```anvil
+module doubling
+
+use std.testing
+
+double :: fn(x: i64) -> i64 {
+    return x * 2
+}
+
+test_double :: fn() {
+    testing.expect_eq(double(21), 42, "double(21)")
+    testing.expect(double(0) == 0, "zero stays zero")
+}
+```
+
+A failed check is reported and the test carries on. Each test runs in its own
+process, so a crash fails that test and not the run.
+
+**Formatting** has no settings. `anvil fmt` fixes indentation, spacing, blank
+lines and the alignment of trailing comments. Where lines break is up to you.
+
+**The manifest**, `anvil.toml`, marks the project's root:
+
+```toml
+[package]
+name = "hello"
+entry = "src/main.anv"        # optional; this is the default
+
+[dependencies]
+shapes = { path = "../shapes" }
+```
+
+A dependency is another directory with an `anvil.toml`. The modules in its
+source directory can be imported with `use`, and so can those of its own
+dependencies.
+
+`anvil watch run` waits for the program to finish before it looks for changes,
+so stop a server or a game yourself.
+
+### The compiler, `anvilc`
+
+`anvil` runs `anvilc` for you. Used directly, it compiles and links one
+program:
 
 ```powershell
 anvilc program.anv -o program.exe
@@ -989,6 +1060,15 @@ main :: fn() -> i32 {
 | `eq(a: str, b: str) -> bool`   | byte-wise equality                                    |
 | `to_cstr(s: str) -> ^u8`       | NUL-terminated copy for C. **Caller frees.**          |
 | `from_cstr(p: ^u8) -> str`     | wraps a C string by scanning for NUL; no copy         |
+
+#### `std.testing` — checks for `anvil test`
+
+| Signature                                       | Notes                                   |
+| ----------------------------------------------- | --------------------------------------- |
+| `expect(ok: bool, what: str)`                   | fails the test unless `ok` holds        |
+| `expect_eq(got: i64, want: i64, what: str)`     | prints both numbers when they differ    |
+| `expect_str(got: str, want: str, what: str)`    | prints both strings when they differ    |
+| `failed() -> i32`                               | how many checks have failed so far      |
 
 #### `std.buf` — a growable byte buffer
 

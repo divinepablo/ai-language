@@ -231,6 +231,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_platform`    | static lib | the only code that branches on OS: subprocess, exe path, linker discovery |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver: parse → sema → MIR → backend → link                  |
+| `anvil_tool`        | static lib | the `anvil` command's parts: manifest, formatter, commands (LLVM-free) |
+| `anvil`             | executable | project tool; runs the `anvilc` beside it to compile (D-0033) |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
@@ -244,6 +246,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `driver.explain`  | Every error code's wrong/right examples, and that DIAGNOSTICS.md is current |
+| `tool.anvil`      | The `anvil` command end to end: new, run, test, fmt, watch, dependencies, exit codes |
+| `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
 | `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 49 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
@@ -271,6 +275,8 @@ sees no LLVM type).
 - **`anvilc --check --diagnostics=json`** — the machine-readable interface for
   editors and tools (D-0016): parse + sema only (never lowering, so no false
   "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
+- **`tools/anvil/`** — the `anvil` command. Formatting and test discovery use the
+  compiler's own lexer and parser; compiling runs `anvilc` as a separate process.
 - **`tools/vscode-anvil/`** — the VS Code extension: TextMate syntax highlighting
   for `.anv`, plus an LSP server (TypeScript) that gets diagnostics from
   `anvilc --check`, and computes outline symbols, completion, and hover locally.

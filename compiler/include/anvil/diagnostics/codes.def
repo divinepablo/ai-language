@@ -1026,6 +1026,15 @@ The backend could not produce the output: the target triple is unknown to this b
 "",
 "")
 
+ANVIL_DIAG(FormatterBug, 604, "formatter refused its own output",
+R"(
+'anvil fmt' checks that its result contains exactly the tokens and comments of the
+original before writing anything. This time it did not, so the file was left alone. That
+is a bug in the formatter, not a mistake in the program.
+)",
+"",
+"")
+
 ANVIL_DIAG(InvalidMir, 700, "malformed MIR text",
 R"(
 With --from-mir the input is the compiler's own intermediate text, as --emit=mir writes
