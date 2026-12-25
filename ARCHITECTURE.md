@@ -6,12 +6,28 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
-**Phase 7 in progress (self-hosting port).** The language gained `sizeof(T)`
-(D-0021), which was a hard prerequisite: a compiler needs growable arrays of
-structs, and no struct array could be allocated portably without it. It resolves
-in the backend from the target's data layout, keeping MIR target-independent —
-`sizeof(Node)` is 16 on x86-64 and 8 on wasm32 from one MIR module. Next: the
-Anvil-language lexer under `self-host/`, verified against Stage 0's token stream.
+**Phase 7 in progress (self-hosting port).** The **Stage 1 lexer now exists**:
+`self-host/{token,lexer,main}.anv` is the Anvil lexer plus a token dumper,
+compiled by Stage 0. `bootstrap.lexer_diff` requires its token stream to be
+byte-identical to `anvilc --emit=tokens` on every `.anv` file in the tree —
+including the Anvil lexer's own 684-line source, which it lexes correctly
+(D-0022). It recognizes every token kind and recovers from malformed input as
+Stage 0 does, but counts errors rather than formatting diagnostics.
+
+Getting there required two language fixes rather than workarounds: `sizeof(T)`
+(D-0021), without which a growable array of `Token` could not be allocated
+portably — it resolves in the backend from the target's data layout, so
+`sizeof(Node)` is 16 on x86-64 and 8 on wasm32 from one MIR module — and making
+module-qualified constants adapt to the expected type (D-0022). Next in the
+charter's order: the parser/AST port.
+
+| Stage 1 component | Source                    | State                               |
+| ----------------- | ------------------------- | ----------------------------------- |
+| Token kinds       | `self-host/token.anv`     | **done**, names pinned to Stage 0   |
+| Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
+| Token dumper      | `self-host/main.anv`      | **done**                            |
+| Parser / AST      | —                         | next                                |
+| Sema, MIR lowering| —                         | after the parser                    |
 
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
 The same Anvil source now compiles and *runs* on two genuinely different
