@@ -1,0 +1,36 @@
+module corpus.const_order
+
+# Constants used before they are defined (D-0041): directly, through chains,
+# from another module whose own constants run backwards, and from every place
+# that folds one. The names exist in both modules with different values, so an
+# initializer evaluated in the wrong module's scope gives a wrong number.
+
+use parts.backwards
+
+NEXT :: LAST + 1
+MIDDLE :: ~NEXT & 255
+LAST :: 40
+STEP :: 2
+
+OTHER :: backwards.NEXT + STEP
+MIXED :: STEP * backwards.NEXT + LAST
+
+pair: [backwards.STEP]u8
+early := OTHER
+
+Grid :: struct {
+    row: [NEXT - 38]i64
+}
+
+last :: fn(cells: [SIZE]u8) -> u8 {
+    return cells[SIZE - 1]
+}
+SIZE :: backwards.STEP + 1
+
+main :: fn() -> i32 {
+    half: f64 = backwards.HALF
+    cells: [SIZE]u8
+    cells[SIZE - 1] = 1
+    total := NEXT + MIDDLE + OTHER + MIXED + early
+    return total + cast(i32, half * 2.0) + cast(i32, last(cells)) + cast(i32, sizeof(Grid)) + cast(i32, sizeof([STEP]u8))
+}

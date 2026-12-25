@@ -1,0 +1,91 @@
+module suggest
+
+# "did you mean" suggestions: the closest of a set of names by edit distance,
+# with Stage 0's limits (editDistance, suggestionLimit and closestName in
+# compiler/src/sema/sema.cpp).
+#
+# When two candidates are equally close the first one offered wins. For fields
+# and cases that is declaration order in both stages; for names in scope Stage 0
+# walks a hash map, so on an exact tie the two may pick differently.
+
+use std.mem
+
+Search :: struct {
+    typed: str
+    limit: usize
+    best: str               # empty when nothing is close enough
+    distance: usize
+}
+
+search_for :: fn(typed: str) -> Search {
+    s: Search
+    s.typed = typed
+    s.limit = 3
+    # Every one- or two-letter name is within one edit of every other, so a
+    # guess there is noise.
+    if typed.len <= 8 { s.limit = 2 }
+    if typed.len <= 4 { s.limit = 1 }
+    if typed.len <= 2 { s.limit = 0 }
+    s.distance = s.limit + 1
+    return s
+}
+
+consider :: fn(s: ^Search, candidate: str) {
+    d := edit_distance(s^.typed, candidate, s^.limit)
+    if d < s^.distance {
+        s^.distance = d
+        s^.best = candidate
+    }
+}
+
+min :: fn(a: usize, b: usize) -> usize {
+    if a < b {
+        return a
+    }
+    return b
+}
+
+# Levenshtein distance, abandoned once it exceeds `limit` (giving limit + 1).
+edit_distance :: fn(x: str, y: str, limit: usize) -> usize {
+    a := x
+    b := y
+    if a.len > b.len {
+        a = y
+        b = x
+    }
+    if b.len - a.len > limit {
+        return limit + 1
+    }
+    row := cast(^usize, mem.alloc((a.len + 1) * sizeof(usize)))
+    i := cast(usize, 0)
+    while i <= a.len {
+        row[i] = i
+        i += 1
+    }
+    j := cast(usize, 1)
+    while j <= b.len {
+        diagonal := row[0]
+        row[0] = j
+        best := j
+        i = 1
+        while i <= a.len {
+            above := row[i]
+            cost := cast(usize, 1)
+            if a[i - 1] == b[j - 1] {
+                cost = 0
+            }
+            row[i] = min(min(row[i] + 1, row[i - 1] + 1), diagonal + cost)
+            diagonal = above
+            best = min(best, row[i])
+            i += 1
+        }
+        if best > limit {
+            mem.free(cast(^u8, row))
+            return limit + 1
+        }
+        j += 1
+    }
+    result := row[a.len]
+    mem.free(cast(^u8, row))
+    return result
+}

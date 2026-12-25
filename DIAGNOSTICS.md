@@ -78,6 +78,7 @@ $ anvilc explain E0303
 | E0310 | no value to infer a type from |
 | E0311 | invalid array size |
 | E0312 | initializer is not a constant |
+| E0313 | constant defined in terms of itself |
 | E0400 | function can end without returning a value |
 | E0401 | return does not match the function |
 | E0402 | break or continue outside of a loop |
