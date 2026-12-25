@@ -939,3 +939,57 @@ on its own under the negative control.
 
 **Still open for Phase 7's DoD.** Lowering is still per module: Stage 1 lowers
 the root, Stage 0 lowers every module into one MIR module.
+
+---
+
+## D-0031 — Stage 1 lowers the whole program into one MIR module
+
+**Date.** 2026-12-25
+**Status.** Accepted
+**Phase.** 7 (self-hosting port)
+
+**Context.** D-0029 and D-0030 gave Stage 1 a whole-program AST and checker, but
+lowering walked the root module alone, so the differential test compared MIR
+only for files without imports.
+
+**Decision.** Follow Stage 0's `lowerProgram`: one MIR module, every module's
+globals in load order, then every module's functions in the same order. The MIR
+no longer holds a source buffer of its own; each name or literal spelling in it
+is a `Text` (buffer, begin, length), and a link name is a `Link` of two of them,
+the declaring module's name and the symbol's.
+
+**Consequences.**
+
+- **The owner comes from the symbol, not from the module being lowered.**
+  `sema.Symbol` records the unit that declared it. The alternative, a
+  "qualified" flag resolved against one module name at print time, is what the
+  single-module version did and cannot express a call into another module.
+- **Only the root's `main` is bare.** The old code left any `main` unqualified.
+  An imported module's `main` is an ordinary function (D-0018).
+- **A float constant is spelled in its declaring module's buffer**, not the
+  using one's, because Stage 1 prints the literal's source text (D-0025).
+- **Lowering re-enters the checker's module scope.** `sizeof` resolves its type
+  expression again during lowering, so the checker has to be pointed at the
+  module that wrote it.
+- **Strings need no per-module treatment.** Interning already copies decoded
+  bytes into the MIR module, so equal literals in different modules share one
+  entry, as in Stage 0. Only the buffer they are read from changes per module.
+
+**Verification.** MIR now agrees on all 30 files that type-check, against 14
+import-free ones before. Eight negative controls were run: lowering the root
+only, reversing module order, taking the owner from the root, leaving every
+`main` bare, reading a float constant or a string from the wrong buffer,
+resolving `sizeof` in the root's scope, and not interning. All fail the test.
+`tests/bootstrap/corpus/cross_module.anv` is the only file that catches two of
+them, the bare `main` and the misread float constant: nothing else in the tree
+has a non-root `main` or uses another module's float constant.
+
+**A latent bug found on the way.** `types.at` returns a pointer into an array
+that is reallocated as types are interned. Checking a call, checking a struct
+literal and lowering a struct literal each held one across a nested expression,
+which can intern a type, and then read freed memory. No wrong output was
+observed; the three sites were found by reading, and now copy what they need
+first. The rule is the companion of mark-and-take: do not hold a pointer into a
+growable table across a call that can grow it.
+
+**Still open for Phase 7's DoD.** The Stage 1 driver.

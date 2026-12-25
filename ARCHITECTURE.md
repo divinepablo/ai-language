@@ -71,8 +71,19 @@ a function-pointer parameter also had an import, so nothing compared it.
 `tests/bootstrap/corpus/fn_pointers.anv` is the single-module case that now
 does.
 
-What remains for Phase 7's Definition of Done is lowering: Stage 1 lowers only
-the root module, while Stage 0 lowers every module into one MIR module.
+Stage 1's lowering now covers **the whole program** too: every module in the
+import graph goes into one MIR module, globals first and then functions, in load
+order with the root first (D-0031). Every name and literal spelling the MIR
+printer needs carries the source buffer it points into, and a link name is built
+from the module that *declares* the symbol. The MIR comparison no longer skips
+files with imports: it covers every `.anv` file that type-checks (30 of 35)
+rather than the 14 import-free ones. `tests/bootstrap/corpus/cross_module.anv`
+and `corpus/parts/` are the inputs written for it. Stage 1's MIR for
+`multi_file` and for the self-hosted front end itself has been compiled through
+`--from-mir` and behaves like the Stage 0 build.
+
+What remains for Phase 7's Definition of Done is the Stage 1 driver: a
+self-hosted `anvilc` that hands its MIR to the backend and links the result.
 
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
@@ -89,7 +100,7 @@ charter's order: Phase 8, bootstrap verification.
 | Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
-| MIR lowering      | `self-host/{mir,lower}.anv` | **done** for a single module      |
+| MIR lowering      | `self-host/{mir,lower}.anv` | **done**, whole-program           |
 
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
 The same Anvil source now compiles and *runs* on two genuinely different
@@ -219,7 +230,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
-| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs on every checkable one and identical MIR on the import-free ones (D-0022..D-0030), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
 
