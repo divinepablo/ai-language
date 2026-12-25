@@ -1033,4 +1033,30 @@ when two candidates are equally close, since Stage 0 takes them in hash-map orde
 so `1.23456789` read back through `--from-mir` is a different number; Stage 1
 prints the literal itself. A constant that uses a later constant folds it as 0.
 Named constants are rejected as array sizes in struct fields and signatures.
-Stage 1 reproduces the last two.
+Stage 1 reproduces the last two. (Both were fixed in both stages by D-0041.)
+
+## D-0041 — constants are evaluated when first needed
+
+**Context.** Constants were folded in one pass, in declaration order, and a name
+not folded yet read as 0. `B :: A + 1` before `A :: 5` silently gave 1. Struct
+fields and signatures are resolved before that pass, so there *every* named array
+size was 0 and rejected as "must be positive".
+
+**Decision.** Folding a name evaluates that constant first, in the module that
+declares it, and remembers the result. Order stops mattering, for constants,
+globals and array sizes alike. The alternative, requiring definition before use,
+would make constants the only top-level names with an order. Folding also accepts
+`module.NAME`, which was rejected before.
+
+**Consequences.**
+
+- **A constant reached again while it is being evaluated is a cycle:** "constant
+  'A' is defined in terms of itself", at its name. It is reported once.
+- **A constant that failed has no value,** so an expression using it is not
+  reported again. Before, it counted as 0, which could cause a second, misleading
+  error.
+- **An error in a constant can be reported earlier than its place in the file,**
+  when a type needs it. Both stages do this in the same order.
+
+**Verification.** `golden.const_order` and `golden.bad_const_cycle` fail with the
+compilers from before the change and pass after it, in both stages.
