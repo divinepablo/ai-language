@@ -95,6 +95,7 @@ private:
     std::unordered_map<mir::ValueId, llvm::Value*> values_;
     std::vector<llvm::Value*> slots_; // allocas, or incoming pointers for aggregate params
     std::vector<llvm::BasicBlock*> blocks_;
+    mir::TypeRef returnType_ = nullptr; // the function being defined
     llvm::Function* currentFunction_ = nullptr;
     llvm::Value* sretArg_ = nullptr; // hidden result pointer, when returning an aggregate
 
@@ -287,6 +288,10 @@ private:
 
         bool sret = isAggregate(fn.type->fnReturn);
         sretArg_ = sret ? function->getArg(0) : nullptr;
+        // `ret` carries the returned type too, but the signature is the single
+        // source of truth -- and the one a module read from MIR text has, since
+        // "ret v1" records no type (D-0028).
+        returnType_ = fn.type->fnReturn;
         unsigned argBase = sret ? 1 : 0;
 
         for (const mir::Block& block : fn.blocks)
@@ -444,6 +449,12 @@ private:
             builder_.CreateMemSet(arg(inst, 0), builder_.getInt8(0),
                                   builder_.getInt64(sizeOf(inst.type)), alignOf(inst.type));
             return;
+        case Op::SizeOf:
+            // The one place a size becomes concrete: the target's data layout.
+            values_[inst.result] =
+                llvm::ConstantInt::get(llvmType(inst.type), sizeOf(inst.auxType),
+                                       /*IsSigned=*/false);
+            return;
         case Op::CallDirect: {
             llvm::Function* callee = functions_[inst.symbol];
             emitCall(inst, callee->getFunctionType(), callee, /*argStart=*/0,
@@ -462,12 +473,12 @@ private:
             builder_.CreateCondBr(arg(inst, 0), blocks_[inst.target0], blocks_[inst.target1]);
             return;
         case Op::Ret:
-            if (isAggregate(inst.type)) {
+            if (isAggregate(returnType_)) {
                 // The MIR value is a pointer to the result; copy into the
                 // caller-provided sret storage and return void.
-                builder_.CreateMemCpy(sretArg_, alignOf(inst.type), arg(inst, 0),
-                                      alignOf(inst.type),
-                                      builder_.getInt64(sizeOf(inst.type)));
+                builder_.CreateMemCpy(sretArg_, alignOf(returnType_), arg(inst, 0),
+                                      alignOf(returnType_),
+                                      builder_.getInt64(sizeOf(returnType_)));
                 builder_.CreateRetVoid();
                 return;
             }

@@ -369,10 +369,13 @@ on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do
   functions keep their C names — and duplicate extern declarations across modules
   share one LLVM declaration. The root module's `main` stays `main` for the C
   runtime.
-- Known v1 gaps, on purpose: cross-module *struct literals* (`io.Point{...}`) don't
-  parse (construct via a function in the owning module), and module-qualified
-  constants don't literal-adapt. Both are recorded here so they're deliberate, not
-  accidental.
+- Known v1 gap, on purpose: cross-module *struct literals* (`io.Point{...}`) don't
+  parse — construct via a function in the owning module. Recorded here so it's
+  deliberate, not accidental.
+- *Superseded:* module-qualified constants originally did not literal-adapt. That
+  turned out to be untenable the moment real Anvil code used a module of constants
+  (every `token.K_*` compared against a `u32` failed for no visible reason), so
+  qualified constants now adapt exactly as unqualified ones do (D-0022).
 
 ## D-0019 — Cross-compilation: wasm32 as the proving target, target-aware linking (2026-07-23)
 
@@ -437,3 +440,623 @@ on the machine. `--emit=obj`, `--emit=asm`, `--emit=llvm-ir` and `--emit=mir` do
   `relatedInformation`, so the editor shows them as clickable secondary locations.
   Deliberately *not* done: terminal colors — the payoff is cosmetic and Windows
   console VT handling adds failure modes to what is currently plain, pipeable text.
+
+## D-0021 — `sizeof(T)`, resolved by the backend (2026-12-25)
+
+**Status:** accepted (implemented as the first step of Phase 7)
+
+Added because **self-hosting requires it**. A compiler needs growable arrays of
+structs — a token buffer, an AST node arena — and until now nothing in the
+codebase allocated one: every allocation in `stdlib/` and `tests/` is either raw
+bytes or a hand-written `* 4` for `i32`. Writing `[]Token` portably was
+impossible, because a struct's size depends on field layout *and* on the target.
+That made `sizeof` a genuine prerequisite for Phase 7 rather than a convenience,
+so it is being added before the lexer port rather than worked around inside it.
+It also closes the hazard called out in the user guide, where a hand-computed
+`Node` size of 16 is correct on a 64-bit host and wrong on wasm32.
+
+- **Spelling:** `sizeof(T)` — a type-argument form, mirroring `cast(T, expr)`
+  (D-0012), so the two builtins that take a type look alike. It takes a *type*,
+  never an expression; `sizeof(x)` for a variable `x` does not parse. One
+  obvious form beats two.
+- **Type:** `usize`, for every `T`. It is an ordinary value, not a literal, so it
+  deliberately does **not** adapt to other integer widths the way literals do —
+  `n: i32 = sizeof(i32)` is an error. Adapting would have meant silently
+  truncating a size on a 32-bit target.
+- **Resolved at the backend, not in sema.** This is the interesting part: a size
+  is target-dependent, and MIR is target-independent, so folding it to a
+  constant during lowering would break the portability boundary (D-0013). MIR
+  instead carries a symbolic `SizeOf` instruction naming the measured type, and
+  the LLVM backend turns it into a constant from the chosen target's data
+  layout — exactly how `usize` width and `IntCast` extension are already
+  handled. Verified end to end: one source, one MIR module, `sizeof(Node)` is 16
+  on x86-64 and 8 on wasm32.
+- **Tested** by `cross.sizes`, which asserts only target-*independent*
+  relationships (`sizeof(^T) == sizeof(usize)`, arrays are element size times
+  length, a struct is at least the sum of its fields). That lets the
+  cross-compilation harness require the host and wasm32 runs to agree while
+  still genuinely exercising `sizeof` on each.
+- **Not added:** `alignof`, or `sizeof` of an expression. Neither is needed to
+  write the compiler, and both can be added compatibly later.
+
+## D-0022 — Stage 1 begins with the lexer, proven by token-stream diffing (2026-12-25)
+
+**Status:** accepted (Phase 7, first increment)
+
+The charter's bootstrap order is lexer → parser → sema → MIR lowering, lexer
+first because it is the most mechanical and lowest risk. The open question was
+how to *know* the port is faithful before any of it can compile a program.
+
+- **The proof is a differential test, not a unit-test rewrite.** Stage 0 gained
+  `anvilc --emit=tokens`, and the Anvil lexer plus a dumper
+  (`self-host/main.anv`) prints the same format. `bootstrap.lexer_diff` builds
+  the Anvil lexer with Stage 0 and requires byte-identical token streams on
+  every `.anv` file in the tree. That is a far stronger statement than a
+  hand-written test suite: the two implementations are compared on thousands of
+  real tokens, including **the Anvil lexer's own 684-line source**, which it
+  lexes correctly.
+- **The dump format is byte-offset based**, `<Kind> <begin>-<end>[ payload]`.
+  Offsets rather than line/column removes a whole class of divergence that has
+  nothing to do with lexing. Payloads cover integer and character values and
+  escaped string text; **float values are deliberately omitted**, because
+  matching `printf("%g")` in two languages would test formatting rather than
+  lexing. Float *spans* and kinds are still compared, and float value parsing
+  stays covered by the Stage 0 unit tests.
+- **Token emission runs before the parser.** A file with syntax errors still
+  has a well-defined token stream, and some of the most interesting lexer
+  inputs (`1..5`, `5.`) are deliberately not parseable. The corpus under
+  `tests/bootstrap/corpus/` exercises what real sources do not reach: every
+  operator including the three-character ones, all numeric bases with
+  underscores, every escape, and terminator insertion.
+- **Scope of this increment.** The Stage 1 lexer recognizes every token kind
+  faithfully and recovers from malformed input the same way Stage 0 does, but it
+  *counts* errors rather than formatting diagnostics — spans, messages, and
+  notes stay with Stage 0 for now. That is enough for the parser port to build
+  on, and keeps this increment reviewable.
+- **Two language gaps surfaced while writing it**, both fixed rather than worked
+  around: `sizeof` (D-0021), without which a growable array of `Token` could not
+  be allocated portably, and module-qualified constants not adapting to the
+  expected type, which made every `token.K_*` comparison against a `u32` fail
+  for no visible reason. Writing the compiler in its own language is already
+  paying for itself as a language test.
+
+## D-0023 — Stage 1 parser: flat node arena, verified by AST diffing (2026-12-25)
+
+**Status:** accepted (Phase 7, second increment)
+
+- **A flat node arena, not a tree of tagged unions.** Stage 0 uses
+  `std::variant` per node category (D-0011). Anvil has no variants and no
+  generics, so the Stage 1 AST takes the other classic compiler shape: one
+  growable array of uniform `Node`s, with children referenced by index into a
+  shared child list. No per-node allocation, and the printer becomes a simple
+  index walk. Index 0 is the null node, so 0 doubles as "absent" for optional
+  children (a missing return type, an `if` with no `else`).
+- **Children are built on a scratch stack and drained on completion.** The
+  first attempt had one shared child array, which silently let an outer node
+  absorb every child its inner nodes had already pushed — the AST diff caught
+  it immediately, as a flood of spurious `(?decl)` siblings. Nodes now collect
+  children on a scratch stack and `finish()` moves that group into the
+  permanent list, so nesting behaves as a stack of child groups.
+- **Verified the same way as the lexer:** `bootstrap.stage1_diff` compares both
+  the token stream and the AST against Stage 0 on every `.anv` file in the
+  tree, which includes the Stage 1 parser's own 1,237-line source. Two
+  normalizations, both deliberate and both narrow:
+  - Stage 0 prints the AST of *every* module in the import graph, root first,
+    while the Stage 1 dumper parses a single file. Only the root block is
+    compared; module resolution is not part of this increment.
+  - Float literal values are elided on both sides, for the same reason the
+    lexer dump omits them: Stage 0 prints `%g` of the parsed double, and
+    matching printf across two languages would test formatting rather than
+    parsing. Position and kind are still compared.
+- **The corpus is part of the proof.** A negative control — deliberately giving
+  `*` the precedence of `+` — initially passed, because *no source in the tree
+  contained an unparenthesized `a + b * c`*. The test was only as good as its
+  inputs. `tests/bootstrap/corpus/expressions.anv` now writes out every
+  precedence level and associativity case in an order where getting it wrong
+  reshapes the tree, plus every expression, statement, and type form; with it
+  in place the same control fails with a precise one-line report. Worth
+  remembering for the sema and lowering ports: a differential test needs
+  inputs that can distinguish.
+- **Error handling is thinner than Stage 0's on purpose.** Errors are counted
+  and recovery skips to the next terminator, but no diagnostics are formatted.
+  Stage 0 prints no AST at all for a file that fails to parse, so the diff only
+  ever compares files that parse cleanly; what the Stage 1 parser must
+  guarantee on bad input is termination, not fidelity. Every loop that can see
+  malformed input checks that the cursor advanced.
+
+## D-0024 — Stage 1 sema: index-keyed results, verified by a typed-AST dump (2026-12-25)
+
+**Status:** accepted (Phase 7, third increment)
+
+- **The oracle had to be built first.** Tokens and ASTs already had dumps to
+  compare against; a type checker's output is side tables, which nothing
+  printed. Stage 0 gained `--emit=types`, a flat dump — `D`/`V`/`F`/`C` lines
+  for declared symbols and members, `E <begin>-<end> <type>` for every
+  expression — emitted in a fixed pre-order walk. The walk can be that simple
+  precisely *because* the ASTs are already proven identical (D-0023), so both
+  sides visit the same nodes in the same order.
+- **Results are arrays indexed by AST node id**, where Stage 0 needs hash maps
+  keyed by node address. That is the dividend of the flat arena from D-0023:
+  `expr_types[node]` and `node_syms[node]` are plain parallel arrays.
+- **Types are interned in a flat table and identity is the index**, giving the
+  same property as Stage 0's pointer equality — type equality is `==` on a
+  `u32`. Nominal types get a fresh id per declaration and are never interned.
+- **Scope: a single module.** Cross-module resolution needs the driver to load
+  the import graph, so files with `use` are skipped by the diff; 12 of the 26
+  sources qualify, and they are the dense ones — structs, choices with `match`
+  and binders, slices, `sizeof`, casts, pointer arithmetic, literal
+  adaptation, every control-flow form. 1,661 lines of type annotations agree
+  exactly. Cross-module resolution is the next slice.
+- **`?` in the dump is expected, not a failure.** Constant initializers are
+  *folded* rather than type-checked, on both sides, so they carry no
+  expression type — 84 of them in `self-host/token.anv` alone. Making that
+  visible seemed better than hiding it.
+- **The dump caught a bug the AST diff could not.** Composite nodes in the
+  Stage 1 parser never set their `end` span, which the AST comparison missed
+  because the AST printer does not print spans. The type dump prints them, so
+  it surfaced immediately. The fix also had to reproduce Stage 0's two
+  different span rules: most composite nodes end at the last token consumed,
+  but a binary or unary expression *merges its operands' spans* — and a
+  parenthesized operand's span stops before the closing paren, so using the
+  last token would overshoot by one.
+- **The negative control was run deliberately this time** (see D-0023 for why):
+  disabling integer-literal adaptation produces 7 mismatches with precise
+  line-level reports.
+
+## D-0025 — MIR lowering in Anvil, verified against `--emit=mir`
+
+**Context.** The fourth Phase 7 slice ports target-independent lowering:
+`self-host/{mir,lower}.anv`, driven by `self-host/main.anv --mir`. Unlike the
+sema slice, the oracle already existed — `anvilc --emit=mir` — so Stage 0
+needed no new dump mode.
+
+**Decision.** `bootstrap.stage1_diff` gains a fourth comparison: on the same 12
+import-free files, Stage 1's MIR must match Stage 0's byte for byte, over
+`module`/`str`/`global` headers, function signatures, slot tables, block
+numbering, and every instruction.
+
+**Consequences and what the port cost.**
+
+- **Instructions live in one flat array, threaded per block.** Lowering appends
+  to whichever block is current, and blocks are built interleaved — an `if`
+  opens its merge block before its then-block is filled. So per-block windows
+  into a shared array cannot work. Each `Block` keeps `first`/`last` indices
+  and each `Inst` a `next`, giving O(1) append to any block. Slots and blocks
+  *do* use per-function windows, which is safe because functions are lowered to
+  completion one at a time.
+- **The shared-array bug resurfaced, in a new place.** Call arguments were
+  accumulated straight into the module's operand list, but lowering an argument
+  emits instructions that append operands of their own, so a nested expression
+  silently stole the window — `factorial(v11)` lowered as `factorial(v8)`. This
+  is exactly the parser's child-storage bug (D-0023) in different clothing, and
+  the fix is the same: a scratch stack with mark/take discipline. **An
+  append-only arena cannot be used as if it were per-node storage whenever the
+  thing being built can nest.** That now holds twice; it is worth treating as a
+  rule for the remaining ports rather than a coincidence.
+- **Two real gaps in the earlier slices, both found by this comparison.**
+  Stage 1's sema folded initializers for `::` constants but not for global
+  `var`s, so every global lowered as `= 0`; and it never synthesized the
+  payload struct types that `fieldaddr` names (`Shape.Circle`). Both are
+  front-end bugs that the types dump could not see, because neither value
+  appears in it — a later stage's differential test earns its keep partly by
+  auditing the earlier ones.
+- **Synthesized type names needed a second buffer.** `Shape.Circle` is not
+  contiguous anywhere in the source, so `types.Table` grew a names arena.
+  Types carry a *flag* saying which buffer their name window refers to rather
+  than a pointer, because the arena reallocates as it grows — a captured
+  pointer would dangle.
+- **Float values are compared numerically, not elided.** Stage 0 prints `%g`
+  (`2`, `1e+06`); Stage 1 prints the literal's source spelling (`2.0`,
+  `1000000.0`). Reimplementing `%g` in Anvil would test formatting rather than
+  lowering. The earlier slices elided float values (D-0022, D-0023); doing that
+  here would have left the *value* untested, so instead the test parses both
+  sides and compares as numbers. That keeps a wrong constant catchable: the
+  negative control truncating `2.75` to `2.7` is reported.
+- **Unreachable-block pruning had to be reproduced exactly.** Statement
+  lowering opens a fresh block after every terminator, so orphans accumulate;
+  both sides drop everything unreachable from entry and renumber preserving
+  order. Block ids are therefore a *result* of the prune, and any divergence in
+  it shows up as a renumbering of the whole function.
+- **Negative controls, both precise.** Lowering signed division as unsigned is
+  caught at `tests/bootstrap/corpus/expressions.anv` line 77 with the exact
+  opcode pair; truncating a float literal's spelling is caught numerically on
+  two lines of `float_math.anv`.
+- **Scope.** Single module, matching the sema slice. Aggregate returns through
+  a hidden `sret` pointer are lowered but not yet exercised by a single-module
+  file in the comparison set.
+
+## D-0026 — the MIR text form becomes a serialization, not just a dump
+
+**Context.** Phase 7's Definition of Done is a Stage 1 `anvilc`, written
+substantially in Anvil, that builds via Stage 0 and passes the full test suite.
+Stage 1 cannot contain a backend — LLVM headers are confined to
+`compiler/src/backend/llvm/` by invariant 1 — so the self-hosted compiler has
+to hand its MIR to the existing C++ backend. The obvious seam is the MIR text
+form, which `bootstrap.stage1_diff` already verifies byte-for-byte.
+
+That seam did not hold: `anvilc --emit=mir` prints a struct or choice as just
+its nominal name (`Shape`), while the backend reads `type->fields` and
+`type->cases` to lay one out. The dump could be *compared* but not *read*.
+
+**Decision.** Add a `type` section to the module header, emitted by Stage 0 and
+Stage 1 alike:
+
+```
+module corpus.aggregates
+type @Sized = struct { i32, i32 }
+type @Inner = struct { i32, Deep }
+type @Wrapped = choice { Held(Inner), Pair(i32, i32), Ghost(Unused), Nothing() }
+```
+
+Only nominal types are declared. Pointers, arrays, slices and function types
+print in full wherever they appear, so a declaration would be redundant.
+
+**Consequences.**
+
+- **Field names are omitted; case names are kept.** MIR addresses fields
+  positionally (`fieldaddr v1, Shape.0`), so a field name is surface the
+  backend cannot use, and the typed-AST dump already compares names. Case names
+  stay because they make the tag order legible and tie each case to its payload
+  struct.
+- **Declaration order is a walk, not the interning order.** Both stages walk
+  the module in print order — globals, then each function's signature, slots
+  and instructions — and record a nominal type on first encounter, recursing
+  into its fields. Relying on the two type tables interning in the same order
+  would have been an unchecked assumption; a shared walk makes the order a
+  consequence of the module itself.
+- **A reader must create-then-fill.** The walk records a struct *before*
+  visiting its fields, so a struct reaching itself through a pointer
+  terminates — but that also means a declaration can mention a type declared
+  later (`Rect` before `Point`). Two passes — create every named type empty,
+  then fill — handles both that and genuine cycles.
+- **The negative control failed again, in the same way as D-0023.** Making
+  Stage 1 skip a choice case's field types was *not* detected: in every
+  existing source, each nominal type is also reachable some other way, because
+  a constructed or destructured case puts its payload struct in the instruction
+  stream. The distinguishing input is a case that is never constructed and
+  never bound, whose payload names a struct found nowhere else —
+  `Ghost(Unused)` in `tests/bootstrap/corpus/aggregates.anv`. That is not a
+  contrived gap: a choice is sized by its widest payload, so a reader that
+  never learns `Unused`'s layout computes the wrong size. With the input added,
+  the control fails precisely. **Third time this has happened — a differential
+  test's corpus is part of the test, not scenery.**
+- **Two unit tests pin the section**, one of which initially tested nothing:
+  it asserted "no `type @` lines" against `mirOf`, which prints a single
+  *function* and so can never emit them. Rewritten to print the module.
+
+**Still open.** The reader itself (`anvilc --from-mir`) and cross-module
+support in Stage 1; both are needed before the Phase 7 DoD is met.
+
+## D-0027 — record the last two backend-required operands in MIR text
+
+**Context.** Writing the `--from-mir` reader surfaced two more places where the
+printed MIR was not enough to rebuild a module the backend could consume. Both
+are operands the backend reads but the printer dropped:
+
+- `cast.int` — `IntCast` is the one cast kind whose *result* depends on the
+  source type. Widths are only known to a backend (`usize`/`isize` are symbolic
+  in MIR), so it picks trunc/sext/zext itself, and the extension follows the
+  **source** type's signedness via `auxType`.
+- `calli` — a direct call recovers its signature from the callee symbol, but an
+  indirect call has only a value, and the backend reads `auxType` for the
+  function type it must call through.
+
+**Decision.** Print both as a trailing `, <type>`, matching the existing style
+of `fieldaddr v1, Shape.0`:
+
+```
+v4 = cast.int.i64 v3, i32
+v7 = calli v2(v5, v6), fn(i32, i32) -> i32
+```
+
+**Consequences.**
+
+- **The source type is printed for `cast.int` only.** Every other kind derives
+  entirely from the target, so recording it would be noise —
+  `cast.same.i32 v1, i32` says nothing. The asymmetry is deliberate and is the
+  reason a round-trip still reprints identically: `auxType` is null after
+  reading a cast that never needed it.
+- **Unambiguous without changing the line shape.** Operands are always `vN`, so
+  a trailing type token cannot be mistaken for one; for `calli` the signature
+  follows the closing paren of the argument list, which contains only `vN`.
+- **Found by writing the reader, not by the differential test.** The
+  stage0/stage1 diff compares two printers, so anything *neither* prints agrees
+  perfectly. That is a structural blind spot: a differential test proves the
+  stages agree, not that the artifact is complete. Completeness is what the
+  round-trip test in D-0028 is for.
+
+## D-0028 — `anvilc --from-mir`: reading MIR text back in
+
+**Context.** With the text form complete (D-0026, D-0027), the Stage 1 front end
+needs something to hand its MIR to. `--from-mir` reads MIR text and compiles it,
+skipping the front end entirely.
+
+**Decision.** `compiler/src/mir/parse.cpp`, beside the front end rather than
+inside a backend, so invariant 1 is untouched — nothing in the reader knows
+about LLVM. A parsed module takes exactly the same path to the backend as a
+lowered one: the driver's emit-and-link tail is now shared by both.
+
+**Consequences.**
+
+- **Three passes, each needing the previous one complete.** First create every
+  named type (empty) and symbol; then fill type layouts and signatures; then
+  build function bodies. Two passes were not enough: a call to a function
+  defined further down the file read a null signature and crashed. The split
+  between "create" and "fill" is forced by D-0026's walk order, which records a
+  struct before its fields so pointer cycles terminate, and so can emit a
+  declaration naming a type declared later.
+- **A parsed module owns its types and symbols.** `ParsedModule` holds a
+  `TypeContext` and a `deque<Symbol>`; `Module` is a graph of raw pointers into
+  them, and the backend keys its maps on symbol *pointers*, so the reader has to
+  synthesize symbols rather than only names. ParsedModule is deliberately
+  non-copyable and non-movable.
+- **Two properties, not one.** `bootstrap.mir_roundtrip` requires that
+  print/read/reprint is byte-identical on every module in the tree **and** that
+  every golden test compiled through MIR text produces the same stdout and exit
+  code as one compiled directly. The second is the property that matters:
+  round-tripping only proves the *text* survives.
+- **And the second property is what earned its keep.** `ret` and `ptradd` print
+  no type, yet the backend read `inst.type` from both — so those modules
+  round-tripped perfectly and then segfaulted the backend. `ptradd` now prints
+  its pointer type (`ptradd.^i32 v1, v2`), since nothing else in the line
+  carries it. `ret` instead got a *backend* fix: the returned type is already in
+  the function's signature, so reading it from there removes the dependence on a
+  field the text does not carry, rather than printing the same type twice.
+- **Reporting order matters in a test with a guard.** The vacuous-pass guard
+  ("no golden test was compared both ways") originally ran before the failure
+  report, so the first regression this test caught was reported as a missing
+  comparison instead of as seven broken builds. Guards go last.
+
+**Still open for Phase 7's DoD.** Cross-module support in Stage 1's sema. The
+seam itself is now proven end to end: every golden test, including the
+multi-module one and the ones using aggregate returns, compiles and runs
+identically through MIR text.
+
+---
+
+## D-0029 — Stage 1 loads its own import graph into one shared AST arena
+
+**Date.** 2026-12-25
+**Status.** Accepted
+**Phase.** 7 (self-hosting port)
+
+**Context.** Stage 1's front end stopped at the file it was handed. Everything
+past the lexer — sema, lowering, and eventually a Stage 1 `anvilc` — needs the
+whole program, because `use` makes names from other files visible. Stage 0 does
+this in its driver: a `ModuleLoader` walks the import graph and hands sema a
+vector of parsed files.
+
+The port had to answer one structural question first. Stage 0 keeps a
+`SourceManager` and one AST per file; node identity is the node's address, and
+`Span` offsets are per file. Stage 1's AST is a flat arena with index identity,
+which is what lets every sema side table be a plain array indexed by node id.
+With several files, either node ids stay per-file (and every side table grows a
+file dimension) or the arena is shared (and name windows stop being
+self-describing, because offset 42 means something different in each file).
+
+**Decision.** One arena for the whole program. `self-host/loader.anv` lexes and
+parses the root file plus every transitive import into it, appending an
+`ast.Unit` per file that pairs the file's `N_FILE` root with the two buffers its
+windows point into — its source bytes and its lexer's decoded-text arena.
+
+**Consequences.**
+
+- **Node ids stay unique program-wide**, so `expr_types` and `node_syms` remain
+  plain arrays. That was the point.
+- **A name window is only meaningful with its unit.** The cost of the shared
+  arena is that `begin`/`len` no longer identify bytes on their own; whoever
+  compares two names must now say which buffer each came from. `ast.Unit` is
+  that pairing, and sema and lowering are the next places to learn it.
+- **The search path and the walk order are both copied from Stage 0**, not
+  reinvented: importing file's directory, root file's directory, each
+  `ANVIL_PATH` entry, then the stdlib beside the executable; depth-first, each
+  file appended before its imports are visited. They have to match, because
+  `--emit=ast` prints one block per module in that order and the differential
+  test now compares *all* of it rather than the root block alone. Breaking the
+  walk to breadth-first was the negative control: 5 of 28 files have graphs deep
+  enough to tell the two apart, and the test named the exact line each diverged
+  on.
+- **Stage 1 finds the stdlib via `ANVIL_PATH`, not via its own path.** Stage 0
+  derives stdlib locations from `executablePath()`; Anvil has no portable
+  equivalent, so the loader uses `argv[0]`'s directory for the same two relative
+  layouts and the test sets `ANVIL_PATH` for the dumper, which Stage 0 honors
+  too. This is a gap to close when Stage 1 becomes a real driver.
+- **A failed open is not recorded.** Stage 0 marks a module in-progress *before*
+  parsing it, so a module whose file cannot be opened is later reported as a
+  cyclic import. Nothing here reproduces that, because it only shows up in a
+  compilation that already failed.
+
+---
+
+## D-0030 — Stage 1's checker goes whole-program
+
+**Date.** 2026-12-25
+**Status.** Accepted
+**Phase.** 7 (self-hosting port)
+
+**Context.** D-0029 gave Stage 1 the whole import graph in one arena. The
+checker still looked at the root file alone: `use` was unimplemented, qualified
+types were an error, and the differential test skipped every file with an
+import — 13 of 32.
+
+**Decision.** Follow Stage 0's structure: one top-level scope per module, `use`
+binding an alias to another module's scope, and each pass running over the whole
+program before the next one starts.
+
+**Consequences.**
+
+- **The scope stack is laid out `[builtins][module 0][module 1]…[locals]`.**
+  Stage 0 keeps a `vector<Scope>` of hash maps and re-points a scope-pointer
+  stack per module; Stage 1 has one flat array of symbol ids, so the collect
+  pass fills one module's names at a time and each module's range is
+  contiguous. A lookup walks the locals, then *this* module's range, then the
+  builtins — every other module's range is skipped, and `use` is the only thing
+  that hands out a unit index.
+- **`use` aliases are bound with each module's own names, not in a later pass.**
+  Stage 0 collects all files and then binds all `use`s; doing that here would
+  append aliases past the next module's range. Binding them inside the same step
+  is equivalent, because a `use` only needs the import graph, which the loader
+  already built.
+- **Nominal names moved into the type table's own pool.** A `Type`'s name used
+  to be a window into the source, with a flag for synthesized payload names.
+  With one source buffer per module that no longer identifies anything, so
+  struct, choice, field and case names are all copied into the pool on
+  declaration and the flag is gone. Comparing a name now always says which
+  buffer each side came from.
+- **"No type" and "the error type" had to stop being the same value.** Both were
+  id 0, which a single-module checker never had to tell apart: a program that is
+  valid has no node carrying the error type. A module alias does — Stage 0
+  annotates `io` in `io.print` with the error type, and the typed-AST dump
+  prints `<error>` for it against `?` for a node with nothing recorded. Id 0 is
+  now `TY_NONE` and the fixed ids shift by one.
+- **The test gained an accept-or-reject comparison.** The dumps can only speak
+  for programs both stages accept, so a Stage 1 that accepts *more* than Stage 0
+  prints exactly the same thing for every valid program. Both stages must now
+  agree on the verdict for all 32 files.
+  `tests/bootstrap/corpus/module_scope.anv` is the input that needs it: a
+  reference to `print` without the `io.` alias. Making lookup walk every
+  module's scope was the negative control, and that file was the only one to
+  catch it in the "Stage 1 accepts too much" direction — the other six verdict
+  failures were Stage 1 wrongly *rejecting*, from name collisions this tree
+  happens to be full of (`emit`, `print_window`, `release`).
+
+**The bug opening those files up found.** `fn(^IntList, fn(i32, i32) -> bool)`
+resolved as `fn(^IntList, i32)`. Parameter type ids were appended straight to
+the table's shared parameter list, and resolving a function-pointer parameter
+appends a window of its own right in the middle of the outer one, so the outer
+signature read the inner signature's first parameter as its second. The fix is a
+scratch stack with a mark, as in D-0025's call operands — the same shape as
+D-0023, and the third place a shared append-only buffer has been interleaved by
+nested construction. Anywhere Stage 0 builds a `std::vector` locally and hands
+it over, Stage 1 needs mark-and-take.
+
+That it survived the sema port is the fourth time a gap in the corpus hid a real
+defect: the one file in the tree with a function-pointer parameter
+(`tests/golden/modules/intlist.anv`) also has an import, and the typed-AST
+comparison skipped every file with an import.
+`tests/bootstrap/corpus/fn_pointers.anv` is the single-module case, which fails
+on its own under the negative control.
+
+**Still open for Phase 7's DoD.** Lowering is still per module: Stage 1 lowers
+the root, Stage 0 lowers every module into one MIR module.
+
+---
+
+## D-0031 — Stage 1 lowers the whole program into one MIR module
+
+**Date.** 2026-12-25
+**Status.** Accepted
+**Phase.** 7 (self-hosting port)
+
+**Context.** D-0029 and D-0030 gave Stage 1 a whole-program AST and checker, but
+lowering walked the root module alone, so the differential test compared MIR
+only for files without imports.
+
+**Decision.** Follow Stage 0's `lowerProgram`: one MIR module, every module's
+globals in load order, then every module's functions in the same order. The MIR
+no longer holds a source buffer of its own; each name or literal spelling in it
+is a `Text` (buffer, begin, length), and a link name is a `Link` of two of them,
+the declaring module's name and the symbol's.
+
+**Consequences.**
+
+- **The owner comes from the symbol, not from the module being lowered.**
+  `sema.Symbol` records the unit that declared it. The alternative, a
+  "qualified" flag resolved against one module name at print time, is what the
+  single-module version did and cannot express a call into another module.
+- **Only the root's `main` is bare.** The old code left any `main` unqualified.
+  An imported module's `main` is an ordinary function (D-0018).
+- **A float constant is spelled in its declaring module's buffer**, not the
+  using one's, because Stage 1 prints the literal's source text (D-0025).
+- **Lowering re-enters the checker's module scope.** `sizeof` resolves its type
+  expression again during lowering, so the checker has to be pointed at the
+  module that wrote it.
+- **Strings need no per-module treatment.** Interning already copies decoded
+  bytes into the MIR module, so equal literals in different modules share one
+  entry, as in Stage 0. Only the buffer they are read from changes per module.
+
+**Verification.** MIR now agrees on all 30 files that type-check, against 14
+import-free ones before. Eight negative controls were run: lowering the root
+only, reversing module order, taking the owner from the root, leaving every
+`main` bare, reading a float constant or a string from the wrong buffer,
+resolving `sizeof` in the root's scope, and not interning. All fail the test.
+`tests/bootstrap/corpus/cross_module.anv` is the only file that catches two of
+them, the bare `main` and the misread float constant: nothing else in the tree
+has a non-root `main` or uses another module's float constant.
+
+**A latent bug found on the way.** `types.at` returns a pointer into an array
+that is reallocated as types are interned. Checking a call, checking a struct
+literal and lowering a struct literal each held one across a nested expression,
+which can intern a type, and then read freed memory. No wrong output was
+observed; the three sites were found by reading, and now copy what they need
+first. The rule is the companion of mark-and-take: do not hold a pointer into a
+growable table across a call that can grow it.
+
+**Still open for Phase 7's DoD.** The Stage 1 driver (D-0038).
+
+## D-0038 — the Stage 1 driver: a separate process for code generation
+
+**Context.** Phase 7's Definition of Done is "a Stage 1 `anvilc`, written
+substantially in Anvil, [that] builds via Stage 0 and passes the full existing
+test suite". The front end was ported, but only as a dumper that counted errors.
+
+**Decision.** `self-host/main.anv` is a compiler driver with Stage 0's command
+line and exit codes. It writes MIR text to a temporary file and runs Stage 0's
+binary with `--from-mir` for object emission and linking. The build puts it at
+`build/compiler/anvilc1`, beside the `anvilc` it looks for; `ANVIL_BACKEND` names
+another one.
+
+**Consequences.**
+
+- **Diagnostics are printed once, by one process.** If the front end failed, by
+  Stage 1; otherwise by the code generator, which gets `--diagnostics=` passed on.
+- **The code generator never sees source.** `bootstrap.stage1_driver` replaces it
+  with a stub to check that, so the suite cannot pass by falling back to Stage 0's
+  front end. An environment variable stops a Stage 1 that is mistakenly named as
+  its own code generator from running itself forever.
+- **OS differences are chosen by module path.** Anvil has no conditional
+  compilation, so `platform/windows/` and `platform/posix/` each hold a `platform`
+  module, and the build puts one of the directories on `ANVIL_PATH`. Only the
+  Windows one has been run.
+- **All diagnostic text is in `self-host/messages.anv`,** so a change to Stage 0's
+  wording has one place to be repeated, and `bootstrap.diagnostics` fails until it
+  is.
+- **Checks run in Stage 0's pass order,** each pass over the whole program before
+  the next, because the order errors are reported in is part of the output.
+
+**Verification.** The external suite passes against both compilers. Two sabotaged
+Stage 1 builds, one with a reworded message and one without the return-path check,
+both fail `bootstrap.diagnostics`. "did you mean" can still differ from Stage 0
+when two candidates are equally close, since Stage 0 takes them in hash-map order.
+
+**Found in Stage 0, not fixed here.** `--emit=mir` prints floats with six digits,
+so `1.23456789` read back through `--from-mir` is a different number; Stage 1
+prints the literal itself. A constant that uses a later constant folds it as 0.
+Named constants are rejected as array sizes in struct fields and signatures.
+Stage 1 reproduces the last two. (Both were fixed in both stages by D-0041.)
+
+## D-0041 — constants are evaluated when first needed
+
+**Context.** Constants were folded in one pass, in declaration order, and a name
+not folded yet read as 0. `B :: A + 1` before `A :: 5` silently gave 1. Struct
+fields and signatures are resolved before that pass, so there *every* named array
+size was 0 and rejected as "must be positive".
+
+**Decision.** Folding a name evaluates that constant first, in the module that
+declares it, and remembers the result. Order stops mattering, for constants,
+globals and array sizes alike. The alternative, requiring definition before use,
+would make constants the only top-level names with an order. Folding also accepts
+`module.NAME`, which was rejected before.
+
+**Consequences.**
+
+- **A constant reached again while it is being evaluated is a cycle:** "constant
+  'A' is defined in terms of itself", at its name. It is reported once.
+- **A constant that failed has no value,** so an expression using it is not
+  reported again. Before, it counted as 0, which could cause a second, misleading
+  error.
+- **An error in a constant can be reported earlier than its place in the file,**
+  when a type needs it. Both stages do this in the same order.
+
+**Verification.** `golden.const_order` and `golden.bad_const_cycle` fail with the
+compilers from before the change and pass after it, in both stages.

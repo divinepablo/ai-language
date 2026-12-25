@@ -1,6 +1,9 @@
 #include "anvil/mir/print.hpp"
 
 #include <cstdio>
+#include <string>
+#include <unordered_set>
+#include <vector>
 
 namespace anvil::mir {
 
@@ -135,6 +138,12 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::Cast:
         out += v(inst.result) + " = cast." + castName(inst.castKind) + "." +
                typeSuffix(inst.type) + " " + args();
+        // `int` is the one kind whose result depends on the source type: widths
+        // are only known to a backend, so it picks trunc/sext/zext, and the
+        // extension follows the SOURCE signedness. Recording it keeps the text
+        // complete (D-0027); the other kinds derive entirely from the target.
+        if (inst.castKind == CastKind::IntCast)
+            out += ", " + typeSuffix(inst.auxType);
         break;
     case Op::SlotAddr:
         out += v(inst.result) + " = slotaddr %" + std::to_string(inst.imm);
@@ -152,7 +161,9 @@ void printInst(std::string& out, const Inst& inst) {
         out += "store " + args();
         break;
     case Op::PtrAdd:
-        out += v(inst.result) + " = ptradd " + args();
+        // The pointer type, because the backend scales the index by its
+        // element and nothing else in the line carries it (D-0028).
+        out += v(inst.result) + " = ptradd." + typeSuffix(inst.type) + " " + args();
         break;
     case Op::FieldAddr:
         out += v(inst.result) + " = fieldaddr " + args() + ", " +
@@ -164,6 +175,9 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::MemZero:
         out += "memzero." + typeSuffix(inst.type) + " " + args();
         break;
+    case Op::SizeOf:
+        out += v(inst.result) + " = sizeof " + sema::typeToString(inst.auxType);
+        break;
     case Op::CallDirect:
         if (inst.result)
             out += v(inst.result) + " = ";
@@ -172,7 +186,10 @@ void printInst(std::string& out, const Inst& inst) {
     case Op::CallIndirect:
         if (inst.result)
             out += v(inst.result) + " = ";
-        out += "calli " + v(inst.args[0]) + "(" + args(1) + ")";
+        // The callee is a value, so its signature is not recoverable from the
+        // operands the way a direct call's is from its symbol (D-0027).
+        out += "calli " + v(inst.args[0]) + "(" + args(1) + "), " +
+               typeSuffix(inst.auxType);
         break;
     case Op::Br:
         out += "br b" + std::to_string(inst.target0);
@@ -231,8 +248,103 @@ std::string print(const Function& function) {
     return out;
 }
 
+/// Collects every nominal (struct/choice) type the module refers to, in a
+/// deterministic first-encounter order.
+///
+/// A struct or choice prints as just its name, so the instruction text alone
+/// cannot describe its layout. The `type` section makes the dump a complete
+/// serialization -- enough to rebuild the module and hand it to a backend
+/// (D-0026). Structural types (pointers, arrays, slices, function types) need
+/// no declaration: their printed form already spells them out.
+class NominalTypeCollector {
+public:
+    void walk(const Module& module) {
+        for (const GlobalVar& g : module.globals)
+            visit(g.type);
+        for (const Function& fn : module.functions) {
+            visit(fn.type);
+            for (const Slot& slot : fn.slots)
+                visit(slot.type);
+            for (const Block& block : fn.blocks)
+                for (const Inst& inst : block.insts) {
+                    visit(inst.type);
+                    visit(inst.auxType);
+                }
+        }
+    }
+
+    const std::vector<TypeRef>& ordered() const { return ordered_; }
+
+private:
+    void visit(TypeRef type) {
+        if (!type || !seen_.insert(type).second)
+            return;
+        using K = sema::Type::Kind;
+        switch (type->kind) {
+        case K::Pointer:
+        case K::Array:
+        case K::Slice:
+            visit(type->element);
+            return;
+        case K::Fn:
+            for (TypeRef param : type->fnParams)
+                visit(param);
+            visit(type->fnReturn);
+            return;
+        case K::Struct:
+            // Recorded before its fields are visited, so a struct that reaches
+            // itself through a pointer terminates.
+            ordered_.push_back(type);
+            for (const sema::Type::Field& field : type->fields)
+                visit(field.type);
+            return;
+        case K::Choice:
+            ordered_.push_back(type);
+            for (const sema::Type::Case& c : type->cases)
+                for (const sema::Type::Field& field : c.fields)
+                    visit(field.type);
+            return;
+        default:
+            return;
+        }
+    }
+
+    std::unordered_set<TypeRef> seen_;
+    std::vector<TypeRef> ordered_;
+};
+
+/// `type @Shape = struct { f32, f32 }` / `type @Maybe = choice { Some(i32), None() }`
+///
+/// Field names are deliberately absent: MIR addresses fields positionally, so
+/// a name would be surface the backend cannot use. Case names stay, because
+/// they make the tag order legible and tie each case to its payload struct.
+std::string printTypeDecl(TypeRef type) {
+    std::string out = "type @" + type->name + " = ";
+    if (type->kind == sema::Type::Kind::Struct) {
+        out += "struct {";
+        for (size_t i = 0; i < type->fields.size(); ++i)
+            out += (i ? ", " : " ") + sema::typeToString(type->fields[i].type);
+        out += type->fields.empty() ? "}" : " }";
+        return out + "\n";
+    }
+    out += "choice {";
+    for (size_t i = 0; i < type->cases.size(); ++i) {
+        const sema::Type::Case& c = type->cases[i];
+        out += (i ? ", " : " ") + c.name + "(";
+        for (size_t f = 0; f < c.fields.size(); ++f)
+            out += (f ? ", " : "") + sema::typeToString(c.fields[f].type);
+        out += ")";
+    }
+    out += type->cases.empty() ? "}" : " }";
+    return out + "\n";
+}
+
 std::string print(const Module& module) {
     std::string out = "module " + module.name + "\n";
+    NominalTypeCollector collector;
+    collector.walk(module);
+    for (TypeRef type : collector.ordered())
+        out += printTypeDecl(type);
     for (size_t i = 0; i < module.strings.size(); ++i) {
         out += "str s" + std::to_string(i) + " = \"";
         for (char c : module.strings[i]) {

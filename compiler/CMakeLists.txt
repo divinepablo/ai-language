@@ -28,6 +28,7 @@ target_link_libraries(anvil_sema PUBLIC anvil_ast)
 
 add_library(anvil_mir STATIC
     src/mir/lower.cpp
+    src/mir/parse.cpp
     src/mir/print.cpp)
 target_link_libraries(anvil_mir PUBLIC anvil_sema)
 

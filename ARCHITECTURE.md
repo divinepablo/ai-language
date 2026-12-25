@@ -6,6 +6,117 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 ## Current state
 
+**Phase 7: the Stage 1 `anvilc` exists.** `anvilc1` is a compiler whose whole
+front end is Anvil (`self-host/`), built by Stage 0 as part of the normal build
+and taking the same command line (D-0038). It loads, parses, checks and lowers a
+program itself, writes the result as MIR text to a temporary file, and runs
+`anvilc --from-mir` on it for code generation and linking; Stage 0's front end is
+never involved. Every suite that drives a compiler from outside - the golden
+tests, `driver.check_json`, `docs.guide_examples` and `cross.*` - runs a second
+time against it as `stage1.<name>`, with the same expectations. `unit_tests` does
+not: it links Stage 0's C++ internals, so it says nothing about Stage 1.
+
+Stage 1 now also **reports errors as Stage 0 does**: same words, same places,
+same notes and suggestions, in text and JSON. `bootstrap.diagnostics` compares
+the complete output over a case file that reaches every front-end message and
+over 400 randomly damaged programs. Getting there added a dozen checks Stage 1
+was silently missing, such as a missing `return` and a struct containing itself.
+
+What follows is how the port got here, stage by stage. The **Stage 1 lexer**:
+`self-host/{token,lexer,main}.anv` is the Anvil lexer plus a token dumper,
+compiled by Stage 0. `bootstrap.stage1_diff` requires its token stream to be
+byte-identical to `anvilc --emit=tokens` on every `.anv` file in the tree —
+including the Anvil lexer's own 684-line source, which it lexes correctly
+(D-0022). It recognizes every token kind and recovers from malformed input as
+Stage 0 does.
+
+The port now reaches **MIR**: `self-host/{mir,lower}.anv` lowers the typed AST
+to the same three-address form Stage 0 produces, and the differential test
+requires the two to print identically — instruction for instruction, including
+block numbering after unreachable blocks are pruned (D-0025). Float constants
+are the one normalization: Stage 0 prints `%g` and Stage 1 the literal's source
+spelling, so the test compares those two numerically rather than eliding the
+value. Lowering the MIR slice also exposed two bugs in the earlier slices that
+their own dumps could not see — globals folded to `0`, and missing payload
+struct types for `fieldaddr`.
+
+The MIR text form is now a **complete serialization** rather than a debugging
+dump: a `type` section in the module header declares each nominal type's layout,
+which the instruction stream only names (D-0026). This is the seam Phase 7's
+Definition of Done needs — Stage 1 cannot contain a backend, so the self-hosted
+front end has to hand MIR to the C++ one. Both stages emit the section, so the
+differential test covers it.
+
+The reader now exists too: **`anvilc --from-mir`** (`compiler/src/mir/parse.cpp`)
+reads MIR text back into a module and hands it to the backend unchanged, so a
+module read from text takes exactly the same path as one the front end lowered
+(D-0028). It sits beside the front end, not inside a backend, so invariant 1 is
+untouched. `bootstrap.mir_roundtrip` holds it to two properties: printing,
+reading and reprinting is byte-identical on every module in the tree, and every
+golden test compiled *through MIR text* produces the same stdout and exit code
+as one compiled directly. The second property is the one that matters, and is
+what found `ret` and `ptradd` printing no type — a perfect round-trip over a
+module the backend then crashed on.
+
+Stage 1 now **loads its own import graph**: `self-host/loader.anv` resolves
+`use a.b` to `a/b.anv` through the same four-step search Stage 0 uses, and
+parses the root file plus every transitive import into one shared AST arena
+(D-0029). One arena means node ids are unique program-wide, so the per-node side
+tables in sema stay plain arrays; each file keeps its own source buffer, so a
+name window only means something paired with the `ast.Unit` it came from. The
+differential test now compares the `--emit=ast` dump of *every* module in the
+graph rather than the root block alone, which pins the loader's search order and
+its depth-first walk order to Stage 0's.
+
+Stage 1's checker now works on **the whole program**: each module gets its own
+top-level scope, `use` binds an alias for another module's, and a name window
+means something only paired with the unit it came from (D-0030). The typed-AST
+comparison no longer skips files with imports — it covers 28 of the 32 `.anv`
+files in the tree rather than 13, the whole self-host front end and stdlib
+included. It also gained a property the dumps cannot express: both stages must
+agree on **whether a program is valid at all**, because a Stage 1 that accepts
+more than Stage 0 prints the same thing for every program that *is* valid.
+
+Opening those files up found a bug that had been there since the sema port:
+`fn(^IntList, fn(i32, i32) -> bool)` resolved as `fn(^IntList, i32)`. Parameter
+type ids were appended straight to the type table's shared list, and resolving a
+function-pointer parameter appends a window of its own in the middle of the
+outer one — the same shape as D-0023 and the MIR call-operand bug, and the
+fourth time a gap in the corpus hid a real defect. The one file in the tree with
+a function-pointer parameter also had an import, so nothing compared it.
+`tests/bootstrap/corpus/fn_pointers.anv` is the single-module case that now
+does.
+
+Stage 1's lowering now covers **the whole program** too: every module in the
+import graph goes into one MIR module, globals first and then functions, in load
+order with the root first (D-0031). Every name and literal spelling the MIR
+printer needs carries the source buffer it points into, and a link name is built
+from the module that *declares* the symbol. The MIR comparison no longer skips
+files with imports: it covers every `.anv` file that type-checks (30 of 35)
+rather than the 14 import-free ones. `tests/bootstrap/corpus/cross_module.anv`
+and `corpus/parts/` are the inputs written for it. Stage 1's MIR for
+`multi_file` and for the self-hosted front end itself has been compiled through
+`--from-mir` and behaves like the Stage 0 build.
+
+Getting there required two language fixes rather than workarounds: `sizeof(T)`
+(D-0021), without which a growable array of `Token` could not be allocated
+portably — it resolves in the backend from the target's data layout, so
+`sizeof(Node)` is 16 on x86-64 and 8 on wasm32 from one MIR module — and making
+module-qualified constants adapt to the expected type (D-0022). Next in the
+charter's order: Phase 8, bootstrap verification.
+
+| Stage 1 component | Source                    | State                               |
+| ----------------- | ------------------------- | ----------------------------------- |
+| Token kinds       | `self-host/token.anv`     | **done**, names pinned to Stage 0   |
+| Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
+| Driver            | `self-host/main.anv`      | **done**, same command line as Stage 0 |
+| Diagnostics       | `self-host/{diag,messages,suggest}.anv` | **done**, output identical to Stage 0's |
+| OS layer          | `self-host/platform/{windows,posix}/` | Windows **done**; POSIX compiles but has never run |
+| Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
+| Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
+| Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
+| MIR lowering      | `self-host/{mir,lower}.anv` | **done**, whole-program           |
+
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
 The same Anvil source now compiles and *runs* on two genuinely different
 architectures: the x86-64 host and **wasm32** (32-bit pointers, freestanding, linked
@@ -132,6 +243,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
+| `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
+| `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
+| `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 43 command lines in step with Stage 0; the golden runner fails when the code generator is broken |
+| `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
+| `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
 

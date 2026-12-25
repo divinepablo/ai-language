@@ -8,8 +8,10 @@
 
 #include "anvil/ast/print.hpp"
 #include "anvil/backend/backend.hpp"
+#include "anvil/mir/parse.hpp"
 #include "anvil/diagnostics/diagnostics.hpp"
 #include "anvil/diagnostics/source_manager.hpp"
+#include "anvil/lexer/lexer.hpp"
 #include "anvil/mir/lower.hpp"
 #include "anvil/mir/print.hpp"
 #include "anvil/parser/parser.hpp"
@@ -17,6 +19,7 @@
 #include "anvil/sema/sema.hpp"
 
 #include <cstdio>
+#include <sstream>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -27,7 +30,7 @@
 
 namespace {
 
-enum class EmitOption { Ast, Mir, LlvmIr, Assembly, Object, Executable };
+enum class EmitOption { Tokens, Ast, Types, Mir, LlvmIr, Assembly, Object, Executable };
 enum class DiagFormat { Text, Json };
 
 struct Options {
@@ -40,6 +43,7 @@ struct Options {
     bool checkOnly = false;
     int optLevel = 0;
     bool keepTemps = false;
+    bool fromMir = false; // input is MIR text, not Anvil source
 };
 
 void printUsage() {
@@ -48,8 +52,11 @@ void printUsage() {
         "\n"
         "options:\n"
         "  -o <path>            write output to <path>\n"
-        "  --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe  (default: exe)\n"
+        "  --emit=<kind>        tokens | ast | types | mir | llvm-ir | asm | obj | exe\n"
+        "                       (default: exe)\n"
         "  --check              parse and type-check only; no code generation\n"
+        "  --from-mir           input is MIR text (as --emit=mir writes it), not\n"
+        "                       Anvil source; skips the front end entirely\n"
         "  --diagnostics=<fmt>  text | json  (default: text; json goes to stdout)\n"
         "  --target=<triple>    target triple (default: host)\n"
         "  --print-targets      list the target architectures this build supports\n"
@@ -132,10 +139,18 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
             }
             continue;
         }
+        if (arg == "--from-mir") {
+            options.fromMir = true;
+            continue;
+        }
         if (startsWith(arg, "--emit=")) {
             std::string kind = arg.substr(7);
-            if (kind == "ast")
+            if (kind == "tokens")
+                options.emit = EmitOption::Tokens;
+            else if (kind == "ast")
                 options.emit = EmitOption::Ast;
+            else if (kind == "types")
+                options.emit = EmitOption::Types;
             else if (kind == "mir")
                 options.emit = EmitOption::Mir;
             else if (kind == "llvm-ir")
@@ -182,7 +197,9 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
 std::string defaultOutputPath(const Options& options) {
     std::filesystem::path input(options.inputPath);
     switch (options.emit) {
+    case EmitOption::Tokens:
     case EmitOption::Ast:
+    case EmitOption::Types:
     case EmitOption::Mir:
     case EmitOption::LlvmIr:
         return {}; // textual dumps go to stdout unless -o is given
@@ -484,9 +501,299 @@ private:
     std::unordered_map<std::string, State> state_;
 };
 
+/// Escapes a string literal's resolved value for the token dump. Both the
+/// Stage 0 lexer and the self-hosted one must produce this byte for byte.
+std::string escapeTokenText(const std::string& value) {
+    std::string out;
+    for (unsigned char c : value) {
+        switch (c) {
+        case '\n': out += "\\n"; break;
+        case '\t': out += "\\t"; break;
+        case '\r': out += "\\r"; break;
+        case '\0': out += "\\0"; break;
+        case '\\': out += "\\\\"; break;
+        case '"': out += "\\\""; break;
+        default:
+            if (c < 0x20 || c >= 0x7F) {
+                char buf[8];
+                std::snprintf(buf, sizeof buf, "\\x%02X", c);
+                out += buf;
+            } else {
+                out += static_cast<char>(c);
+            }
+        }
+    }
+    return out;
+}
+
+/// One token per line: `<Kind> <begin>-<end>[ <payload>]`, where the payload is
+/// the decimal value for integer and character literals and the escaped text
+/// for string literals. Float values are deliberately omitted: formatting them
+/// identically in two implementations would test printf, not lexing.
+std::string tokensToText(const anvil::SourceManager& sources, anvil::FileID file,
+                         anvil::DiagnosticEngine& diags) {
+    anvil::Lexer lexer(sources, file, diags);
+    std::string out;
+    for (const anvil::Token& token : lexer.lexAll()) {
+        std::ostringstream line;
+        line << token.kind;
+        out += line.str();
+        out += " " + std::to_string(token.span.begin) + "-" + std::to_string(token.span.end);
+        switch (token.kind) {
+        case anvil::TokenKind::IntLit:
+        case anvil::TokenKind::CharLit:
+            out += " " + std::to_string(token.intValue);
+            break;
+        case anvil::TokenKind::StringLit:
+            out += " \"" + escapeTokenText(token.stringValue) + "\"";
+            break;
+        default:
+            break;
+        }
+        out += "\n";
+    }
+    return out;
+}
+
+/// Emits one line per resolved type, in a fixed pre-order walk:
+///
+///   D <name> <type>          a declaration's resolved type
+///   F <name> <type>          a struct field or choice payload field
+///   C <name>                 a choice case
+///   V <name> <type>          a local, parameter, loop variable or binder
+///   E <begin>-<end> <type>   an expression's type
+///
+/// Type expressions are deliberately not walked: sema folds an array size
+/// rather than type-checking it, so those nodes carry no type on either side.
+class TypeDumper {
+public:
+    TypeDumper(const anvil::sema::SemaResult& sema, std::string& out)
+        : sema_(sema), out_(out) {}
+
+    void file(const anvil::ast::SourceFile& unit) {
+        for (const anvil::ast::Decl& decl : unit.decls)
+            this->decl(decl);
+    }
+
+private:
+    const anvil::sema::SemaResult& sema_;
+    std::string& out_;
+
+    template <class... Ts> struct Overloaded : Ts... {
+        using Ts::operator()...;
+    };
+    template <class... Ts> Overloaded(Ts...) -> Overloaded<Ts...>;
+
+    std::string typeOf(const anvil::sema::Type* type) {
+        return type ? anvil::sema::typeToString(type) : std::string("?");
+    }
+
+    const anvil::sema::Type* declType(const void* node) {
+        auto it = sema_.declSymbols.find(node);
+        return it == sema_.declSymbols.end() ? nullptr : it->second->type;
+    }
+
+    void line(const char* tag, const std::string& name, const std::string& type) {
+        out_ += tag;
+        out_ += " " + name + " " + type + "\n";
+    }
+
+    void decl(const anvil::ast::Decl& d) {
+        std::visit(
+            Overloaded{
+                [&](const anvil::ast::FnDecl& fn) {
+                    line("D", fn.name, typeOf(declType(&fn)));
+                    // Parameters only get symbols for functions with a body:
+                    // sema never opens a scope for an extern declaration.
+                    if (fn.body) {
+                        for (const anvil::ast::Param& param : fn.params)
+                            line("V", param.name, typeOf(declType(&param)));
+                        block(*fn.body);
+                    }
+                },
+                [&](const anvil::ast::StructDecl& s) {
+                    const anvil::sema::Type* type = nullptr;
+                    for (const auto& symbol : sema_.symbols) {
+                        if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
+                            symbol->name == s.name)
+                            type = symbol->type;
+                    }
+                    line("D", s.name, typeOf(type));
+                    if (type) {
+                        for (const auto& field : type->fields)
+                            line("F", field.name, typeOf(field.type));
+                    }
+                },
+                [&](const anvil::ast::ChoiceDecl& c) {
+                    const anvil::sema::Type* type = nullptr;
+                    for (const auto& symbol : sema_.symbols) {
+                        if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
+                            symbol->name == c.name)
+                            type = symbol->type;
+                    }
+                    line("D", c.name, typeOf(type));
+                    if (type) {
+                        for (const auto& one : type->cases) {
+                            out_ += "C " + one.name + "\n";
+                            for (const auto& field : one.fields)
+                                line("F", field.name, typeOf(field.type));
+                        }
+                    }
+                },
+                [&](const anvil::ast::ConstDecl& c) {
+                    line("D", c.name, typeOf(declType(&c)));
+                    expr(c.value);
+                },
+                [&](const anvil::ast::GlobalDecl& g) {
+                    line("D", g.decl.name, typeOf(declType(&g.decl)));
+                    if (g.decl.init)
+                        expr(*g.decl.init);
+                },
+            },
+            d.node);
+    }
+
+    void block(const anvil::ast::Block& b) {
+        for (const anvil::ast::Stmt& s : b.stmts)
+            stmt(s);
+    }
+
+    void ifStmt(const anvil::ast::IfStmt& s) {
+        expr(s.cond);
+        block(s.thenBlock);
+        if (s.elseBranch) {
+            std::visit(Overloaded{
+                           [&](const anvil::ast::Block& b) { block(b); },
+                           [&](const std::unique_ptr<anvil::ast::IfStmt>& elif) {
+                               ifStmt(*elif);
+                           },
+                       },
+                       *s.elseBranch);
+        }
+    }
+
+    void stmt(const anvil::ast::Stmt& s) {
+        std::visit(
+            Overloaded{
+                [&](const anvil::ast::ExprStmt& e) { expr(e.expr); },
+                [&](const anvil::ast::VarDeclStmt& v) {
+                    line("V", v.decl.name, typeOf(declType(&v.decl)));
+                    if (v.decl.init)
+                        expr(*v.decl.init);
+                },
+                [&](const anvil::ast::AssignStmt& a) {
+                    expr(a.target);
+                    expr(a.value);
+                },
+                [&](const anvil::ast::ReturnStmt& r) {
+                    if (r.value)
+                        expr(*r.value);
+                },
+                [&](const anvil::ast::IfStmt& i) { ifStmt(i); },
+                [&](const anvil::ast::WhileStmt& w) {
+                    expr(w.cond);
+                    block(w.body);
+                },
+                [&](const anvil::ast::ForStmt& f) {
+                    line("V", f.var, typeOf(declType(&s.node)));
+                    expr(f.rangeBegin);
+                    expr(f.rangeEnd);
+                    block(f.body);
+                },
+                [&](const anvil::ast::BreakStmt&) {},
+                [&](const anvil::ast::ContinueStmt&) {},
+                [&](const anvil::ast::MatchStmt& m) {
+                    expr(m.scrutinee);
+                    for (const anvil::ast::MatchArm& arm : m.arms) {
+                        if (const auto* pattern =
+                                std::get_if<anvil::ast::CasePattern>(&arm.pattern.node)) {
+                            auto binders = sema_.patternBinders.find(pattern);
+                            if (binders != sema_.patternBinders.end()) {
+                                for (const anvil::sema::Symbol* binder : binders->second)
+                                    line("V", binder->name, typeOf(binder->type));
+                            }
+                        }
+                        block(arm.body);
+                    }
+                },
+            },
+            s.node);
+    }
+
+    void expr(const anvil::ast::Expr& e) {
+        auto found = sema_.exprTypes.find(&e);
+        out_ += "E " + std::to_string(e.span.begin) + "-" + std::to_string(e.span.end) + " " +
+                typeOf(found == sema_.exprTypes.end() ? nullptr : found->second) + "\n";
+
+        std::visit(
+            Overloaded{
+                [&](const anvil::ast::UnaryExpr& u) { expr(*u.operand); },
+                [&](const anvil::ast::BinaryExpr& b) {
+                    expr(*b.lhs);
+                    expr(*b.rhs);
+                },
+                [&](const anvil::ast::CallExpr& c) {
+                    expr(*c.callee);
+                    for (const anvil::ast::Expr& arg : c.args)
+                        expr(arg);
+                },
+                [&](const anvil::ast::IndexExpr& i) {
+                    expr(*i.base);
+                    expr(*i.index);
+                },
+                [&](const anvil::ast::FieldExpr& f) { expr(*f.base); },
+                [&](const anvil::ast::DerefExpr& d) { expr(*d.operand); },
+                [&](const anvil::ast::CastExpr& c) { expr(*c.value); },
+                [&](const anvil::ast::StructLitExpr& s) {
+                    for (const anvil::ast::StructLitField& field : s.fields)
+                        expr(*field.value);
+                },
+                [&](const auto&) {},
+            },
+            e.node);
+    }
+};
+
 /// The pipeline. Reports everything through `diags`; the caller prints once.
+int emitModule(const anvil::mir::Module& module, const Options& options,
+               anvil::DiagnosticEngine& diags);
+
 int compile(const Options& options, anvil::SourceManager& sources,
             anvil::DiagnosticEngine& diags) {
+    if (options.fromMir) {
+        auto fileId = sources.addFileFromDisk(options.inputPath);
+        if (!fileId) {
+            diags.error({}, "cannot open '" + options.inputPath + "'");
+            return 1;
+        }
+        // The parsed module owns the types and symbols it refers to, so it has
+        // to outlive the backend call.
+        anvil::mir::ParsedModule parsed;
+        if (!anvil::mir::parse(*fileId, sources, parsed, diags))
+            return 1;
+        if (options.emit == EmitOption::Mir) {
+            // Reprinting is how the round-trip is checked: whatever the printer
+            // writes, the reader must accept and reproduce.
+            std::string path =
+                options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+            return writeTextOutput(anvil::mir::print(parsed.module), path) ? 0 : 1;
+        }
+        if (options.checkOnly)
+            return 0;
+        return emitModule(parsed.module, options, diags);
+    }
+
+    if (options.emit == EmitOption::Tokens && !options.checkOnly) {
+        auto fileId = sources.addFileFromDisk(options.inputPath);
+        if (!fileId) {
+            diags.error({}, "cannot open '" + options.inputPath + "'");
+            return 1;
+        }
+        std::string path =
+            options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+        return writeTextOutput(tokensToText(sources, *fileId, diags), path) ? 0 : 1;
+    }
+
     std::vector<anvil::ast::SourceFile> files;
     ModuleLoader loader(sources, diags);
     if (!loader.load(options.inputPath, files) || diags.hadError())
@@ -510,6 +817,15 @@ int compile(const Options& options, anvil::SourceManager& sources,
     if (diags.hadError())
         return 1;
 
+    if (options.emit == EmitOption::Types) {
+        std::string text;
+        TypeDumper dumper(checked, text);
+        dumper.file(files[0]);
+        std::string path =
+            options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
+        return writeTextOutput(text, path) ? 0 : 1;
+    }
+
     if (options.checkOnly)
         return 0;
 
@@ -523,6 +839,14 @@ int compile(const Options& options, anvil::SourceManager& sources,
         return writeTextOutput(anvil::mir::print(module), path) ? 0 : 1;
     }
 
+    return emitModule(module, options, diags);
+}
+
+/// Hands a module to the backend and, for an executable, links the result.
+/// Shared by the normal pipeline and `--from-mir`, which is the point: a module
+/// read from text takes exactly the same path as one the front end lowered.
+int emitModule(const anvil::mir::Module& module, const Options& options,
+               anvil::DiagnosticEngine& diags) {
     auto backend = anvil::backend::createLLVMBackend();
     anvil::backend::TargetOptions targetOptions;
     targetOptions.targetTriple = options.targetTriple;

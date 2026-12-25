@@ -48,7 +48,7 @@ TEST_CASE("every keyword lexes to its kind", "[lexer]") {
         {"return", K::KwReturn},     {"if", K::KwIf},         {"else", K::KwElse},
         {"while", K::KwWhile},       {"for", K::KwFor},       {"in", K::KwIn},
         {"match", K::KwMatch},       {"break", K::KwBreak},   {"continue", K::KwContinue},
-        {"true", K::KwTrue},         {"false", K::KwFalse},   {"cast", K::KwCast},
+        {"true", K::KwTrue},         {"false", K::KwFalse},   {"cast", K::KwCast},        {"sizeof", K::KwSizeof},
         {"i8", K::KwI8},
         {"i16", K::KwI16},           {"i32", K::KwI32},       {"i64", K::KwI64},
         {"u8", K::KwU8},             {"u16", K::KwU16},       {"u32", K::KwU32},

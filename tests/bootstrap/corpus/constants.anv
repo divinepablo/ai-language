@@ -1,0 +1,27 @@
+module constants
+
+# Constants and globals whose values the checker folds: negative floats, the
+# most negative i64, separators in floats, floats too large for an integer, and
+# a global whose type comes from a character literal.
+
+LOW :: -1.5
+TWICE :: --2.5
+BIG :: 99999999999999999999.0
+SPLIT :: 1_000.5
+MIN: i64 = -9223372036854775808
+ratio: f64 = -0.25
+narrow: f32 = -3.5
+letter := 'a'
+count := -7
+
+main :: fn() -> i32 {
+    a := LOW + TWICE
+    b: f32 = LOW
+    c := BIG
+    d := SPLIT
+    e: i64 = -9223372036854775808
+    if a == 1.0 && b < 0.0 && c > d && e == MIN && ratio < 0.0 && narrow < b {
+        return 1
+    }
+    return cast(i32, letter) + count
+}

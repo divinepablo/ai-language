@@ -1,0 +1,369 @@
+module token
+
+# Token kinds for the self-hosted lexer.
+#
+# The numeric values do not matter, but the NAMES must match Stage 0's
+# TokenKind enum exactly: `anvilc --emit=tokens` prints them, and the
+# bootstrap differential test compares that output against this lexer's
+# byte for byte (D-0022). Keep this list in step with
+# compiler/include/anvil/lexer/token.hpp; the test fails loudly if it drifts.
+
+K_EOF         :: 0
+K_TERMINATOR  :: 1
+K_IDENTIFIER  :: 2
+K_INT_LIT     :: 3
+K_FLOAT_LIT   :: 4
+K_STRING_LIT  :: 5
+K_CHAR_LIT    :: 6
+K_KW_MODULE   :: 7
+K_KW_USE      :: 8
+K_KW_FN       :: 9
+K_KW_STRUCT   :: 10
+K_KW_CHOICE   :: 11
+K_KW_EXTERN   :: 12
+K_KW_RETURN   :: 13
+K_KW_IF       :: 14
+K_KW_ELSE     :: 15
+K_KW_WHILE    :: 16
+K_KW_FOR      :: 17
+K_KW_IN       :: 18
+K_KW_MATCH    :: 19
+K_KW_BREAK    :: 20
+K_KW_CONTINUE :: 21
+K_KW_TRUE     :: 22
+K_KW_FALSE    :: 23
+K_KW_CAST     :: 24
+K_KW_SIZEOF   :: 25
+K_KW_I8       :: 26
+K_KW_I16      :: 27
+K_KW_I32      :: 28
+K_KW_I64      :: 29
+K_KW_U8       :: 30
+K_KW_U16      :: 31
+K_KW_U32      :: 32
+K_KW_U64      :: 33
+K_KW_F32      :: 34
+K_KW_F64      :: 35
+K_KW_BOOL     :: 36
+K_KW_USIZE    :: 37
+K_KW_ISIZE    :: 38
+K_COLON       :: 39
+K_COLON_EQ    :: 40
+K_COLON_COLON :: 41
+K_ASSIGN      :: 42
+K_ARROW       :: 43
+K_DOT_DOT     :: 44
+K_DOT         :: 45
+K_COMMA       :: 46
+K_PLUS        :: 47
+K_MINUS       :: 48
+K_STAR        :: 49
+K_SLASH       :: 50
+K_PERCENT     :: 51
+K_PLUS_EQ     :: 52
+K_MINUS_EQ    :: 53
+K_STAR_EQ     :: 54
+K_SLASH_EQ    :: 55
+K_PERCENT_EQ  :: 56
+K_EQ_EQ       :: 57
+K_NOT_EQ      :: 58
+K_LT          :: 59
+K_LT_EQ       :: 60
+K_GT          :: 61
+K_GT_EQ       :: 62
+K_AND_AND     :: 63
+K_OR_OR       :: 64
+K_BANG        :: 65
+K_AMP         :: 66
+K_PIPE        :: 67
+K_TILDE       :: 68
+K_SHL         :: 69
+K_SHR         :: 70
+K_AMP_EQ      :: 71
+K_PIPE_EQ     :: 72
+K_TILDE_EQ    :: 73
+K_SHL_EQ      :: 74
+K_SHR_EQ      :: 75
+K_CARET       :: 76
+K_L_PAREN     :: 77
+K_R_PAREN     :: 78
+K_L_BRACKET   :: 79
+K_R_BRACKET   :: 80
+K_L_BRACE     :: 81
+K_R_BRACE     :: 82
+
+KIND_COUNT :: 83
+
+# The spelling Stage 0 prints for each kind.
+name_of :: fn(kind: u32) -> str {
+    match kind {
+        0 -> { return "Eof" }
+        1 -> { return "Terminator" }
+        2 -> { return "Identifier" }
+        3 -> { return "IntLit" }
+        4 -> { return "FloatLit" }
+        5 -> { return "StringLit" }
+        6 -> { return "CharLit" }
+        7 -> { return "KwModule" }
+        8 -> { return "KwUse" }
+        9 -> { return "KwFn" }
+        10 -> { return "KwStruct" }
+        11 -> { return "KwChoice" }
+        12 -> { return "KwExtern" }
+        13 -> { return "KwReturn" }
+        14 -> { return "KwIf" }
+        15 -> { return "KwElse" }
+        16 -> { return "KwWhile" }
+        17 -> { return "KwFor" }
+        18 -> { return "KwIn" }
+        19 -> { return "KwMatch" }
+        20 -> { return "KwBreak" }
+        21 -> { return "KwContinue" }
+        22 -> { return "KwTrue" }
+        23 -> { return "KwFalse" }
+        24 -> { return "KwCast" }
+        25 -> { return "KwSizeof" }
+        26 -> { return "KwI8" }
+        27 -> { return "KwI16" }
+        28 -> { return "KwI32" }
+        29 -> { return "KwI64" }
+        30 -> { return "KwU8" }
+        31 -> { return "KwU16" }
+        32 -> { return "KwU32" }
+        33 -> { return "KwU64" }
+        34 -> { return "KwF32" }
+        35 -> { return "KwF64" }
+        36 -> { return "KwBool" }
+        37 -> { return "KwUsize" }
+        38 -> { return "KwIsize" }
+        39 -> { return "Colon" }
+        40 -> { return "ColonEq" }
+        41 -> { return "ColonColon" }
+        42 -> { return "Assign" }
+        43 -> { return "Arrow" }
+        44 -> { return "DotDot" }
+        45 -> { return "Dot" }
+        46 -> { return "Comma" }
+        47 -> { return "Plus" }
+        48 -> { return "Minus" }
+        49 -> { return "Star" }
+        50 -> { return "Slash" }
+        51 -> { return "Percent" }
+        52 -> { return "PlusEq" }
+        53 -> { return "MinusEq" }
+        54 -> { return "StarEq" }
+        55 -> { return "SlashEq" }
+        56 -> { return "PercentEq" }
+        57 -> { return "EqEq" }
+        58 -> { return "NotEq" }
+        59 -> { return "Lt" }
+        60 -> { return "LtEq" }
+        61 -> { return "Gt" }
+        62 -> { return "GtEq" }
+        63 -> { return "AndAnd" }
+        64 -> { return "OrOr" }
+        65 -> { return "Bang" }
+        66 -> { return "Amp" }
+        67 -> { return "Pipe" }
+        68 -> { return "Tilde" }
+        69 -> { return "Shl" }
+        70 -> { return "Shr" }
+        71 -> { return "AmpEq" }
+        72 -> { return "PipeEq" }
+        73 -> { return "TildeEq" }
+        74 -> { return "ShlEq" }
+        75 -> { return "ShrEq" }
+        76 -> { return "Caret" }
+        77 -> { return "LParen" }
+        78 -> { return "RParen" }
+        79 -> { return "LBracket" }
+        80 -> { return "RBracket" }
+        81 -> { return "LBrace" }
+        82 -> { return "RBrace" }
+        _ -> { return "Unknown" }
+    }
+    return "Unknown"
+}
+
+# The spelling Stage 0's tokenKindName() returns: the operator or keyword
+# itself for fixed tokens, a description for the open classes. The AST
+# printer uses these for assignment operators and primitive type names.
+display_of :: fn(kind: u32) -> str {
+    match kind {
+        0 -> { return "end of file" }
+        1 -> { return "end of statement" }
+        2 -> { return "identifier" }
+        3 -> { return "integer literal" }
+        4 -> { return "float literal" }
+        5 -> { return "string literal" }
+        6 -> { return "character literal" }
+        7 -> { return "module" }
+        8 -> { return "use" }
+        9 -> { return "fn" }
+        10 -> { return "struct" }
+        11 -> { return "choice" }
+        12 -> { return "extern" }
+        13 -> { return "return" }
+        14 -> { return "if" }
+        15 -> { return "else" }
+        16 -> { return "while" }
+        17 -> { return "for" }
+        18 -> { return "in" }
+        19 -> { return "match" }
+        20 -> { return "break" }
+        21 -> { return "continue" }
+        22 -> { return "true" }
+        23 -> { return "false" }
+        24 -> { return "cast" }
+        25 -> { return "sizeof" }
+        26 -> { return "i8" }
+        27 -> { return "i16" }
+        28 -> { return "i32" }
+        29 -> { return "i64" }
+        30 -> { return "u8" }
+        31 -> { return "u16" }
+        32 -> { return "u32" }
+        33 -> { return "u64" }
+        34 -> { return "f32" }
+        35 -> { return "f64" }
+        36 -> { return "bool" }
+        37 -> { return "usize" }
+        38 -> { return "isize" }
+        39 -> { return ":" }
+        40 -> { return ":=" }
+        41 -> { return "::" }
+        42 -> { return "=" }
+        43 -> { return "->" }
+        44 -> { return ".." }
+        45 -> { return "." }
+        46 -> { return "," }
+        47 -> { return "+" }
+        48 -> { return "-" }
+        49 -> { return "*" }
+        50 -> { return "/" }
+        51 -> { return "%" }
+        52 -> { return "+=" }
+        53 -> { return "-=" }
+        54 -> { return "*=" }
+        55 -> { return "/=" }
+        56 -> { return "%=" }
+        57 -> { return "==" }
+        58 -> { return "!=" }
+        59 -> { return "<" }
+        60 -> { return "<=" }
+        61 -> { return ">" }
+        62 -> { return ">=" }
+        63 -> { return "&&" }
+        64 -> { return "||" }
+        65 -> { return "!" }
+        66 -> { return "&" }
+        67 -> { return "|" }
+        68 -> { return "~" }
+        69 -> { return "<<" }
+        70 -> { return ">>" }
+        71 -> { return "&=" }
+        72 -> { return "|=" }
+        73 -> { return "~=" }
+        74 -> { return "<<=" }
+        75 -> { return ">>=" }
+        76 -> { return "^" }
+        77 -> { return "(" }
+        78 -> { return ")" }
+        79 -> { return "[" }
+        80 -> { return "]" }
+        81 -> { return "{" }
+        82 -> { return "}" }
+        _ -> { return "?" }
+    }
+    return "?"
+}
+
+# How a kind reads in a message (tokenKindName in Stage 0).
+display :: fn(kind: u32) -> str {
+    match kind {
+        0 -> { return "end of file" }
+        1 -> { return "end of statement" }
+        2 -> { return "identifier" }
+        3 -> { return "integer literal" }
+        4 -> { return "float literal" }
+        5 -> { return "string literal" }
+        6 -> { return "character literal" }
+        7 -> { return "module" }
+        8 -> { return "use" }
+        9 -> { return "fn" }
+        10 -> { return "struct" }
+        11 -> { return "choice" }
+        12 -> { return "extern" }
+        13 -> { return "return" }
+        14 -> { return "if" }
+        15 -> { return "else" }
+        16 -> { return "while" }
+        17 -> { return "for" }
+        18 -> { return "in" }
+        19 -> { return "match" }
+        20 -> { return "break" }
+        21 -> { return "continue" }
+        22 -> { return "true" }
+        23 -> { return "false" }
+        24 -> { return "cast" }
+        25 -> { return "sizeof" }
+        26 -> { return "i8" }
+        27 -> { return "i16" }
+        28 -> { return "i32" }
+        29 -> { return "i64" }
+        30 -> { return "u8" }
+        31 -> { return "u16" }
+        32 -> { return "u32" }
+        33 -> { return "u64" }
+        34 -> { return "f32" }
+        35 -> { return "f64" }
+        36 -> { return "bool" }
+        37 -> { return "usize" }
+        38 -> { return "isize" }
+        39 -> { return ":" }
+        40 -> { return ":=" }
+        41 -> { return "::" }
+        42 -> { return "=" }
+        43 -> { return "->" }
+        44 -> { return ".." }
+        45 -> { return "." }
+        46 -> { return "," }
+        47 -> { return "+" }
+        48 -> { return "-" }
+        49 -> { return "*" }
+        50 -> { return "/" }
+        51 -> { return "%" }
+        52 -> { return "+=" }
+        53 -> { return "-=" }
+        54 -> { return "*=" }
+        55 -> { return "/=" }
+        56 -> { return "%=" }
+        57 -> { return "==" }
+        58 -> { return "!=" }
+        59 -> { return "<" }
+        60 -> { return "<=" }
+        61 -> { return ">" }
+        62 -> { return ">=" }
+        63 -> { return "&&" }
+        64 -> { return "||" }
+        65 -> { return "!" }
+        66 -> { return "&" }
+        67 -> { return "|" }
+        68 -> { return "~" }
+        69 -> { return "<<" }
+        70 -> { return ">>" }
+        71 -> { return "&=" }
+        72 -> { return "|=" }
+        73 -> { return "~=" }
+        74 -> { return "<<=" }
+        75 -> { return ">>=" }
+        76 -> { return "^" }
+        77 -> { return "(" }
+        78 -> { return ")" }
+        79 -> { return "[" }
+        80 -> { return "]" }
+        81 -> { return "{" }
+        82 -> { return "}" }
+        _ -> { return "unknown" }
+    }
+}

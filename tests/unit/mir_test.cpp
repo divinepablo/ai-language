@@ -201,6 +201,14 @@ TEST_CASE("casts carry their kind", "[mir]") {
                 .find("cast.ptrtoint.usize") != std::string::npos);
 }
 
+TEST_CASE("sizeof stays symbolic in MIR", "[mir]") {
+    // MIR is target-independent, so the size must NOT be folded here; the
+    // backend resolves it from the chosen target's data layout (D-0021).
+    std::string text = mirOf("n := sizeof(i32)\nm := sizeof(^u8)\nreturn 0");
+    REQUIRE(text.find("sizeof i32") != std::string::npos);
+    REQUIRE(text.find("sizeof ^u8") != std::string::npos);
+}
+
 TEST_CASE("globals and constants", "[mir]") {
     Lowered lowered("module t\n"
                     "LIMIT :: 64\n"
@@ -329,4 +337,101 @@ TEST_CASE("integer match lowers to value compares", "[mir]") {
                              "_ -> { r = 0 }\n}\nreturn r");
     REQUIRE(text.find("icmp.eq") != std::string::npos);
     REQUIRE(text.find("const.i32 3") != std::string::npos);
+}
+
+TEST_CASE("the type section describes aggregate layouts", "[mir]") {
+    // A struct or choice prints as just its name in the instruction stream, so
+    // the module header declares each one's layout; that is what makes the
+    // dump a complete serialization rather than a debugging aid (D-0026).
+    Lowered lowered("module t\n"
+                    "Point :: struct {\n"
+                    "    x: i32\n"
+                    "    y: i32\n"
+                    "}\n"
+                    "Line :: struct {\n"
+                    "    from: Point\n"
+                    "    to: Point\n"
+                    "}\n"
+                    "Shape :: choice {\n"
+                    "    Circle(radius: f64)\n"
+                    "    Box(w: i32, h: i32)\n"
+                    "    Empty\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    l: Line\n"
+                    "    s := Shape.Box(2, 3)\n"
+                    "    return l.from.x\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+
+    // Nested aggregates are named, not inlined, and each gets its own line.
+    REQUIRE(text.find("type @Line = struct { Point, Point }\n") != std::string::npos);
+    REQUIRE(text.find("type @Point = struct { i32, i32 }\n") != std::string::npos);
+    // Cases keep their names and tag order; an empty case prints empty parens.
+    REQUIRE(text.find("type @Shape = choice { Circle(f64), Box(i32, i32), Empty() }\n")
+            != std::string::npos);
+    // Payload structs are declared too: `fieldaddr` names them positionally.
+    REQUIRE(text.find("type @Shape.Box = struct { i32, i32 }\n") != std::string::npos);
+    // Declarations precede the instruction stream they describe.
+    REQUIRE(text.find("type @Line") < text.find("fn @t.main"));
+}
+
+TEST_CASE("the type section omits structural types", "[mir]") {
+    // Pointers, arrays, slices and function types print in full wherever they
+    // appear, so declaring them would be redundant. Printed through the module
+    // printer, since the function printer never emits a type section at all.
+    Lowered lowered("module t\n"
+                    "main :: fn() -> i32 {\n"
+                    "    buf: [4]i32\n"
+                    "    p := &buf[0]\n"
+                    "    f := main\n"
+                    "    return p^\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("slot %0: [4]i32") != std::string::npos); // aggregates present
+    REQUIRE(text.find("type @") == std::string::npos);
+}
+
+TEST_CASE("an int cast records its source type", "[mir]") {
+    // Widths are only known to a backend, so it picks trunc/sext/zext and
+    // follows the SOURCE type's signedness. Without the source type in the
+    // text, a module read back from MIR would zero-extend a negative value
+    // (D-0027).
+    std::string text = mirOf("x: i32 = -5\ny := cast(i64, x)\nreturn cast(i32, y)");
+    REQUIRE(text.find("cast.int.i64 v") != std::string::npos);
+    REQUIRE(text.find(", i32\n") != std::string::npos); // the i32 -> i64 widening
+    REQUIRE(text.find("cast.int.i32 v") != std::string::npos);
+    REQUIRE(text.find(", i64\n") != std::string::npos); // and the narrowing back
+}
+
+TEST_CASE("casts that do not depend on the source type omit it", "[mir]") {
+    // `boolext` and the float conversions derive entirely from the target, so
+    // recording a source type would be noise.
+    std::string text = mirOf("b := true\nn := cast(i32, b)\nf := cast(f64, n)\nreturn n");
+    REQUIRE(text.find("cast.boolext.i32 v") != std::string::npos);
+    REQUIRE(text.find("cast.sitofp.f64 v") != std::string::npos);
+    // Neither carries a trailing type; only `cast.int` does.
+    REQUIRE(text.find("cast.boolext.i32 v0, ") == std::string::npos);
+}
+
+TEST_CASE("an indirect call records the callee signature", "[mir]") {
+    // A direct call recovers its signature from the callee symbol; an indirect
+    // one has only a value, so the signature is printed (D-0027).
+    Lowered lowered("module t\n"
+                    "add :: fn(a: i32, b: i32) -> i32 {\n"
+                    "    return a + b\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    f := add\n"
+                    "    return f(2, 3)\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("calli v") != std::string::npos);
+    REQUIRE(text.find("), fn(i32, i32) -> i32\n") != std::string::npos);
 }

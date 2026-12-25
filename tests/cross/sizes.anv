@@ -1,0 +1,61 @@
+module sizes
+
+# sizeof(T) is resolved by the backend from the target's data layout, so the
+# same source yields different numbers on a 64-bit host and on wasm32. This
+# test therefore asserts only the relationships that must hold on *every*
+# target, which lets the cross harness require both runs to agree while still
+# genuinely exercising sizeof on each (D-0021).
+#
+# expect-stdout: sizes ok
+# expect-exit: 0
+
+putchar :: extern fn(c: i32) -> i32
+
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+Node :: struct {
+    value: i32
+    next: ^Node
+}
+
+print_str :: fn(s: str) {
+    for i in cast(usize, 0)..s.len {
+        putchar(cast(i32, s[i]))
+    }
+    putchar(10)
+}
+
+main :: fn() -> i32 {
+    ok := true
+
+    # Fixed-width primitives are the same everywhere.
+    if sizeof(u8) != cast(usize, 1) { ok = false }
+    if sizeof(i32) != cast(usize, 4) { ok = false }
+    if sizeof(i64) != cast(usize, 8) { ok = false }
+
+    # A pointer is exactly usize-wide, by definition, on any target.
+    if sizeof(^u8) != sizeof(usize) { ok = false }
+    if sizeof(^Node) != sizeof(usize) { ok = false }
+
+    # Arrays are their element size times their length, with no header.
+    if sizeof([4]i32) != cast(usize, 16) { ok = false }
+    if sizeof([3]Point) != sizeof(Point) * 3 { ok = false }
+
+    # A struct of two i32s packs with no padding anywhere.
+    if sizeof(Point) != cast(usize, 8) { ok = false }
+
+    # With padding, a struct is at least the sum of its fields.
+    if sizeof(Node) < sizeof(i32) + sizeof(^Node) { ok = false }
+
+    # A slice header is a pointer plus a length.
+    if sizeof(str) != sizeof(^u8) + sizeof(usize) { ok = false }
+
+    if ok {
+        print_str("sizes ok")
+        return 0
+    }
+    return 1
+}

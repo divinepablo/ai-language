@@ -1,0 +1,1353 @@
+module parser
+
+# The Stage 1 parser: recursive descent for declarations and statements, Pratt
+# precedence climbing for expressions, following compiler/src/parser/parser.cpp
+# closely enough that the two can be compared (D-0023).
+#
+# Recovery after an error skips exactly what Stage 0 skips, because that decides
+# which further errors are reported; bootstrap.diagnostics compares them. The
+# tree built for a file that does not parse is never looked at again.
+
+use std.buf
+use diag
+use messages
+use token
+use lexer
+use ast
+
+Parser :: struct {
+    lx: ^lexer.Lexer
+    arena: ^ast.Arena
+    pos: usize
+    # False inside a paren-free control-flow header, where `Name {` would be
+    # read as a struct literal instead of the block (D-0011).
+    struct_lit_ok: bool
+}
+
+new_parser :: fn(lx: ^lexer.Lexer, arena: ^ast.Arena) -> Parser {
+    p: Parser
+    p.lx = lx
+    p.arena = arena
+    p.pos = cast(usize, 0)
+    p.struct_lit_ok = true
+    return p
+}
+
+# --- token cursor ----------------------------------------------------------
+
+token_at :: fn(p: ^Parser, index: usize) -> ^lexer.Token {
+    last := p^.lx^.count - cast(usize, 1)
+    if index > last {
+        return p^.lx^.tokens + last           # the Eof token
+    }
+    return p^.lx^.tokens + index
+}
+
+current :: fn(p: ^Parser) -> ^lexer.Token {
+    return token_at(p, p^.pos)
+}
+
+peek_kind :: fn(p: ^Parser, ahead: usize) -> u32 {
+    return token_at(p, p^.pos + ahead)^.kind
+}
+
+check :: fn(p: ^Parser, kind: u32) -> bool {
+    return current(p)^.kind == kind
+}
+
+advance :: fn(p: ^Parser) {
+    if current(p)^.kind != token.K_EOF {
+        p^.pos += cast(usize, 1)
+    }
+}
+
+accept :: fn(p: ^Parser, kind: u32) -> bool {
+    if check(p, kind) {
+        advance(p)
+        return true
+    }
+    return false
+}
+
+fail :: fn(p: ^Parser, id: u32) {
+    t := current(p)
+    diag.error(p^.lx^.diags, id, p^.lx^.file, t^.begin, t^.end)
+}
+
+# Stages how the current token reads after "found": operators and keywords are
+# quoted, open classes are described.
+arg_found :: fn(p: ^Parser) {
+    d := p^.lx^.diags
+    kind := current(p)^.kind
+    spelled := token.display(kind)
+    if kind >= token.K_KW_MODULE {
+        buf.push(&d^.args, '\'')
+        buf.push_str(&d^.args, spelled)
+        buf.push(&d^.args, '\'')
+        diag.end_arg(d)
+        return
+    }
+    diag.arg_str(d, spelled)
+}
+
+fail_found :: fn(p: ^Parser, id: u32) {
+    arg_found(p)
+    fail(p, id)
+}
+
+# "expected <what>, found <token>"
+fail_expected :: fn(p: ^Parser, what: u32) {
+    diag.arg_message(p^.lx^.diags, what)
+    fail_found(p, messages.M_EXPECTED)
+}
+
+expect :: fn(p: ^Parser, kind: u32, what: u32) -> bool {
+    if accept(p, kind) {
+        return true
+    }
+    fail_expected(p, what)
+    return false
+}
+
+# Skips past the next terminator, stopping at a closing brace so the enclosing
+# block can decide what to do.
+synchronize :: fn(p: ^Parser) {
+    while !check(p, token.K_EOF) {
+        if accept(p, token.K_TERMINATOR) {
+            return
+        }
+        if check(p, token.K_R_BRACE) {
+            return
+        }
+        advance(p)
+    }
+}
+
+# Skips to the first token of any of three kinds, leaving it in place.
+skip_until :: fn(p: ^Parser, a: u32, b: u32, c: u32) {
+    while !check(p, token.K_EOF) {
+        k := current(p)^.kind
+        if k == a || k == b || k == c {
+            return
+        }
+        advance(p)
+    }
+}
+
+# Recovery inside a comma-or-newline separated list.
+skip_list_item :: fn(p: ^Parser, closing: u32) {
+    skip_until(p, token.K_COMMA, token.K_TERMINATOR, closing)
+    accept(p, token.K_COMMA)
+}
+
+skip_terminators :: fn(p: ^Parser) {
+    while accept(p, token.K_TERMINATOR) {
+    }
+}
+
+statement_end :: fn(p: ^Parser) -> bool {
+    if accept(p, token.K_TERMINATOR) {
+        return true
+    }
+    if check(p, token.K_R_BRACE) || check(p, token.K_EOF) {
+        return true    # implicit before '}' and at end of file
+    }
+    fail_found(p, messages.M_STATEMENT_END)
+    synchronize(p)
+    return false
+}
+
+# --- node construction -----------------------------------------------------
+
+blank :: fn(kind: u32) -> ast.Node {
+    n: ast.Node
+    n.kind = kind
+    return n
+}
+
+# Takes a name window from a token.
+named_node :: fn(kind: u32, t: ^lexer.Token) -> ast.Node {
+    n := blank(kind)
+    n.begin = t^.begin
+    n.end = t^.end
+    n.name_begin = t^.begin
+    n.name_len = t^.end - t^.begin
+    return n
+}
+
+# End of the last consumed token: Stage 0's spanFrom(begin) ends a composite
+# node here, and merging lhs/rhs spans comes to the same thing.
+prev_end :: fn(p: ^Parser) -> usize {
+    if p^.pos == cast(usize, 0) {
+        return cast(usize, 0)
+    }
+    return token_at(p, p^.pos - cast(usize, 1))^.end
+}
+
+node_end_of :: fn(p: ^Parser, index: u32) -> usize {
+    return (p^.arena^.nodes + cast(usize, index))^.end
+}
+
+set_end :: fn(p: ^Parser, index: u32, value: usize) {
+    (p^.arena^.nodes + cast(usize, index))^.end = value
+}
+
+# Attaches children collected since `mark` to a node, then adds it.
+finish :: fn(p: ^Parser, n: ast.Node, mark: usize) -> u32 {
+    span := ast.take_kids(p^.arena, mark)
+    node := n
+    node.kids = span.begin
+    node.nkids = span.count
+    node.end = prev_end(p)
+    return ast.add_node(p^.arena, node)
+}
+
+mark_kids :: fn(p: ^Parser) -> usize {
+    return p^.arena^.scratch_count
+}
+
+# --- types -----------------------------------------------------------------
+
+is_primitive_kind :: fn(kind: u32) -> bool {
+    return kind >= token.K_KW_I8 && kind <= token.K_KW_ISIZE
+}
+
+parse_type :: fn(p: ^Parser) -> u32 {
+    t := current(p)
+
+    if is_primitive_kind(t^.kind) {
+        advance(p)
+        n := blank(ast.N_PRIM)
+        n.aux = t^.kind
+        n.begin = t^.begin
+        n.end = t^.end
+        return ast.add_node(p^.arena, n)
+    }
+
+    if t^.kind == token.K_IDENTIFIER {
+        advance(p)
+        if accept(p, token.K_DOT) {
+            member := current(p)
+            if !expect(p, token.K_IDENTIFIER, messages.M_W_TYPE_NAME) {
+                return 0
+            }
+            n := named_node(ast.N_NAMED, member)
+            n.begin = t^.begin
+            n.qual_begin = t^.begin
+            n.qual_len = t^.end - t^.begin
+            return ast.add_node(p^.arena, n)
+        }
+        return ast.add_node(p^.arena, named_node(ast.N_NAMED, t))
+    }
+
+    if t^.kind == token.K_CARET {
+        advance(p)
+        pointee := parse_type(p)
+        if pointee == 0 {
+            return 0
+        }
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, pointee)
+        n := blank(ast.N_PTR)
+        n.begin = t^.begin
+        return finish(p, n, mark)
+    }
+
+    if t^.kind == token.K_L_BRACKET {
+        advance(p)
+        if accept(p, token.K_R_BRACKET) {
+            element := parse_type(p)
+            if element == 0 {
+                return 0
+            }
+            mark := mark_kids(p)
+            ast.push_kid(p^.arena, element)
+            n := blank(ast.N_SLICE)
+            n.begin = t^.begin
+            return finish(p, n, mark)
+        }
+        saved := p^.struct_lit_ok
+        p^.struct_lit_ok = true
+        size := parse_expr(p)
+        p^.struct_lit_ok = saved
+        if !expect(p, token.K_R_BRACKET, messages.M_W_ARRAY_END) {
+            return 0
+        }
+        element := parse_type(p)
+        if element == 0 {
+            return 0
+        }
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, size)
+        ast.push_kid(p^.arena, element)
+        n := blank(ast.N_ARRAY)
+        n.begin = t^.begin
+        return finish(p, n, mark)
+    }
+
+    if t^.kind == token.K_KW_FN {
+        advance(p)
+        if !expect(p, token.K_L_PAREN, messages.M_W_FNTYPE_PAREN) {
+            return 0
+        }
+        params := mark_kids(p)
+        # The return type occupies slot 0, so reserve it and fill it in later.
+        ast.push_kid(p^.arena, 0)
+        if !check(p, token.K_R_PAREN) {
+            while true {
+                param := parse_type(p)
+                if param == 0 {
+                    return 0
+                }
+                ast.push_kid(p^.arena, param)
+                if accept(p, token.K_COMMA) {
+                    if check(p, token.K_R_PAREN) {
+                        break
+                    }
+                    continue
+                }
+                break
+            }
+        }
+        if !expect(p, token.K_R_PAREN, messages.M_W_FNTYPE_END) {
+            return 0
+        }
+        if accept(p, token.K_ARROW) {
+            ret := parse_type(p)
+            if ret == 0 {
+                return 0
+            }
+            p^.arena^.scratch[params] = ret
+        }
+        n := blank(ast.N_FNTYPE)
+        n.begin = t^.begin
+        return finish(p, n, params)
+    }
+
+    fail_expected(p, messages.M_W_TYPE)
+    return 0
+}
+
+# --- expressions -----------------------------------------------------------
+
+BinOp :: struct {
+    found: bool
+    prec: i32
+    op: u32
+}
+
+# The precedence table of LANGUAGE_REFERENCE.md S6.2, loosest first.
+bin_op_info :: fn(kind: u32) -> BinOp {
+    r: BinOp
+    r.found = true
+    if kind == token.K_OR_OR    { r.prec = 1; r.op = 12; return r }
+    if kind == token.K_AND_AND  { r.prec = 2; r.op = 11; return r }
+    if kind == token.K_EQ_EQ    { r.prec = 3; r.op = 5;  return r }
+    if kind == token.K_NOT_EQ   { r.prec = 3; r.op = 6;  return r }
+    if kind == token.K_LT       { r.prec = 3; r.op = 7;  return r }
+    if kind == token.K_LT_EQ    { r.prec = 3; r.op = 8;  return r }
+    if kind == token.K_GT       { r.prec = 3; r.op = 9;  return r }
+    if kind == token.K_GT_EQ    { r.prec = 3; r.op = 10; return r }
+    if kind == token.K_PIPE     { r.prec = 4; r.op = 14; return r }
+    if kind == token.K_TILDE    { r.prec = 5; r.op = 15; return r }
+    if kind == token.K_AMP      { r.prec = 6; r.op = 13; return r }
+    if kind == token.K_SHL      { r.prec = 7; r.op = 16; return r }
+    if kind == token.K_SHR      { r.prec = 7; r.op = 17; return r }
+    if kind == token.K_PLUS     { r.prec = 8; r.op = 0;  return r }
+    if kind == token.K_MINUS    { r.prec = 8; r.op = 1;  return r }
+    if kind == token.K_STAR     { r.prec = 9; r.op = 2;  return r }
+    if kind == token.K_SLASH    { r.prec = 9; r.op = 3;  return r }
+    if kind == token.K_PERCENT  { r.prec = 9; r.op = 4;  return r }
+    r.found = false
+    return r
+}
+
+node_kind_of :: fn(p: ^Parser, index: u32) -> u32 {
+    return (p^.arena^.nodes + cast(usize, index))^.kind
+}
+
+node_begin_of :: fn(p: ^Parser, index: u32) -> usize {
+    return (p^.arena^.nodes + cast(usize, index))^.begin
+}
+
+parse_expr :: fn(p: ^Parser) -> u32 {
+    return parse_binary(p, 1)
+}
+
+parse_binary :: fn(p: ^Parser, min_prec: i32) -> u32 {
+    lhs := parse_unary(p)
+    while true {
+        info := bin_op_info(current(p)^.kind)
+        if !info.found || info.prec < min_prec {
+            return lhs
+        }
+        op := current(p)
+        advance(p)
+        rhs := parse_binary(p, info.prec + 1)
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, lhs)
+        ast.push_kid(p^.arena, rhs)
+        n := blank(ast.N_BINARY)
+        n.aux = info.op
+        n.qual_begin = op^.begin
+        n.qual_len = op^.end - op^.begin
+        n.begin = node_begin_of(p, lhs)
+        combined := finish(p, n, mark)
+        set_end(p, combined, node_end_of(p, rhs))
+        lhs = combined
+    }
+    return lhs
+}
+
+parse_unary :: fn(p: ^Parser) -> u32 {
+    t := current(p)
+    op := cast(u32, 0)
+    is_unary := false
+    if t^.kind == token.K_MINUS { op = 0; is_unary = true }
+    if t^.kind == token.K_BANG  { op = 1; is_unary = true }
+    if t^.kind == token.K_TILDE { op = 2; is_unary = true }
+    if t^.kind == token.K_AMP   { op = 3; is_unary = true }
+
+    if !is_unary {
+        return parse_postfix(p, parse_primary(p))
+    }
+
+    advance(p)
+    operand := parse_unary(p)
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, operand)
+    n := blank(ast.N_UNARY)
+    n.aux = op
+    n.begin = t^.begin
+    index := finish(p, n, mark)
+    set_end(p, index, node_end_of(p, operand))
+    return index
+}
+
+parse_struct_literal :: fn(p: ^Parser, base: u32) -> u32 {
+    base_node := p^.arena^.nodes + cast(usize, base)
+    name_begin := base_node^.name_begin
+    name_len := base_node^.name_len
+    begin := base_node^.begin
+    advance(p)                              # '{'
+
+    mark := mark_kids(p)
+    while true {
+        skip_terminators(p)
+        if check(p, token.K_R_BRACE) || check(p, token.K_EOF) {
+            break
+        }
+        field_token := current(p)
+        if !expect(p, token.K_IDENTIFIER, messages.M_W_FIELD_NAME) {
+            skip_list_item(p, token.K_R_BRACE)
+            continue
+        }
+        if !expect(p, token.K_COLON, messages.M_W_FIELD_COLON) {
+            skip_list_item(p, token.K_R_BRACE)
+            continue
+        }
+        saved := p^.struct_lit_ok
+        p^.struct_lit_ok = true
+        value := parse_expr(p)
+        p^.struct_lit_ok = saved
+
+        inner := mark_kids(p)
+        ast.push_kid(p^.arena, value)
+        field := named_node(ast.N_FIELDINIT, field_token)
+        field_index := finish(p, field, inner)
+        ast.push_kid(p^.arena, field_index)
+
+        if accept(p, token.K_COMMA) {
+            continue
+        }
+        if check(p, token.K_TERMINATOR) || check(p, token.K_R_BRACE) {
+            continue
+        }
+        fail_found(p, messages.M_VALUE_SEPARATOR)
+        skip_list_item(p, token.K_R_BRACE)
+    }
+    expect(p, token.K_R_BRACE, messages.M_W_LITERAL_END)
+
+    n := blank(ast.N_STRUCTLIT)
+    n.begin = begin
+    n.name_begin = name_begin
+    n.name_len = name_len
+    return finish(p, n, mark)
+}
+
+parse_postfix :: fn(p: ^Parser, start: u32) -> u32 {
+    base := start
+    while true {
+        k := current(p)^.kind
+
+        if k == token.K_L_PAREN {
+            advance(p)
+            mark := mark_kids(p)
+            ast.push_kid(p^.arena, base)
+            saved := p^.struct_lit_ok
+            p^.struct_lit_ok = true
+            if !check(p, token.K_R_PAREN) {
+                while true {
+                    ast.push_kid(p^.arena, parse_expr(p))
+                    if accept(p, token.K_COMMA) {
+                        if check(p, token.K_R_PAREN) {
+                            break
+                        }
+                        continue
+                    }
+                    break
+                }
+            }
+            p^.struct_lit_ok = saved
+            expect(p, token.K_R_PAREN, messages.M_W_ARGS_END)
+            n := blank(ast.N_CALL)
+            n.begin = node_begin_of(p, base)
+            base = finish(p, n, mark)
+            continue
+        }
+
+        if k == token.K_L_BRACKET {
+            advance(p)
+            saved := p^.struct_lit_ok
+            p^.struct_lit_ok = true
+            index := parse_expr(p)
+            p^.struct_lit_ok = saved
+            expect(p, token.K_R_BRACKET, messages.M_W_INDEX_END)
+            mark := mark_kids(p)
+            ast.push_kid(p^.arena, base)
+            ast.push_kid(p^.arena, index)
+            n := blank(ast.N_INDEX)
+            n.begin = node_begin_of(p, base)
+            base = finish(p, n, mark)
+            continue
+        }
+
+        if k == token.K_DOT {
+            advance(p)
+            field_token := current(p)
+            if !expect(p, token.K_IDENTIFIER, messages.M_W_MEMBER_NAME) {
+                return base
+            }
+            mark := mark_kids(p)
+            ast.push_kid(p^.arena, base)
+            n := named_node(ast.N_FIELD, field_token)
+            n.begin = node_begin_of(p, base)
+            base = finish(p, n, mark)
+            continue
+        }
+
+        if k == token.K_CARET {
+            advance(p)
+            mark := mark_kids(p)
+            ast.push_kid(p^.arena, base)
+            n := blank(ast.N_DEREF)
+            n.begin = node_begin_of(p, base)
+            base = finish(p, n, mark)
+            continue
+        }
+
+        if k == token.K_L_BRACE {
+            if !p^.struct_lit_ok {
+                return base
+            }
+            if node_kind_of(p, base) != ast.N_IDENT {
+                return base
+            }
+            base = parse_struct_literal(p, base)
+            continue
+        }
+
+        return base
+    }
+    return base
+}
+
+parse_primary :: fn(p: ^Parser) -> u32 {
+    t := current(p)
+    k := t^.kind
+
+    if k == token.K_INT_LIT {
+        advance(p)
+        n := blank(ast.N_INT)
+        n.begin = t^.begin
+        n.end = t^.end
+        n.int_value = t^.int_value
+        return ast.add_node(p^.arena, n)
+    }
+    if k == token.K_FLOAT_LIT {
+        advance(p)
+        n := blank(ast.N_FLOAT)
+        n.begin = t^.begin
+        n.end = t^.end
+        return ast.add_node(p^.arena, n)
+    }
+    if k == token.K_STRING_LIT {
+        advance(p)
+        n := blank(ast.N_STR)
+        n.begin = t^.begin
+        n.end = t^.end
+        # For strings the name window indexes the lexer's decoded-text arena.
+        n.name_begin = t^.text_begin
+        n.name_len = t^.text_len
+        return ast.add_node(p^.arena, n)
+    }
+    if k == token.K_CHAR_LIT {
+        advance(p)
+        n := blank(ast.N_CHAR)
+        n.begin = t^.begin
+        n.end = t^.end
+        n.int_value = t^.int_value
+        return ast.add_node(p^.arena, n)
+    }
+    if k == token.K_KW_TRUE || k == token.K_KW_FALSE {
+        advance(p)
+        n := blank(ast.N_BOOL)
+        n.begin = t^.begin
+        n.end = t^.end
+        if k == token.K_KW_TRUE {
+            n.aux = 1
+        }
+        return ast.add_node(p^.arena, n)
+    }
+    if k == token.K_IDENTIFIER {
+        advance(p)
+        return ast.add_node(p^.arena, named_node(ast.N_IDENT, t))
+    }
+    if k == token.K_L_PAREN {
+        advance(p)
+        saved := p^.struct_lit_ok
+        p^.struct_lit_ok = true
+        inner := parse_expr(p)
+        p^.struct_lit_ok = saved
+        expect(p, token.K_R_PAREN, messages.M_W_PAREN_END)
+        return inner
+    }
+    if k == token.K_KW_CAST {
+        advance(p)
+        if !expect(p, token.K_L_PAREN, messages.M_W_CAST_PAREN) {
+            return error_expr(p, t)
+        }
+        target := parse_type(p)
+        if target == 0 {
+            return error_expr(p, t)
+        }
+        if !expect(p, token.K_COMMA, messages.M_W_CAST_COMMA) {
+            return error_expr(p, t)
+        }
+        saved := p^.struct_lit_ok
+        p^.struct_lit_ok = true
+        value := parse_expr(p)
+        p^.struct_lit_ok = saved
+        expect(p, token.K_R_PAREN, messages.M_W_CAST_END)
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, target)
+        ast.push_kid(p^.arena, value)
+        n := blank(ast.N_CAST)
+        n.begin = t^.begin
+        return finish(p, n, mark)
+    }
+    if k == token.K_KW_SIZEOF {
+        advance(p)
+        if !expect(p, token.K_L_PAREN, messages.M_W_SIZEOF_PAREN) {
+            return error_expr(p, t)
+        }
+        target := parse_type(p)
+        if target == 0 {
+            return error_expr(p, t)
+        }
+        expect(p, token.K_R_PAREN, messages.M_W_SIZEOF_END)
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, target)
+        n := blank(ast.N_SIZEOF)
+        n.begin = t^.begin
+        return finish(p, n, mark)
+    }
+
+    fail_expected(p, messages.M_W_EXPRESSION)
+    return error_expr(p, t)
+}
+
+# Stand-in node after a malformed expression. Consumes the offending token
+# unless it is one the caller needs for recovery, so loops always progress.
+error_expr :: fn(p: ^Parser, t: ^lexer.Token) -> u32 {
+    k := current(p)^.kind
+    recovery := k == token.K_TERMINATOR || k == token.K_R_BRACE || k == token.K_R_PAREN
+    recovery = recovery || k == token.K_R_BRACKET || k == token.K_COMMA || k == token.K_EOF
+    if !recovery {
+        advance(p)
+    }
+    n := blank(ast.N_INT)
+    n.begin = t^.begin
+    n.end = t^.end
+    return ast.add_node(p^.arena, n)
+}
+
+# --- statements ------------------------------------------------------------
+
+# Parses an expression with struct literals disabled, for the paren-free
+# headers of if / while / for / match.
+parse_header_expr :: fn(p: ^Parser) -> u32 {
+    saved := p^.struct_lit_ok
+    p^.struct_lit_ok = false
+    e := parse_expr(p)
+    p^.struct_lit_ok = saved
+    return e
+}
+
+parse_block :: fn(p: ^Parser) -> u32 {
+    begin := current(p)^.begin
+    if !expect(p, token.K_L_BRACE, messages.M_W_BLOCK) {
+        return 0
+    }
+    mark := mark_kids(p)
+    while true {
+        skip_terminators(p)
+        if check(p, token.K_R_BRACE) {
+            break
+        }
+        if check(p, token.K_EOF) {
+            fail(p, messages.M_UNCLOSED_BLOCK)
+            break
+        }
+        before := p^.pos
+        s := parse_stmt(p)
+        if s != 0 {
+            ast.push_kid(p^.arena, s)
+        }
+        if p^.pos == before {
+            advance(p)      # guarantee progress on malformed input
+        }
+    }
+    accept(p, token.K_R_BRACE)
+    n := blank(ast.N_BLOCK)
+    n.begin = begin
+    return finish(p, n, mark)
+}
+
+# `name : T [= e]` or `name := e`, after the name has been consumed.
+parse_var_tail :: fn(p: ^Parser, name: ^lexer.Token) -> u32 {
+    if accept(p, token.K_COLON_EQ) {
+        init := parse_expr(p)
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, 0)           # no declared type
+        ast.push_kid(p^.arena, init)
+        return finish(p, named_node(ast.N_VAR, name), mark)
+    }
+    advance(p)                              # ':'
+    declared := parse_type(p)
+    if declared == 0 {
+        synchronize(p)
+        return 0
+    }
+    init := cast(u32, 0)
+    if accept(p, token.K_ASSIGN) {
+        init = parse_expr(p)
+    }
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, declared)
+    ast.push_kid(p^.arena, init)
+    return finish(p, named_node(ast.N_VAR, name), mark)
+}
+
+parse_if :: fn(p: ^Parser) -> u32 {
+    begin := current(p)^.begin
+    advance(p)                              # 'if'
+    cond := parse_header_expr(p)
+    then_block := parse_block(p)
+    if then_block == 0 {
+        synchronize(p)
+        return 0
+    }
+    otherwise := cast(u32, 0)
+    if accept(p, token.K_KW_ELSE) {
+        if check(p, token.K_KW_IF) {
+            otherwise = parse_if(p)
+        } else {
+            otherwise = parse_block(p)
+            if otherwise == 0 {
+                synchronize(p)
+            }
+        }
+    }
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, cond)
+    ast.push_kid(p^.arena, then_block)
+    ast.push_kid(p^.arena, otherwise)
+    n := blank(ast.N_IF)
+    n.begin = begin
+    return finish(p, n, mark)
+}
+
+parse_pattern :: fn(p: ^Parser) -> u32 {
+    t := current(p)
+    if t^.kind == token.K_INT_LIT || t^.kind == token.K_CHAR_LIT {
+        advance(p)
+        n := blank(ast.N_PATINT)
+        n.begin = t^.begin
+        n.end = t^.end
+        n.int_value = t^.int_value
+        return ast.add_node(p^.arena, n)
+    }
+    if t^.kind == token.K_IDENTIFIER {
+        advance(p)
+        # A bare `_` is the wildcard.
+        if t^.end - t^.begin == cast(usize, 1) {
+            if p^.lx^.src[t^.begin] == 95 {
+                n := blank(ast.N_PATWILD)
+                n.begin = t^.begin
+                n.end = t^.end
+                return ast.add_node(p^.arena, n)
+            }
+        }
+        mark := mark_kids(p)
+        if accept(p, token.K_L_PAREN) {
+            if !check(p, token.K_R_PAREN) {
+                while true {
+                    binder := current(p)
+                    if !expect(p, token.K_IDENTIFIER, messages.M_W_BINDER) {
+                        skip_until(p, token.K_R_PAREN, token.K_TERMINATOR, token.K_EOF)
+                        break
+                    }
+                    ast.push_kid(p^.arena,
+                                 ast.add_node(p^.arena, named_node(ast.N_NAME, binder)))
+                    if accept(p, token.K_COMMA) {
+                        continue
+                    }
+                    break
+                }
+            }
+            expect(p, token.K_R_PAREN, messages.M_W_BINDERS_END)
+        }
+        return finish(p, named_node(ast.N_PATCASE, t), mark)
+    }
+    fail_expected(p, messages.M_W_PATTERN)
+    return 0
+}
+
+parse_match :: fn(p: ^Parser) -> u32 {
+    begin := current(p)^.begin
+    advance(p)                              # 'match'
+    scrutinee := parse_header_expr(p)
+    if !expect(p, token.K_L_BRACE, messages.M_W_MATCH_BRACE) {
+        synchronize(p)
+        return 0
+    }
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, scrutinee)
+    while true {
+        skip_terminators(p)
+        if check(p, token.K_R_BRACE) || check(p, token.K_EOF) {
+            break
+        }
+        pattern := parse_pattern(p)
+        if pattern == 0 {
+            skip_until(p, token.K_TERMINATOR, token.K_R_BRACE, token.K_EOF)
+            continue
+        }
+        if !expect(p, token.K_ARROW, messages.M_W_MATCH_ARROW) {
+            skip_until(p, token.K_TERMINATOR, token.K_R_BRACE, token.K_EOF)
+            continue
+        }
+        body := parse_block(p)
+        if body == 0 {
+            skip_until(p, token.K_TERMINATOR, token.K_R_BRACE, token.K_EOF)
+            continue
+        }
+        arm_mark := mark_kids(p)
+        ast.push_kid(p^.arena, pattern)
+        ast.push_kid(p^.arena, body)
+        arm := blank(ast.N_ARM)
+        ast.push_kid(p^.arena, finish(p, arm, arm_mark))
+    }
+    expect(p, token.K_R_BRACE, messages.M_W_MATCH_END)
+    n := blank(ast.N_MATCH)
+    n.begin = begin
+    return finish(p, n, mark)
+}
+
+is_assign_op :: fn(kind: u32) -> bool {
+    if kind == token.K_ASSIGN { return true }
+    if kind == token.K_PLUS_EQ { return true }
+    if kind == token.K_MINUS_EQ { return true }
+    if kind == token.K_STAR_EQ { return true }
+    if kind == token.K_SLASH_EQ { return true }
+    if kind == token.K_PERCENT_EQ { return true }
+    if kind == token.K_AMP_EQ { return true }
+    if kind == token.K_PIPE_EQ { return true }
+    if kind == token.K_TILDE_EQ { return true }
+    if kind == token.K_SHL_EQ { return true }
+    if kind == token.K_SHR_EQ { return true }
+    return false
+}
+
+parse_stmt :: fn(p: ^Parser) -> u32 {
+    t := current(p)
+    begin := t^.begin
+    k := t^.kind
+
+    if k == token.K_KW_ELSE {
+        fail(p, messages.M_STRANDED_ELSE)
+        synchronize(p)
+        return 0
+    }
+    if k == token.K_KW_RETURN {
+        advance(p)
+        value := cast(u32, 0)
+        if !check(p, token.K_TERMINATOR) && !check(p, token.K_R_BRACE) && !check(p, token.K_EOF) {
+            value = parse_expr(p)
+        }
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, value)
+        n := blank(ast.N_RETURN)
+        n.begin = begin
+        index := finish(p, n, mark)
+        statement_end(p)
+        return index
+    }
+    if k == token.K_KW_BREAK || k == token.K_KW_CONTINUE {
+        advance(p)
+        kind: u32 = ast.N_BREAK
+        if k == token.K_KW_CONTINUE {
+            kind = ast.N_CONTINUE
+        }
+        n := blank(kind)
+        n.begin = begin
+        n.end = t^.end
+        index := ast.add_node(p^.arena, n)
+        statement_end(p)
+        return index
+    }
+    if k == token.K_KW_IF {
+        return parse_if(p)
+    }
+    if k == token.K_KW_WHILE {
+        advance(p)
+        cond := parse_header_expr(p)
+        body := parse_block(p)
+        if body == 0 {
+            synchronize(p)
+            return 0
+        }
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, cond)
+        ast.push_kid(p^.arena, body)
+        n := blank(ast.N_WHILE)
+        n.begin = begin
+        return finish(p, n, mark)
+    }
+    if k == token.K_KW_FOR {
+        advance(p)
+        var_token := current(p)
+        if !expect(p, token.K_IDENTIFIER, messages.M_W_LOOP_VAR) {
+            synchronize(p)
+            return 0
+        }
+        if !expect(p, token.K_KW_IN, messages.M_W_IN) {
+            synchronize(p)
+            return 0
+        }
+        saved := p^.struct_lit_ok
+        p^.struct_lit_ok = false
+        range_begin := parse_expr(p)
+        if !expect(p, token.K_DOT_DOT, messages.M_W_DOT_DOT) {
+            p^.struct_lit_ok = saved
+            synchronize(p)
+            return 0
+        }
+        range_end := parse_expr(p)
+        p^.struct_lit_ok = saved
+        body := parse_block(p)
+        if body == 0 {
+            synchronize(p)
+            return 0
+        }
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, range_begin)
+        ast.push_kid(p^.arena, range_end)
+        ast.push_kid(p^.arena, body)
+        n := named_node(ast.N_FOR, var_token)
+        n.begin = begin
+        return finish(p, n, mark)
+    }
+    if k == token.K_KW_MATCH {
+        return parse_match(p)
+    }
+
+    if k == token.K_IDENTIFIER {
+        after := peek_kind(p, cast(usize, 1))
+        if after == token.K_COLON || after == token.K_COLON_EQ {
+            advance(p)
+            index := parse_var_tail(p, t)
+            if index == 0 {
+                return 0
+            }
+            statement_end(p)
+            return index
+        }
+        if after == token.K_COLON_COLON {
+            fail(p, messages.M_LOCAL_CONST)
+            synchronize(p)
+            return 0
+        }
+    }
+
+    target := parse_expr(p)
+    if is_assign_op(current(p)^.kind) {
+        op := current(p)
+        advance(p)
+        value := parse_expr(p)
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, target)
+        ast.push_kid(p^.arena, value)
+        n := blank(ast.N_ASSIGN)
+        n.aux = op^.kind
+        n.qual_begin = op^.begin
+        n.qual_len = op^.end - op^.begin
+        n.begin = begin
+        index := finish(p, n, mark)
+        statement_end(p)
+        return index
+    }
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, target)
+    n := blank(ast.N_EXPRSTMT)
+    n.begin = begin
+    index := finish(p, n, mark)
+    statement_end(p)
+    return index
+}
+
+# --- declarations ----------------------------------------------------------
+
+# A dotted name (`std.io`) as one window over the source, which is exactly how
+# Stage 0's printer renders it.
+parse_dotted_name :: fn(p: ^Parser, out: ^ast.Node, what: u32) -> bool {
+    first := current(p)
+    if !expect(p, token.K_IDENTIFIER, what) {
+        return false
+    }
+    begin := first^.begin
+    end := first^.end
+    while accept(p, token.K_DOT) {
+        next := current(p)
+        if !expect(p, token.K_IDENTIFIER, messages.M_W_DOTTED_NAME) {
+            return false
+        }
+        end = next^.end
+    }
+    out^.begin = begin
+    out^.end = end
+    out^.name_begin = begin
+    out^.name_len = end - begin
+    return true
+}
+
+# Field lists serve structs and choice payloads alike.
+parse_field_list :: fn(p: ^Parser, closing: u32) {
+    while true {
+        skip_terminators(p)
+        if check(p, closing) || check(p, token.K_EOF) {
+            return
+        }
+        name := current(p)
+        if !expect(p, token.K_IDENTIFIER, messages.M_W_FIELD_NAME) {
+            skip_list_item(p, closing)
+            continue
+        }
+        if !expect(p, token.K_COLON, messages.M_W_FIELD_COLON) {
+            skip_list_item(p, closing)
+            continue
+        }
+        declared := parse_type(p)
+        if declared == 0 {
+            skip_list_item(p, closing)
+            continue
+        }
+        inner := mark_kids(p)
+        ast.push_kid(p^.arena, declared)
+        field := finish(p, named_node(ast.N_FIELDDEF, name), inner)
+        ast.push_kid(p^.arena, field)
+
+        if accept(p, token.K_COMMA) {
+            continue
+        }
+        if check(p, token.K_TERMINATOR) || check(p, closing) {
+            continue
+        }
+        fail_found(p, messages.M_FIELD_SEPARATOR)
+        skip_list_item(p, closing)
+    }
+}
+
+parse_fn :: fn(p: ^Parser, name: ^lexer.Token, is_extern: bool) -> u32 {
+    advance(p)                              # 'fn'
+    if !expect(p, token.K_L_PAREN, messages.M_W_FN_PAREN) {
+        synchronize(p)
+        return 0
+    }
+
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, 0)               # slot 0: return type
+    ast.push_kid(p^.arena, 0)               # slot 1: body
+
+    if !check(p, token.K_R_PAREN) {
+        while true {
+            param_name := current(p)
+            if !expect(p, token.K_IDENTIFIER, messages.M_W_PARAM_NAME) {
+                skip_until(p, token.K_R_PAREN, token.K_TERMINATOR, token.K_L_BRACE)
+                break
+            }
+            if !expect(p, token.K_COLON, messages.M_W_PARAM_COLON) {
+                skip_until(p, token.K_R_PAREN, token.K_TERMINATOR, token.K_L_BRACE)
+                break
+            }
+            declared := parse_type(p)
+            if declared == 0 {
+                skip_until(p, token.K_R_PAREN, token.K_TERMINATOR, token.K_L_BRACE)
+                break
+            }
+            inner := mark_kids(p)
+            ast.push_kid(p^.arena, declared)
+            param := finish(p, named_node(ast.N_PARAM, param_name), inner)
+            ast.push_kid(p^.arena, param)
+            if accept(p, token.K_COMMA) {
+                if check(p, token.K_R_PAREN) {
+                    break
+                }
+                continue
+            }
+            break
+        }
+    }
+    if !expect(p, token.K_R_PAREN, messages.M_W_PARAMS_END) {
+        synchronize(p)
+        return 0
+    }
+
+    if accept(p, token.K_ARROW) {
+        ret := parse_type(p)
+        if ret == 0 {
+            synchronize(p)
+            return 0
+        }
+        p^.arena^.scratch[mark] = ret
+    }
+
+    n := named_node(ast.N_FN, name)
+    if is_extern {
+        n.aux = 1
+        statement_end(p)
+        return finish(p, n, mark)
+    }
+
+    body := parse_block(p)
+    if body == 0 {
+        synchronize(p)
+        return 0
+    }
+    p^.arena^.scratch[mark + cast(usize, 1)] = body
+    return finish(p, n, mark)
+}
+
+parse_named_decl :: fn(p: ^Parser) -> u32 {
+    name := current(p)
+    advance(p)
+
+    if accept(p, token.K_COLON_COLON) {
+        k := current(p)^.kind
+
+        if k == token.K_KW_FN {
+            return parse_fn(p, name, false)
+        }
+        if k == token.K_KW_EXTERN {
+            advance(p)
+            if !check(p, token.K_KW_FN) {
+                fail_expected(p, messages.M_W_EXTERN_FN)
+                synchronize(p)
+                return 0
+            }
+            return parse_fn(p, name, true)
+        }
+        if k == token.K_KW_STRUCT {
+            advance(p)
+            if !expect(p, token.K_L_BRACE, messages.M_W_STRUCT_BRACE) {
+                synchronize(p)
+                return 0
+            }
+            mark := mark_kids(p)
+            parse_field_list(p, token.K_R_BRACE)
+            expect(p, token.K_R_BRACE, messages.M_W_STRUCT_END)
+            return finish(p, named_node(ast.N_STRUCT, name), mark)
+        }
+        if k == token.K_KW_CHOICE {
+            advance(p)
+            if !expect(p, token.K_L_BRACE, messages.M_W_CHOICE_BRACE) {
+                synchronize(p)
+                return 0
+            }
+            mark := mark_kids(p)
+            while true {
+                skip_terminators(p)
+                if check(p, token.K_R_BRACE) || check(p, token.K_EOF) {
+                    break
+                }
+                case_name := current(p)
+                if !expect(p, token.K_IDENTIFIER, messages.M_W_CASE_NAME) {
+                    skip_list_item(p, token.K_R_BRACE)
+                    continue
+                }
+                inner := mark_kids(p)
+                if accept(p, token.K_L_PAREN) {
+                    parse_field_list(p, token.K_R_PAREN)
+                    expect(p, token.K_R_PAREN, messages.M_W_PAYLOAD_END)
+                }
+                one_case := finish(p, named_node(ast.N_CASEDEF, case_name), inner)
+                ast.push_kid(p^.arena, one_case)
+                if accept(p, token.K_COMMA) {
+                    continue
+                }
+                if check(p, token.K_TERMINATOR) || check(p, token.K_R_BRACE) {
+                    continue
+                }
+                fail_found(p, messages.M_CASE_SEPARATOR)
+                skip_list_item(p, token.K_R_BRACE)
+            }
+            expect(p, token.K_R_BRACE, messages.M_W_CHOICE_END)
+            return finish(p, named_node(ast.N_CHOICE, name), mark)
+        }
+
+        value := parse_expr(p)
+        mark := mark_kids(p)
+        ast.push_kid(p^.arena, value)
+        index := finish(p, named_node(ast.N_CONST, name), mark)
+        statement_end(p)
+        return index
+    }
+
+    # ':' or ':=' at the top level declares a global.
+    var_index := parse_var_tail(p, name)
+    if var_index == 0 {
+        return 0
+    }
+    mark := mark_kids(p)
+    ast.push_kid(p^.arena, var_index)
+    n := blank(ast.N_GLOBAL)
+    n.begin = name^.begin
+    index := finish(p, n, mark)
+    statement_end(p)
+    return index
+}
+
+parse_decl :: fn(p: ^Parser) -> u32 {
+    if check(p, token.K_IDENTIFIER) {
+        after := peek_kind(p, cast(usize, 1))
+        if after == token.K_COLON_COLON || after == token.K_COLON || after == token.K_COLON_EQ {
+            return parse_named_decl(p)
+        }
+        fail(p, messages.M_TOP_LEVEL_STATEMENT)
+        synchronize(p)
+        return 0
+    }
+    k := current(p)^.kind
+    name_first := k == token.K_KW_FN || k == token.K_KW_STRUCT
+    name_first = name_first || k == token.K_KW_CHOICE || k == token.K_KW_EXTERN
+    if name_first {
+        diag.arg_str(p^.lx^.diags, token.display(k))
+        fail(p, messages.M_NAME_FIRST)
+    } else if k == token.K_KW_MODULE {
+        fail(p, messages.M_DUPLICATE_MODULE)
+    } else {
+        fail_expected(p, messages.M_W_DECLARATION)
+    }
+    synchronize(p)
+    return 0
+}
+
+parse_use :: fn(p: ^Parser) -> u32 {
+    begin := current(p)^.begin
+    advance(p)                              # 'use'
+    n := blank(ast.N_USE)
+    if !parse_dotted_name(p, &n, messages.M_W_USE_PATH) {
+        synchronize(p)
+        return 0
+    }
+    n.begin = begin
+    statement_end(p)
+    return ast.add_node(p^.arena, n)
+}
+
+# Adds a `use` found after other declarations to the ones at the front of the
+# file's children, which is where the loader looks for them.
+insert_use :: fn(p: ^Parser, at: usize, use_node: u32) {
+    ast.push_kid(p^.arena, use_node)
+    kids := p^.arena^.scratch
+    i := p^.arena^.scratch_count - cast(usize, 1)
+    while i > at {
+        kids[i] = kids[i - cast(usize, 1)]
+        i -= cast(usize, 1)
+    }
+    kids[at] = use_node
+}
+
+parse_file :: fn(p: ^Parser) -> u32 {
+    file_node := blank(ast.N_FILE)
+
+    skip_terminators(p)
+    if check(p, token.K_KW_MODULE) {
+        advance(p)
+        if parse_dotted_name(p, &file_node, messages.M_W_MODULE_NAME) {
+            statement_end(p)
+        } else {
+            synchronize(p)
+        }
+    } else {
+        fail(p, messages.M_NO_MODULE)
+    }
+
+    mark := mark_kids(p)
+    uses := cast(u32, 0)
+
+    skip_terminators(p)
+    while check(p, token.K_KW_USE) {
+        u := parse_use(p)
+        if u != 0 {
+            ast.push_kid(p^.arena, u)
+            uses += 1
+        }
+        skip_terminators(p)
+    }
+
+    while true {
+        skip_terminators(p)
+        if check(p, token.K_EOF) {
+            break
+        }
+        before := p^.pos
+        if check(p, token.K_R_BRACE) {
+            fail(p, messages.M_STRAY_BRACE)
+            advance(p)
+            continue
+        }
+        if check(p, token.K_KW_USE) {
+            # An error, but the import still counts: Stage 0 loads it too, and
+            # may find more to report there.
+            fail(p, messages.M_LATE_USE)
+            u := parse_use(p)
+            if u != 0 {
+                insert_use(p, mark + cast(usize, uses), u)
+                uses += 1
+            }
+            continue
+        }
+        d := parse_decl(p)
+        if d != 0 {
+            ast.push_kid(p^.arena, d)
+        }
+        if p^.pos == before {
+            advance(p)
+        }
+    }
+
+    file_node.aux = uses
+    return finish(p, file_node, mark)
+}

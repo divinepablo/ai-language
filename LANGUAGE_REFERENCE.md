@@ -6,6 +6,10 @@
 > construct. Grammar productions are EBNF. Decisions and rationale live in
 > [DECISIONS.md](DECISIONS.md); this document states only the rules.
 >
+> **Looking to learn the language rather than look up a rule?** Read
+> [docs/GUIDE.md](docs/GUIDE.md) instead — it covers the same ground in the order
+> you need it, with worked, tested examples.
+>
 > Current implementation status: **the full v1 language is implemented end to end
 > (Phases 1–5)**: every construct in this document lexes, parses, type-checks, and
 > compiles to running native code, including structs, choices + `match`, arrays,
@@ -100,7 +104,7 @@ Identifiers are case-sensitive. Keywords (§2.5) may not be used as identifiers.
 module  use     fn      struct  choice  extern
 return  if      else    while   for     in
 match   break   continue
-true    false   cast
+true    false   cast    sizeof
 ```
 
 Primitive type names (§3.1) are also reserved:
@@ -251,6 +255,9 @@ const_decl = identifier "::" ( expression | fn_def | struct_def | choice_def | e
 - `name := expr` — variable, type inferred from `expr`.
 - `name :: expr` — compile-time constant; also the form that defines functions, types,
   and extern bindings. Constants are immutable and require no runtime storage.
+  Their order does not matter: a constant expression may use a constant defined later
+  in the file, or `module.NAME` from an imported one. A constant whose value depends on
+  itself is an error (D-0041).
 
 Variables are mutable. Assignment is `=`; compound assignment operators combine an
 arithmetic/bitwise operator with `=`.
@@ -342,8 +349,9 @@ From loosest to tightest binding:
 
 Literals, identifiers, parenthesized expressions, function calls `f(a, b)`, member
 access `p.x`, indexing `a[i]`, composite literals `Point{ x: 1, y: 2 }` (unmentioned
-fields are zero-initialized), address-of `&x`, dereference `p^`, and casts
-`cast(T, expr)` (§3.1). Pointer arithmetic: `p + n` / `p - n` scale by the pointee
+fields are zero-initialized), address-of `&x`, dereference `p^`, casts
+`cast(T, expr)` (§3.1), and `sizeof(T)`, which yields the size in bytes of `T` as a
+`usize` (§6.5). Pointer arithmetic: `p + n` / `p - n` scale by the pointee
 size, C-style; `p[i]` is `(p + i)^`.
 
 ### 6.4 `match`
@@ -395,7 +403,13 @@ match shape {
   payload arity. Duplicate arms are errors.
 - Array sizes, `::` constant initializers, and global initializers must be constant
   expressions (integer folding is untyped u64 arithmetic with wraparound; float/bool
-  constants are literal-only in v1).
+  constants are literal-only in v1). They may name integer constants, in any order and
+  from any imported module.
+- `sizeof(T)` has type `usize` for every `T`. It is an ordinary value, not a
+  literal, so it does **not** adapt to other integer types — `n: i32 = sizeof(i32)`
+  is an error. Its *value* is fixed by the target's data layout and so is only
+  known once a target is chosen: it stays symbolic through MIR and is resolved by
+  the backend (D-0021). `sizeof(^T)` always equals `sizeof(usize)`.
 - A string literal types as `str` and adapts to `^u8` (gaining a NUL terminator)
   where one is expected — see §3.4.
 - There is no `null` literal; test pointers with `cast(usize, p) == 0`.
@@ -516,7 +530,8 @@ struct_lit_tail = "{" { struct_lit_field sep } "}" ;
 struct_lit_field = identifier ":" expr ;
 primary      = int_lit | float_lit | string_lit | char_lit | "true" | "false"
              | identifier | "(" expr ")"
-             | "cast" "(" type "," expr ")" ;
+             | "cast" "(" type "," expr ")"
+             | "sizeof" "(" type ")" ;
 sep          = "," | term ;
 ```
 

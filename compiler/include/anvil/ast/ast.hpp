@@ -122,6 +122,9 @@ struct CastExpr {
     TypeExprPtr target; // cast(T, expr) — the only conversion form (D-0012)
     ExprPtr value;
 };
+struct SizeOfExpr {
+    TypeExprPtr target; // sizeof(T) — a usize fixed only once a target is known
+};
 struct StructLitField {
     std::string name;
     Span nameSpan;
@@ -137,7 +140,7 @@ struct Expr {
     Span span;
     std::variant<IntLitExpr, FloatLitExpr, StringLitExpr, CharLitExpr, BoolLitExpr, IdentExpr,
                  UnaryExpr, BinaryExpr, CallExpr, IndexExpr, FieldExpr, DerefExpr, CastExpr,
-                 StructLitExpr>
+                 SizeOfExpr, StructLitExpr>
         node;
 };
 

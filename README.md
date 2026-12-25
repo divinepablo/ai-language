@@ -14,7 +14,8 @@ pipeline runs (lexer → parser → sema → MIR → LLVM → object → executa
 language is feature-complete per the charter's self-hosting bar (structs, choices +
 `match`, arrays, slices/`str`, pointers with manual allocation, function pointers,
 multi-file modules, C FFI), and the same source compiles and runs on two
-architectures — x86-64 and wasm32. Next is the self-hosting port. See
+architectures — x86-64 and wasm32. The self-hosted front end (Phase 7) builds as
+`anvilc1`, which uses `anvilc` only to generate code. See
 [ARCHITECTURE.md](ARCHITECTURE.md) for per-stage state and
 [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) for the charter and phase plan.
 
@@ -24,6 +25,16 @@ hello from anvil
 $ echo $?
 76
 ```
+
+## Documentation
+
+| Document                                            | What it is                                                     |
+| --------------------------------------------------- | -------------------------------------------------------------- |
+| **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
+| [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
+| [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |
+| [DECISIONS.md](DECISIONS.md)                         | Design decisions and the reasoning behind them                 |
+| [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md)      | The project charter and phase plan                             |
 
 ## A taste of Anvil
 
@@ -117,6 +128,7 @@ anvilc [options] <input.anv>
   -o <path>            write output to <path>
   --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe   (default: exe)
   --check              parse and type-check only; no code generation
+  --from-mir           input is MIR text, not Anvil source (skips the front end)
   --diagnostics=<fmt>  text | json   (json is the interface editors use)
   --target=<triple>    target triple (default: host)
   --print-targets      list the target architectures this build supports
@@ -128,6 +140,16 @@ anvilc [options] <input.anv>
 
 `--emit=ast` and `--emit=mir` print the compiler's own intermediate forms, which is
 the fastest way to see what a program actually means.
+
+`--from-mir` runs the reverse: it reads MIR text and compiles it, skipping the front
+end entirely. That is how a front end which is not this one -- the self-hosted Anvil
+compiler -- reaches the backend, since the backend may not be duplicated outside
+`compiler/src/backend/`. Anything `--emit=mir` writes, `--from-mir` reads:
+
+```
+anvilc --emit=mir hello.anv -o hello.mir
+anvilc --from-mir hello.mir -o hello
+```
 
 ## Cross-compilation
 

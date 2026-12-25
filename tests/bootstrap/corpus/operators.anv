@@ -1,0 +1,19 @@
+module corpus.operators
+# Every operator, including the three-character ones, to pin maximal munch.
+f :: fn() {
+    a := 1; b := 2
+    a += 1; a -= 1; a *= 2; a /= 2; a %= 3
+    a &= 1; a |= 2; a ~= 3; a <<= 1; a >>= 1
+    c := a == b || a != b && a < b
+    d := a <= b
+    e := a > b
+    g := a >= b
+    h := a & b | a ~ b
+    i := a << 1 >> 1
+    j := !true
+    k := ~a
+    p := &a
+    q := p^
+    r := -a
+    s := a .. b
+}

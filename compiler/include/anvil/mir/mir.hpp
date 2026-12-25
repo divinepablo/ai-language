@@ -68,6 +68,8 @@ enum class Op : uint8_t {
                 // `type` = pointer to the member type
     MemCopy,    // args[0] = dst, args[1] = src; `type` = the copied type
     MemZero,    // args[0] = ptr; `type` = the type whose bytes are zeroed
+    SizeOf,     // auxType = the measured type; `type` = usize. Stays symbolic
+                // here: only a backend holding a data layout knows the value.
 
     // Calls
     CallDirect,   // symbol = function; args = call args; type = return (Void => no result)

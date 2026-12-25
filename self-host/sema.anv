@@ -1,0 +1,2819 @@
+module sema
+
+# The Stage 1 type checker (D-0024): symbol tables, name resolution, and the
+# typing rules of LANGUAGE_REFERENCE.md S6.5, following
+# compiler/src/sema/sema.cpp.
+#
+# Results are recorded in arrays indexed by AST node id, which is the payoff of
+# the flat arena: where Stage 0 needs hash maps keyed by node address, this
+# needs a parallel array.
+#
+# The checker works on the whole program the loader built (D-0029): every
+# module gets its own top-level scope, `use` binds an alias for another
+# module's scope, and a name window is only meaningful paired with the unit it
+# came from.
+#
+# Errors are reported in Stage 0's order as well as its words, which is why the
+# passes at the end of this file are split the way they are; bootstrap.diagnostics
+# compares the two outputs whole.
+
+use std.mem
+use diag
+use messages
+use sink
+use suggest
+use token
+use lexer
+use ast
+use parser
+use types
+
+SYM_VAR      :: 0
+SYM_PARAM    :: 1
+SYM_FN       :: 2
+SYM_CONST    :: 3
+SYM_TYPENAME :: 4
+SYM_MODULE   :: 5
+
+# Constants are evaluated when first needed, so that their order does not matter
+# (D-0041). FAILED means its error has been reported.
+CONST_WAITING :: 0
+CONST_ACTIVE  :: 1
+CONST_DONE    :: 2
+CONST_FAILED  :: 3
+
+Symbol :: struct {
+    kind: u32
+    name_src: ^u8           # buffer the name window refers to
+    name_begin: usize
+    name_len: usize
+    type: u32
+    unit: u32               # the module it was declared in
+    # What "previous declaration here" underlines: the name, or for a `use`
+    # alias the whole import.
+    span_begin: usize
+    span_end: usize
+    is_global: bool
+    const_is_float: bool
+    const_int: u64
+    fn_node: u32            # for SYM_FN: the declaring AST node
+    decl_node: u32          # for SYM_CONST: the declaring AST node
+    const_state: u32        # for SYM_CONST: CONST_*
+    module_unit: u32        # for SYM_MODULE: the unit the alias names
+}
+
+Checker :: struct {
+    arena: ^ast.Arena
+    table: ^types.Table
+    # The module currently being worked on. Every name window resolved by this
+    # pass is a window into cur_src; a symbol carries its own buffer, so one
+    # module can still be compared against another's names.
+    cur_src: ^u8
+    cur_unit: u32
+
+    symbols: ^Symbol
+    sym_count: usize
+    sym_cap: usize
+
+    # Scope stack: `scope_syms` holds symbol ids, `scope_marks` the start of
+    # each open scope. Lookup is a linear walk from the innermost outwards,
+    # which is fine at this scale and keeps the data trivially inspectable.
+    #
+    # The layout is [builtins][names of module 0][names of module 1]...
+    # [aliases of module 0][aliases of module 1]...[locals]. Each pass fills one
+    # module's range at a time, so a module's top level is two contiguous
+    # ranges: its declarations and its `use` aliases. A lookup walks the locals,
+    # then the current module's two ranges, then the builtins - skipping every
+    # other module, which is only reachable through an alias.
+    scope_syms: ^u32
+    scope_count: usize
+    scope_cap: usize
+    scope_marks: ^usize
+    mark_count: usize
+    mark_cap: usize
+    builtin_end: usize
+    locals_base: usize
+    unit_scope_begin: ^usize
+    unit_scope_end: ^usize
+    unit_alias_begin: ^usize
+    unit_alias_end: ^usize
+
+    # Per-node results, indexed by AST node id.
+    expr_types: ^u32
+    node_syms: ^u32
+    node_count: usize
+
+    builtin_names: ^u8      # names not present in the source (just "str")
+    current_ret: u32
+    loop_depth: i32
+    # Set when folding fails because of a FAILED constant; the expression using
+    # it then needs no error of its own.
+    fold_blocked: bool
+    diags: ^diag.Engine
+}
+
+new_checker :: fn(arena: ^ast.Arena, table: ^types.Table, diags: ^diag.Engine) -> Checker {
+    c: Checker
+    c.arena = arena
+    c.table = table
+    c.sym_cap = cast(usize, 64)
+    c.symbols = cast(^Symbol, mem.alloc_zeroed(c.sym_cap * sizeof(Symbol)))
+    c.sym_count = cast(usize, 1)          # symbol 0 is "none"
+    c.scope_cap = cast(usize, 64)
+    c.scope_syms = cast(^u32, mem.alloc_zeroed(c.scope_cap * sizeof(u32)))
+    c.scope_count = cast(usize, 0)
+    c.mark_cap = cast(usize, 32)
+    c.scope_marks = cast(^usize, mem.alloc_zeroed(c.mark_cap * sizeof(usize)))
+    c.mark_count = cast(usize, 0)
+    c.node_count = arena^.count
+    c.expr_types = cast(^u32, mem.alloc_zeroed(c.node_count * sizeof(u32)))
+    c.node_syms = cast(^u32, mem.alloc_zeroed(c.node_count * sizeof(u32)))
+    units := arena^.unit_count + cast(usize, 1)
+    c.unit_scope_begin = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
+    c.unit_scope_end = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
+    c.unit_alias_begin = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
+    c.unit_alias_end = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
+    c.builtin_names = mem.alloc(cast(usize, 4))
+    builtin := "str"
+    mem.copy(c.builtin_names, builtin.ptr, builtin.len)
+    c.current_ret = types.TY_VOID
+    c.loop_depth = 0
+    c.diags = diags
+    return c
+}
+
+release :: fn(c: ^Checker) {
+    mem.free(cast(^u8, c^.symbols))
+    mem.free(cast(^u8, c^.scope_syms))
+    mem.free(cast(^u8, c^.scope_marks))
+    mem.free(cast(^u8, c^.expr_types))
+    mem.free(cast(^u8, c^.node_syms))
+    mem.free(cast(^u8, c^.unit_scope_begin))
+    mem.free(cast(^u8, c^.unit_scope_end))
+    mem.free(cast(^u8, c^.unit_alias_begin))
+    mem.free(cast(^u8, c^.unit_alias_end))
+    mem.free(c^.builtin_names)
+}
+
+# --- reporting -------------------------------------------------------------
+# Arguments are staged first, then the message is reported (see diag.anv).
+# Nothing may be checked in between: that could report, and take the arguments.
+
+fail :: fn(c: ^Checker, id: u32, begin: usize, end: usize) {
+    diag.error(c^.diags, id, c^.cur_unit + 1, begin, end)
+}
+
+fail_at :: fn(c: ^Checker, id: u32, index: u32) {
+    n := node(c, index)
+    fail(c, id, n^.begin, n^.end)
+}
+
+# At a node's name window: a declaration's name, or the field of `a.b`.
+fail_name :: fn(c: ^Checker, id: u32, n: ^ast.Node) {
+    fail(c, id, n^.name_begin, n^.name_begin + n^.name_len)
+}
+
+# At the operator of a binary expression or an assignment.
+fail_op :: fn(c: ^Checker, id: u32, n: ^ast.Node) {
+    fail(c, id, n^.qual_begin, n^.qual_begin + n^.qual_len)
+}
+
+arg_name :: fn(c: ^Checker, n: ^ast.Node) {
+    diag.arg_window(c^.diags, c^.cur_src, n^.name_begin, n^.name_len)
+}
+
+arg_type :: fn(c: ^Checker, type_id: u32) {
+    types.write_type(c^.table, type_id, &c^.diags^.args)
+    diag.end_arg(c^.diags)
+}
+
+arg_pool :: fn(c: ^Checker, begin: usize, len: usize) {
+    diag.arg_str(c^.diags, types.pool_name(c^.table, begin, len))
+}
+
+# "expected 'want', found 'got'" unless the types agree or one of them is
+# already an error. Whatever else the message names is staged by the caller
+# afterwards, so this only decides.
+mismatched :: fn(c: ^Checker, want: u32, got: u32) -> bool {
+    if want == types.TY_ERROR || got == types.TY_ERROR || want == got {
+        return false
+    }
+    arg_type(c, want)
+    arg_type(c, got)
+    return true
+}
+
+window :: fn(src: ^u8, begin: usize, len: usize) -> str {
+    s: str
+    s.ptr = src + begin
+    s.len = len
+    return s
+}
+
+add_suggestion :: fn(c: ^Checker, s: ^suggest.Search) {
+    if s^.best.len > cast(usize, 0) {
+        diag.arg_str(c^.diags, s^.best)
+        diag.append(c^.diags, messages.M_SUGGEST)
+    }
+}
+
+# Offers every name in one stretch of the scope array: types only, or
+# everything but types.
+consider_range :: fn(c: ^Checker, s: ^suggest.Search, want_types: bool,
+                     begin: usize, end: usize) {
+    i := begin
+    while i < end {
+        candidate := sym(c, c^.scope_syms[i])
+        if (candidate^.kind == SYM_TYPENAME) == want_types {
+            suggest.consider(s, window(candidate^.name_src, candidate^.name_begin,
+                                       candidate^.name_len))
+        }
+        i += cast(usize, 1)
+    }
+}
+
+# "did you mean" over every name visible here.
+suggest_visible :: fn(c: ^Checker, n: ^ast.Node, want_types: bool) {
+    s := suggest.search_for(window(c^.cur_src, n^.name_begin, n^.name_len))
+    u := cast(usize, c^.cur_unit)
+    consider_range(c, &s, want_types, cast(usize, 0), c^.builtin_end)
+    consider_range(c, &s, want_types, c^.unit_scope_begin[u], c^.unit_scope_end[u])
+    consider_range(c, &s, want_types, c^.unit_alias_begin[u], c^.unit_alias_end[u])
+    consider_range(c, &s, want_types, c^.locals_base, c^.scope_count)
+    add_suggestion(c, &s)
+}
+
+suggest_member :: fn(c: ^Checker, n: ^ast.Node, owner: u32) {
+    s := suggest.search_for(window(c^.cur_src, n^.name_begin, n^.name_len))
+    e := types.at(c^.table, owner)
+    i := cast(usize, 0)
+    while i < cast(usize, e^.nmembers) {
+        m := c^.table^.members + cast(usize, e^.members) + i
+        suggest.consider(&s, types.pool_name(c^.table, m^.name_begin, m^.name_len))
+        i += cast(usize, 1)
+    }
+    add_suggestion(c, &s)
+}
+
+suggest_case :: fn(c: ^Checker, n: ^ast.Node, owner: u32) {
+    s := suggest.search_for(window(c^.cur_src, n^.name_begin, n^.name_len))
+    e := types.at(c^.table, owner)
+    i := cast(usize, 0)
+    while i < cast(usize, e^.ncases) {
+        one := c^.table^.cases + cast(usize, e^.cases) + i
+        suggest.consider(&s, types.pool_name(c^.table, one^.name_begin, one^.name_len))
+        i += cast(usize, 1)
+    }
+    add_suggestion(c, &s)
+}
+
+node :: fn(c: ^Checker, index: u32) -> ^ast.Node {
+    return c^.arena^.nodes + cast(usize, index)
+}
+
+kid :: fn(c: ^Checker, n: ^ast.Node, i: usize) -> u32 {
+    return ast.kid_at(c^.arena, n, i)
+}
+
+annotate :: fn(c: ^Checker, index: u32, type_id: u32) -> u32 {
+    c^.expr_types[cast(usize, index)] = type_id
+    return type_id
+}
+
+# --- symbols and scopes ----------------------------------------------------
+
+sym :: fn(c: ^Checker, id: u32) -> ^Symbol {
+    return c^.symbols + cast(usize, id)
+}
+
+add_symbol :: fn(c: ^Checker, s: Symbol) -> u32 {
+    if c^.sym_count == c^.sym_cap {
+        bigger_cap := c^.sym_cap * 2
+        bigger := cast(^Symbol, mem.alloc_zeroed(bigger_cap * sizeof(Symbol)))
+        mem.copy(cast(^u8, bigger), cast(^u8, c^.symbols), c^.sym_count * sizeof(Symbol))
+        mem.free(cast(^u8, c^.symbols))
+        c^.symbols = bigger
+        c^.sym_cap = bigger_cap
+    }
+    id := cast(u32, c^.sym_count)
+    c^.symbols[c^.sym_count] = s
+    c^.sym_count += cast(usize, 1)
+    return id
+}
+
+push_scope :: fn(c: ^Checker) {
+    if c^.mark_count == c^.mark_cap {
+        bigger_cap := c^.mark_cap * 2
+        bigger := cast(^usize, mem.alloc_zeroed(bigger_cap * sizeof(usize)))
+        mem.copy(cast(^u8, bigger), cast(^u8, c^.scope_marks), c^.mark_count * sizeof(usize))
+        mem.free(cast(^u8, c^.scope_marks))
+        c^.scope_marks = bigger
+        c^.mark_cap = bigger_cap
+    }
+    c^.scope_marks[c^.mark_count] = c^.scope_count
+    c^.mark_count += cast(usize, 1)
+}
+
+pop_scope :: fn(c: ^Checker) {
+    c^.mark_count -= cast(usize, 1)
+    c^.scope_count = c^.scope_marks[c^.mark_count]
+}
+
+bind :: fn(c: ^Checker, id: u32) {
+    if c^.scope_count == c^.scope_cap {
+        bigger_cap := c^.scope_cap * 2
+        bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, c^.scope_syms), c^.scope_count * sizeof(u32))
+        mem.free(cast(^u8, c^.scope_syms))
+        c^.scope_syms = bigger
+        c^.scope_cap = bigger_cap
+    }
+    c^.scope_syms[c^.scope_count] = id
+    c^.scope_count += cast(usize, 1)
+}
+
+# Two name windows, each in its own buffer: with one arena per program and one
+# source buffer per module, nothing can be compared without saying where it
+# came from.
+bytes_equal :: fn(a: ^u8, a_begin: usize, a_len: usize,
+                  b: ^u8, b_begin: usize, b_len: usize) -> bool {
+    if a_len != b_len {
+        return false
+    }
+    i := cast(usize, 0)
+    while i < a_len {
+        if a[a_begin + i] != b[b_begin + i] {
+            return false
+        }
+        i += cast(usize, 1)
+    }
+    return true
+}
+
+name_is :: fn(c: ^Checker, src: ^u8, begin: usize, len: usize, word: str) -> bool {
+    if len != word.len {
+        return false
+    }
+    i := cast(usize, 0)
+    while i < len {
+        if src[begin + i] != word[i] {
+            return false
+        }
+        i += cast(usize, 1)
+    }
+    return true
+}
+
+# Symbols are compared against a name in the module being checked.
+sym_name_is :: fn(c: ^Checker, s: ^Symbol, begin: usize, len: usize) -> bool {
+    return bytes_equal(s^.name_src, s^.name_begin, s^.name_len,
+                       c^.cur_src, begin, len)
+}
+
+# A top-level name of one module, or 0. This is the only way into another
+# module's scope, and `use` is the only thing that hands out the unit index.
+module_member :: fn(c: ^Checker, unit: u32, begin: usize, len: usize) -> u32 {
+    u := cast(usize, unit)
+    found := find_in_range(c, c^.unit_scope_begin[u], c^.unit_scope_end[u], begin, len)
+    if found != 0 {
+        return found
+    }
+    return find_in_range(c, c^.unit_alias_begin[u], c^.unit_alias_end[u], begin, len)
+}
+
+# The last symbol of this name in one stretch of the scope array, or 0.
+find_in_range :: fn(c: ^Checker, start: usize, end: usize, begin: usize, len: usize) -> u32 {
+    i := end
+    while i > start {
+        i -= cast(usize, 1)
+        id := c^.scope_syms[i]
+        if sym_name_is(c, sym(c, id), begin, len) {
+            return id
+        }
+    }
+    return 0
+}
+
+# Innermost binding of a name visible to the current module, or 0: locals from
+# the innermost scope outwards, then this module's own top level, then the
+# builtins.
+lookup :: fn(c: ^Checker, begin: usize, len: usize) -> u32 {
+    local := find_in_range(c, c^.locals_base, c^.scope_count, begin, len)
+    if local != 0 {
+        return local
+    }
+    own := module_member(c, c^.cur_unit, begin, len)
+    if own != 0 {
+        return own
+    }
+    return find_in_range(c, cast(usize, 0), c^.builtin_end, begin, len)
+}
+
+# Whether a name is already bound in the innermost scope only. With no local
+# scope open the innermost scope is the current module's top level.
+bound_here :: fn(c: ^Checker, begin: usize, len: usize) -> u32 {
+    if c^.mark_count > cast(usize, 0) {
+        start := c^.scope_marks[c^.mark_count - cast(usize, 1)]
+        return find_in_range(c, start, c^.scope_count, begin, len)
+    }
+    return module_member(c, c^.cur_unit, begin, len)
+}
+
+# Declares a name in the innermost scope. A name already bound there is an
+# error, and gives back the earlier symbol. The span is what an error underlines.
+declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize,
+              span_begin: usize, span_end: usize) -> u32 {
+    existing := bound_here(c, begin, len)
+    if existing != 0 {
+        previous := sym(c, existing)
+        diag.arg_window(c^.diags, c^.cur_src, begin, len)
+        fail(c, messages.M_REDECLARED, span_begin, span_end)
+        diag.arg_window(c^.diags, c^.cur_src, begin, len)
+        diag.note(c^.diags, messages.M_PREVIOUS_HERE, previous^.unit + 1,
+                  previous^.span_begin, previous^.span_end)
+        return existing
+    }
+    s: Symbol
+    s.kind = kind
+    s.name_src = c^.cur_src
+    s.unit = c^.cur_unit
+    s.name_begin = begin
+    s.name_len = len
+    s.span_begin = span_begin
+    s.span_end = span_end
+    s.type = types.TY_ERROR
+    id := add_symbol(c, s)
+    bind(c, id)
+    if c^.mark_count == cast(usize, 0) {
+        # At the top level the range being filled grows with each name, so that
+        # the next one can be checked against it.
+        if kind == SYM_MODULE {
+            c^.unit_alias_end[cast(usize, c^.cur_unit)] = c^.scope_count
+        } else {
+            c^.unit_scope_end[cast(usize, c^.cur_unit)] = c^.scope_count
+        }
+    }
+    return id
+}
+
+# A declaration whose own name is what gets underlined.
+declare_named :: fn(c: ^Checker, kind: u32, n: ^ast.Node) -> u32 {
+    return declare(c, kind, n^.name_begin, n^.name_len,
+                   n^.name_begin, n^.name_begin + n^.name_len)
+}
+
+# A redeclared local takes the later type, as in Stage 0, so what follows is
+# checked against what the reader last wrote.
+declare_local :: fn(c: ^Checker, kind: u32, n: ^ast.Node, type_id: u32) -> u32 {
+    id := declare_named(c, kind, n)
+    sym(c, id)^.type = type_id
+    return id
+}
+
+# --- resolving type expressions --------------------------------------------
+
+resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
+    if index == 0 {
+        return types.TY_ERROR
+    }
+    n := node(c, index)
+    k := n^.kind
+
+    if k == ast.N_PRIM {
+        return types.prim_for_token(n^.aux)
+    }
+    if k == ast.N_NAMED {
+        if n^.qual_len > cast(usize, 0) {
+            alias := lookup(c, n^.qual_begin, n^.qual_len)
+            is_module := false
+            if alias != 0 {
+                is_module = sym(c, alias)^.kind == SYM_MODULE
+            }
+            if !is_module {
+                diag.arg_window(c^.diags, c^.cur_src, n^.qual_begin, n^.qual_len)
+                fail_at(c, messages.M_NOT_A_MODULE, index)
+                return types.TY_ERROR
+            }
+            member := module_member(c, sym(c, alias)^.module_unit,
+                                    n^.name_begin, n^.name_len)
+            is_type := false
+            if member != 0 {
+                is_type = sym(c, member)^.kind == SYM_TYPENAME
+            }
+            if !is_type {
+                diag.arg_window(c^.diags, c^.cur_src, n^.qual_begin, n^.qual_len)
+                arg_name(c, n)
+                fail_at(c, messages.M_NO_MODULE_TYPE, index)
+                return types.TY_ERROR
+            }
+            return sym(c, member)^.type
+        }
+        id := lookup(c, n^.name_begin, n^.name_len)
+        if id == 0 {
+            arg_name(c, n)
+            fail_at(c, messages.M_UNKNOWN_TYPE, index)
+            suggest_visible(c, n, true)
+            return types.TY_ERROR
+        }
+        if sym(c, id)^.kind != SYM_TYPENAME {
+            arg_name(c, n)
+            fail_at(c, messages.M_NOT_A_TYPE, index)
+            return types.TY_ERROR
+        }
+        return sym(c, id)^.type
+    }
+    if k == ast.N_PTR {
+        return types.pointer_to(c^.table, resolve_type(c, kid(c, n, cast(usize, 0))))
+    }
+    if k == ast.N_SLICE {
+        return types.slice_of(c^.table, resolve_type(c, kid(c, n, cast(usize, 0))))
+    }
+    if k == ast.N_ARRAY {
+        element := resolve_type(c, kid(c, n, cast(usize, 1)))
+        c^.fold_blocked = false
+        folded := fold_int(c, kid(c, n, cast(usize, 0)))
+        if !folded.ok {
+            if !c^.fold_blocked {
+                fail_at(c, messages.M_ARRAY_SIZE_CONST, kid(c, n, cast(usize, 0)))
+            }
+            return types.TY_ERROR
+        }
+        if folded.value == cast(u64, 0) || folded.value > cast(u64, 281474976710656) {
+            fail_at(c, messages.M_ARRAY_SIZE_POSITIVE, kid(c, n, cast(usize, 0)))
+            return types.TY_ERROR
+        }
+        return types.array_of(c^.table, element, folded.value)
+    }
+    if k == ast.N_FNTYPE {
+        mark := types.param_mark(c^.table)
+        i := cast(usize, 1)
+        while i < cast(usize, n^.nkids) {
+            types.push_param(c^.table, resolve_type(c, kid(c, n, i)))
+            i += cast(usize, 1)
+        }
+        ret: u32 = types.TY_VOID
+        if kid(c, n, cast(usize, 0)) != 0 {
+            ret = resolve_type(c, kid(c, n, cast(usize, 0)))
+        }
+        return types.fn_type(c^.table, mark, ret)
+    }
+    return types.TY_ERROR
+}
+
+# --- constant folding ------------------------------------------------------
+
+Folded :: struct {
+    ok: bool
+    value: u64
+}
+
+# The integer value of a name used in a constant expression.
+fold_symbol :: fn(c: ^Checker, id: u32) -> Folded {
+    r: Folded
+    if id == 0 {
+        return r
+    }
+    if sym(c, id)^.kind != SYM_CONST {
+        return r
+    }
+    evaluate_constant(c, id)
+    s := sym(c, id)
+    if s^.const_state == CONST_FAILED {
+        c^.fold_blocked = true
+        return r
+    }
+    r.ok = !s^.const_is_float
+    r.value = s^.const_int
+    return r
+}
+
+# Untyped u64 arithmetic with wraparound, as in Stage 0. Used for array sizes
+# and `::` initializers, which are folded rather than type-checked - which is
+# why constant initializers carry no expression type on either side.
+fold_int :: fn(c: ^Checker, index: u32) -> Folded {
+    r: Folded
+    if index == 0 {
+        return r
+    }
+    n := node(c, index)
+    k := n^.kind
+
+    if k == ast.N_INT || k == ast.N_CHAR {
+        r.ok = true
+        r.value = n^.int_value
+        return r
+    }
+    if k == ast.N_IDENT {
+        return fold_symbol(c, lookup(c, n^.name_begin, n^.name_len))
+    }
+    if k == ast.N_FIELD {
+        # `module.NAME`; nothing else with a dot is constant.
+        base := node(c, kid(c, n, cast(usize, 0)))
+        if base^.kind != ast.N_IDENT {
+            return r
+        }
+        alias := lookup(c, base^.name_begin, base^.name_len)
+        if alias == 0 {
+            return r
+        }
+        if sym(c, alias)^.kind != SYM_MODULE {
+            return r
+        }
+        return fold_symbol(c, module_member(c, sym(c, alias)^.module_unit,
+                                            n^.name_begin, n^.name_len))
+    }
+    if k == ast.N_UNARY {
+        inner := fold_int(c, kid(c, n, cast(usize, 0)))
+        if !inner.ok {
+            return r
+        }
+        if n^.aux == 0 {                  # negate
+            r.ok = true
+            r.value = cast(u64, 0) - inner.value
+            return r
+        }
+        if n^.aux == 2 {                  # bitwise complement
+            r.ok = true
+            r.value = ~inner.value
+            return r
+        }
+        return r
+    }
+    if k == ast.N_BINARY {
+        lhs := fold_int(c, kid(c, n, cast(usize, 0)))
+        rhs := fold_int(c, kid(c, n, cast(usize, 1)))
+        if !lhs.ok || !rhs.ok {
+            return r
+        }
+        op := n^.aux
+        if op == 0 { r.ok = true; r.value = lhs.value + rhs.value; return r }
+        if op == 1 { r.ok = true; r.value = lhs.value - rhs.value; return r }
+        if op == 2 { r.ok = true; r.value = lhs.value * rhs.value; return r }
+        if op == 3 {
+            if rhs.value == cast(u64, 0) { return r }
+            r.ok = true; r.value = lhs.value / rhs.value; return r
+        }
+        if op == 4 {
+            if rhs.value == cast(u64, 0) { return r }
+            r.ok = true; r.value = lhs.value % rhs.value; return r
+        }
+        if op == 13 { r.ok = true; r.value = lhs.value & rhs.value; return r }
+        if op == 14 { r.ok = true; r.value = lhs.value | rhs.value; return r }
+        if op == 15 { r.ok = true; r.value = lhs.value ~ rhs.value; return r }
+        if op == 16 {
+            r.ok = true
+            r.value = cast(u64, 0)
+            if rhs.value < cast(u64, 64) {
+                r.value = lhs.value << rhs.value
+            }
+            return r
+        }
+        if op == 17 {
+            r.ok = true
+            r.value = cast(u64, 0)
+            if rhs.value < cast(u64, 64) {
+                r.value = lhs.value >> rhs.value
+            }
+            return r
+        }
+        return r
+    }
+    return r
+}
+
+# --- expressions -----------------------------------------------------------
+
+# `expected` is the type the context wants, or 0 when there is none. It is what
+# makes literal adaptation work.
+check_expr :: fn(c: ^Checker, index: u32, expected: u32) -> u32 {
+    if index == 0 {
+        return types.TY_ERROR
+    }
+    n := node(c, index)
+    k := n^.kind
+
+    if k == ast.N_INT {
+        return annotate(c, index, int_literal_type(c, index, expected))
+    }
+    if k == ast.N_FLOAT {
+        if expected != 0 && types.is_float(expected) {
+            return annotate(c, index, expected)
+        }
+        return annotate(c, index, types.TY_F64)
+    }
+    if k == ast.N_CHAR {
+        if expected != 0 && types.is_integer(expected) && types.fits(n^.int_value, expected) {
+            return annotate(c, index, expected)
+        }
+        return annotate(c, index, types.TY_U8)
+    }
+    if k == ast.N_BOOL {
+        return annotate(c, index, types.TY_BOOL)
+    }
+    if k == ast.N_STR {
+        # A literal is a str, but adapts to ^u8 where that is wanted (D-0017).
+        cstr := types.pointer_to(c^.table, types.TY_U8)
+        if expected == cstr {
+            return annotate(c, index, cstr)
+        }
+        return annotate(c, index, types.slice_of(c^.table, types.TY_U8))
+    }
+    if k == ast.N_IDENT {
+        return annotate(c, index, check_ident(c, index, n, expected))
+    }
+    if k == ast.N_UNARY {
+        return annotate(c, index, check_unary(c, index, n, expected))
+    }
+    if k == ast.N_BINARY {
+        return annotate(c, index, check_binary(c, n, expected))
+    }
+    if k == ast.N_CALL {
+        return annotate(c, index, check_call(c, index, n))
+    }
+    if k == ast.N_INDEX {
+        return annotate(c, index, check_index(c, n))
+    }
+    if k == ast.N_FIELD {
+        return annotate(c, index, check_field(c, index, n, expected))
+    }
+    if k == ast.N_DEREF {
+        operand := check_expr(c, kid(c, n, cast(usize, 0)), 0)
+        if operand == types.TY_ERROR {
+            return annotate(c, index, operand)
+        }
+        if types.at(c^.table, operand)^.kind != types.K_POINTER {
+            arg_type(c, operand)
+            fail_at(c, messages.M_DEREF, index)
+            return annotate(c, index, types.TY_ERROR)
+        }
+        return annotate(c, index, types.at(c^.table, operand)^.element)
+    }
+    if k == ast.N_CAST {
+        target := resolve_type(c, kid(c, n, cast(usize, 0)))
+        from := check_expr(c, kid(c, n, cast(usize, 1)), 0)
+        if target == types.TY_ERROR || from == types.TY_ERROR {
+            return annotate(c, index, types.TY_ERROR)
+        }
+        if !cast_ok(c, target, from) {
+            arg_type(c, from)
+            arg_type(c, target)
+            fail_at(c, messages.M_BAD_CAST, index)
+            return annotate(c, index, types.TY_ERROR)
+        }
+        return annotate(c, index, target)
+    }
+    if k == ast.N_SIZEOF {
+        measured := resolve_type(c, kid(c, n, cast(usize, 0)))
+        if measured == types.TY_ERROR {
+            return annotate(c, index, types.TY_ERROR)
+        }
+        return annotate(c, index, types.TY_USIZE)
+    }
+    if k == ast.N_STRUCTLIT {
+        return annotate(c, index, check_struct_lit(c, n))
+    }
+    return annotate(c, index, types.TY_ERROR)
+}
+
+int_literal_type :: fn(c: ^Checker, index: u32, expected: u32) -> u32 {
+    value := node(c, index)^.int_value
+    if expected != 0 {
+        if types.is_integer(expected) {
+            if !types.fits(value, expected) {
+                arg_type(c, expected)
+                fail_at(c, messages.M_INT_FIT, index)
+            }
+            return expected
+        }
+        if types.is_float(expected) {
+            return expected
+        }
+    }
+    if !types.fits(value, types.TY_I32) {
+        if types.fits(value, types.TY_I64) {
+            return types.TY_I64
+        }
+        return types.TY_U64
+    }
+    return types.TY_I32
+}
+
+check_ident :: fn(c: ^Checker, index: u32, n: ^ast.Node, expected: u32) -> u32 {
+    id := lookup(c, n^.name_begin, n^.name_len)
+    if id == 0 {
+        arg_name(c, n)
+        fail_at(c, messages.M_UNDECLARED, index)
+        suggest_visible(c, n, false)
+        return types.TY_ERROR
+    }
+    c^.node_syms[cast(usize, index)] = id
+    s := sym(c, id)
+    if s^.kind == SYM_TYPENAME {
+        arg_name(c, n)
+        fail_at(c, messages.M_TYPE_AS_VALUE, index)
+        return types.TY_ERROR
+    }
+    if s^.kind == SYM_MODULE {
+        arg_name(c, n)
+        fail_at(c, messages.M_MODULE_AS_VALUE, index)
+        return types.TY_ERROR
+    }
+    if s^.kind == SYM_CONST && expected != 0 {
+        # Named constants behave like literals and adapt (D-0012).
+        if types.is_integer(expected) && !s^.const_is_float &&
+                types.fits(s^.const_int, expected) {
+            return expected
+        }
+        if types.is_float(expected) {
+            return expected
+        }
+    }
+    return s^.type
+}
+
+cast_ok :: fn(c: ^Checker, to: u32, from: u32) -> bool {
+    if to == from {
+        return true
+    }
+    if types.is_numeric(to) {
+        if types.is_numeric(from) || from == types.TY_BOOL {
+            return true
+        }
+    }
+    to_ptr := types.at(c^.table, to)^.kind == types.K_POINTER
+    from_ptr := types.at(c^.table, from)^.kind == types.K_POINTER
+    if to_ptr && from_ptr {
+        return true
+    }
+    to_word := to == types.TY_USIZE || to == types.TY_ISIZE
+    from_word := from == types.TY_USIZE || from == types.TY_ISIZE
+    if to_ptr && from_word {
+        return true
+    }
+    if to_word && from_ptr {
+        return true
+    }
+    return false
+}
+
+check_unary :: fn(c: ^Checker, index: u32, n: ^ast.Node, expected: u32) -> u32 {
+    operand_index := kid(c, n, cast(usize, 0))
+    op := n^.aux
+
+    if op == 3 {                              # address-of
+        operand := check_expr(c, operand_index, 0)
+        if operand == types.TY_ERROR {
+            return operand
+        }
+        if lvalue_problem(c, operand_index).id != 0 {
+            fail_at(c, messages.M_ADDRESS_OF, index)
+            return types.TY_ERROR
+        }
+        return types.pointer_to(c^.table, operand)
+    }
+    if op == 0 {                              # negate
+        # A negated integer literal gets the magnitude-aware fit check, so
+        # -128 is a valid i8.
+        inner := node(c, operand_index)
+        if inner^.kind == ast.N_INT {
+            if expected != 0 && types.is_signed(expected) {
+                if !types.neg_fits(inner^.int_value, expected) {
+                    arg_type(c, expected)
+                    fail_at(c, messages.M_INT_FIT, index)
+                }
+                annotate(c, operand_index, expected)
+                return expected
+            }
+        }
+        operand := check_expr(c, operand_index, expected)
+        if operand == types.TY_ERROR {
+            return operand
+        }
+        if !types.is_signed(operand) && !types.is_float(operand) {
+            arg_type(c, operand)
+            fail_at(c, messages.M_NEGATE, index)
+            return types.TY_ERROR
+        }
+        return operand
+    }
+    if op == 1 {                              # logical not
+        operand := check_expr(c, operand_index, types.TY_BOOL)
+        if operand == types.TY_ERROR {
+            return operand
+        }
+        if operand != types.TY_BOOL {
+            arg_type(c, operand)
+            fail_at(c, messages.M_NOT_BOOL, index)
+            return types.TY_ERROR
+        }
+        return operand
+    }
+    # bitwise complement
+    operand := check_expr(c, operand_index, expected)
+    if operand == types.TY_ERROR {
+        return operand
+    }
+    if !types.is_integer(operand) {
+        arg_type(c, operand)
+        fail_at(c, messages.M_COMPLEMENT, index)
+        return types.TY_ERROR
+    }
+    return operand
+}
+
+# Literal-like operands are checked second, so the other side can supply the
+# expected type - mirroring Stage 0's handling of `1 + x`.
+is_literal_like :: fn(c: ^Checker, index: u32) -> bool {
+    n := node(c, index)
+    k := n^.kind
+    if k == ast.N_INT || k == ast.N_FLOAT || k == ast.N_CHAR {
+        return true
+    }
+    if k == ast.N_UNARY {
+        if n^.aux == 0 {
+            return is_literal_like(c, kid(c, n, cast(usize, 0)))
+        }
+    }
+    return false
+}
+
+fail_operands :: fn(c: ^Checker, id: u32, n: ^ast.Node, op: str, lhs: u32, rhs: u32) {
+    diag.arg_str(c^.diags, op)
+    arg_type(c, lhs)
+    arg_type(c, rhs)
+    fail_op(c, id, n)
+}
+
+binary_spelling :: fn(op: u32) -> str {
+    match op {
+        0 -> { return "+" }
+        1 -> { return "-" }
+        2 -> { return "*" }
+        3 -> { return "/" }
+        4 -> { return "%" }
+        5 -> { return "==" }
+        6 -> { return "!=" }
+        7 -> { return "<" }
+        8 -> { return "<=" }
+        9 -> { return ">" }
+        10 -> { return ">=" }
+        11 -> { return "&&" }
+        12 -> { return "||" }
+        13 -> { return "&" }
+        14 -> { return "|" }
+        15 -> { return "~" }
+        16 -> { return "<<" }
+        17 -> { return ">>" }
+        _ -> { return "?" }
+    }
+}
+
+check_binary :: fn(c: ^Checker, n: ^ast.Node, expected: u32) -> u32 {
+    op := n^.aux
+    lhs_index := kid(c, n, cast(usize, 0))
+    rhs_index := kid(c, n, cast(usize, 1))
+
+    arith := op <= 4
+    cmp := op >= 5 && op <= 10
+    logical := op == 11 || op == 12
+    bitwise := op >= 13 && op <= 15
+    shift := op == 16 || op == 17
+
+    propagate := cast(u32, 0)
+    if arith || bitwise || shift {
+        propagate = expected
+    }
+    if logical {
+        propagate = types.TY_BOOL
+    }
+
+    lhs := cast(u32, 0)
+    rhs := cast(u32, 0)
+    if is_literal_like(c, lhs_index) && !is_literal_like(c, rhs_index) {
+        rhs = check_expr(c, rhs_index, propagate)
+        hint := propagate
+        if types.is_numeric(rhs) {
+            hint = rhs
+        }
+        lhs = check_expr(c, lhs_index, hint)
+    } else {
+        lhs = check_expr(c, lhs_index, propagate)
+        hint := propagate
+        if (arith || bitwise || cmp) && types.is_numeric(lhs) {
+            hint = lhs
+        }
+        if shift {
+            hint = 0
+        }
+        if arith && types.at(c^.table, lhs)^.kind == types.K_POINTER {
+            hint = 0
+        }
+        rhs = check_expr(c, rhs_index, hint)
+    }
+
+    if lhs == types.TY_ERROR || rhs == types.TY_ERROR {
+        return types.TY_ERROR
+    }
+
+    lhs_ptr := types.at(c^.table, lhs)^.kind == types.K_POINTER
+
+    if op == 0 || op == 1 {                   # add, sub
+        if lhs_ptr && types.is_integer(rhs) {
+            return lhs
+        }
+    }
+    if op <= 3 {                              # add, sub, mul, div
+        if types.is_numeric(lhs) && lhs == rhs {
+            return lhs
+        }
+        fail_operands(c, messages.M_OPERANDS_NUMERIC, n, binary_spelling(op), lhs, rhs)
+        return types.TY_ERROR
+    }
+    if op == 4 {                              # remainder
+        if types.is_integer(lhs) && lhs == rhs {
+            return lhs
+        }
+        fail_operands(c, messages.M_OPERANDS_INTEGER, n, binary_spelling(op), lhs, rhs)
+        return types.TY_ERROR
+    }
+    if cmp {
+        if lhs != rhs {
+            arg_type(c, lhs)
+            arg_type(c, rhs)
+            fail_op(c, messages.M_COMPARE_TYPES, n)
+            return types.TY_ERROR
+        }
+        eq_only := op == 5 || op == 6
+        if types.is_numeric(lhs) || lhs_ptr {
+            return types.TY_BOOL
+        }
+        if eq_only && lhs == types.TY_BOOL {
+            return types.TY_BOOL
+        }
+        arg_type(c, lhs)
+        if eq_only {
+            fail_op(c, messages.M_NOT_COMPARABLE, n)
+        } else {
+            fail_op(c, messages.M_NOT_ORDERED, n)
+        }
+        return types.TY_ERROR
+    }
+    if logical {
+        if lhs == types.TY_BOOL && rhs == types.TY_BOOL {
+            return types.TY_BOOL
+        }
+        fail_operands(c, messages.M_OPERANDS_BOOL, n, binary_spelling(op), lhs, rhs)
+        return types.TY_ERROR
+    }
+    if bitwise {
+        if types.is_integer(lhs) && lhs == rhs {
+            return lhs
+        }
+        fail_operands(c, messages.M_OPERANDS_INTEGER, n, binary_spelling(op), lhs, rhs)
+        return types.TY_ERROR
+    }
+    # shifts: any integer count, result takes the left operand's type
+    if types.is_integer(lhs) && types.is_integer(rhs) {
+        return lhs
+    }
+    fail_operands(c, messages.M_OPERANDS_SHIFT, n, binary_spelling(op), lhs, rhs)
+    return types.TY_ERROR
+}
+
+# Finds a case of a choice by name; returns its index + 1, or 0. The name
+# being looked for lives in `src`, the case's own in the table's name pool,
+# because the two can come from different modules.
+find_case :: fn(c: ^Checker, src: ^u8, choice_id: u32, begin: usize, len: usize) -> u32 {
+    e := types.at(c^.table, choice_id)
+    i := cast(usize, 0)
+    while i < cast(usize, e^.ncases) {
+        ci := c^.table^.cases + cast(usize, e^.cases) + i
+        if types.name_matches(c^.table, ci^.name_begin, ci^.name_len, src, begin, len) {
+            return cast(u32, i) + 1
+        }
+        i += cast(usize, 1)
+    }
+    return 0
+}
+
+find_member :: fn(c: ^Checker, src: ^u8, owner: u32, begin: usize, len: usize) -> u32 {
+    e := types.at(c^.table, owner)
+    i := cast(usize, 0)
+    while i < cast(usize, e^.nmembers) {
+        m := c^.table^.members + cast(usize, e^.members) + i
+        if types.name_matches(c^.table, m^.name_begin, m^.name_len, src, begin, len) {
+            return cast(u32, i) + 1
+        }
+        i += cast(usize, 1)
+    }
+    return 0
+}
+
+# An expression used where a type name is meant: a bare `Shape`, or a
+# module-qualified `shapes.Shape`. Returns the symbol, or 0, annotating the
+# nodes it walks exactly as Stage 0's resolveTypeNameExpr does.
+resolve_type_name_expr :: fn(c: ^Checker, index: u32) -> u32 {
+    n := node(c, index)
+    if n^.kind == ast.N_IDENT {
+        id := lookup(c, n^.name_begin, n^.name_len)
+        if id == 0 {
+            return 0
+        }
+        if sym(c, id)^.kind != SYM_TYPENAME {
+            return 0
+        }
+        c^.node_syms[cast(usize, index)] = id
+        annotate(c, index, sym(c, id)^.type)
+        return id
+    }
+    if n^.kind != ast.N_FIELD {
+        return 0
+    }
+    base_index := kid(c, n, cast(usize, 0))
+    base := node(c, base_index)
+    if base^.kind != ast.N_IDENT {
+        return 0
+    }
+    alias := lookup(c, base^.name_begin, base^.name_len)
+    if alias == 0 {
+        return 0
+    }
+    if sym(c, alias)^.kind != SYM_MODULE {
+        return 0
+    }
+    member := module_member(c, sym(c, alias)^.module_unit, n^.name_begin, n^.name_len)
+    if member == 0 {
+        return 0
+    }
+    if sym(c, member)^.kind != SYM_TYPENAME {
+        return 0
+    }
+    # The module alias itself has no value type, so it carries the error type;
+    # the dump compares that, so it is not an implementation detail.
+    c^.node_syms[cast(usize, base_index)] = alias
+    annotate(c, base_index, types.TY_ERROR)
+    c^.node_syms[cast(usize, index)] = member
+    annotate(c, index, sym(c, member)^.type)
+    return member
+}
+
+# `Choice.Case` used as a constructor: the base names a choice type.
+CaseRef :: struct {
+    is_case: bool           # the base does name a choice
+    slot: u32               # the case's index + 1, or 0: no such case, reported
+}
+
+case_constructor :: fn(c: ^Checker, field_index: u32) -> CaseRef {
+    ref: CaseRef
+    n := node(c, field_index)
+    if n^.kind != ast.N_FIELD {
+        return ref
+    }
+    base_index := kid(c, n, cast(usize, 0))
+    id := resolve_type_name_expr(c, base_index)
+    if id == 0 {
+        return ref
+    }
+    s := sym(c, id)
+    if types.at(c^.table, s^.type)^.kind != types.K_CHOICE {
+        return ref
+    }
+    ref.is_case = true
+    ref.slot = find_case(c, c^.cur_src, s^.type, n^.name_begin, n^.name_len)
+    if ref.slot == 0 {
+        e := types.at(c^.table, s^.type)
+        arg_name(c, n)
+        arg_pool(c, e^.name_begin, e^.name_len)
+        fail_name(c, messages.M_NOT_A_CASE, n)
+    }
+    return ref
+}
+
+choice_of_constructor :: fn(c: ^Checker, field_index: u32) -> u32 {
+    base_index := kid(c, node(c, field_index), cast(usize, 0))
+    return sym(c, c^.node_syms[cast(usize, base_index)])^.type
+}
+
+check_args :: fn(c: ^Checker, n: ^ast.Node) {
+    i := cast(usize, 1)
+    while i < cast(usize, n^.nkids) {
+        check_expr(c, kid(c, n, i), 0)
+        i += cast(usize, 1)
+    }
+}
+
+# `Choice.Case(...)`, which reuses call syntax on a type name.
+check_construction :: fn(c: ^Checker, index: u32, n: ^ast.Node, slot: u32) -> u32 {
+    callee_index := kid(c, n, cast(usize, 0))
+    choice_id := choice_of_constructor(c, callee_index)
+    # Copies, not pointers: checking an argument can move the tables.
+    owner := types.at(c^.table, choice_id)^
+    ci := (c^.table^.cases + cast(usize, owner.cases) + cast(usize, slot - 1))^
+    given := n^.nkids - 1
+    if ci.nmembers == 0 {
+        arg_pool(c, ci.name_begin, ci.name_len)
+        arg_pool(c, owner.name_begin, owner.name_len)
+        fail_at(c, messages.M_EMPTY_CASE_CALL, index)
+    } else if given != ci.nmembers {
+        arg_pool(c, ci.name_begin, ci.name_len)
+        diag.arg_u64(c^.diags, cast(u64, ci.nmembers))
+        diag.arg_u64(c^.diags, cast(u64, given))
+        fail_at(c, messages.M_CASE_ARGS, index)
+    }
+    # The callee is given the constructor's signature, as Stage 0 does.
+    mark := types.param_mark(c^.table)
+    j := cast(usize, 0)
+    while j < cast(usize, ci.nmembers) {
+        types.push_param(c^.table,
+                         (c^.table^.members + cast(usize, ci.members) + j)^.type)
+        j += cast(usize, 1)
+    }
+    annotate(c, callee_index, types.fn_type(c^.table, mark, choice_id))
+    i := cast(usize, 1)
+    while i < cast(usize, n^.nkids) {
+        arg := kid(c, n, i)
+        if i <= cast(usize, ci.nmembers) {
+            want := (c^.table^.members + cast(usize, ci.members) +
+                     (i - cast(usize, 1)))^.type
+            if mismatched(c, want, check_expr(c, arg, want)) {
+                diag.arg_u64(c^.diags, cast(u64, i))
+                arg_pool(c, owner.name_begin, owner.name_len)
+                arg_pool(c, ci.name_begin, ci.name_len)
+                fail_at(c, messages.M_MISMATCH_CASE_ARG, arg)
+            }
+        } else {
+            check_expr(c, arg, 0)
+        }
+        i += cast(usize, 1)
+    }
+    return choice_id
+}
+
+check_call :: fn(c: ^Checker, index: u32, n: ^ast.Node) -> u32 {
+    callee_index := kid(c, n, cast(usize, 0))
+    ref := case_constructor(c, callee_index)
+    if ref.is_case {
+        if ref.slot == 0 {
+            check_args(c, n)
+            annotate(c, callee_index, types.TY_ERROR)
+            return types.TY_ERROR
+        }
+        return check_construction(c, index, n, ref.slot)
+    }
+
+    callee := check_expr(c, callee_index, 0)
+    if callee == types.TY_ERROR {
+        check_args(c, n)
+        return types.TY_ERROR
+    }
+    # Copied, not pointed to: checking an argument can intern a type, and that
+    # may move the table's array.
+    e := types.at(c^.table, callee)^
+    if e.kind != types.K_FN {
+        arg_type(c, callee)
+        fail_at(c, messages.M_NOT_CALLABLE, index)
+        check_args(c, n)
+        return types.TY_ERROR
+    }
+
+    # Only a plain name is mentioned by name, and only then can the parameter's
+    # own declaration be pointed at.
+    callee_node := node(c, callee_index)
+    by_name := callee_node^.kind == ast.N_IDENT
+    decl := cast(u32, 0)
+    decl_unit := cast(u32, 0)
+    if by_name {
+        s := sym(c, c^.node_syms[cast(usize, callee_index)])
+        decl = s^.fn_node
+        decl_unit = s^.unit
+    }
+
+    given := n^.nkids - 1
+    if given != e.nparams {
+        diag.arg_u64(c^.diags, cast(u64, e.nparams))
+        diag.arg_u64(c^.diags, cast(u64, given))
+        if by_name {
+            arg_name(c, callee_node)
+            fail_at(c, messages.M_ARG_COUNT_OF, index)
+        } else {
+            fail_at(c, messages.M_ARG_COUNT, index)
+        }
+    }
+    i := cast(usize, 1)
+    while i < cast(usize, n^.nkids) {
+        arg := kid(c, n, i)
+        if i <= cast(usize, e.nparams) {
+            want := c^.table^.params[cast(usize, e.params) + (i - cast(usize, 1))]
+            if mismatched(c, want, check_expr(c, arg, want)) {
+                diag.arg_u64(c^.diags, cast(u64, i))
+                if by_name {
+                    arg_name(c, callee_node)
+                    fail_at(c, messages.M_MISMATCH_ARG_OF, arg)
+                } else {
+                    fail_at(c, messages.M_MISMATCH_ARG, arg)
+                }
+                if decl != 0 {
+                    d := node(c, decl)
+                    if i + cast(usize, 1) < cast(usize, d^.nkids) {
+                        param := node(c, kid(c, d, i + cast(usize, 1)))
+                        diag.note(c^.diags, messages.M_PARAM_HERE, decl_unit + 1,
+                                  param^.name_begin, param^.name_begin + param^.name_len)
+                    }
+                }
+            }
+        } else {
+            check_expr(c, arg, 0)
+        }
+        i += cast(usize, 1)
+    }
+    return e.ret
+}
+
+check_index :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
+    base := check_expr(c, kid(c, n, cast(usize, 0)), 0)
+    idx := check_expr(c, kid(c, n, cast(usize, 1)), types.TY_USIZE)
+    if idx != types.TY_ERROR && !types.is_integer(idx) {
+        arg_type(c, idx)
+        fail_at(c, messages.M_INDEX_TYPE, kid(c, n, cast(usize, 1)))
+    }
+    if base == types.TY_ERROR {
+        return base
+    }
+    k := types.at(c^.table, base)^.kind
+    if k == types.K_ARRAY || k == types.K_SLICE || k == types.K_POINTER {
+        return types.at(c^.table, base)^.element
+    }
+    arg_type(c, base)
+    fail_at(c, messages.M_NOT_INDEXABLE, kid(c, n, cast(usize, 0)))
+    return types.TY_ERROR
+}
+
+check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node, expected: u32) -> u32 {
+    # A bare `Choice.Case` with no payload.
+    ref := case_constructor(c, index)
+    if ref.is_case {
+        if ref.slot == 0 {
+            return types.TY_ERROR
+        }
+        choice_id := choice_of_constructor(c, index)
+        e := types.at(c^.table, choice_id)
+        ci := c^.table^.cases + cast(usize, e^.cases) + cast(usize, ref.slot - 1)
+        if ci^.nmembers != 0 {
+            arg_name(c, n)
+            arg_pool(c, e^.name_begin, e^.name_len)
+            fail_name(c, messages.M_CASE_NEEDS_PAYLOAD, n)
+            return types.TY_ERROR
+        }
+        return choice_id
+    }
+
+    # Module member access: sink.print(...), io.MAX, io.SomeType.
+    base_index := kid(c, n, cast(usize, 0))
+    base_node := node(c, base_index)
+    if base_node^.kind == ast.N_IDENT {
+        alias := lookup(c, base_node^.name_begin, base_node^.name_len)
+        if alias != 0 && sym(c, alias)^.kind == SYM_MODULE {
+            c^.node_syms[cast(usize, base_index)] = alias
+            annotate(c, base_index, types.TY_ERROR)
+            member := module_member(c, sym(c, alias)^.module_unit,
+                                    n^.name_begin, n^.name_len)
+            if member == 0 {
+                arg_name(c, base_node)
+                arg_name(c, n)
+                fail_name(c, messages.M_NO_MEMBER, n)
+                return types.TY_ERROR
+            }
+            c^.node_syms[cast(usize, index)] = member
+            m := sym(c, member)
+            if m^.kind == SYM_TYPENAME {
+                arg_name(c, base_node)
+                arg_name(c, n)
+                fail_name(c, messages.M_QUALIFIED_TYPE_AS_VALUE, n)
+                return types.TY_ERROR
+            }
+            # A module-qualified constant is still a constant, so it adapts to
+            # the expected type exactly as an unqualified one does (D-0012).
+            if m^.kind == SYM_CONST && expected != 0 {
+                if types.is_integer(expected) && !m^.const_is_float &&
+                        types.fits(m^.const_int, expected) {
+                    return expected
+                }
+                if types.is_float(expected) {
+                    return expected
+                }
+            }
+            return m^.type
+        }
+    }
+
+    base := check_expr(c, base_index, 0)
+    if base == types.TY_ERROR {
+        return base
+    }
+    e := types.at(c^.table, base)
+    if e^.kind == types.K_SLICE {
+        if name_is(c, c^.cur_src, n^.name_begin, n^.name_len, "ptr") {
+            return types.pointer_to(c^.table, e^.element)
+        }
+        if name_is(c, c^.cur_src, n^.name_begin, n^.name_len, "len") {
+            return types.TY_USIZE
+        }
+        arg_type(c, base)
+        fail_name(c, messages.M_SLICE_MEMBER, n)
+        return types.TY_ERROR
+    }
+    if e^.kind != types.K_STRUCT {
+        arg_type(c, base)
+        fail_name(c, messages.M_NEEDS_STRUCT, n)
+        return types.TY_ERROR
+    }
+    slot := find_member(c, c^.cur_src, base, n^.name_begin, n^.name_len)
+    if slot == 0 {
+        arg_type(c, base)
+        arg_name(c, n)
+        fail_name(c, messages.M_NO_FIELD, n)
+        suggest_member(c, n, base)
+        if e^.decl != 0 {
+            d := node(c, e^.decl)
+            arg_type(c, base)
+            diag.note(c^.diags, messages.M_DECLARED_HERE, e^.unit + 1,
+                      d^.name_begin, d^.name_begin + d^.name_len)
+        }
+        return types.TY_ERROR
+    }
+    return (c^.table^.members + cast(usize, e^.members) + cast(usize, slot - 1))^.type
+}
+
+check_field_values :: fn(c: ^Checker, n: ^ast.Node) {
+    i := cast(usize, 0)
+    while i < cast(usize, n^.nkids) {
+        check_expr(c, kid(c, node(c, kid(c, n, i)), cast(usize, 0)), 0)
+        i += cast(usize, 1)
+    }
+}
+
+# Whether child `i` of `n` repeats the name of an earlier child, from `first`
+# on; gives that child's node id, or 0.
+repeats_name :: fn(c: ^Checker, n: ^ast.Node, first: usize, i: usize) -> u32 {
+    one := node(c, kid(c, n, i))
+    j := first
+    while j < i {
+        other := node(c, kid(c, n, j))
+        if bytes_equal(c^.cur_src, one^.name_begin, one^.name_len,
+                       c^.cur_src, other^.name_begin, other^.name_len) {
+            return kid(c, n, j)
+        }
+        j += cast(usize, 1)
+    }
+    return 0
+}
+
+check_struct_lit :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
+    id := lookup(c, n^.name_begin, n^.name_len)
+    if id == 0 {
+        arg_name(c, n)
+        fail_name(c, messages.M_UNKNOWN_TYPE, n)
+        check_field_values(c, n)
+        return types.TY_ERROR
+    }
+    s := sym(c, id)
+    owner := s^.type
+    is_struct := s^.kind == SYM_TYPENAME
+    if is_struct {
+        is_struct = types.at(c^.table, owner)^.kind == types.K_STRUCT
+    }
+    if !is_struct {
+        arg_name(c, n)
+        fail_name(c, messages.M_NOT_A_STRUCT, n)
+        check_field_values(c, n)
+        return types.TY_ERROR
+    }
+    # An index, not a pointer into the table: checking a value can move it.
+    members := cast(usize, types.at(c^.table, owner)^.members)
+    i := cast(usize, 0)
+    while i < cast(usize, n^.nkids) {
+        field := node(c, kid(c, n, i))
+        value := kid(c, field, cast(usize, 0))
+        if repeats_name(c, n, cast(usize, 0), i) != 0 {
+            arg_name(c, field)
+            fail_name(c, messages.M_REPEATED_FIELD, field)
+        }
+        slot := find_member(c, c^.cur_src, owner, field^.name_begin, field^.name_len)
+        if slot == 0 {
+            arg_name(c, field)
+            arg_type(c, owner)
+            fail_name(c, messages.M_UNKNOWN_FIELD, field)
+            suggest_member(c, field, owner)
+            check_expr(c, value, 0)
+        } else {
+            want := (c^.table^.members + members +
+                     cast(usize, slot - 1))^.type
+            if mismatched(c, want, check_expr(c, value, want)) {
+                arg_name(c, field)
+                fail_at(c, messages.M_MISMATCH_FIELD, value)
+            }
+        }
+        i += cast(usize, 1)
+    }
+    return owner
+}
+
+# Why an expression cannot be assigned through: a message id, or 0 when it can.
+# `constant` is the symbol the message names, when it names one.
+Lvalue :: struct {
+    id: u32
+    constant: u32
+}
+
+symbol_problem :: fn(c: ^Checker, id: u32, param_ok: bool) -> Lvalue {
+    r: Lvalue
+    kind := sym(c, id)^.kind
+    if kind == SYM_VAR || (kind == SYM_PARAM && param_ok) {
+        return r
+    }
+    r.id = messages.M_NOT_ASSIGNABLE
+    if kind == SYM_CONST {
+        r.id = messages.M_ASSIGN_CONST
+        r.constant = id
+    }
+    if kind == SYM_FN {
+        r.id = messages.M_ASSIGN_FN
+    }
+    return r
+}
+
+lvalue_problem :: fn(c: ^Checker, index: u32) -> Lvalue {
+    ok: Lvalue
+    n := node(c, index)
+    k := n^.kind
+    if k == ast.N_IDENT {
+        id := c^.node_syms[cast(usize, index)]
+        if id == 0 {
+            return ok                 # resolution already failed; no cascade
+        }
+        return symbol_problem(c, id, true)
+    }
+    if k == ast.N_DEREF {
+        return ok
+    }
+    if k == ast.N_INDEX {
+        base := kid(c, n, cast(usize, 0))
+        base_type := c^.expr_types[cast(usize, base)]
+        bk := types.at(c^.table, base_type)^.kind
+        if bk == types.K_POINTER || bk == types.K_SLICE {
+            return ok
+        }
+        return lvalue_problem(c, base)
+    }
+    if k == ast.N_FIELD {
+        # A module-qualified name resolved to a symbol behaves like an ident.
+        id := c^.node_syms[cast(usize, index)]
+        if id != 0 {
+            return symbol_problem(c, id, false)
+        }
+        return lvalue_problem(c, kid(c, n, cast(usize, 0)))
+    }
+    bad: Lvalue
+    bad.id = messages.M_NOT_ASSIGNABLE
+    return bad
+}
+
+# --- statements ------------------------------------------------------------
+
+check_condition :: fn(c: ^Checker, index: u32) {
+    t := check_expr(c, index, types.TY_BOOL)
+    if t != types.TY_ERROR && t != types.TY_BOOL {
+        arg_type(c, t)
+        fail_at(c, messages.M_CONDITION, index)
+    }
+}
+
+check_stmts :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    i := cast(usize, 0)
+    while i < cast(usize, n^.nkids) {
+        check_stmt(c, kid(c, n, i))
+        i += cast(usize, 1)
+    }
+}
+
+check_block :: fn(c: ^Checker, index: u32) {
+    push_scope(c)
+    check_stmts(c, index)
+    pop_scope(c)
+}
+
+check_if :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    check_condition(c, kid(c, n, cast(usize, 0)))
+    check_block(c, kid(c, n, cast(usize, 1)))
+    otherwise := kid(c, n, cast(usize, 2))
+    if otherwise != 0 {
+        if node(c, otherwise)^.kind == ast.N_IF {
+            check_if(c, otherwise)
+        } else {
+            check_block(c, otherwise)
+        }
+    }
+}
+
+check_var :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    declared := kid(c, n, cast(usize, 0))
+    init := kid(c, n, cast(usize, 1))
+
+    type_id: u32 = types.TY_ERROR
+    if declared != 0 {
+        type_id = resolve_type(c, declared)
+        if init != 0 {
+            if mismatched(c, type_id, check_expr(c, init, type_id)) {
+                fail_at(c, messages.M_MISMATCH_INIT, init)
+            }
+        }
+    } else {
+        got := check_expr(c, init, 0)
+        if types.at(c^.table, got)^.kind == types.K_VOID {
+            fail_at(c, messages.M_INFER_VOID, init)
+            got = types.TY_ERROR
+        }
+        type_id = got
+    }
+    id := declare_local(c, SYM_VAR, n, type_id)
+    c^.node_syms[cast(usize, index)] = id
+}
+
+compound_result :: fn(op: u32) -> u32 {
+    # token kind -> binary op code, for compound assignment
+    if op == token.K_PLUS_EQ { return 0 }
+    if op == token.K_MINUS_EQ { return 1 }
+    if op == token.K_STAR_EQ { return 2 }
+    if op == token.K_SLASH_EQ { return 3 }
+    if op == token.K_PERCENT_EQ { return 4 }
+    if op == token.K_AMP_EQ { return 13 }
+    if op == token.K_PIPE_EQ { return 14 }
+    if op == token.K_TILDE_EQ { return 15 }
+    if op == token.K_SHL_EQ { return 16 }
+    return 17
+}
+
+check_assign :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    target_index := kid(c, n, cast(usize, 0))
+    value_index := kid(c, n, cast(usize, 1))
+
+    target := check_expr(c, target_index, 0)
+    if target != types.TY_ERROR {
+        problem := lvalue_problem(c, target_index)
+        if problem.id != 0 {
+            if problem.constant != 0 {
+                s := sym(c, problem.constant)
+                diag.arg_window(c^.diags, s^.name_src, s^.name_begin, s^.name_len)
+            }
+            fail_at(c, problem.id, target_index)
+        }
+    }
+    hint := target
+    if target == types.TY_ERROR {
+        hint = 0
+    }
+    value := check_expr(c, value_index, hint)
+    if target == types.TY_ERROR || value == types.TY_ERROR {
+        return
+    }
+
+    if n^.aux == token.K_ASSIGN {
+        if mismatched(c, target, value) {
+            fail_at(c, messages.M_MISMATCH_ASSIGN, value_index)
+        }
+        return
+    }
+
+    op := compound_result(n^.aux)
+    spelled := token.display(n^.aux)
+    target_ptr := types.at(c^.table, target)^.kind == types.K_POINTER
+    if op == 0 || op == 1 {
+        if target_ptr && types.is_integer(value) {
+            return
+        }
+        if types.is_numeric(target) && target == value {
+            return
+        }
+        fail_operands(c, messages.M_OPERANDS_NUMERIC, n, spelled, target, value)
+        return
+    }
+    if op == 2 || op == 3 {
+        if !(types.is_numeric(target) && target == value) {
+            fail_operands(c, messages.M_OPERANDS_NUMERIC, n, spelled, target, value)
+        }
+        return
+    }
+    if op >= 13 && op <= 15 {
+        if !(types.is_integer(target) && target == value) {
+            fail_operands(c, messages.M_OPERANDS_INTEGER, n, spelled, target, value)
+        }
+        return
+    }
+    if op == 4 {
+        if !(types.is_integer(target) && target == value) {
+            fail_operands(c, messages.M_OPERANDS_INTEGER, n, spelled, target, value)
+        }
+        return
+    }
+    # shifts accept any integer count
+    if !(types.is_integer(target) && types.is_integer(value)) {
+        fail_operands(c, messages.M_OPERANDS_SHIFT, n, spelled, target, value)
+    }
+}
+
+# Whether the pattern of arm `i` repeats that of an earlier arm.
+seen_earlier :: fn(c: ^Checker, n: ^ast.Node, i: usize) -> bool {
+    one := node(c, kid(c, node(c, kid(c, n, i)), cast(usize, 0)))
+    j := cast(usize, 1)
+    while j < i {
+        other := node(c, kid(c, node(c, kid(c, n, j)), cast(usize, 0)))
+        if other^.kind == one^.kind {
+            if one^.kind == ast.N_PATINT && one^.int_value == other^.int_value {
+                return true
+            }
+            if one^.kind == ast.N_PATCASE && bytes_equal(
+                    c^.cur_src, one^.name_begin, one^.name_len,
+                    c^.cur_src, other^.name_begin, other^.name_len) {
+                return true
+            }
+        }
+        j += cast(usize, 1)
+    }
+    return false
+}
+
+check_match :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    scrutinee := check_expr(c, kid(c, n, cast(usize, 0)), 0)
+    on_choice := types.at(c^.table, scrutinee)^.kind == types.K_CHOICE
+    on_int := types.is_integer(scrutinee)
+    if scrutinee != types.TY_ERROR && !on_int && !on_choice {
+        arg_type(c, scrutinee)
+        fail_at(c, messages.M_MATCH_TYPE, kid(c, n, cast(usize, 0)))
+    }
+
+    has_wildcard := false
+    covered := cast(u32, 0)
+
+    i := cast(usize, 1)
+    while i < cast(usize, n^.nkids) {
+        arm := node(c, kid(c, n, i))
+        pattern_index := kid(c, arm, cast(usize, 0))
+        pattern := node(c, pattern_index)
+        push_scope(c)
+
+        if pattern^.kind == ast.N_PATWILD {
+            has_wildcard = true
+        }
+        if pattern^.kind == ast.N_PATINT {
+            if on_choice {
+                fail_at(c, messages.M_PATTERN_TYPE, pattern_index)
+            }
+            if on_int {
+                if seen_earlier(c, n, i) {
+                    diag.arg_u64(c^.diags, pattern^.int_value)
+                    fail_at(c, messages.M_DUPLICATE_VALUE_ARM, pattern_index)
+                }
+                if !types.fits(pattern^.int_value, scrutinee) {
+                    arg_type(c, scrutinee)
+                    fail_at(c, messages.M_INT_FIT, pattern_index)
+                }
+            }
+        }
+        if pattern^.kind == ast.N_PATCASE {
+            if on_int {
+                fail_at(c, messages.M_PATTERN_TYPE, pattern_index)
+            }
+            if on_choice {
+                found := find_case(c, c^.cur_src, scrutinee,
+                                   pattern^.name_begin, pattern^.name_len)
+                if found == 0 {
+                    arg_name(c, pattern)
+                    arg_type(c, scrutinee)
+                    fail_at(c, messages.M_NOT_A_CASE, pattern_index)
+                    suggest_case(c, pattern, scrutinee)
+                } else {
+                    if seen_earlier(c, n, i) {
+                        arg_name(c, pattern)
+                        fail_at(c, messages.M_DUPLICATE_CASE_ARM, pattern_index)
+                    } else {
+                        covered += 1
+                    }
+                    e := types.at(c^.table, scrutinee)
+                    ci := c^.table^.cases + cast(usize, e^.cases) + cast(usize, found - 1)
+                    if pattern^.nkids > 0 {
+                        if cast(usize, pattern^.nkids) != cast(usize, ci^.nmembers) {
+                            arg_name(c, pattern)
+                            diag.arg_u64(c^.diags, cast(u64, ci^.nmembers))
+                            diag.arg_u64(c^.diags, cast(u64, pattern^.nkids))
+                            fail_at(c, messages.M_BINDER_COUNT, pattern_index)
+                        }
+                    }
+                    j := cast(usize, 0)
+                    while j < cast(usize, pattern^.nkids) {
+                        binder := node(c, kid(c, pattern, j))
+                        bound: u32 = types.TY_ERROR
+                        if j < cast(usize, ci^.nmembers) {
+                            bound = (c^.table^.members + cast(usize, ci^.members) + j)^.type
+                        }
+                        # The whole pattern is underlined, as in Stage 0, whose
+                        # AST keeps no span per binder.
+                        bid := declare(c, SYM_VAR, binder^.name_begin, binder^.name_len,
+                                       pattern^.begin, pattern^.end)
+                        sym(c, bid)^.type = bound
+                        if j == cast(usize, 0) {
+                            c^.node_syms[cast(usize, kid(c, arm, cast(usize, 0)))] = bid
+                        }
+                        j += cast(usize, 1)
+                    }
+                }
+            }
+        }
+
+        # The body shares the binders' scope, so a local cannot redeclare one.
+        check_stmts(c, kid(c, arm, cast(usize, 1)))
+        pop_scope(c)
+        i += cast(usize, 1)
+    }
+
+    if on_choice && !has_wildcard {
+        if cast(usize, covered) < cast(usize, types.at(c^.table, scrutinee)^.ncases) {
+            arg_type(c, scrutinee)
+            fail_at(c, messages.M_MATCH_CASES, index)
+        }
+    }
+    if on_int && !has_wildcard {
+        fail_at(c, messages.M_MATCH_WILDCARD, index)
+    }
+}
+
+check_stmt :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    k := n^.kind
+
+    if k == ast.N_EXPRSTMT {
+        check_expr(c, kid(c, n, cast(usize, 0)), 0)
+        return
+    }
+    if k == ast.N_VAR {
+        check_var(c, index)
+        return
+    }
+    if k == ast.N_ASSIGN {
+        check_assign(c, index)
+        return
+    }
+    if k == ast.N_RETURN {
+        value := kid(c, n, cast(usize, 0))
+        if value != 0 {
+            if types.at(c^.table, c^.current_ret)^.kind == types.K_VOID {
+                fail_at(c, messages.M_RETURN_VOID, index)
+                check_expr(c, value, 0)
+                return
+            }
+            if mismatched(c, c^.current_ret, check_expr(c, value, c^.current_ret)) {
+                fail_at(c, messages.M_MISMATCH_RETURN, value)
+            }
+            return
+        }
+        if types.at(c^.table, c^.current_ret)^.kind != types.K_VOID {
+            arg_type(c, c^.current_ret)
+            fail_at(c, messages.M_RETURN_NOTHING, index)
+        }
+        return
+    }
+    if k == ast.N_IF {
+        check_if(c, index)
+        return
+    }
+    if k == ast.N_WHILE {
+        check_condition(c, kid(c, n, cast(usize, 0)))
+        c^.loop_depth += 1
+        check_block(c, kid(c, n, cast(usize, 1)))
+        c^.loop_depth -= 1
+        return
+    }
+    if k == ast.N_FOR {
+        lower := check_expr(c, kid(c, n, cast(usize, 0)), 0)
+        upper := check_expr(c, kid(c, n, cast(usize, 1)), lower)
+        ok := types.is_integer(lower) && lower == upper
+        if lower != types.TY_ERROR && upper != types.TY_ERROR && !ok {
+            fail(c, messages.M_FOR_BOUNDS, node(c, kid(c, n, cast(usize, 0)))^.begin,
+                 node(c, kid(c, n, cast(usize, 1)))^.end)
+        }
+        push_scope(c)
+        index_type: u32 = types.TY_ERROR
+        if types.is_integer(lower) {
+            index_type = lower
+        }
+        id := declare_local(c, SYM_VAR, n, index_type)
+        c^.node_syms[cast(usize, index)] = id
+        c^.loop_depth += 1
+        check_stmts(c, kid(c, n, cast(usize, 2)))
+        c^.loop_depth -= 1
+        pop_scope(c)
+        return
+    }
+    if k == ast.N_BREAK || k == ast.N_CONTINUE {
+        if c^.loop_depth == 0 {
+            if k == ast.N_BREAK {
+                fail_at(c, messages.M_BREAK_OUTSIDE, index)
+            } else {
+                fail_at(c, messages.M_CONTINUE_OUTSIDE, index)
+            }
+        }
+        return
+    }
+    if k == ast.N_MATCH {
+        check_match(c, index)
+        return
+    }
+}
+
+# --- top-level passes ------------------------------------------------------
+# Same order as Stage 0: collect names, resolve type definitions, resolve
+# signatures and constants, then check bodies. Declaration order never matters
+# because names are all collected first - and with several modules, neither
+# does module order, because each pass runs over the whole program before the
+# next one starts.
+
+unit_root :: fn(c: ^Checker, unit: u32) -> u32 {
+    return ast.unit_at(c^.arena, unit)^.root
+}
+
+# Points the checker at one module: its source buffer and its top-level scope.
+enter_module :: fn(c: ^Checker, unit: u32) {
+    c^.cur_unit = unit
+    c^.cur_src = ast.unit_at(c^.arena, unit)^.src
+}
+
+# The unit declaring this module name, or unit_count when there is none. Stage 0
+# keys a map by module name, so a repeated name resolves to the last file.
+unit_named :: fn(c: ^Checker, src: ^u8, begin: usize, len: usize) -> u32 {
+    found := cast(u32, c^.arena^.unit_count)
+    i := cast(usize, 0)
+    while i < c^.arena^.unit_count {
+        u := ast.unit_at(c^.arena, cast(u32, i))
+        if u^.name_len > cast(usize, 0) {
+            if bytes_equal(u^.src, u^.name_begin, u^.name_len, src, begin, len) {
+                found = cast(u32, i)
+            }
+        }
+        i += cast(usize, 1)
+    }
+    return found
+}
+
+# `use a.b` binds the last path segment as an alias for that module's scope.
+bind_uses :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
+    uses := cast(usize, f^.aux)
+    i := cast(usize, 0)
+    while i < uses {
+        use_index := kid(c, f, i)
+        u := node(c, use_index)
+        target := unit_named(c, c^.cur_src, u^.name_begin, u^.name_len)
+        if target == cast(u32, c^.arena^.unit_count) {
+            arg_name(c, u)
+            fail_at(c, messages.M_NOT_IN_PROGRAM, use_index)
+        } else {
+            begin := u^.name_begin
+            len := u^.name_len
+            j := u^.name_len
+            while j > cast(usize, 0) {
+                j -= cast(usize, 1)
+                if c^.cur_src[u^.name_begin + j] == 46 {       # '.'
+                    begin = u^.name_begin + j + cast(usize, 1)
+                    len = u^.name_len - j - cast(usize, 1)
+                    break
+                }
+            }
+            id := declare(c, SYM_MODULE, begin, len, u^.begin, u^.end)
+            sym(c, id)^.module_unit = target
+            c^.node_syms[cast(usize, use_index)] = id
+        }
+        i += cast(usize, 1)
+    }
+}
+
+# A struct or choice declaration: its symbol, and a fresh nominal type whose
+# body a later pass fills in. The type is also recorded against the declaration
+# itself, because a redeclared name leaves two declarations sharing a symbol.
+collect_type :: fn(c: ^Checker, decl_index: u32, kind: u32) {
+    d := node(c, decl_index)
+    n: types.Type
+    n.kind = kind
+    n.name_begin = types.intern_name(c^.table, c^.cur_src, d^.name_begin, d^.name_len)
+    n.name_len = d^.name_len
+    n.decl = decl_index
+    n.unit = c^.cur_unit
+    id := declare_named(c, SYM_TYPENAME, d)
+    type_id := types.add(c^.table, n)
+    sym(c, id)^.type = type_id
+    c^.node_syms[cast(usize, decl_index)] = id
+    annotate(c, decl_index, type_id)
+}
+
+collect_top_level :: fn(c: ^Checker) {
+    f := node(c, unit_root(c, c^.cur_unit))
+    i := cast(usize, f^.aux)                  # skip the `use` children
+    while i < cast(usize, f^.nkids) {
+        decl_index := kid(c, f, i)
+        d := node(c, decl_index)
+        k := d^.kind
+
+        if k == ast.N_FN {
+            id := declare_named(c, SYM_FN, d)
+            sym(c, id)^.is_global = true
+            sym(c, id)^.fn_node = decl_index
+            c^.node_syms[cast(usize, decl_index)] = id
+        }
+        if k == ast.N_STRUCT {
+            collect_type(c, decl_index, types.K_STRUCT)
+        }
+        if k == ast.N_CHOICE {
+            collect_type(c, decl_index, types.K_CHOICE)
+        }
+        if k == ast.N_CONST {
+            id := declare_named(c, SYM_CONST, d)
+            if sym(c, id)^.decl_node == 0 {        # a redeclaration keeps the first
+                sym(c, id)^.decl_node = decl_index
+            }
+            sym(c, id)^.is_global = true
+            c^.node_syms[cast(usize, decl_index)] = id
+        }
+        if k == ast.N_GLOBAL {
+            var_index := kid(c, d, cast(usize, 0))
+            id := declare_named(c, SYM_VAR, node(c, var_index))
+            sym(c, id)^.is_global = true
+            c^.node_syms[cast(usize, var_index)] = id
+        }
+        i += cast(usize, 1)
+    }
+}
+
+# One field of a struct or of a case's payload.
+add_field :: fn(c: ^Checker, field: ^ast.Node) {
+    m: types.Member
+    m.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                     field^.name_begin, field^.name_len)
+    m.name_len = field^.name_len
+    m.type = resolve_type(c, kid(c, field, cast(usize, 0)))
+    types.add_member(c^.table, m)
+}
+
+resolve_struct :: fn(c: ^Checker, decl_index: u32) {
+    d := node(c, decl_index)
+    type_id := c^.expr_types[cast(usize, decl_index)]
+    begin := cast(u32, c^.table^.member_count)
+    j := cast(usize, 0)
+    while j < cast(usize, d^.nkids) {
+        field := node(c, kid(c, d, j))
+        earlier := repeats_name(c, d, cast(usize, 0), j)
+        if earlier != 0 {
+            first := node(c, earlier)
+            arg_name(c, field)
+            arg_name(c, d)
+            fail_name(c, messages.M_DUPLICATE_FIELD, field)
+            diag.note(c^.diags, messages.M_FIRST_HERE, c^.cur_unit + 1,
+                      first^.name_begin, first^.name_begin + first^.name_len)
+        }
+        add_field(c, field)
+        j += cast(usize, 1)
+    }
+    types.at(c^.table, type_id)^.members = begin
+    types.at(c^.table, type_id)^.nmembers = d^.nkids
+}
+
+resolve_choice :: fn(c: ^Checker, decl_index: u32) {
+    d := node(c, decl_index)
+    type_id := c^.expr_types[cast(usize, decl_index)]
+    case_begin := cast(u32, c^.table^.case_count)
+    j := cast(usize, 0)
+    while j < cast(usize, d^.nkids) {
+        one := node(c, kid(c, d, j))
+        if repeats_name(c, d, cast(usize, 0), j) != 0 {
+            arg_name(c, one)
+            arg_name(c, d)
+            fail_name(c, messages.M_DUPLICATE_CASE, one)
+        }
+        member_begin := cast(u32, c^.table^.member_count)
+        m := cast(usize, 0)
+        while m < cast(usize, one^.nkids) {
+            field := node(c, kid(c, one, m))
+            if repeats_name(c, one, cast(usize, 0), m) != 0 {
+                arg_name(c, field)
+                arg_name(c, one)
+                fail_name(c, messages.M_DUPLICATE_PAYLOAD_FIELD, field)
+            }
+            add_field(c, field)
+            m += cast(usize, 1)
+        }
+        ci: types.CaseInfo
+        ci.name_begin = types.intern_name(c^.table, c^.cur_src,
+                                          one^.name_begin, one^.name_len)
+        ci.name_len = one^.name_len
+        ci.members = member_begin
+        ci.nmembers = one^.nkids
+        if one^.nkids > 0 {
+            payload: types.Type
+            payload.kind = types.K_STRUCT
+            payload.name_begin = types.synth_dotted_name(
+                c^.table, c^.cur_src, d^.name_begin, d^.name_len,
+                one^.name_begin, one^.name_len)
+            payload.name_len = d^.name_len + cast(usize, 1) + one^.name_len
+            payload.members = member_begin
+            payload.nmembers = one^.nkids
+            ci.payload = types.add(c^.table, payload)
+        }
+        types.add_case(c^.table, ci)
+        j += cast(usize, 1)
+    }
+    types.at(c^.table, type_id)^.cases = case_begin
+    types.at(c^.table, type_id)^.ncases = d^.nkids
+}
+
+# Depth-first search for a type that contains itself by value. `state` is per
+# type: 0 unvisited, 1 on the path, 2 done.
+contains_itself :: fn(c: ^Checker, type_id: u32, state: ^u8) -> bool {
+    slot := cast(usize, type_id)
+    if state[slot] == 2 {
+        return false
+    }
+    if state[slot] == 1 {
+        return true
+    }
+    state[slot] = 1
+    e := types.at(c^.table, type_id)
+    cyclic := members_reach(c, e^.members, e^.nmembers, state)
+    i := cast(usize, 0)
+    while i < cast(usize, e^.ncases) && !cyclic {
+        ci := c^.table^.cases + cast(usize, e^.cases) + i
+        cyclic = members_reach(c, ci^.members, ci^.nmembers, state)
+        i += cast(usize, 1)
+    }
+    state[slot] = 2
+    return cyclic
+}
+
+members_reach :: fn(c: ^Checker, begin: u32, count: u32, state: ^u8) -> bool {
+    i := cast(usize, 0)
+    while i < cast(usize, count) {
+        held := (c^.table^.members + cast(usize, begin) + i)^.type
+        while types.at(c^.table, held)^.kind == types.K_ARRAY {
+            held = types.at(c^.table, held)^.element   # elements are held by value
+        }
+        k := types.at(c^.table, held)^.kind
+        if k == types.K_STRUCT || k == types.K_CHOICE {
+            if contains_itself(c, held, state) {
+                return true
+            }
+        }
+        i += cast(usize, 1)
+    }
+    return false
+}
+
+# One report per cycle, at the declaration the search started from.
+check_cycles :: fn(c: ^Checker, decl_index: u32, state: ^u8, id: u32) {
+    if contains_itself(c, c^.expr_types[cast(usize, decl_index)], state) {
+        d := node(c, decl_index)
+        arg_name(c, d)
+        fail_name(c, id, d)
+    }
+}
+
+resolve_signature :: fn(c: ^Checker, decl_index: u32) {
+    d := node(c, decl_index)
+    is_extern := d^.aux == 1
+    mark := types.param_mark(c^.table)
+    j := cast(usize, 2)
+    while j < cast(usize, d^.nkids) {
+        param := node(c, kid(c, d, j))
+        earlier := repeats_name(c, d, cast(usize, 2), j)
+        if earlier != 0 {
+            first := node(c, earlier)
+            arg_name(c, param)
+            fail_name(c, messages.M_DUPLICATE_PARAM, param)
+            diag.note(c^.diags, messages.M_FIRST_HERE, c^.cur_unit + 1,
+                      first^.name_begin, first^.name_begin + first^.name_len)
+        }
+        param_type := resolve_type(c, kid(c, param, cast(usize, 0)))
+        # Anvil's aggregate passing is not the platform's C ABI (D-0017).
+        if is_extern && types.is_aggregate(c^.table, param_type) {
+            arg_type(c, param_type)
+            fail_name(c, messages.M_EXTERN_PARAM, param)
+        }
+        types.push_param(c^.table, param_type)
+        j += cast(usize, 1)
+    }
+    ret: u32 = types.TY_VOID
+    if kid(c, d, cast(usize, 0)) != 0 {
+        ret = resolve_type(c, kid(c, d, cast(usize, 0)))
+    }
+    if is_extern && types.is_aggregate(c^.table, ret) {
+        arg_type(c, ret)
+        fail_name(c, messages.M_EXTERN_RETURN, d)
+    }
+    sym(c, c^.node_syms[cast(usize, decl_index)])^.type =
+        types.fn_type(c^.table, mark, ret)
+}
+
+# Whether an expression is a float literal, negated any number of times.
+is_float_constant :: fn(c: ^Checker, index: u32) -> bool {
+    n := node(c, index)
+    if n^.kind == ast.N_FLOAT {
+        return true
+    }
+    if n^.kind == ast.N_UNARY && n^.aux == 0 {
+        return is_float_constant(c, kid(c, n, cast(usize, 0)))
+    }
+    return false
+}
+
+Constant :: struct {
+    ok: bool
+    is_float: bool          # the value stays in the source, as a literal
+    value: u64
+    type: u32               # what an untyped declaration of it would have
+}
+
+# The value of a `::` constant or of a global's initializer.
+constant_value :: fn(c: ^Checker, index: u32) -> Constant {
+    r: Constant
+    folded := fold_int(c, index)
+    if folded.ok {
+        r.ok = true
+        r.value = folded.value
+        r.type = types.TY_U64
+        if types.fits(folded.value, types.TY_I64) { r.type = types.TY_I64 }
+        if types.fits(folded.value, types.TY_I32) { r.type = types.TY_I32 }
+        return r
+    }
+    if is_float_constant(c, index) {
+        r.ok = true
+        r.is_float = true
+        r.type = types.TY_F64
+        return r
+    }
+    n := node(c, index)
+    if n^.kind == ast.N_BOOL {
+        r.ok = true
+        r.value = cast(u64, n^.aux)
+        r.type = types.TY_BOOL
+    }
+    return r
+}
+
+# Evaluates a `::` constant unless that has been done, in the module that
+# declares it.
+evaluate_constant :: fn(c: ^Checker, id: u32) {
+    s := sym(c, id)                # stays put: folding declares no symbols
+    if s^.const_state == CONST_ACTIVE {
+        diag.arg_window(c^.diags, s^.name_src, s^.name_begin, s^.name_len)
+        diag.error(c^.diags, messages.M_CONST_CYCLE, s^.unit + 1,
+                   s^.span_begin, s^.span_end)
+        s^.const_state = CONST_FAILED
+    }
+    if s^.const_state != CONST_WAITING {
+        return
+    }
+    s^.const_state = CONST_ACTIVE
+    using_unit := c^.cur_unit
+    using_blocked := c^.fold_blocked
+    enter_module(c, s^.unit)
+    c^.fold_blocked = false
+    value := kid(c, node(c, s^.decl_node), cast(usize, 0))
+    found := constant_value(c, value)
+    if !found.ok && !c^.fold_blocked {
+        fail_at(c, messages.M_CONST_INIT, value)
+    }
+    c^.fold_blocked = using_blocked
+    enter_module(c, using_unit)
+    if !found.ok {
+        s^.const_state = CONST_FAILED
+        return
+    }
+    s^.const_state = CONST_DONE
+    s^.const_int = found.value
+    s^.const_is_float = found.is_float
+    if s^.type == types.TY_ERROR {
+        s^.type = found.type
+    }
+}
+
+resolve_global :: fn(c: ^Checker, var_index: u32) {
+    v := node(c, var_index)
+    id := c^.node_syms[cast(usize, var_index)]
+    declared := kid(c, v, cast(usize, 0))
+    init := kid(c, v, cast(usize, 1))
+    type_id: u32 = types.TY_ERROR
+    if declared != 0 {
+        type_id = resolve_type(c, declared)
+    }
+    if init != 0 {
+        if declared != 0 {
+            if mismatched(c, type_id, check_expr(c, init, type_id)) {
+                fail_at(c, messages.M_MISMATCH_INIT, init)
+            }
+        } else {
+            type_id = check_expr(c, init, 0)
+            if type_id == types.TY_VOID {
+                fail_at(c, messages.M_INFER_VOID, init)
+                type_id = types.TY_ERROR
+            }
+        }
+        # The backend needs the value itself, so it has to be a constant.
+        c^.fold_blocked = false
+        found := constant_value(c, init)
+        if !found.ok && !c^.fold_blocked {
+            fail_at(c, messages.M_GLOBAL_INIT, init)
+        }
+        sym(c, id)^.const_int = found.value
+        sym(c, id)^.const_is_float = found.is_float
+    }
+    sym(c, id)^.type = type_id
+}
+
+# --- return paths ----------------------------------------------------------
+
+block_returns :: fn(c: ^Checker, index: u32) -> bool {
+    b := node(c, index)
+    i := cast(usize, 0)
+    while i < cast(usize, b^.nkids) {
+        if stmt_returns(c, kid(c, b, i)) {
+            return true
+        }
+        i += cast(usize, 1)
+    }
+    return false
+}
+
+stmt_returns :: fn(c: ^Checker, index: u32) -> bool {
+    n := node(c, index)
+    k := n^.kind
+    if k == ast.N_RETURN {
+        return true
+    }
+    if k == ast.N_IF {
+        otherwise := kid(c, n, cast(usize, 2))
+        if otherwise == 0 {
+            return false
+        }
+        if !block_returns(c, kid(c, n, cast(usize, 1))) {
+            return false
+        }
+        if node(c, otherwise)^.kind == ast.N_IF {
+            return stmt_returns(c, otherwise)
+        }
+        return block_returns(c, otherwise)
+    }
+    if k == ast.N_MATCH {
+        # Exhaustiveness is checked separately.
+        i := cast(usize, 1)
+        while i < cast(usize, n^.nkids) {
+            if !block_returns(c, kid(c, node(c, kid(c, n, i)), cast(usize, 1))) {
+                return false
+            }
+            i += cast(usize, 1)
+        }
+        return n^.nkids > 1
+    }
+    return false
+}
+
+check_body :: fn(c: ^Checker, decl_index: u32) {
+    d := node(c, decl_index)
+    body := kid(c, d, cast(usize, 1))
+    if body == 0 {
+        return                                # extern
+    }
+    e := types.at(c^.table, sym(c, c^.node_syms[cast(usize, decl_index)])^.type)^
+    push_scope(c)
+    j := cast(usize, 2)
+    while j < cast(usize, d^.nkids) {
+        param_index := kid(c, d, j)
+        slot := j - cast(usize, 2)
+        param_type: u32 = types.TY_ERROR
+        if slot < cast(usize, e.nparams) {
+            param_type = c^.table^.params[cast(usize, e.params) + slot]
+        }
+        id := declare_local(c, SYM_PARAM, node(c, param_index), param_type)
+        c^.node_syms[cast(usize, param_index)] = id
+        j += cast(usize, 1)
+    }
+    c^.current_ret = e.ret
+    c^.loop_depth = 0
+    # Statements share the parameter scope, so a local cannot shadow a
+    # parameter - as in Stage 0.
+    check_stmts(c, body)
+    if e.ret != types.TY_VOID && e.ret != types.TY_ERROR && !block_returns(c, body) {
+        arg_name(c, d)
+        fail_name(c, messages.M_MISSING_RETURN, d)
+    }
+    pop_scope(c)
+}
+
+PASS_STRUCTS       :: 0
+PASS_CHOICES       :: 1
+PASS_STRUCT_CYCLES :: 2
+PASS_CHOICE_CYCLES :: 3
+PASS_SIGNATURES    :: 4
+PASS_CONSTANTS     :: 5
+PASS_GLOBALS       :: 6
+PASS_BODIES        :: 7
+PASS_COUNT         :: 8
+
+# Runs one pass over every declaration of the current module.
+run_pass :: fn(c: ^Checker, pass: u32, state: ^u8) {
+    f := node(c, unit_root(c, c^.cur_unit))
+    i := cast(usize, f^.aux)
+    while i < cast(usize, f^.nkids) {
+        index := kid(c, f, i)
+        k := node(c, index)^.kind
+        i += cast(usize, 1)
+        if k == ast.N_STRUCT {
+            if pass == PASS_STRUCTS { resolve_struct(c, index) }
+            if pass == PASS_STRUCT_CYCLES {
+                check_cycles(c, index, state, messages.M_STRUCT_CYCLE)
+            }
+        }
+        if k == ast.N_CHOICE {
+            if pass == PASS_CHOICES { resolve_choice(c, index) }
+            if pass == PASS_CHOICE_CYCLES {
+                check_cycles(c, index, state, messages.M_CHOICE_CYCLE)
+            }
+        }
+        if k == ast.N_FN {
+            if pass == PASS_SIGNATURES { resolve_signature(c, index) }
+            if pass == PASS_BODIES { check_body(c, index) }
+        }
+        if k == ast.N_CONST && pass == PASS_CONSTANTS {
+            evaluate_constant(c, c^.node_syms[cast(usize, index)])
+        }
+        if k == ast.N_GLOBAL && pass == PASS_GLOBALS {
+            resolve_global(c, kid(c, node(c, index), cast(usize, 0)))
+        }
+    }
+}
+
+run :: fn(c: ^Checker) {
+    # `str` is the builtin name for []u8. Builtins live below every module
+    # scope, so they come first and are never popped.
+    str_type := types.slice_of(c^.table, types.TY_U8)
+    s: Symbol
+    s.kind = SYM_TYPENAME
+    s.type = str_type
+    s.name_src = c^.builtin_names
+    s.name_begin = cast(usize, 0)
+    s.name_len = cast(usize, 3)
+    bind(c, add_symbol(c, s))
+    c^.builtin_end = c^.scope_count
+
+    units := c^.arena^.unit_count
+    i := cast(usize, 0)
+    while i < units {
+        enter_module(c, cast(u32, i))
+        c^.unit_scope_begin[i] = c^.scope_count
+        c^.unit_scope_end[i] = c^.scope_count
+        collect_top_level(c)
+        i += cast(usize, 1)
+    }
+    i = cast(usize, 0)
+    while i < units {
+        enter_module(c, cast(u32, i))
+        c^.unit_alias_begin[i] = c^.scope_count
+        c^.unit_alias_end[i] = c^.scope_count
+        bind_uses(c)
+        i += cast(usize, 1)
+    }
+    c^.locals_base = c^.scope_count
+
+    # Each pass covers the whole program before the next begins. Every nominal
+    # type exists once names are collected, so the cycle search's per-type state
+    # can be sized after the types are resolved.
+    state: ^u8 = cast(^u8, cast(usize, 0))
+    pass := cast(u32, 0)
+    while pass < PASS_COUNT {
+        if pass == PASS_STRUCT_CYCLES {
+            state = mem.alloc_zeroed(c^.table^.count)
+        }
+        i = cast(usize, 0)
+        while i < units {
+            enter_module(c, cast(u32, i))
+            run_pass(c, pass, state)
+            i += cast(usize, 1)
+        }
+        pass += 1
+    }
+    mem.free(state)
+}
+
+# --- typed-AST dump --------------------------------------------------------
+# Mirrors the TypeDumper in the Stage 0 driver line for line. The walk order
+# must match exactly; it relies on both sides already building the same AST.
+
+print_name_of :: fn(c: ^Checker, n: ^ast.Node) {
+    i := cast(usize, 0)
+    while i < n^.name_len {
+        sink.putchar(cast(i32, c^.cur_src[n^.name_begin + i]))
+        i += cast(usize, 1)
+    }
+}
+
+# Field and case names live in the type table's pool, not in any source.
+print_member_name :: fn(c: ^Checker, m: ^types.Member) {
+    i := cast(usize, 0)
+    while i < m^.name_len {
+        sink.putchar(cast(i32, c^.table^.names[m^.name_begin + i]))
+        i += cast(usize, 1)
+    }
+}
+
+# `?` means no type was recorded, which is expected for constant initializers:
+# Stage 0 folds those rather than type-checking them.
+print_type_or_unknown :: fn(c: ^Checker, type_id: u32) {
+    if type_id == types.TY_NONE {
+        sink.putchar(63)                        # '?'
+        return
+    }
+    types.print_type(c^.table, type_id)
+}
+
+dump_sym_line :: fn(c: ^Checker, tag: i32, n: ^ast.Node, type_id: u32) {
+    sink.putchar(tag)
+    sink.putchar(32)
+    print_name_of(c, n)
+    sink.putchar(32)
+    print_type_or_unknown(c, type_id)
+    sink.newline()
+}
+
+dump_expr :: fn(c: ^Checker, index: u32) {
+    if index == 0 {
+        return
+    }
+    n := node(c, index)
+    sink.print("E ")
+    sink.print_u64(cast(u64, n^.begin))
+    sink.putchar(45)                            # '-'
+    sink.print_u64(cast(u64, n^.end))
+    sink.putchar(32)
+    print_type_or_unknown(c, c^.expr_types[cast(usize, index)])
+    sink.newline()
+
+    k := n^.kind
+    if k == ast.N_UNARY || k == ast.N_DEREF {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        return
+    }
+    if k == ast.N_BINARY || k == ast.N_INDEX {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        dump_expr(c, kid(c, n, cast(usize, 1)))
+        return
+    }
+    if k == ast.N_FIELD {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        return
+    }
+    if k == ast.N_CAST {
+        dump_expr(c, kid(c, n, cast(usize, 1)))
+        return
+    }
+    if k == ast.N_CALL {
+        i := cast(usize, 0)
+        while i < cast(usize, n^.nkids) {
+            dump_expr(c, kid(c, n, i))
+            i += cast(usize, 1)
+        }
+        return
+    }
+    if k == ast.N_STRUCTLIT {
+        i := cast(usize, 0)
+        while i < cast(usize, n^.nkids) {
+            dump_expr(c, kid(c, node(c, kid(c, n, i)), cast(usize, 0)))
+            i += cast(usize, 1)
+        }
+        return
+    }
+}
+
+dump_block :: fn(c: ^Checker, index: u32) {
+    b := node(c, index)
+    i := cast(usize, 0)
+    while i < cast(usize, b^.nkids) {
+        dump_stmt(c, kid(c, b, i))
+        i += cast(usize, 1)
+    }
+}
+
+dump_if :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    dump_expr(c, kid(c, n, cast(usize, 0)))
+    dump_block(c, kid(c, n, cast(usize, 1)))
+    otherwise := kid(c, n, cast(usize, 2))
+    if otherwise != 0 {
+        if node(c, otherwise)^.kind == ast.N_IF {
+            dump_if(c, otherwise)
+        } else {
+            dump_block(c, otherwise)
+        }
+    }
+}
+
+dump_stmt :: fn(c: ^Checker, index: u32) {
+    n := node(c, index)
+    k := n^.kind
+
+    if k == ast.N_EXPRSTMT {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        return
+    }
+    if k == ast.N_VAR {
+        id := c^.node_syms[cast(usize, index)]
+        type_id: u32 = types.TY_NONE
+        if id != 0 {
+            type_id = sym(c, id)^.type
+        }
+        dump_sym_line(c, 86, n, type_id)      # 'V'
+        dump_expr(c, kid(c, n, cast(usize, 1)))
+        return
+    }
+    if k == ast.N_ASSIGN {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        dump_expr(c, kid(c, n, cast(usize, 1)))
+        return
+    }
+    if k == ast.N_RETURN {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        return
+    }
+    if k == ast.N_IF {
+        dump_if(c, index)
+        return
+    }
+    if k == ast.N_WHILE {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        dump_block(c, kid(c, n, cast(usize, 1)))
+        return
+    }
+    if k == ast.N_FOR {
+        id := c^.node_syms[cast(usize, index)]
+        type_id: u32 = types.TY_NONE
+        if id != 0 {
+            type_id = sym(c, id)^.type
+        }
+        dump_sym_line(c, 86, n, type_id)
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        dump_expr(c, kid(c, n, cast(usize, 1)))
+        dump_block(c, kid(c, n, cast(usize, 2)))
+        return
+    }
+    if k == ast.N_MATCH {
+        dump_expr(c, kid(c, n, cast(usize, 0)))
+        i := cast(usize, 1)
+        while i < cast(usize, n^.nkids) {
+            arm := node(c, kid(c, n, i))
+            pattern := node(c, kid(c, arm, cast(usize, 0)))
+            if pattern^.kind == ast.N_PATCASE {
+                scrutinee := c^.expr_types[cast(usize, kid(c, n, cast(usize, 0)))]
+                if types.at(c^.table, scrutinee)^.kind == types.K_CHOICE {
+                    found := find_case(c, c^.cur_src, scrutinee,
+                                       pattern^.name_begin, pattern^.name_len)
+                    if found != 0 {
+                        e := types.at(c^.table, scrutinee)
+                        ci := c^.table^.cases + cast(usize, e^.cases) +
+                              cast(usize, found - 1)
+                        j := cast(usize, 0)
+                        while j < cast(usize, pattern^.nkids) {
+                            binder := node(c, kid(c, pattern, j))
+                            bound := cast(u32, 0)
+                            if j < cast(usize, ci^.nmembers) {
+                                bound = (c^.table^.members +
+                                         cast(usize, ci^.members) + j)^.type
+                            }
+                            dump_sym_line(c, 86, binder, bound)
+                            j += cast(usize, 1)
+                        }
+                    }
+                }
+            }
+            dump_block(c, kid(c, arm, cast(usize, 1)))
+            i += cast(usize, 1)
+        }
+        return
+    }
+}
+
+dump_decl :: fn(c: ^Checker, index: u32) {
+    d := node(c, index)
+    k := d^.kind
+
+    if k == ast.N_FN {
+        id := c^.node_syms[cast(usize, index)]
+        type_id: u32 = types.TY_NONE
+        if id != 0 {
+            type_id = sym(c, id)^.type
+        }
+        dump_sym_line(c, 68, d, type_id)      # 'D'
+        body := kid(c, d, cast(usize, 1))
+        if body != 0 {
+            j := cast(usize, 2)
+            while j < cast(usize, d^.nkids) {
+                param_index := kid(c, d, j)
+                param := node(c, param_index)
+                pid := c^.node_syms[cast(usize, param_index)]
+                ptype := cast(u32, 0)
+                if pid != 0 {
+                    ptype = sym(c, pid)^.type
+                }
+                dump_sym_line(c, 86, param, ptype)
+                j += cast(usize, 1)
+            }
+            dump_block(c, body)
+        }
+        return
+    }
+    if k == ast.N_STRUCT {
+        type_id := sym(c, c^.node_syms[cast(usize, index)])^.type
+        dump_sym_line(c, 68, d, type_id)
+        e := types.at(c^.table, type_id)
+        j := cast(usize, 0)
+        while j < cast(usize, e^.nmembers) {
+            m := c^.table^.members + cast(usize, e^.members) + j
+            sink.print("F ")
+            print_member_name(c, m)
+            sink.putchar(32)
+            print_type_or_unknown(c, m^.type)
+            sink.newline()
+            j += cast(usize, 1)
+        }
+        return
+    }
+    if k == ast.N_CHOICE {
+        type_id := sym(c, c^.node_syms[cast(usize, index)])^.type
+        dump_sym_line(c, 68, d, type_id)
+        e := types.at(c^.table, type_id)
+        j := cast(usize, 0)
+        while j < cast(usize, e^.ncases) {
+            ci := c^.table^.cases + cast(usize, e^.cases) + j
+            sink.print("C ")
+            i := cast(usize, 0)
+            while i < ci^.name_len {
+                sink.putchar(cast(i32, c^.table^.names[ci^.name_begin + i]))
+                i += cast(usize, 1)
+            }
+            sink.newline()
+            m := cast(usize, 0)
+            while m < cast(usize, ci^.nmembers) {
+                entry := c^.table^.members + cast(usize, ci^.members) + m
+                sink.print("F ")
+                print_member_name(c, entry)
+                sink.putchar(32)
+                print_type_or_unknown(c, entry^.type)
+                sink.newline()
+                m += cast(usize, 1)
+            }
+            j += cast(usize, 1)
+        }
+        return
+    }
+    if k == ast.N_CONST {
+        id := c^.node_syms[cast(usize, index)]
+        type_id: u32 = types.TY_NONE
+        if id != 0 {
+            type_id = sym(c, id)^.type
+        }
+        dump_sym_line(c, 68, d, type_id)
+        dump_expr(c, kid(c, d, cast(usize, 0)))
+        return
+    }
+    if k == ast.N_GLOBAL {
+        var_index := kid(c, d, cast(usize, 0))
+        v := node(c, var_index)
+        id := c^.node_syms[cast(usize, var_index)]
+        type_id: u32 = types.TY_NONE
+        if id != 0 {
+            type_id = sym(c, id)^.type
+        }
+        dump_sym_line(c, 68, v, type_id)
+        dump_expr(c, kid(c, v, cast(usize, 1)))
+        return
+    }
+}
+
+# The root module only, as Stage 0's TypeDumper does, even though the whole
+# program was checked.
+dump_types :: fn(c: ^Checker) {
+    enter_module(c, cast(u32, 0))
+    f := node(c, unit_root(c, cast(u32, 0)))
+    i := cast(usize, f^.aux)
+    while i < cast(usize, f^.nkids) {
+        dump_decl(c, kid(c, f, i))
+        i += cast(usize, 1)
+    }
+}

@@ -1,0 +1,83 @@
+module corpus.aggregates
+
+# Layout coverage for the MIR type section (D-0026).
+#
+# It exists because a negative control showed the comparison could not
+# distinguish a Stage 1 that never walks a choice case's field types: in every
+# other source, each nominal type is also reachable some other way, so the
+# declaration order came out the same either way.
+#
+# `Ghost` is the input that distinguishes it: its case is never constructed and
+# never destructured, so no instruction mentions its payload struct, and
+# `Unused` is reachable *only* through the choice's case field list. A reader
+# still needs that layout -- a choice is sized by its widest payload -- so
+# missing it is a real defect, not just a printing difference.
+
+Deep :: struct {
+    scale: i32
+}
+
+# Reachable only as a `Wrapped` case field: never a slot, global or parameter.
+Unused :: struct {
+    k: i64
+    pad: i64
+}
+
+Inner :: struct {
+    a: i32
+    b: Deep
+}
+
+# `Held` carries a struct payload; `Pair` carries two scalars; `Nothing` has no
+# payload at all, so no payload struct is synthesized for it.
+Wrapped :: choice {
+    Held(inner: Inner)
+    Pair(left: i32, right: i32)
+    Ghost(u: Unused)
+    Nothing
+}
+
+# A struct reached only as a function parameter, to keep signature types in the
+# walk as well.
+Sized :: struct {
+    width: i32
+    height: i32
+}
+
+area :: fn(s: Sized) -> i32 {
+    return s.width * s.height
+}
+
+main :: fn() -> i32 {
+    d: Deep
+    d.scale = 3
+
+    i: Inner
+    i.a = 4
+    i.b = d
+
+    held := Wrapped.Held(i)
+    pair := Wrapped.Pair(5, 6)
+    nothing := Wrapped.Nothing
+
+    box: Sized
+    box.width = 2
+    box.height = 7
+
+    total := 0
+    match held {
+        Held(got) -> { total += got.a + got.b.scale }
+        Pair(l, r) -> { total += l + r }
+        _ -> { total += 0 }
+    }
+    match pair {
+        Held(got) -> { total += got.a }
+        Pair(l, r) -> { total += l * r }
+        _ -> { total += 0 }
+    }
+    match nothing {
+        Nothing -> { total += 1 }
+        _ -> { total += 100 }
+    }
+    return total + area(box)
+}

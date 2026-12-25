@@ -1,0 +1,134 @@
+module corpus.expressions
+
+# Structural coverage for the AST comparison. The other corpus files are
+# lexically interesting but do not parse; this one must parse, so that the
+# stage0/stage1 AST diff actually examines it.
+#
+# It exists because a negative control showed that no real source in the tree
+# contains an unparenthesized `a + b * c`, so a deliberately broken precedence
+# table went undetected. Every precedence level and associativity case is
+# written out here in an order where getting it wrong changes the tree.
+
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+Shape :: choice {
+    Circle(radius: i32)
+    Rect(w: i32, h: i32)
+    Empty
+}
+
+sink :: fn(n: i32) -> i32 {
+    return n
+}
+
+two :: fn(a: i32, b: i32) -> i32 {
+    return a + b
+}
+
+# Precedence, written so that a wrong table reshapes the tree.
+precedence :: fn(a: i32, b: i32, c: i32, d: i32) -> i32 {
+    p1 := a + b * c              # mul tighter than add
+    p2 := a * b + c              # and the mirror image
+    p3 := a - b - c              # left associative
+    p4 := a / b / c
+    p5 := a + b - c + d
+    p6 := a << b + c             # add tighter than shift
+    p7 := a & b << c             # shift tighter than and
+    p8 := a ~ b & c              # and tighter than xor
+    p9 := a | b ~ c              # xor tighter than or
+    q1 := a < b == true          # comparisons are left associative
+    q2 := a == b != false
+    q3 := a > b || a < c && a != d   # and tighter than or
+    q4 := a + b < c * d          # arithmetic tighter than comparison
+    q5 := a | b == c             # comparison tighter than bitwise or
+    return p1 + p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9
+}
+
+unaries :: fn(a: i32, flag: bool) -> i32 {
+    u1 := -a + 1                 # unary binds tighter than binary
+    u2 := -(a + 1)
+    u3 := !flag || flag
+    u4 := ~a & 255
+    u5 := - -a
+    return u1 + u2 + u4 + u5
+}
+
+postfixes :: fn(p: ^Point, grid: ^i32) -> i32 {
+    f1 := p^.x + p^.y
+    f2 := grid[0] + grid[1]
+    f3 := two(p^.x, p^.y) * 2
+    f4 := two(two(1, 2), two(3, 4))
+    f5 := sink(p^.x) - sink(p^.y)
+    return f1 + f2 + f3 + f4 + f5
+}
+
+conversions :: fn(n: i32) -> i32 {
+    c1 := cast(i64, n) + cast(i64, 1)
+    c2 := cast(usize, 0) + sizeof(Point)
+    c3 := sizeof(^Point) * 2
+    c4 := cast(i32, c2 + c3)
+    return c4 + cast(i32, c1)
+}
+
+literals :: fn() -> i32 {
+    composite := Point{ x: 1 + 2, y: 3 * 4 }
+    nested := Point{ x: two(1, 2), y: -5 }
+    empty := Point{}
+    text := "escapes: \n \t \\ \" \0 \x41"
+    ch := 'Z'
+    yes := true
+    return composite.x + nested.y + empty.x + cast(i32, ch) + cast(i32, yes)
+}
+
+control :: fn(n: i32, s: Shape) -> i32 {
+    total := 0
+
+    if n > 0 && n < 10 {
+        total += 1
+    } else if n == 0 {
+        total -= 1
+    } else {
+        total = n * 2
+    }
+
+    while total < 100 {
+        total += n + 1
+        if total > 50 {
+            break
+        }
+        continue
+    }
+
+    for i in 0..10 {
+        total += i * 2
+    }
+
+    match s {
+        Circle(r) -> { total += r * r }
+        Rect(w, h) -> { total += w * h }
+        Empty -> { total += 0 }
+    }
+
+    match n {
+        0 -> { total += 1 }
+        1 -> { total += 2 }
+        _ -> { total += 3 }
+    }
+
+    return total
+}
+
+types :: fn() {
+    a: i32
+    b: ^^Point
+    c: [4]i32
+    d: [2][3]u8
+    e: []u8
+    f: str
+    g: fn(i32, i32) -> i32
+    h: fn()
+    i: ^fn(i32) -> bool
+}
