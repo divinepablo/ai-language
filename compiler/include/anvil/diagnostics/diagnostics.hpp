@@ -84,7 +84,7 @@ public:
     unsigned errorCount() const { return errorCount_; }
     const std::vector<Diagnostic>& diagnostics() const { return diags_; }
 
-    /// Renders one diagnostic in the canonical format (D-0031):
+    /// Renders one diagnostic in the canonical format (D-0032):
     ///
     ///   error[E0202]: redeclaration of 'x'
     ///     --> test.anv:4:5

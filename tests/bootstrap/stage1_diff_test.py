@@ -249,26 +249,35 @@ def main() -> int:
             mismatches.append("\n".join(detail))
 
     # --- MIR ------------------------------------------------------------
-    # Still single-module: sema now checks the whole program, but lowering only
-    # walks the root, while Stage 0 lowers every module into one MIR module
-    # (D-0025).
+    # Whole-program, both sides: one MIR module holding every module in the
+    # import graph (D-0031), so this also pins module order, link names and
+    # string interning across modules.
     mir_compared = 0
     for source in sources:
-        if any(line.startswith("use ") for line in
-               source.read_text(encoding="utf-8").splitlines()):
-            continue
         stage0 = subprocess.run(
             [anvilc, "--emit=mir", str(source)], capture_output=True, text=True
         )
         if stage0.returncode != 0 or not stage0.stdout:
             continue  # does not parse or does not type-check
         stage1 = subprocess.run(
-            [str(dumper), "--mir", str(source)], capture_output=True, text=True, env=env
+            [str(dumper), "--mir", str(source)],
+            capture_output=True,
+            text=True,
+            # A string read from the wrong buffer is arbitrary bytes; report it
+            # as a mismatch rather than failing to decode it.
+            errors="replace",
+            env=env,
         )
 
         expected = stage0.stdout.replace("\r\n", "\n")
         actual = stage1.stdout.replace("\r\n", "\n")
         mir_compared += 1
+
+        if stage1.returncode != 0:
+            mismatches.append(
+                f"{source.relative_to(root)} (MIR): Stage 1 exited with "
+                f"{stage1.returncode}"
+            )
 
         if not mir_lines_agree(expected, actual):
             expected_lines = expected.splitlines()
@@ -296,7 +305,7 @@ def main() -> int:
         f"ASTs on {ast_compared} parseable file(s), "
         f"the accept/reject verdict on all {verdicts_compared} file(s), "
         f"typed ASTs on {types_compared} checkable file(s), "
-        f"MIR on {mir_compared} single-module file(s)"
+        f"whole-program MIR on {mir_compared} file(s)"
     )
     return 0
 

@@ -130,19 +130,17 @@ dump_types :: fn(prog: ^loader.Program) -> u32 {
     return errors
 }
 
+# One MIR module for the whole program, as in Stage 0 (D-0031).
 dump_mir :: fn(prog: ^loader.Program) -> u32 {
     arena := prog^.arena
-    root_unit := ast.unit_at(arena, cast(u32, 0))
 
     table := types.new_table()
     ck := sema.new_checker(arena, &table)
     sema.run(&ck)
-    # Lowering is still per module: the root is what the MIR dump covers.
-    sema.enter_module(&ck, cast(u32, 0))
 
-    m := mir.new_module(root_unit^.src)
-    lw := lower.new_lowerer(&m, arena, &ck, &table, root_unit^.src, root_unit^.text)
-    lower.run(&lw, root_unit^.root)
+    m := mir.new_module()
+    lw := lower.new_lowerer(&m, arena, &ck, &table)
+    lower.run(&lw)
     mir.print_module(&m, &table)
 
     errors := ck.errors + prog^.errors + lw.errors

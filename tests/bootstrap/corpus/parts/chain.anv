@@ -1,0 +1,12 @@
+module parts.chain
+
+# Reached both directly and through parts.palette, and lowered once. It is
+# visited inside palette's walk, which is what fixes its place in the output.
+
+STEP :: 0.125
+calls: usize = 2
+
+through :: fn(value: i32) -> f64 {
+    calls += 1
+    return cast(f64, value) * STEP
+}

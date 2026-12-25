@@ -79,6 +79,21 @@ CAST_PTRTOINT  :: 9
 CAST_INTTOPTR  :: 10
 CAST_PTRCAST   :: 11
 
+# A window into some module's source buffer. With one buffer per module (D-0029)
+# an offset alone identifies nothing, so every name and literal spelling the
+# printer needs carries the buffer it points into.
+Text :: struct {
+    src: ^u8
+    begin: usize
+    len: usize
+}
+
+# A link name, "<owner>.<name>"; an empty owner means the name stands bare.
+Link :: struct {
+    owner: Text
+    name: Text
+}
+
 Inst :: struct {
     op: u32
     type: u32                 # result type, or the operand type for stores
@@ -90,9 +105,8 @@ Inst :: struct {
     pred: u32
     cast_kind: u32
     aux_type: u32
-    sym_name_begin: usize     # @name for calls, globals and function addresses
-    sym_name_len: usize
-    sym_is_qualified: bool    # whether to print "<module>." before the name
+    sym: Link                 # @name for calls, globals and function addresses
+    lit: Text                 # spelling of a float constant
     target0: u32
     target1: u32
     next: u32                 # next instruction in this block, 0 = end
@@ -105,16 +119,12 @@ Block :: struct {
 }
 
 Slot :: struct {
-    name_begin: usize
-    name_len: usize
-    name_src: ^u8             # slots may be named from a literal, not the source
+    name: Text                # may be a literal ("lit.tmp"), not source text
     type: u32
 }
 
 Func :: struct {
-    name_begin: usize
-    name_len: usize
-    is_qualified: bool
+    name: Link
     type: u32
     is_extern: bool
     nparams: u32
@@ -126,17 +136,14 @@ Func :: struct {
 }
 
 Global :: struct {
-    name_begin: usize
-    name_len: usize
-    is_qualified: bool
+    name: Link
     type: u32
     init_is_float: bool
     init_int: u64
     # Float initializers keep their source spelling: Stage 0 prints %g, and
     # reproducing that formatter would test printf rather than lowering, so
     # the bootstrap diff compares the two numerically (D-0025).
-    init_begin: usize
-    init_len: usize
+    init: Text
 }
 
 StrEntry :: struct {
@@ -145,9 +152,7 @@ StrEntry :: struct {
 }
 
 Module :: struct {
-    name_begin: usize         # module name, as a source window
-    name_len: usize
-    src: ^u8
+    name: Text                # the root module's name
 
     insts: ^Inst
     inst_count: usize
@@ -182,9 +187,8 @@ Module :: struct {
     text_cap: usize
 }
 
-new_module :: fn(src: ^u8) -> Module {
+new_module :: fn() -> Module {
     m: Module
-    m.src = src
     m.inst_cap = cast(usize, 256)
     m.insts = cast(^Inst, mem.alloc_zeroed(m.inst_cap * sizeof(Inst)))
     m.inst_count = cast(usize, 1)          # index 0 is the null instruction
@@ -465,6 +469,18 @@ cast_name :: fn(kind: u32) -> str {
     return "?"
 }
 
+text_of :: fn(src: ^u8, begin: usize, len: usize) -> Text {
+    t: Text
+    t.src = src
+    t.begin = begin
+    t.len = len
+    return t
+}
+
+print_text :: fn(t: Text) {
+    print_window(t.src, t.begin, t.len)
+}
+
 print_window :: fn(buffer: ^u8, begin: usize, len: usize) {
     i := cast(usize, 0)
     while i < len {
@@ -482,14 +498,12 @@ print_value :: fn(id: u32) {
     print_dec(cast(u64, id))
 }
 
-# A link name: "<module>.<name>", bare for extern functions and the root
-# module's `main`.
-print_sym :: fn(m: ^Module, qualified: bool, begin: usize, len: usize) {
-    if qualified {
-        print_window(m^.src, m^.name_begin, m^.name_len)
+print_link :: fn(l: Link) {
+    if l.owner.len > cast(usize, 0) {
+        print_text(l.owner)
         io.putchar(46)                        # '.'
     }
-    print_window(m^.src, begin, len)
+    print_text(l.name)
 }
 
 print_type_suffix :: fn(m: ^Module, table: ^types.Table, type_id: u32) {
@@ -531,7 +545,7 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         io.print(" = fconst.")
         print_type_suffix(m, table, n^.type)
         io.putchar(32)
-        print_window(m^.src, n^.sym_name_begin, n^.sym_name_len)
+        print_text(n^.lit)
         io.newline()
         return
     }
@@ -608,14 +622,14 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
     if op == OP_GLOBAL_ADDR {
         print_value(n^.result)
         io.print(" = globaladdr @")
-        print_sym(m, n^.sym_is_qualified, n^.sym_name_begin, n^.sym_name_len)
+        print_link(n^.sym)
         io.newline()
         return
     }
     if op == OP_FN_ADDR {
         print_value(n^.result)
         io.print(" = fnaddr @")
-        print_sym(m, n^.sym_is_qualified, n^.sym_name_begin, n^.sym_name_len)
+        print_link(n^.sym)
         io.newline()
         return
     }
@@ -685,7 +699,7 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
             io.print(" = ")
         }
         io.print("call @")
-        print_sym(m, n^.sym_is_qualified, n^.sym_name_begin, n^.sym_name_len)
+        print_link(n^.sym)
         io.putchar(40)                        # '('
         print_args(m, n, cast(usize, 0))
         io.putchar(41)                        # ')'
@@ -749,7 +763,7 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
     } else {
         io.print("fn @")
     }
-    print_sym(m, f^.is_qualified, f^.name_begin, f^.name_len)
+    print_link(f^.name)
     io.putchar(40)
     i := cast(usize, 0)
     while i < cast(usize, e^.nparams) {
@@ -778,9 +792,9 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
         print_dec(cast(u64, s))
         io.print(": ")
         types.print_type(table, slot^.type)
-        if slot^.name_len > cast(usize, 0) {
+        if slot^.name.len > cast(usize, 0) {
             io.print(" ; ")
-            print_window(slot^.name_src, slot^.name_begin, slot^.name_len)
+            print_text(slot^.name)
         }
         if s < cast(usize, f^.nparams) {
             io.print(" (param)")
@@ -968,7 +982,7 @@ print_type_decl :: fn(table: ^types.Table, type_id: u32) {
 
 print_module :: fn(m: ^Module, table: ^types.Table) {
     io.print("module ")
-    print_window(m^.src, m^.name_begin, m^.name_len)
+    print_text(m^.name)
     io.newline()
 
     seen := mem.alloc_zeroed(table^.count + cast(usize, 1))
@@ -1017,12 +1031,12 @@ print_module :: fn(m: ^Module, table: ^types.Table) {
     while g < m^.global_count {
         entry := m^.globals + g
         io.print("global @")
-        print_sym(m, entry^.is_qualified, entry^.name_begin, entry^.name_len)
+        print_link(entry^.name)
         io.print(": ")
         types.print_type(table, entry^.type)
         io.print(" = ")
         if entry^.init_is_float {
-            print_window(m^.src, entry^.init_begin, entry^.init_len)
+            print_text(entry^.init)
         } else {
             print_dec(entry^.init_int)
         }

@@ -39,7 +39,7 @@ private:
 
     // --- diagnostics & recovery ---
     // One report per token: a second complaint about the token that already
-    // failed is noise, so it is dropped (D-0031).
+    // failed is noise, so it is dropped (D-0032).
     void errorAtCurrent(std::string message, DiagCode code = DiagCode::UnexpectedToken,
                         std::string help = {});
     void errorAt(DiagCode code, Span span, std::string message, std::string help = {});

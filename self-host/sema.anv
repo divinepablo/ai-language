@@ -35,6 +35,7 @@ Symbol :: struct {
     name_begin: usize
     name_len: usize
     type: u32
+    unit: u32               # the module it was declared in
     is_global: bool
     const_is_float: bool
     const_int: u64
@@ -303,6 +304,7 @@ declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize, type_id: u32) ->
     s: Symbol
     s.kind = kind
     s.name_src = c^.cur_src
+    s.unit = c^.cur_unit
     s.name_begin = begin
     s.name_len = len
     s.type = type_id
@@ -981,8 +983,10 @@ check_call :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
         }
         return types.TY_ERROR
     }
-    e := types.at(c^.table, callee)
-    if e^.kind != types.K_FN {
+    # Copied, not pointed to: checking an argument can intern a type, and that
+    # may move the table's array.
+    e := types.at(c^.table, callee)^
+    if e.kind != types.K_FN {
         fail(c)
         i := cast(usize, 1)
         while i < cast(usize, n^.nkids) {
@@ -991,14 +995,14 @@ check_call :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
         }
         return types.TY_ERROR
     }
-    if cast(usize, n^.nkids) - cast(usize, 1) != cast(usize, e^.nparams) {
+    if cast(usize, n^.nkids) - cast(usize, 1) != cast(usize, e.nparams) {
         fail(c)
     }
     i := cast(usize, 1)
     while i < cast(usize, n^.nkids) {
         want: u32 = types.TY_NONE
-        if i - cast(usize, 1) < cast(usize, e^.nparams) {
-            want = c^.table^.params[cast(usize, e^.params) + (i - cast(usize, 1))]
+        if i - cast(usize, 1) < cast(usize, e.nparams) {
+            want = c^.table^.params[cast(usize, e.params) + (i - cast(usize, 1))]
         }
         got := check_expr(c, kid(c, n, i), want)
         if want != 0 && got != types.TY_ERROR && got != want {
@@ -1006,7 +1010,7 @@ check_call :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
         }
         i += cast(usize, 1)
     }
-    return e^.ret
+    return e.ret
 }
 
 check_index :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
@@ -1123,7 +1127,8 @@ check_struct_lit :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
         fail(c)
         return types.TY_ERROR
     }
-    e := types.at(c^.table, owner)
+    # An index, not a pointer into the table: checking a value can move it.
+    members := cast(usize, types.at(c^.table, owner)^.members)
     i := cast(usize, 0)
     while i < cast(usize, n^.nkids) {
         field := node(c, kid(c, n, i))
@@ -1132,7 +1137,7 @@ check_struct_lit :: fn(c: ^Checker, n: ^ast.Node) -> u32 {
             fail(c)
             check_expr(c, kid(c, field, cast(usize, 0)), 0)
         } else {
-            want := (c^.table^.members + cast(usize, e^.members) +
+            want := (c^.table^.members + members +
                      cast(usize, slot - 1))^.type
             got := check_expr(c, kid(c, field, cast(usize, 0)), want)
             if got != types.TY_ERROR && got != want {

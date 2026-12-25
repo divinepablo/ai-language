@@ -7,6 +7,11 @@ module lower
 # `block_base + id`. Unreachable blocks are pruned and renumbered at the end of
 # each function, exactly as Stage 0 does, since statement lowering opens a
 # fresh block after every terminator.
+#
+# The whole program goes into one MIR module (D-0031): every module's globals in
+# load order, then every module's functions. `src` and `lexer_text` are the
+# buffers of the module being lowered; a name reached through a symbol may live
+# in another module's, so it is always read through the symbol's own unit.
 
 use std.mem
 use token
@@ -20,8 +25,8 @@ Lowerer :: struct {
     arena: ^ast.Arena
     ck: ^sema.Checker
     table: ^types.Table
-    src: ^u8
-    lexer_text: ^u8           # decoded bytes of string literals
+    src: ^u8                  # the current module's source
+    lexer_text: ^u8           # and the decoded bytes of its string literals
 
     func: u32
     block_base: usize
@@ -41,14 +46,12 @@ Lowerer :: struct {
 }
 
 new_lowerer :: fn(m: ^mir.Module, arena: ^ast.Arena, ck: ^sema.Checker,
-                  table: ^types.Table, src: ^u8, lexer_text: ^u8) -> Lowerer {
+                  table: ^types.Table) -> Lowerer {
     l: Lowerer
     l.m = m
     l.arena = arena
     l.ck = ck
     l.table = table
-    l.src = src
-    l.lexer_text = lexer_text
     l.slot_of_cap = ck^.sym_count + cast(usize, 64)
     l.slot_of = cast(^u32, mem.alloc_zeroed(l.slot_of_cap * sizeof(u32)))
     l.loop_cap = cast(usize, 32)
@@ -62,6 +65,15 @@ release :: fn(l: ^Lowerer) {
     mem.free(cast(^u8, l^.slot_of))
     mem.free(cast(^u8, l^.loop_continue))
     mem.free(cast(^u8, l^.loop_break))
+}
+
+# Points the lowerer at one module, and the checker with it: `sizeof` resolves
+# its type expression again here, in the scope of the module that wrote it.
+enter_module :: fn(l: ^Lowerer, unit: u32) {
+    u := ast.unit_at(l^.arena, unit)
+    l^.src = u^.src
+    l^.lexer_text = u^.text
+    sema.enter_module(l^.ck, unit)
 }
 
 node :: fn(l: ^Lowerer, index: u32) -> ^ast.Node {
@@ -188,13 +200,12 @@ const_int :: fn(l: ^Lowerer, type_id: u32, value: u64) -> u32 {
     return n.result
 }
 
-# `begin`/`len` delimit the literal's spelling in the source.
-const_float :: fn(l: ^Lowerer, type_id: u32, begin: usize, len: usize) -> u32 {
+# `lit` is the literal's spelling, in whichever module wrote it.
+const_float :: fn(l: ^Lowerer, type_id: u32, lit: mir.Text) -> u32 {
     n := blank(mir.OP_CONST_FLOAT)
     n.type = type_id
     n.result = new_value(l)
-    n.sym_name_begin = begin
-    n.sym_name_len = len
+    n.lit = lit
     emit(l, n)
     return n.result
 }
@@ -260,9 +271,7 @@ field_addr :: fn(l: ^Lowerer, base: u32, owner: u32, index: u32, field_type: u32
 add_slot :: fn(l: ^Lowerer, name_src: ^u8, name_begin: usize, name_len: usize,
                type_id: u32) -> u32 {
     s: mir.Slot
-    s.name_src = name_src
-    s.name_begin = name_begin
-    s.name_len = name_len
+    s.name = mir.text_of(name_src, name_begin, name_len)
     s.type = type_id
     mir.add_slot(l^.m, s)
     f := func_ptr(l)
@@ -318,13 +327,11 @@ lower_symbol_value :: fn(l: ^Lowerer, sym_id: u32, index: u32, type_id: u32) -> 
     s := sema.sym(l^.ck, sym_id)
     if s^.kind == sema.SYM_CONST {
         if s^.const_is_float {
-            init := const_init_node(l, sym_id)
-            if init != 0 {
-                init_node := node(l, init)
-                return const_float(l, type_id, init_node^.begin,
-                                   init_node^.end - init_node^.begin)
-            }
-            return const_float(l, type_id, cast(usize, 0), cast(usize, 0))
+            # The initializer is spelled in the declaring module's source,
+            # which need not be the one using the constant.
+            init := node(l, kid(l, node(l, s^.decl_node), cast(usize, 0)))
+            home := ast.unit_at(l^.arena, s^.unit)^.src
+            return const_float(l, type_id, spelling(home, init))
         }
         return const_int(l, type_id, s^.const_int)
     }
@@ -332,29 +339,38 @@ lower_symbol_value :: fn(l: ^Lowerer, sym_id: u32, index: u32, type_id: u32) -> 
         n := blank(mir.OP_FN_ADDR)
         n.type = type_id
         n.result = new_value(l)
-        n.sym_name_begin = s^.name_begin
-        n.sym_name_len = s^.name_len
-        n.sym_is_qualified = link_is_qualified(l, sym_id)
+        n.sym = link_name(l, sym_id)
         emit(l, n)
         return n.result
     }
     return load_or_addr(l, index, type_id)
 }
 
-# Non-extern names are emitted as "<module>.<name>"; extern names and the root
-# module's `main` stay bare, matching Stage 0's link names (D-0018).
-link_is_qualified :: fn(l: ^Lowerer, sym_id: u32) -> bool {
+# The source text a node covers.
+spelling :: fn(src: ^u8, n: ^ast.Node) -> mir.Text {
+    return mir.text_of(src, n^.begin, n^.end - n^.begin)
+}
+
+# "<module>.<name>", where the module is the one that declares the symbol.
+# Extern names stay bare, as does the root module's `main` - an imported
+# module's `main` is an ordinary function (D-0018).
+link_name :: fn(l: ^Lowerer, sym_id: u32) -> mir.Link {
     s := sema.sym(l^.ck, sym_id)
+    link: mir.Link
+    link.name = mir.text_of(s^.name_src, s^.name_begin, s^.name_len)
     if s^.kind == sema.SYM_FN {
-        fn_node := node(l, s^.fn_node)
-        if fn_node^.aux == 1 {
-            return false                      # extern
+        if node(l, s^.fn_node)^.aux == 1 {
+            return link                       # extern
         }
     }
-    if sema.name_is(l^.ck, s^.name_src, s^.name_begin, s^.name_len, "main") {
-        return false
+    if s^.unit == 0 {
+        if sema.name_is(l^.ck, s^.name_src, s^.name_begin, s^.name_len, "main") {
+            return link
+        }
     }
-    return true
+    u := ast.unit_at(l^.arena, s^.unit)
+    link.owner = mir.text_of(u^.src, u^.name_begin, u^.name_len)
+    return link
 }
 
 lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
@@ -372,7 +388,7 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
         return const_int(l, type_id, cast(u64, n^.aux))
     }
     if k == ast.N_FLOAT {
-        return const_float(l, type_id, n^.begin, n^.end - n^.begin)
+        return const_float(l, type_id, spelling(l^.src, n))
     }
     if k == ast.N_STR {
         return lower_string_lit(l, index, type_id)
@@ -400,6 +416,12 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
         ref := choice_case_of(l, index)
         if ref != 0 {
             return lower_choice_construct(l, index, ref, 0, cast(usize, 0))
+        }
+        # A module-qualified name (io.print, io.MAX): sema resolved the whole
+        # expression to a symbol, so it is treated like an identifier.
+        member_sym := sym_of(l, index)
+        if member_sym != 0 {
+            return lower_symbol_value(l, member_sym, index, type_id)
         }
         return load_or_addr(l, index, type_id)
     }
@@ -658,15 +680,16 @@ lower_struct_lit :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
     # Unmentioned fields are zero, and the temp is reused across loop
     # iterations, so clear it on every evaluation.
     mem_zero(l, base, type_id)
-    e := types.at(l^.table, type_id)
+    # An index, not a pointer into the table: lowering a value can intern a
+    # type, and that may move the table's array.
+    members := cast(usize, types.at(l^.table, type_id)^.members)
     i := cast(usize, 0)
     while i < cast(usize, n^.nkids) {
         field := node(l, kid(l, n, i))
         slot_index := sema.find_member(l^.ck, l^.src, type_id,
                                       field^.name_begin, field^.name_len)
         if slot_index != 0 {
-            member := l^.table^.members + cast(usize, e^.members) +
-                      cast(usize, slot_index - 1)
+            member := l^.table^.members + members + cast(usize, slot_index - 1)
             ptr := field_addr(l, base, type_id, slot_index - 1, member^.type)
             value := lower_expr(l, kid(l, field, cast(usize, 0)))
             if is_aggregate(l, member^.type) {
@@ -796,10 +819,7 @@ lower_call :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
         c.result = new_value(l)
     }
     if direct != 0 {
-        s := sema.sym(l^.ck, direct)
-        c.sym_name_begin = s^.name_begin
-        c.sym_name_len = s^.name_len
-        c.sym_is_qualified = link_is_qualified(l, direct)
+        c.sym = link_name(l, direct)
     }
     c.args = span.begin
     c.nargs = span.count
@@ -810,6 +830,15 @@ lower_call :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
 # --- addresses -------------------------------------------------------------
 # For aggregate subexpressions the rvalue already IS an address, which keeps
 # this uniform with lower_expr.
+
+global_addr :: fn(l: ^Lowerer, sym_id: u32) -> u32 {
+    g := blank(mir.OP_GLOBAL_ADDR)
+    g.type = types.pointer_to(l^.table, sema.sym(l^.ck, sym_id)^.type)
+    g.result = new_value(l)
+    g.sym = link_name(l, sym_id)
+    emit(l, g)
+    return g.result
+}
 
 lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
     n := node(l, index)
@@ -824,20 +853,17 @@ lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
         if mapped != 0 {
             return slot_addr(l, mapped - 1)
         }
-        s := sema.sym(l^.ck, sym_id)
-        g := blank(mir.OP_GLOBAL_ADDR)
-        g.type = types.pointer_to(l^.table, s^.type)
-        g.result = new_value(l)
-        g.sym_name_begin = s^.name_begin
-        g.sym_name_len = s^.name_len
-        g.sym_is_qualified = link_is_qualified(l, sym_id)
-        emit(l, g)
-        return g.result
+        return global_addr(l, sym_id)
     }
     if k == ast.N_DEREF {
         return lower_expr(l, kid(l, n, cast(usize, 0)))
     }
     if k == ast.N_FIELD {
+        # A module-qualified global is addressed directly.
+        member_sym := sym_of(l, index)
+        if member_sym != 0 {
+            return global_addr(l, member_sym)
+        }
         base_index := kid(l, n, cast(usize, 0))
         base_type := type_of(l, base_index)
         base := lower_expr(l, base_index)
@@ -1339,23 +1365,6 @@ prune_unreachable :: fn(l: ^Lowerer) {
     mem.free(cast(^u8, remap))
 }
 
-# The declaration a constant or global symbol was initialized from, so a float
-# initializer can be printed with its source spelling.
-const_init_node :: fn(l: ^Lowerer, sym_id: u32) -> u32 {
-    s := sema.sym(l^.ck, sym_id)
-    if s^.decl_node == 0 {
-        return 0
-    }
-    d := node(l, s^.decl_node)
-    if d^.kind == ast.N_CONST {
-        return kid(l, d, cast(usize, 0))
-    }
-    if d^.kind == ast.N_VAR {
-        return kid(l, d, cast(usize, 1))
-    }
-    return 0
-}
-
 lower_global :: fn(l: ^Lowerer, decl_index: u32) {
     d := node(l, decl_index)
     var_index := kid(l, d, cast(usize, 0))
@@ -1365,18 +1374,14 @@ lower_global :: fn(l: ^Lowerer, decl_index: u32) {
     }
     s := sema.sym(l^.ck, sym_id)
     g: mir.Global
-    g.name_begin = s^.name_begin
-    g.name_len = s^.name_len
-    g.is_qualified = link_is_qualified(l, sym_id)
+    g.name = link_name(l, sym_id)
     g.type = s^.type
     g.init_is_float = s^.const_is_float
     g.init_int = s^.const_int
     if s^.const_is_float {
         init := kid(l, node(l, var_index), cast(usize, 1))
         if init != 0 {
-            init_node := node(l, init)
-            g.init_begin = init_node^.begin
-            g.init_len = init_node^.end - init_node^.begin
+            g.init = spelling(l^.src, node(l, init))
         }
     }
     mir.add_global(l^.m, g)
@@ -1392,9 +1397,7 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
     is_extern := d^.aux == 1
 
     f: mir.Func
-    f.name_begin = s^.name_begin
-    f.name_len = s^.name_len
-    f.is_qualified = link_is_qualified(l, sym_id)
+    f.name = link_name(l, sym_id)
     f.type = s^.type
     f.is_extern = is_extern
     f.nparams = cast(u32, d^.nkids) - 2
@@ -1472,26 +1475,39 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
     func_ptr(l)^.num_values = l^.num_values
 }
 
-run :: fn(l: ^Lowerer, file_index: u32) {
-    f := node(l, file_index)
-    l^.m^.name_begin = f^.name_begin
-    l^.m^.name_len = f^.name_len
-
-    i := cast(usize, f^.aux)
+# Lowers one module's declarations of one kind.
+lower_decls :: fn(l: ^Lowerer, unit: u32, kind: u32) {
+    enter_module(l, unit)
+    f := node(l, ast.unit_at(l^.arena, unit)^.root)
+    i := cast(usize, f^.aux)                  # skip the `use` children
     while i < cast(usize, f^.nkids) {
         decl_index := kid(l, f, i)
-        if node(l, decl_index)^.kind == ast.N_GLOBAL {
-            lower_global(l, decl_index)
+        if node(l, decl_index)^.kind == kind {
+            if kind == ast.N_GLOBAL {
+                lower_global(l, decl_index)
+            } else {
+                lower_function(l, decl_index)
+            }
         }
         i += cast(usize, 1)
     }
+}
 
-    i = cast(usize, f^.aux)
-    while i < cast(usize, f^.nkids) {
-        decl_index := kid(l, f, i)
-        if node(l, decl_index)^.kind == ast.N_FN {
-            lower_function(l, decl_index)
-        }
+# The whole program, in Stage 0's order: every module's globals, then every
+# module's functions, each in load order with the root first.
+run :: fn(l: ^Lowerer) {
+    root := ast.unit_at(l^.arena, cast(u32, 0))
+    l^.m^.name = mir.text_of(root^.src, root^.name_begin, root^.name_len)
+
+    units := l^.arena^.unit_count
+    i := cast(usize, 0)
+    while i < units {
+        lower_decls(l, cast(u32, i), ast.N_GLOBAL)
+        i += cast(usize, 1)
+    }
+    i = cast(usize, 0)
+    while i < units {
+        lower_decls(l, cast(u32, i), ast.N_FN)
         i += cast(usize, 1)
     }
 }
