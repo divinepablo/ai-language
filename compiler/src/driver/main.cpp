@@ -526,7 +526,7 @@ private:
                     const anvil::sema::Type* type = nullptr;
                     for (const auto& symbol : sema_.symbols) {
                         if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
-                            symbol->name == s.name)
+                            symbol->type->structDecl == &s)
                             type = symbol->type;
                     }
                     line("D", s.name, typeOf(type));
@@ -539,7 +539,7 @@ private:
                     const anvil::sema::Type* type = nullptr;
                     for (const auto& symbol : sema_.symbols) {
                         if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
-                            symbol->name == c.name)
+                            symbol->type->choiceDecl == &c)
                             type = symbol->type;
                     }
                     line("D", c.name, typeOf(type));

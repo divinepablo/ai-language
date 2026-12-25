@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -70,7 +71,11 @@ std::string castName(CastKind kind) {
     return "?";
 }
 
-std::string typeSuffix(TypeRef type) { return type ? sema::typeToString(type) : "?"; }
+using sema::TypeNames;
+
+std::string typeText(TypeRef type, const TypeNames& names) {
+    return type ? sema::typeToString(type, names) : "?";
+}
 
 std::string fmtFloat(double value) {
     char buf[64];
@@ -82,7 +87,8 @@ std::string symName(const sema::Symbol* symbol) {
     return symbol->linkName.empty() ? symbol->name : symbol->linkName;
 }
 
-void printInst(std::string& out, const Inst& inst) {
+void printInst(std::string& out, const Inst& inst, const TypeNames& names) {
+    auto typeSuffix = [&](TypeRef type) { return typeText(type, names); };
     auto v = [](ValueId id) { return "v" + std::to_string(id); };
     auto args = [&](size_t from = 0) {
         std::string s;
@@ -167,7 +173,7 @@ void printInst(std::string& out, const Inst& inst) {
         break;
     case Op::FieldAddr:
         out += v(inst.result) + " = fieldaddr " + args() + ", " +
-               sema::typeToString(inst.auxType) + "." + std::to_string(inst.imm);
+               typeSuffix(inst.auxType) + "." + std::to_string(inst.imm);
         break;
     case Op::MemCopy:
         out += "memcopy." + typeSuffix(inst.type) + " " + args();
@@ -176,7 +182,7 @@ void printInst(std::string& out, const Inst& inst) {
         out += "memzero." + typeSuffix(inst.type) + " " + args();
         break;
     case Op::SizeOf:
-        out += v(inst.result) + " = sizeof " + sema::typeToString(inst.auxType);
+        out += v(inst.result) + " = sizeof " + typeSuffix(inst.auxType);
         break;
     case Op::CallDirect:
         if (inst.result)
@@ -211,28 +217,25 @@ void printInst(std::string& out, const Inst& inst) {
     out += "\n";
 }
 
-} // namespace
-
-std::string print(const Function& function) {
-    std::string out;
+void printFunction(std::string& out, const Function& function, const TypeNames& names) {
     const sema::Type* fnType = function.type;
     out += function.isExtern ? "extern fn @" : "fn @";
     out += function.name + "(";
     for (size_t i = 0; i < fnType->fnParams.size(); ++i) {
         if (i > 0)
             out += ", ";
-        out += sema::typeToString(fnType->fnParams[i]);
+        out += typeText(fnType->fnParams[i], names);
     }
     out += ")";
     if (!fnType->fnReturn->isVoid())
-        out += " -> " + sema::typeToString(fnType->fnReturn);
+        out += " -> " + typeText(fnType->fnReturn, names);
     if (function.isExtern) {
         out += "\n";
-        return out;
+        return;
     }
     out += " {\n";
     for (size_t i = 0; i < function.slots.size(); ++i) {
-        out += "  slot %" + std::to_string(i) + ": " + sema::typeToString(function.slots[i].type);
+        out += "  slot %" + std::to_string(i) + ": " + typeText(function.slots[i].type, names);
         if (!function.slots[i].name.empty())
             out += " ; " + function.slots[i].name;
         if (i < function.numParams)
@@ -242,10 +245,9 @@ std::string print(const Function& function) {
     for (const Block& block : function.blocks) {
         out += "b" + std::to_string(block.id) + ":\n";
         for (const Inst& inst : block.insts)
-            printInst(out, inst);
+            printInst(out, inst, names);
     }
     out += "}\n";
-    return out;
 }
 
 /// Collects every nominal (struct/choice) type the module refers to, in a
@@ -313,17 +315,43 @@ private:
     std::vector<TypeRef> ordered_;
 };
 
+/// Two modules can each declare a type of the same name, but the text has one
+/// namespace. The second such type is called `Name'2`, the third `Name'3`; a quote
+/// cannot appear in a declared name. The payload structs of a choice, "Shape.Circle",
+/// carry the mark of their choice.
+TypeNames distinctNames(const std::vector<TypeRef>& ordered) {
+    TypeNames names;
+    std::unordered_map<std::string, unsigned> seen;
+    std::unordered_set<TypeRef> payloads;
+    for (TypeRef type : ordered)
+        for (const sema::Type::Case& c : type->cases)
+            payloads.insert(c.payloadStruct);
+    for (TypeRef type : ordered) {
+        if (payloads.count(type) != 0)
+            continue;
+        unsigned number = ++seen[type->name];
+        if (number == 1)
+            continue;
+        std::string mark = "'" + std::to_string(number);
+        names[type] = type->name + mark;
+        for (const sema::Type::Case& c : type->cases)
+            if (c.payloadStruct)
+                names[c.payloadStruct] = c.payloadStruct->name + mark;
+    }
+    return names;
+}
+
 /// `type @Shape = struct { f32, f32 }` / `type @Maybe = choice { Some(i32), None() }`
 ///
 /// Field names are deliberately absent: MIR addresses fields positionally, so
 /// a name would be surface the backend cannot use. Case names stay, because
 /// they make the tag order legible and tie each case to its payload struct.
-std::string printTypeDecl(TypeRef type) {
-    std::string out = "type @" + type->name + " = ";
+std::string printTypeDecl(TypeRef type, const TypeNames& names) {
+    std::string out = "type @" + typeText(type, names) + " = ";
     if (type->kind == sema::Type::Kind::Struct) {
         out += "struct {";
         for (size_t i = 0; i < type->fields.size(); ++i)
-            out += (i ? ", " : " ") + sema::typeToString(type->fields[i].type);
+            out += (i ? ", " : " ") + typeText(type->fields[i].type, names);
         out += type->fields.empty() ? "}" : " }";
         return out + "\n";
     }
@@ -332,19 +360,28 @@ std::string printTypeDecl(TypeRef type) {
         const sema::Type::Case& c = type->cases[i];
         out += (i ? ", " : " ") + c.name + "(";
         for (size_t f = 0; f < c.fields.size(); ++f)
-            out += (f ? ", " : "") + sema::typeToString(c.fields[f].type);
+            out += (f ? ", " : "") + typeText(c.fields[f].type, names);
         out += ")";
     }
     out += type->cases.empty() ? "}" : " }";
     return out + "\n";
 }
 
+} // namespace
+
+std::string print(const Function& function) {
+    std::string out;
+    printFunction(out, function, {});
+    return out;
+}
+
 std::string print(const Module& module) {
     std::string out = "module " + module.name + "\n";
     NominalTypeCollector collector;
     collector.walk(module);
+    const TypeNames names = distinctNames(collector.ordered());
     for (TypeRef type : collector.ordered())
-        out += printTypeDecl(type);
+        out += printTypeDecl(type, names);
     for (size_t i = 0; i < module.strings.size(); ++i) {
         out += "str s" + std::to_string(i) + " = \"";
         for (char c : module.strings[i]) {
@@ -364,11 +401,11 @@ std::string print(const Module& module) {
         out += "\"\n";
     }
     for (const GlobalVar& g : module.globals) {
-        out += "global @" + g.name + ": " + sema::typeToString(g.type) + " = " +
+        out += "global @" + g.name + ": " + typeText(g.type, names) + " = " +
                (g.initIsFloat ? fmtFloat(g.initFloat) : std::to_string(g.initInt)) + "\n";
     }
     for (const Function& fn : module.functions)
-        out += print(fn);
+        printFunction(out, fn, names);
     return out;
 }
 

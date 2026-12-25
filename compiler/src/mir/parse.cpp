@@ -1,5 +1,6 @@
 #include "anvil/mir/parse.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <optional>
 #include <unordered_map>
@@ -209,10 +210,12 @@ private:
                     continue;
                 }
                 // Created empty; the second pass fills fields and cases, so a
-                // declaration naming a later type still resolves.
+                // declaration naming a later type still resolves. "Name'2" is
+                // the second type that was declared as Name.
+                std::string declared = name.substr(0, name.find('\''));
                 named_[name] = cur.eat("choice")
-                                   ? out_.types.declareChoice(nullptr, name)
-                                   : out_.types.anonymousStruct(name);
+                                   ? out_.types.declareChoice(nullptr, declared)
+                                   : out_.types.anonymousStruct(declared);
                 continue;
             }
             if (cur.eat("global @")) {
@@ -398,6 +401,12 @@ private:
                     return;
                 }
             }
+            // "Shape'2" has the payload structs "Shape.Circle'2" and so on; one that no
+            // instruction uses is not in the text.
+            size_t mark = std::min(name.find('\''), name.size());
+            auto payload = named_.find(name.substr(0, mark) + "." + one.name + name.substr(mark));
+            if (payload != named_.end())
+                one.payloadStruct = payload->second;
             target->cases.push_back(std::move(one));
             if (cur.eat(", "))
                 continue;

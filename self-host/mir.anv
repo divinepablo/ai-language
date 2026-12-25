@@ -945,6 +945,36 @@ collect_types :: fn(m: ^Module, table: ^types.Table, seen: ^u8, ordered: ^u32,
     }
 }
 
+# Two modules can each declare a type of the same name, but the text has one
+# namespace. The second such type is called `Name'2`, the third `Name'3`; the
+# payload structs of a choice, "Shape.Circle", carry the mark of their choice.
+mark_same_names :: fn(table: ^types.Table, ordered: ^u32, count: usize) {
+    for i in cast(usize, 0)..count {
+        e := types.at(table, ordered[i])
+        if e^.decl == 0 {
+            continue                        # a payload struct
+        }
+        number: u32 = 1
+        for j in cast(usize, 0)..i {
+            other := types.at(table, ordered[j])
+            if other^.decl != 0 && types.name_matches(table, other^.name_begin, other^.name_len,
+                                                      table^.names, e^.name_begin, e^.name_len) {
+                number += 1
+            }
+        }
+        if number == 1 {
+            continue
+        }
+        e^.mark = number
+        for j in cast(usize, 0)..cast(usize, e^.ncases) {
+            payload := (table^.cases + cast(usize, e^.cases) + j)^.payload
+            if payload != 0 {
+                types.at(table, payload)^.mark = number
+            }
+        }
+    }
+}
+
 # Field names are deliberately absent: MIR addresses fields positionally, so a
 # name would be surface the backend cannot use. Case names stay, because they
 # make the tag order legible and tie each case to its payload struct.
@@ -1012,6 +1042,7 @@ print_module :: fn(m: ^Module, table: ^types.Table) {
     ordered := cast(^u32, mem.alloc_zeroed((table^.count + cast(usize, 1)) * sizeof(u32)))
     nominal_count := cast(usize, 0)
     collect_types(m, table, seen, ordered, &nominal_count)
+    mark_same_names(table, ordered, nominal_count)
     i_type := cast(usize, 0)
     while i_type < nominal_count {
         print_type_decl(table, ordered[i_type])
