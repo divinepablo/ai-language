@@ -8,6 +8,8 @@ use std.io
 use std.mem
 use token
 use lexer
+use ast
+use parser
 
 # libc argv access, so the dumper can take a path like any other tool.
 print_usize :: fn(value: usize) {
@@ -74,14 +76,61 @@ dump :: fn(lx: ^lexer.Lexer) {
     }
 }
 
+# Compares a NUL-terminated C string with a str.
+cstr_eq :: fn(p: ^u8, s: str) -> bool {
+    i := cast(usize, 0)
+    while i < s.len {
+        if p[i] == 0 {
+            return false
+        }
+        if p[i] != s[i] {
+            return false
+        }
+        i += cast(usize, 1)
+    }
+    return p[i] == 0
+}
+
+dump_ast :: fn(source: str) {
+    lx := lexer.new_lexer(source.ptr, source.len)
+    lexer.run(&lx)
+
+    arena := ast.new_arena()
+    ps := parser.new_parser(&lx, &arena)
+    root := parser.parse_file(&ps)
+
+    pr: ast.Printer
+    pr.arena = &arena
+    pr.src = source.ptr
+    pr.text = lx.text
+    ast.print_file(&pr, root)
+
+    ast.release(&arena)
+    lexer.release(&lx)
+}
+
 main :: fn(argc: i32, argv: ^^u8) -> i32 {
     if argc < 2 {
-        io.println("usage: anvil-tokens <file.anv>")
+        io.println("usage: anvil-tokens [--ast] <file.anv>")
         return 2
     }
 
-    match io.read_file(argv[1]) {
+    want_ast := false
+    path_index := 1
+    if argc >= 3 {
+        if cstr_eq(argv[1], "--ast") {
+            want_ast = true
+            path_index = 2
+        }
+    }
+
+    match io.read_file(argv[path_index]) {
         Ok(source) -> {
+            if want_ast {
+                dump_ast(source)
+                mem.free(source.ptr)
+                return 0
+            }
             lx := lexer.new_lexer(source.ptr, source.len)
             lexer.run(&lx)
             dump(&lx)

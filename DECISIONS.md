@@ -519,3 +519,47 @@ how to *know* the port is faithful before any of it can compile a program.
   expected type, which made every `token.K_*` comparison against a `u32` fail
   for no visible reason. Writing the compiler in its own language is already
   paying for itself as a language test.
+
+## D-0023 — Stage 1 parser: flat node arena, verified by AST diffing (2026-12-25)
+
+**Status:** accepted (Phase 7, second increment)
+
+- **A flat node arena, not a tree of tagged unions.** Stage 0 uses
+  `std::variant` per node category (D-0011). Anvil has no variants and no
+  generics, so the Stage 1 AST takes the other classic compiler shape: one
+  growable array of uniform `Node`s, with children referenced by index into a
+  shared child list. No per-node allocation, and the printer becomes a simple
+  index walk. Index 0 is the null node, so 0 doubles as "absent" for optional
+  children (a missing return type, an `if` with no `else`).
+- **Children are built on a scratch stack and drained on completion.** The
+  first attempt had one shared child array, which silently let an outer node
+  absorb every child its inner nodes had already pushed — the AST diff caught
+  it immediately, as a flood of spurious `(?decl)` siblings. Nodes now collect
+  children on a scratch stack and `finish()` moves that group into the
+  permanent list, so nesting behaves as a stack of child groups.
+- **Verified the same way as the lexer:** `bootstrap.stage1_diff` compares both
+  the token stream and the AST against Stage 0 on every `.anv` file in the
+  tree, which includes the Stage 1 parser's own 1,237-line source. Two
+  normalizations, both deliberate and both narrow:
+  - Stage 0 prints the AST of *every* module in the import graph, root first,
+    while the Stage 1 dumper parses a single file. Only the root block is
+    compared; module resolution is not part of this increment.
+  - Float literal values are elided on both sides, for the same reason the
+    lexer dump omits them: Stage 0 prints `%g` of the parsed double, and
+    matching printf across two languages would test formatting rather than
+    parsing. Position and kind are still compared.
+- **The corpus is part of the proof.** A negative control — deliberately giving
+  `*` the precedence of `+` — initially passed, because *no source in the tree
+  contained an unparenthesized `a + b * c`*. The test was only as good as its
+  inputs. `tests/bootstrap/corpus/expressions.anv` now writes out every
+  precedence level and associativity case in an order where getting it wrong
+  reshapes the tree, plus every expression, statement, and type form; with it
+  in place the same control fails with a precise one-line report. Worth
+  remembering for the sema and lowering ports: a differential test needs
+  inputs that can distinguish.
+- **Error handling is thinner than Stage 0's on purpose.** Errors are counted
+  and recovery skips to the next terminator, but no diagnostics are formatted.
+  Stage 0 prints no AST at all for a file that fails to parse, so the diff only
+  ever compares files that parse cleanly; what the Stage 1 parser must
+  guarantee on bad input is termination, not fidelity. Every loop that can see
+  malformed input checks that the cursor advanced.

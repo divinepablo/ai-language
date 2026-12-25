@@ -55,11 +55,11 @@ if(Python3_Interpreter_FOUND)
                      --guide "${CMAKE_SOURCE_DIR}/docs/GUIDE.md"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/docs")
 
-    # Phase 7: the self-hosted lexer must produce the same token stream as the
-    # C++ one, on every source in the tree.
-    add_test(NAME bootstrap.lexer_diff
+    # Phase 7: the self-hosted front end must agree with the C++ one - same
+    # token stream and same AST - on every source in the tree.
+    add_test(NAME bootstrap.stage1_diff
              COMMAND ${Python3_EXECUTABLE}
-                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/lexer_diff_test.py"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/stage1_diff_test.py"
                      --anvilc $<TARGET_FILE:anvilc>
                      --root "${CMAKE_SOURCE_DIR}"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap")

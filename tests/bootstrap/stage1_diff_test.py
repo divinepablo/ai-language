@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Stage 0 vs Stage 1: the self-hosted front end must agree with the C++ one.
+
+Phase 7 ports the compiler into Anvil one stage at a time. This test covers the
+stages ported so far — the lexer and the parser. It builds `self-host/main.anv`
+with Stage 0, then over every .anv file in the tree requires:
+
+  * identical token streams (`--emit=tokens`, D-0022), and
+  * identical ASTs (`--emit=ast`, D-0023).
+
+`anvilc --emit=tokens` is the contract both sides print:
+
+    <Kind> <begin>-<end>[ <payload>]
+
+Byte offsets rather than line/column, because offsets remove a whole class of
+divergence; payloads are the decimal value for integer and character literals
+and the escaped text for string literals. Float values are deliberately absent
+— matching printf output in two languages would test formatting, not lexing.
+
+The corpus under tests/bootstrap/corpus/ holds inputs the real sources do not
+reach. Some of it does not parse (`1..5`, `5.`) — that is intentional, and is
+why token emission happens before the parser runs.
+
+Usage: lexer_diff_test.py --anvilc <path> --root <repo> --workdir <dir>
+"""
+
+import argparse
+import pathlib
+import re
+import subprocess
+import sys
+
+SEARCH_DIRS = ["stdlib", "self-host", "tests", "docs"]
+
+
+FLOAT = re.compile(r"\(float [^)]*\)")
+
+
+def normalize(text: str) -> str:
+    """CRLF-insensitive, and with float literal values elided."""
+    return FLOAT.sub("(float ?)", text.replace("\r\n", "\n"))
+
+
+def root_block(text: str) -> str:
+    """Stage 0 prints one `(file ...)` block per module, root first."""
+    lines = text.splitlines(keepends=True)
+    kept = []
+    for index, line in enumerate(lines):
+        if index > 0 and line.startswith("(file "):
+            break
+        kept.append(line)
+    return "".join(kept)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--anvilc", required=True)
+    parser.add_argument("--root", required=True)
+    parser.add_argument("--workdir", required=True)
+    args = parser.parse_args()
+
+    anvilc = str(pathlib.Path(args.anvilc).resolve())
+    root = pathlib.Path(args.root).resolve()
+    workdir = pathlib.Path(args.workdir).resolve()
+    workdir.mkdir(parents=True, exist_ok=True)
+
+    # --- build the Stage 1 lexer with Stage 0 ---------------------------
+    suffix = ".exe" if sys.platform == "win32" else ""
+    dumper = workdir / ("anvil-tokens" + suffix)
+    built = subprocess.run(
+        [anvilc, str(root / "self-host" / "main.anv"), "-o", str(dumper)],
+        capture_output=True,
+        text=True,
+    )
+    if built.returncode != 0:
+        print(
+            "FAIL: Stage 0 could not build the self-hosted lexer\n"
+            f"{built.stdout}{built.stderr}",
+            file=sys.stderr,
+        )
+        return 1
+
+    sources = sorted(
+        path
+        for directory in SEARCH_DIRS
+        for path in (root / directory).rglob("*.anv")
+    )
+    if not sources:
+        print("FAIL: no .anv sources found to compare", file=sys.stderr)
+        return 1
+
+    # --- tokens ---------------------------------------------------------
+    mismatches = []
+    for source in sources:
+        stage0 = subprocess.run(
+            [anvilc, "--emit=tokens", str(source)], capture_output=True, text=True
+        )
+        stage1 = subprocess.run([str(dumper), str(source)], capture_output=True, text=True)
+
+        if not stage0.stdout:
+            mismatches.append(f"{source.relative_to(root)}: Stage 0 emitted no tokens")
+            continue
+
+        if normalize(stage0.stdout) != normalize(stage1.stdout):
+            expected = normalize(stage0.stdout).splitlines()
+            actual = normalize(stage1.stdout).splitlines()
+            detail = [f"{source.relative_to(root)}:"]
+            for index in range(max(len(expected), len(actual))):
+                want = expected[index] if index < len(expected) else "<missing>"
+                got = actual[index] if index < len(actual) else "<missing>"
+                if want != got:
+                    detail.append(f"  token {index}: stage0 {want!r} vs stage1 {got!r}")
+                    if len(detail) > 6:
+                        detail.append("  ...")
+                        break
+            mismatches.append("\n".join(detail))
+
+    # --- ASTs -----------------------------------------------------------
+    # Two normalizations, both deliberate:
+    #  * Stage 0 prints the AST of every module in the import graph, root
+    #    first, while the Stage 1 dumper parses a single file. Compare the
+    #    root block only.
+    #  * Float literals are printed by Stage 0 as %g of the parsed double and
+    #    by Stage 1 as the literal's source text. Matching printf across two
+    #    languages would test formatting rather than parsing, so the value is
+    #    elided on both sides; the literal's position and kind are still
+    #    compared (D-0023).
+    ast_compared = 0
+    for source in sources:
+        stage0 = subprocess.run(
+            [anvilc, "--emit=ast", str(source)], capture_output=True, text=True
+        )
+        if stage0.returncode != 0 or not stage0.stdout:
+            continue  # does not parse; Stage 0 prints no AST, nothing to compare
+        stage1 = subprocess.run(
+            [str(dumper), "--ast", str(source)], capture_output=True, text=True
+        )
+
+        expected = root_block(normalize(stage0.stdout))
+        actual = normalize(stage1.stdout)
+        ast_compared += 1
+
+        if expected != actual:
+            expected_lines = expected.splitlines()
+            actual_lines = actual.splitlines()
+            detail = [f"{source.relative_to(root)} (AST):"]
+            for index in range(max(len(expected_lines), len(actual_lines))):
+                want = expected_lines[index] if index < len(expected_lines) else "<missing>"
+                got = actual_lines[index] if index < len(actual_lines) else "<missing>"
+                if want != got:
+                    detail.append(f"  line {index + 1}: stage0 {want!r}")
+                    detail.append(f"            stage1 {got!r}")
+                    if len(detail) > 7:
+                        detail.append("  ...")
+                        break
+            mismatches.append("\n".join(detail))
+
+    if mismatches:
+        print(f"FAIL: {len(mismatches)} mismatch(es):\n", file=sys.stderr)
+        for mismatch in mismatches:
+            print(mismatch, file=sys.stderr)
+        return 1
+
+    print(
+        f"stage0/stage1 agree: tokens on all {len(sources)} file(s), "
+        f"ASTs on {ast_compared} parseable file(s)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

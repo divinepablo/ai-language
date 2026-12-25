@@ -25,9 +25,9 @@ charter's order: the parser/AST port.
 | ----------------- | ------------------------- | ----------------------------------- |
 | Token kinds       | `self-host/token.anv`     | **done**, names pinned to Stage 0   |
 | Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
-| Token dumper      | `self-host/main.anv`      | **done**                            |
-| Parser / AST      | —                         | next                                |
-| Sema, MIR lowering| —                         | after the parser                    |
+| Dumper / driver   | `self-host/main.anv`      | **done** (`--ast` and token modes)   |
+| Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
+| Sema, MIR lowering| —                         | next                                |
 
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
 The same Anvil source now compiles and *runs* on two genuinely different

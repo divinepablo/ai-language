@@ -1,0 +1,775 @@
+module ast
+
+# The Stage 1 AST: a flat node arena, plus the S-expression printer whose
+# output must match `anvilc --emit=ast` byte for byte (D-0023).
+#
+# Stage 0 uses std::variant per node category. Anvil has no variants and no
+# generics, so this uses the other classic compiler layout: one growable array
+# of uniform nodes, with children referenced by index into a shared child list.
+# That needs no per-node allocation and makes the printer a simple walk.
+#
+# Child layout is fixed per kind and documented beside each constant. Index 0
+# is the null node, so 0 doubles as "absent" for optional children.
+
+use std.io
+use std.mem
+use token
+
+# --- types ---
+N_PRIM       :: 1    # aux = token kind
+N_NAMED      :: 2    # name window, optional qualifier window
+N_PTR        :: 3    # kids[0] = pointee
+N_ARRAY      :: 4    # kids[0] = size expr, kids[1] = element
+N_SLICE      :: 5    # kids[0] = element
+N_FNTYPE     :: 6    # kids[0] = return (0 = none), kids[1..] = params
+
+# --- expressions ---
+N_INT        :: 10   # int_value
+N_FLOAT      :: 11   # printed from the source span
+N_STR        :: 12   # name window into the LEXER TEXT arena (decoded bytes)
+N_CHAR       :: 13   # int_value
+N_BOOL       :: 14   # aux = 0 or 1
+N_IDENT      :: 15   # name window
+N_UNARY      :: 16   # aux = unary op, kids[0] = operand
+N_BINARY     :: 17   # aux = binary op, kids[0] = lhs, kids[1] = rhs
+N_CALL       :: 18   # kids[0] = callee, kids[1..] = arguments
+N_INDEX      :: 19   # kids[0] = base, kids[1] = index
+N_FIELD      :: 20   # kids[0] = base, name window = field
+N_DEREF      :: 21   # kids[0] = operand
+N_CAST       :: 22   # kids[0] = type, kids[1] = value
+N_SIZEOF     :: 23   # kids[0] = type
+N_STRUCTLIT  :: 24   # name window = type, kids = N_FIELDINIT nodes
+N_FIELDINIT  :: 25   # name window = field, kids[0] = value
+
+# --- statements ---
+N_BLOCK      :: 30   # kids = statements
+N_EXPRSTMT   :: 31   # kids[0] = expression
+N_VAR        :: 32   # name window, kids[0] = type (0 = none), kids[1] = init (0 = none)
+N_ASSIGN     :: 33   # aux = token kind of the operator, kids[0] = target, kids[1] = value
+N_RETURN     :: 34   # kids[0] = value (0 = none)
+N_IF         :: 35   # kids[0] = cond, kids[1] = then, kids[2] = else (0 = none)
+N_WHILE      :: 36   # kids[0] = cond, kids[1] = body
+N_FOR        :: 37   # name window, kids[0] = begin, kids[1] = end, kids[2] = body
+N_BREAK      :: 38
+N_CONTINUE   :: 39
+N_MATCH      :: 40   # kids[0] = scrutinee, kids[1..] = arms
+N_ARM        :: 41   # kids[0] = pattern, kids[1] = block
+N_PATWILD    :: 42
+N_PATINT     :: 43   # int_value
+N_PATCASE    :: 44   # name window, kids = binder N_NAME nodes
+N_NAME       :: 45   # name window only
+
+# --- declarations ---
+N_FN         :: 50   # aux = 1 when extern; name window;
+                     # kids[0] = return (0 = none), kids[1] = body (0 = none),
+                     # kids[2..] = N_PARAM
+N_PARAM      :: 51   # name window, kids[0] = type
+N_STRUCT     :: 52   # name window, kids = N_FIELDDEF
+N_FIELDDEF   :: 53   # name window, kids[0] = type
+N_CHOICE     :: 54   # name window, kids = N_CASEDEF
+N_CASEDEF    :: 55   # name window, kids = N_FIELDDEF
+N_CONST      :: 56   # name window, kids[0] = value
+N_GLOBAL     :: 57   # kids[0] = N_VAR
+N_USE        :: 58   # name window = the whole dotted path
+N_FILE       :: 59   # name window = module path (len 0 when absent)
+                     # aux = number of leading `use` children
+
+Node :: struct {
+    kind: u32
+    aux: u32
+    kids: u32
+    nkids: u32
+    begin: usize
+    end: usize
+    name_begin: usize
+    name_len: usize
+    qual_begin: usize
+    qual_len: usize
+    int_value: u64
+}
+
+Arena :: struct {
+    nodes: ^Node
+    count: usize
+    cap: usize
+    # Children live in two arrays. `scratch` is a stack of children belonging
+    # to nodes still being built; `kids` is the permanent, append-only list a
+    # finished node points into. Nested nodes finish first and drain their own
+    # group off the scratch stack, so an outer node never absorbs the children
+    # of an inner one.
+    kids: ^u32
+    kid_count: usize
+    kid_cap: usize
+    scratch: ^u32
+    scratch_count: usize
+    scratch_cap: usize
+}
+
+KidSpan :: struct {
+    begin: u32
+    count: u32
+}
+
+new_arena :: fn() -> Arena {
+    a: Arena
+    a.cap = cast(usize, 256)
+    a.nodes = cast(^Node, mem.alloc(a.cap * sizeof(Node)))
+    a.count = cast(usize, 1)        # node 0 is the null node
+    a.nodes[0] = empty_node()
+    a.kid_cap = cast(usize, 256)
+    a.kids = cast(^u32, mem.alloc(a.kid_cap * sizeof(u32)))
+    a.kid_count = cast(usize, 0)
+    a.scratch_cap = cast(usize, 256)
+    a.scratch = cast(^u32, mem.alloc(a.scratch_cap * sizeof(u32)))
+    a.scratch_count = cast(usize, 0)
+    return a
+}
+
+release :: fn(a: ^Arena) {
+    mem.free(cast(^u8, a^.nodes))
+    mem.free(cast(^u8, a^.kids))
+    mem.free(cast(^u8, a^.scratch))
+    a^.count = cast(usize, 0)
+}
+
+empty_node :: fn() -> Node {
+    n: Node
+    return n
+}
+
+add_node :: fn(a: ^Arena, n: Node) -> u32 {
+    if a^.count == a^.cap {
+        bigger_cap := a^.cap * 2
+        bigger := cast(^Node, mem.alloc(bigger_cap * sizeof(Node)))
+        mem.copy(cast(^u8, bigger), cast(^u8, a^.nodes), a^.count * sizeof(Node))
+        mem.free(cast(^u8, a^.nodes))
+        a^.nodes = bigger
+        a^.cap = bigger_cap
+    }
+    index := cast(u32, a^.count)
+    a^.nodes[a^.count] = n
+    a^.count += cast(usize, 1)
+    return index
+}
+
+push_kid :: fn(a: ^Arena, child: u32) {
+    if a^.scratch_count == a^.scratch_cap {
+        bigger_cap := a^.scratch_cap * 2
+        bigger := cast(^u32, mem.alloc(bigger_cap * sizeof(u32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, a^.scratch), a^.scratch_count * sizeof(u32))
+        mem.free(cast(^u8, a^.scratch))
+        a^.scratch = bigger
+        a^.scratch_cap = bigger_cap
+    }
+    a^.scratch[a^.scratch_count] = child
+    a^.scratch_count += cast(usize, 1)
+}
+
+# Drains the children pushed since `mark` into the permanent list.
+take_kids :: fn(a: ^Arena, mark: usize) -> KidSpan {
+    span: KidSpan
+    span.begin = cast(u32, a^.kid_count)
+    span.count = cast(u32, a^.scratch_count - mark)
+    i := mark
+    while i < a^.scratch_count {
+        if a^.kid_count == a^.kid_cap {
+            bigger_cap := a^.kid_cap * 2
+            bigger := cast(^u32, mem.alloc(bigger_cap * sizeof(u32)))
+            mem.copy(cast(^u8, bigger), cast(^u8, a^.kids), a^.kid_count * sizeof(u32))
+            mem.free(cast(^u8, a^.kids))
+            a^.kids = bigger
+            a^.kid_cap = bigger_cap
+        }
+        a^.kids[a^.kid_count] = a^.scratch[i]
+        a^.kid_count += cast(usize, 1)
+        i += cast(usize, 1)
+    }
+    a^.scratch_count = mark
+    return span
+}
+
+kid_at :: fn(a: ^Arena, n: ^Node, i: usize) -> u32 {
+    if i >= cast(usize, n^.nkids) {
+        return 0
+    }
+    return a^.kids[cast(usize, n^.kids) + i]
+}
+
+# ---------------------------------------------------------------------------
+# S-expression printer
+#
+# A direct transcription of compiler/src/ast/print.cpp: same parenthesization,
+# same two-space indentation, same `_` for absent types and initializers.
+# Printing goes straight to stdout, since the format never needs lookahead.
+# ---------------------------------------------------------------------------
+
+Printer :: struct {
+    arena: ^Arena
+    src: ^u8          # the source, for name and span windows
+    text: ^u8         # the lexer's decoded-text arena, for string literals
+}
+
+print_window :: fn(buffer: ^u8, begin: usize, len: usize) {
+    for i in cast(usize, 0)..len {
+        io.putchar(cast(i32, buffer[begin + i]))
+    }
+}
+
+print_name :: fn(p: ^Printer, n: ^Node) {
+    print_window(p^.src, n^.name_begin, n^.name_len)
+}
+
+indent_by :: fn(width: i32) {
+    io.newline()
+    for i in 0..width {
+        io.putchar(32)
+    }
+}
+
+# Mirrors escapeString() in the Stage 0 printer.
+print_escaped :: fn(p: ^Printer, begin: usize, len: usize) {
+    hex := "0123456789ABCDEF"
+    for i in cast(usize, 0)..len {
+        c := p^.text[begin + i]
+        if c == 10 { io.print("\\n") }
+        if c == 9 { io.print("\\t") }
+        if c == 13 { io.print("\\r") }
+        if c == 0 { io.print("\\0") }
+        if c == 92 { io.print("\\\\") }
+        if c == 34 { io.print("\\\"") }
+        plain := c != 10 && c != 9 && c != 13 && c != 0 && c != 92 && c != 34
+        if plain {
+            if c < 32 || c == 127 {
+                io.print("\\x")
+                io.putchar(cast(i32, hex[cast(usize, c / 16)]))
+                io.putchar(cast(i32, hex[cast(usize, c % 16)]))
+            } else {
+                io.putchar(cast(i32, c))
+            }
+        }
+    }
+}
+
+node_at :: fn(p: ^Printer, index: u32) -> ^Node {
+    return p^.arena^.nodes + cast(usize, index)
+}
+
+print_type :: fn(p: ^Printer, index: u32) {
+    n := node_at(p, index)
+    k := n^.kind
+    if k == N_PRIM {
+        io.print("(prim ")
+        io.print(token.display_of(n^.aux))
+        io.putchar(41)
+        return
+    }
+    if k == N_NAMED {
+        io.print("(named ")
+        if n^.qual_len > cast(usize, 0) {
+            print_window(p^.src, n^.qual_begin, n^.qual_len)
+            io.putchar(46)              # '.'
+        }
+        print_name(p, n)
+        io.putchar(41)
+        return
+    }
+    if k == N_PTR {
+        io.print("(ptr ")
+        print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_ARRAY {
+        io.print("(array ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_type(p, kid_at(p^.arena, n, cast(usize, 1)))
+        io.putchar(41)
+        return
+    }
+    if k == N_SLICE {
+        io.print("(slice ")
+        print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_FNTYPE {
+        io.print("(fnty (")
+        i := cast(usize, 1)
+        while i < cast(usize, n^.nkids) {
+            if i > cast(usize, 1) {
+                io.putchar(32)
+            }
+            print_type(p, kid_at(p^.arena, n, i))
+            i += cast(usize, 1)
+        }
+        io.print(") ")
+        ret := kid_at(p^.arena, n, cast(usize, 0))
+        if ret == 0 {
+            io.putchar(95)              # '_'
+        } else {
+            print_type(p, ret)
+        }
+        io.putchar(41)
+        return
+    }
+    io.print("(?type)")
+}
+
+unary_name :: fn(op: u32) -> str {
+    if op == 0 { return "neg" }
+    if op == 1 { return "not" }
+    if op == 2 { return "bitnot" }
+    return "addrof"
+}
+
+binary_name :: fn(op: u32) -> str {
+    match op {
+        0 -> { return "add" }
+        1 -> { return "sub" }
+        2 -> { return "mul" }
+        3 -> { return "div" }
+        4 -> { return "rem" }
+        5 -> { return "eq" }
+        6 -> { return "ne" }
+        7 -> { return "lt" }
+        8 -> { return "le" }
+        9 -> { return "gt" }
+        10 -> { return "ge" }
+        11 -> { return "logand" }
+        12 -> { return "logor" }
+        13 -> { return "bitand" }
+        14 -> { return "bitor" }
+        15 -> { return "bitxor" }
+        16 -> { return "shl" }
+        17 -> { return "shr" }
+        _ -> { return "?" }
+    }
+    return "?"
+}
+
+print_expr :: fn(p: ^Printer, index: u32) {
+    n := node_at(p, index)
+    k := n^.kind
+    if k == N_INT {
+        io.print("(int ")
+        io.print_u64(n^.int_value)
+        io.putchar(41)
+        return
+    }
+    if k == N_FLOAT {
+        # The literal as written. Stage 0 prints %g of the parsed double; the
+        # bootstrap diff normalizes both sides, because matching printf across
+        # two languages would test formatting rather than parsing (D-0023).
+        io.print("(float ")
+        print_window(p^.src, n^.begin, n^.end - n^.begin)
+        io.putchar(41)
+        return
+    }
+    if k == N_STR {
+        io.print("(str \"")
+        print_escaped(p, n^.name_begin, n^.name_len)
+        io.print("\")")
+        return
+    }
+    if k == N_CHAR {
+        io.print("(char ")
+        io.print_u64(n^.int_value)
+        io.putchar(41)
+        return
+    }
+    if k == N_BOOL {
+        if n^.aux == 1 {
+            io.print("(bool true)")
+        } else {
+            io.print("(bool false)")
+        }
+        return
+    }
+    if k == N_IDENT {
+        io.print("(ident ")
+        print_name(p, n)
+        io.putchar(41)
+        return
+    }
+    if k == N_UNARY {
+        io.print("(un ")
+        io.print(unary_name(n^.aux))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_BINARY {
+        io.print("(bin ")
+        io.print(binary_name(n^.aux))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
+        io.putchar(41)
+        return
+    }
+    if k == N_CALL {
+        io.print("(call ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        i := cast(usize, 1)
+        while i < cast(usize, n^.nkids) {
+            io.putchar(32)
+            print_expr(p, kid_at(p^.arena, n, i))
+            i += cast(usize, 1)
+        }
+        io.putchar(41)
+        return
+    }
+    if k == N_INDEX {
+        io.print("(index ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
+        io.putchar(41)
+        return
+    }
+    if k == N_FIELD {
+        io.print("(field ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_name(p, n)
+        io.putchar(41)
+        return
+    }
+    if k == N_DEREF {
+        io.print("(deref ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_CAST {
+        io.print("(cast ")
+        print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
+        io.putchar(41)
+        return
+    }
+    if k == N_SIZEOF {
+        io.print("(sizeof ")
+        print_type(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_STRUCTLIT {
+        io.print("(structlit ")
+        print_name(p, n)
+        i := cast(usize, 0)
+        while i < cast(usize, n^.nkids) {
+            field := node_at(p, kid_at(p^.arena, n, i))
+            io.print(" (")
+            print_name(p, field)
+            io.putchar(32)
+            print_expr(p, kid_at(p^.arena, field, cast(usize, 0)))
+            io.putchar(41)
+            i += cast(usize, 1)
+        }
+        io.putchar(41)
+        return
+    }
+    io.print("(?expr)")
+}
+
+# `name type init`, with `_` for whatever is absent.
+print_var_body :: fn(p: ^Printer, n: ^Node) {
+    print_name(p, n)
+    io.putchar(32)
+    type_index := kid_at(p^.arena, n, cast(usize, 0))
+    if type_index == 0 {
+        io.putchar(95)
+    } else {
+        print_type(p, type_index)
+    }
+    io.putchar(32)
+    init_index := kid_at(p^.arena, n, cast(usize, 1))
+    if init_index == 0 {
+        io.putchar(95)
+    } else {
+        print_expr(p, init_index)
+    }
+}
+
+print_pattern :: fn(p: ^Printer, index: u32) {
+    n := node_at(p, index)
+    if n^.kind == N_PATWILD {
+        io.print("(pat _)")
+        return
+    }
+    if n^.kind == N_PATINT {
+        io.print("(pat int ")
+        io.print_u64(n^.int_value)
+        io.putchar(41)
+        return
+    }
+    io.print("(pat case ")
+    print_name(p, n)
+    if n^.nkids > 0 {
+        io.print(" (")
+        i := cast(usize, 0)
+        while i < cast(usize, n^.nkids) {
+            if i > cast(usize, 0) {
+                io.putchar(32)
+            }
+            print_name(p, node_at(p, kid_at(p^.arena, n, i)))
+            i += cast(usize, 1)
+        }
+        io.putchar(41)
+    }
+    io.putchar(41)
+}
+
+print_block :: fn(p: ^Printer, index: u32, indent: i32) {
+    n := node_at(p, index)
+    if n^.nkids == 0 {
+        io.print("(block)")
+        return
+    }
+    io.print("(block")
+    i := cast(usize, 0)
+    while i < cast(usize, n^.nkids) {
+        indent_by(indent + 2)
+        print_stmt(p, kid_at(p^.arena, n, i), indent + 2)
+        i += cast(usize, 1)
+    }
+    io.putchar(41)
+}
+
+print_if :: fn(p: ^Printer, index: u32, indent: i32) {
+    n := node_at(p, index)
+    io.print("(if ")
+    print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+    indent_by(indent + 2)
+    print_block(p, kid_at(p^.arena, n, cast(usize, 1)), indent + 2)
+    otherwise := kid_at(p^.arena, n, cast(usize, 2))
+    if otherwise != 0 {
+        indent_by(indent + 2)
+        if node_at(p, otherwise)^.kind == N_IF {
+            print_if(p, otherwise, indent + 2)
+        } else {
+            print_block(p, otherwise, indent + 2)
+        }
+    }
+    io.putchar(41)
+}
+
+print_stmt :: fn(p: ^Printer, index: u32, indent: i32) {
+    n := node_at(p, index)
+    k := n^.kind
+
+    if k == N_EXPRSTMT {
+        io.print("(expr ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_VAR {
+        io.print("(var ")
+        print_var_body(p, n)
+        io.putchar(41)
+        return
+    }
+    if k == N_ASSIGN {
+        io.print("(assign ")
+        io.print(token.display_of(n^.aux))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
+        io.putchar(41)
+        return
+    }
+    if k == N_RETURN {
+        value := kid_at(p^.arena, n, cast(usize, 0))
+        if value == 0 {
+            io.print("(return)")
+        } else {
+            io.print("(return ")
+            print_expr(p, value)
+            io.putchar(41)
+        }
+        return
+    }
+    if k == N_IF {
+        print_if(p, index, indent)
+        return
+    }
+    if k == N_WHILE {
+        io.print("(while ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        indent_by(indent + 2)
+        print_block(p, kid_at(p^.arena, n, cast(usize, 1)), indent + 2)
+        io.putchar(41)
+        return
+    }
+    if k == N_FOR {
+        io.print("(for ")
+        print_name(p, n)
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 1)))
+        indent_by(indent + 2)
+        print_block(p, kid_at(p^.arena, n, cast(usize, 2)), indent + 2)
+        io.putchar(41)
+        return
+    }
+    if k == N_BREAK {
+        io.print("(break)")
+        return
+    }
+    if k == N_CONTINUE {
+        io.print("(continue)")
+        return
+    }
+    if k == N_MATCH {
+        io.print("(match ")
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        i := cast(usize, 1)
+        while i < cast(usize, n^.nkids) {
+            arm := node_at(p, kid_at(p^.arena, n, i))
+            indent_by(indent + 2)
+            io.print("(arm ")
+            print_pattern(p, kid_at(p^.arena, arm, cast(usize, 0)))
+            indent_by(indent + 4)
+            print_block(p, kid_at(p^.arena, arm, cast(usize, 1)), indent + 4)
+            io.putchar(41)
+            i += cast(usize, 1)
+        }
+        io.putchar(41)
+        return
+    }
+    io.print("(?stmt)")
+}
+
+print_decl :: fn(p: ^Printer, index: u32, indent: i32) {
+    n := node_at(p, index)
+    k := n^.kind
+
+    if k == N_FN {
+        if n^.aux == 1 {
+            io.print("(extern-fn ")
+        } else {
+            io.print("(fn ")
+        }
+        print_name(p, n)
+        io.print(" (")
+        i := cast(usize, 2)
+        while i < cast(usize, n^.nkids) {
+            if i > cast(usize, 2) {
+                io.putchar(32)
+            }
+            param := node_at(p, kid_at(p^.arena, n, i))
+            io.putchar(40)
+            print_name(p, param)
+            io.putchar(32)
+            print_type(p, kid_at(p^.arena, param, cast(usize, 0)))
+            io.putchar(41)
+            i += cast(usize, 1)
+        }
+        io.print(") ")
+        ret := kid_at(p^.arena, n, cast(usize, 0))
+        if ret == 0 {
+            io.putchar(95)
+        } else {
+            print_type(p, ret)
+        }
+        body := kid_at(p^.arena, n, cast(usize, 1))
+        if body != 0 {
+            indent_by(indent + 2)
+            print_block(p, body, indent + 2)
+        }
+        io.putchar(41)
+        return
+    }
+    if k == N_STRUCT {
+        io.print("(struct ")
+        print_name(p, n)
+        i := cast(usize, 0)
+        while i < cast(usize, n^.nkids) {
+            field := node_at(p, kid_at(p^.arena, n, i))
+            indent_by(indent + 2)
+            io.print("(field ")
+            print_name(p, field)
+            io.putchar(32)
+            print_type(p, kid_at(p^.arena, field, cast(usize, 0)))
+            io.putchar(41)
+            i += cast(usize, 1)
+        }
+        io.putchar(41)
+        return
+    }
+    if k == N_CHOICE {
+        io.print("(choice ")
+        print_name(p, n)
+        i := cast(usize, 0)
+        while i < cast(usize, n^.nkids) {
+            one_case := node_at(p, kid_at(p^.arena, n, i))
+            indent_by(indent + 2)
+            io.print("(case ")
+            print_name(p, one_case)
+            j := cast(usize, 0)
+            while j < cast(usize, one_case^.nkids) {
+                field := node_at(p, kid_at(p^.arena, one_case, j))
+                io.print(" (")
+                print_name(p, field)
+                io.putchar(32)
+                print_type(p, kid_at(p^.arena, field, cast(usize, 0)))
+                io.putchar(41)
+                j += cast(usize, 1)
+            }
+            io.putchar(41)
+            i += cast(usize, 1)
+        }
+        io.putchar(41)
+        return
+    }
+    if k == N_CONST {
+        io.print("(const ")
+        print_name(p, n)
+        io.putchar(32)
+        print_expr(p, kid_at(p^.arena, n, cast(usize, 0)))
+        io.putchar(41)
+        return
+    }
+    if k == N_GLOBAL {
+        io.print("(global ")
+        print_var_body(p, node_at(p, kid_at(p^.arena, n, cast(usize, 0))))
+        io.putchar(41)
+        return
+    }
+    io.print("(?decl)")
+}
+
+print_file :: fn(p: ^Printer, index: u32) {
+    n := node_at(p, index)
+    io.print("(file (module ")
+    if n^.name_len == cast(usize, 0) {
+        io.putchar(95)
+    } else {
+        print_name(p, n)
+    }
+    io.putchar(41)
+
+    uses := cast(usize, n^.aux)
+    i := cast(usize, 0)
+    while i < uses {
+        io.print("\n  (use ")
+        print_name(p, node_at(p, kid_at(p^.arena, n, i)))
+        io.putchar(41)
+        i += cast(usize, 1)
+    }
+    while i < cast(usize, n^.nkids) {
+        io.print("\n  ")
+        print_decl(p, kid_at(p^.arena, n, i), 2)
+        i += cast(usize, 1)
+    }
+    io.putchar(41)
+    io.newline()
+}
