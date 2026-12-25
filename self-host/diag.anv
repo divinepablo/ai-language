@@ -10,6 +10,8 @@ module diag
 #
 #     diag.arg_window(d, src, begin, len)
 #     diag.error(d, messages.M_UNDECLARED, file, begin, end)
+#
+# Notes and help are reported the same way, after the error they belong to.
 
 use std.buf
 use std.mem
@@ -24,12 +26,17 @@ File :: struct {
     len: usize
 }
 
+E_ERROR :: 0
+E_NOTE  :: 1                # a second location that explains the error
+E_HELP  :: 2                # a likely fix; has no location
+
 # A file id is its index in `files` plus one; 0 means "no location".
 Entry :: struct {
     file: u32
     begin: usize
     end: usize
-    is_note: bool           # belongs to the closest error before it
+    kind: u32               # E_*; all but errors belong to the closest error before
+    code: u32               # the number in `error[E0202]`
     text_begin: usize
     text_len: usize
 }
@@ -117,6 +124,12 @@ arg_u64 :: fn(d: ^Engine, value: u64) {
     end_arg(d)
 }
 
+# Forgets the arguments of a message that will not be reported after all.
+drop_args :: fn(d: ^Engine) {
+    d^.nargs = 0
+    d^.args.len = 0
+}
+
 arg_message :: fn(d: ^Engine, id: u32) {
     arg_str(d, messages.text(id))
 }
@@ -147,11 +160,10 @@ expand :: fn(d: ^Engine, id: u32) {
             buf.push_str(&d^.text, arg)
         }
     }
-    d^.nargs = 0
-    d^.args.len = 0
+    drop_args(d)
 }
 
-add_entry :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize, is_note: bool) {
+add_entry :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize, kind: u32) {
     if d^.count == d^.cap {
         bigger_cap := d^.cap * 2
         bigger := cast(^Entry, mem.alloc_zeroed(bigger_cap * sizeof(Entry)))
@@ -164,7 +176,8 @@ add_entry :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize, is_not
     e.file = file
     e.begin = begin
     e.end = end
-    e.is_note = is_note
+    e.kind = kind
+    e.code = messages.code(id)
     e.text_begin = d^.text.len
     expand(d, id)
     e.text_len = d^.text.len - e.text_begin
@@ -174,7 +187,7 @@ add_entry :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize, is_not
 
 error :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
     d^.errors += 1
-    add_entry(d, id, file, begin, end, false)
+    add_entry(d, id, file, begin, end, E_ERROR)
 }
 
 # An error about the compilation as a whole, with no source location.
@@ -184,7 +197,12 @@ error_nowhere :: fn(d: ^Engine, id: u32) {
 
 # A secondary location for the error just reported.
 note :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
-    add_entry(d, id, file, begin, end, true)
+    add_entry(d, id, file, begin, end, E_NOTE)
+}
+
+# A suggestion for the error just reported.
+help :: fn(d: ^Engine, id: u32) {
+    add_entry(d, id, 0, 0, 0, E_HELP)
 }
 
 # Extends the message just reported.
@@ -226,38 +244,56 @@ message_of :: fn(d: ^Engine, e: ^Entry) -> str {
 
 # --- text ------------------------------------------------------------------
 
-#   test.anv:3:8: error: unterminated string literal
-#       msg := "abc
-#              ^~~~
-render_entry :: fn(d: ^Engine, e: ^Entry, b: ^buf.ByteBuf) {
-    severity := "error"
-    if e^.is_note {
-        severity = "note"
+repeat :: fn(b: ^buf.ByteBuf, c: u8, count: usize) {
+    i := cast(usize, 0)
+    while i < count {
+        buf.push(b, c)
+        i += 1
     }
-    if e^.file == 0 {
-        buf.push_str(b, severity)
-        buf.push_str(b, ": ")
-        buf.push_str(b, message_of(d, e))
-        buf.push(b, '\n')
-        return
-    }
-    f := d^.files + cast(usize, e^.file - 1)
-    at := position_of(f, e^.begin)
-    buf.push_str(b, f^.name)
-    buf.push(b, ':')
-    sink.write_u64(b, cast(u64, at.line))
-    buf.push(b, ':')
-    sink.write_u64(b, cast(u64, at.col))
-    buf.push_str(b, ": ")
-    buf.push_str(b, severity)
-    buf.push_str(b, ": ")
-    buf.push_str(b, message_of(d, e))
-    buf.push(b, '\n')
+}
 
+decimal_width :: fn(value: usize) -> usize {
+    width := cast(usize, 1)
+    rest := value / 10
+    while rest > 0 {
+        width += 1
+        rest /= 10
+    }
+    return width
+}
+
+# "E0202"
+write_code :: fn(b: ^buf.ByteBuf, code: u32) {
+    buf.push(b, 'E')
+    repeat(b, '0', 4 - decimal_width(cast(usize, code)))
+    sink.write_u64(b, cast(u64, code))
+}
+
+# Bytes that continue a UTF-8 sequence take no column of their own on screen.
+is_continuation :: fn(c: u8) -> bool {
+    return c / 64 == 2
+}
+
+# The index after the last entry belonging to the error at `first`.
+group_end :: fn(d: ^Engine, first: usize) -> usize {
+    i := first + 1
+    while i < d^.count {
+        if d^.entries[i].kind == E_ERROR {
+            break
+        }
+        i += 1
+    }
+    return i
+}
+
+file_of :: fn(d: ^Engine, e: ^Entry) -> ^File {
+    return d^.files + cast(usize, e^.file - 1)
+}
+
+line_at :: fn(f: ^File, begin: usize) -> str {
     line: str
-    line.ptr = f^.src + at.line_begin
-    line.len = 0
-    while at.line_begin + line.len < f^.len {
+    line.ptr = f^.src + begin
+    while begin + line.len < f^.len {
         if line[line.len] == '\n' {
             break
         }
@@ -268,53 +304,138 @@ render_entry :: fn(d: ^Engine, e: ^Entry, b: ^buf.ByteBuf) {
             line.len -= 1
         }
     }
-    buf.push_str(b, "    ")
+    return line
+}
+
+# The message, then where it applies. `width` is that of the widest line number
+# in the group, so that an error and its notes line up.
+#
+#   error[E0002]: unterminated string literal
+#    --> test.anv:3:8
+#     |
+#   3 | msg := "abc
+#     |        ^~~~
+render_entry :: fn(d: ^Engine, e: ^Entry, width: usize, b: ^buf.ByteBuf) {
+    if e^.kind == E_HELP {
+        repeat(b, ' ', width + 2)
+        buf.push_str(b, "= help: ")
+        buf.push_str(b, message_of(d, e))
+        buf.push(b, '\n')
+        return
+    }
+    if e^.kind == E_NOTE {
+        buf.push_str(b, "note: ")
+    } else {
+        buf.push_str(b, "error[")
+        write_code(b, e^.code)
+        buf.push_str(b, "]: ")
+    }
+    buf.push_str(b, message_of(d, e))
+    buf.push(b, '\n')
+    if e^.file == 0 {
+        return
+    }
+
+    f := file_of(d, e)
+    at := position_of(f, e^.begin)
+    repeat(b, ' ', width + 1)
+    buf.push_str(b, "--> ")
+    buf.push_str(b, f^.name)
+    buf.push(b, ':')
+    sink.write_u64(b, cast(u64, at.line))
+    buf.push(b, ':')
+    sink.write_u64(b, cast(u64, at.col))
+    buf.push(b, '\n')
+    repeat(b, ' ', width + 2)
+    buf.push_str(b, "|\n")
+    line := line_at(f, at.line_begin)
+    repeat(b, ' ', width + 1 - decimal_width(at.line))
+    sink.write_u64(b, cast(u64, at.line))
+    buf.push_str(b, " | ")
     buf.push_str(b, line)
     buf.push(b, '\n')
 
     # Pad with the line's own tabs so the caret stays aligned.
-    buf.push_str(b, "    ")
+    repeat(b, ' ', width + 2)
+    buf.push_str(b, "| ")
     caret := at.col - 1
+    if caret > line.len {
+        caret = line.len
+    }
     i := cast(usize, 0)
-    while i < caret && i < line.len {
+    while i < caret {
         if line[i] == '\t' {
             buf.push(b, '\t')
-        } else {
+        } else if !is_continuation(line[i]) {
             buf.push(b, ' ')
         }
         i += 1
     }
-    width := e^.end - e^.begin
-    remaining := cast(usize, 0)
-    if caret <= line.len {
-        remaining = line.len - caret
-    }
-    if width > remaining {
-        width = remaining
-    }
+    # At least one caret, and a span over several lines stops at the end of its
+    # first.
     buf.push(b, '^')
-    i = 1
-    while i < width {
-        buf.push(b, '~')
+    end := caret + (e^.end - e^.begin)
+    if end > line.len {
+        end = line.len
+    }
+    i = caret + 1
+    while i < end {
+        if !is_continuation(line[i]) {
+            buf.push(b, '~')
+        }
         i += 1
     }
     buf.push(b, '\n')
 }
 
-render_text :: fn(d: ^Engine, b: ^buf.ByteBuf) {
-    i := cast(usize, 0)
-    while i < d^.count {
-        render_entry(d, d^.entries + i, b)
+render_group :: fn(d: ^Engine, first: usize, end: usize, b: ^buf.ByteBuf) {
+    width := cast(usize, 1)
+    i := first
+    while i < end {
+        e := d^.entries + i
+        if e^.file != 0 {
+            needed := decimal_width(position_of(file_of(d, e), e^.begin).line)
+            if needed > width {
+                width = needed
+            }
+        }
         i += 1
     }
-    if d^.errors > 0 {
-        sink.write_u64(b, cast(u64, d^.errors))
-        if d^.errors == 1 {
-            buf.push_str(b, " error generated.\n")
-        } else {
-            buf.push_str(b, " errors generated.\n")
+    # Whatever order they were reported in, help comes before the notes.
+    kind := cast(u32, E_ERROR)
+    for step in 0..3 {
+        if step == 1 { kind = E_HELP }
+        if step == 2 { kind = E_NOTE }
+        i = first
+        while i < end {
+            if d^.entries[i].kind == kind {
+                render_entry(d, d^.entries + i, width, b)
+            }
+            i += 1
         }
     }
+    buf.push(b, '\n')
+}
+
+render_text :: fn(d: ^Engine, b: ^buf.ByteBuf) {
+    if d^.errors == 0 {
+        return
+    }
+    i := cast(usize, 0)
+    while i < d^.count {
+        end := group_end(d, i)
+        render_group(d, i, end, b)
+        i = end
+    }
+    sink.write_u64(b, cast(u64, d^.errors))
+    if d^.errors == 1 {
+        buf.push_str(b, " error generated.\n")
+    } else {
+        buf.push_str(b, " errors generated.\n")
+    }
+    buf.push_str(b, "For more about an error, run 'anvilc explain <code>', for example 'anvilc explain ")
+    write_code(b, d^.entries[0].code)
+    buf.push_str(b, "'.\n")
 }
 
 # --- JSON (D-0016) ---------------------------------------------------------
@@ -366,6 +487,38 @@ json_body :: fn(d: ^Engine, e: ^Entry, b: ^buf.ByteBuf) {
     json_number(b, "endCol", end.col)
 }
 
+# The entries of one kind in a group, as `,"key":[...]`; nothing when there are
+# none. Help is plain strings, notes are objects with a position.
+json_list :: fn(d: ^Engine, first: usize, end: usize, kind: u32, key: str, b: ^buf.ByteBuf) {
+    any := false
+    i := first
+    while i < end {
+        e := d^.entries + i
+        i += 1
+        if e^.kind != kind {
+            continue
+        }
+        if any {
+            buf.push(b, ',')
+        } else {
+            buf.push_str(b, ",\"")
+            buf.push_str(b, key)
+            buf.push_str(b, "\":[")
+        }
+        any = true
+        if kind == E_HELP {
+            json_string(b, message_of(d, e))
+        } else {
+            buf.push(b, '{')
+            json_body(d, e, b)
+            buf.push(b, '}')
+        }
+    }
+    if any {
+        buf.push(b, ']')
+    }
+}
+
 render_json :: fn(d: ^Engine, b: ^buf.ByteBuf) {
     buf.push_str(b, "{\"version\":1,\"diagnostics\":[")
     i := cast(usize, 0)
@@ -373,30 +526,15 @@ render_json :: fn(d: ^Engine, b: ^buf.ByteBuf) {
         if i > 0 {
             buf.push(b, ',')
         }
-        buf.push_str(b, "{\"severity\":\"error\",")
+        end := group_end(d, i)
+        buf.push_str(b, "{\"severity\":\"error\",\"code\":\"")
+        write_code(b, d^.entries[i].code)
+        buf.push_str(b, "\",")
         json_body(d, d^.entries + i, b)
-        i += 1
-        first := true
-        while i < d^.count {
-            n := d^.entries + i
-            if !n^.is_note {
-                break
-            }
-            if first {
-                buf.push_str(b, ",\"notes\":[")
-            } else {
-                buf.push(b, ',')
-            }
-            first = false
-            buf.push(b, '{')
-            json_body(d, n, b)
-            buf.push(b, '}')
-            i += 1
-        }
-        if !first {
-            buf.push(b, ']')
-        }
+        json_list(d, i, end, E_NOTE, "notes", b)
+        json_list(d, i, end, E_HELP, "help", b)
         buf.push(b, '}')
+        i = end
     }
     buf.push_str(b, "]}\n")
 }

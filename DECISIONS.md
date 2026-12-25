@@ -1207,3 +1207,44 @@ would make constants the only top-level names with an order. Folding also accept
 
 **Verification.** `golden.const_order` and `golden.bad_const_cycle` fail with the
 compilers from before the change and pass after it, in both stages.
+
+---
+
+## D-0042 — Stage 1 follows D-0032, and `explain` stays with Stage 0
+
+**Context.** D-0032 gave every error a code, a new layout, help lines and a parser
+that reports one mistake once. It called Stage 1 unaffected, because Stage 1 only
+counted errors then. By the time the two met, Stage 1 printed Stage 0's messages
+word for word (D-0038), so it had to follow.
+
+**Decision.** Stage 1 prints what Stage 0 prints, in text and JSON, including the
+parser's recovery. Two choices were open:
+
+- **A message's id contains its code.** In `self-host/messages.anv` an error's id
+  is its code times 100 plus a number. The code is therefore part of adding a
+  message, as it is in Stage 0, where the reporting function requires one.
+- **`anvilc1 explain` is answered by the code generator,** as `--version` and
+  `--print-targets` are. The explanations are a thousand lines of prose that no
+  phase of the front end reads. A second copy could only fall out of step, and
+  the binary holding the first is needed for every build anyway. Without a code
+  generator `explain` fails with E0603, which says how to provide one.
+
+**Consequences.**
+
+- Changing a message, code or help line in Stage 0 needs the same change in
+  `self-host/`, and `bootstrap.diagnostics` fails until it is made.
+- A name declared again as another kind of thing gets a symbol of its own, as in
+  Stage 0, so the first declaration is checked against itself. The case
+  `redeclared_kinds` failed before Stage 1 did this.
+- **`-g` and `--checks` (D-0035) are refused by Stage 1,** though its usage text
+  lists them. Debug info needs positions that MIR text does not carry, and the
+  checks are inserted by Stage 0's lowering. A build that quietly lacked either
+  would be worse than an error.
+- The three errors only Stage 1 has - no code generator, one that does not start,
+  no temporary file - are E0603, "code generation failed".
+
+**Verification.** `bootstrap.diagnostics` compares 72 cases, which reach every
+message and help line, and 400 random mutants. Three deliberately broken Stage 1
+builds each fail it: one wrong code, a wrong margin, and reporting twice at one
+token. `bootstrap.stage1_driver` runs `explain_test.py` against Stage 1, so every
+example program gives its code there too.

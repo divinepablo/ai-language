@@ -13,7 +13,8 @@ This test pins down that it does neither, and covers the driver itself:
      Front-end work succeeds with no code generator at all.
   3. **Parity.** For a table of command lines - usage errors, unreadable inputs,
      every --emit, link failures - the exit code, stdout, stderr and the files
-     left behind are the same as Stage 0's.
+     left behind are the same as Stage 0's. The example programs of
+     `anvilc explain` give the codes they are examples of.
   4. **Negative control.** The golden runner reports failure when Stage 1's code
      generator is broken, so a passing golden test depends on it working.
 
@@ -94,6 +95,12 @@ PARITY = [
     ["--emit=nope", "ok.anv"],
     ["--diagnostics=xml", "ok.anv"],
     ["--print-targets"],
+    ["explain"],
+    ["explain", "E0202"],
+    ["explain", "e0202"],
+    ["explain", "E9999"],
+    ["explain", "E0202", "E0303"],
+    ["--check", "explain"],
     ["missing.anv"],
     ["--check", "missing.anv"],
     ["--emit=tokens", "missing.anv"],
@@ -218,11 +225,20 @@ def main():
 
     for backend, text in ((nowhere["ANVIL_BACKEND"], b"not there"), (stage1, b"code generator")):
         for flags in ([], ["--diagnostics=json"]):
+            done = run([stage1, "explain"], workdir, dict(env, ANVIL_BACKEND=backend))
+            check(done.returncode == 1 and text in done.stderr and b"E0603" in done.stderr,
+                  f"'explain' hides that the code generator {backend} is unusable", done)
             done = run([stage1, "ok.anv", *flags], workdir, dict(env, ANVIL_BACKEND=backend))
             shown = done.stdout if flags else done.stderr
             check(done.returncode == 1 and text in shown,
                   f"no error for the unusable code generator {backend}", done)
     check(not list(temp.iterdir()), "temporary files left after a failed launch")
+
+    # What Stage 1 cannot do yet it refuses, rather than quietly leaving out.
+    for flag in ("-g", "--checks"):
+        done = run([stage1, flag, "ok.anv"], workdir, env)
+        check(done.returncode == 2 and b"not supported by the Stage 1" in done.stderr,
+              f"{flag} is not refused", done)
 
     # --- 3. parity ------------------------------------------------------
     def parity(item):
@@ -243,6 +259,12 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         problems += [p for p in pool.map(parity, enumerate(PARITY)) if p]
     check(not list(temp.iterdir()), "temporary files left after the parity runs")
+
+    # Every code's example, checked by Stage 1's own front end.
+    explained = run([sys.executable, str(root / "tests" / "driver" / "explain_test.py"),
+                     "--anvilc", stage1, "--registry", str(root / "DIAGNOSTICS.md"),
+                     "--workdir", str(workdir / "explain")], workdir, env)
+    check(explained.returncode == 0, "the explained examples behave differently", explained)
 
     # --- 4. negative control --------------------------------------------
     golden = root / "tests" / "golden"

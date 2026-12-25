@@ -562,3 +562,488 @@ X :: 0
 f :: fn() { }
 f :: 0
 z: [X]i32
+=== foreign_comments
+module main
+// a line
+f :: fn() {
+    /* one line */ a := 1 // after code
+    b := a / / 2
+    /* several
+       lines */
+    let c = 1
+}
+/* never closed
+=== foreign_statements
+module main
+f :: fn(x: i32, p: ^i32, q: ^^i32) {
+    let a = 1
+    var b = 1
+    const c = 1
+    auto d = 1
+    mut e = 1
+    i32 g = 1
+    Shape h
+    if x == 1 { } elif x == 2 { }
+    elif x == 2 {
+        let nested = 1
+    }
+    elsif x { }
+    elseif x
+    not x
+    and x
+    x and x
+    x or x and x
+    x
+    and
+    if x and x { }
+    for (i := 0; i < 5; i += 1) {
+        let inner = 1
+    }
+    for 5
+}
+=== foreign_switch
+module main
+f :: fn(x: i32) {
+    switch x {
+        1 -> { }
+    }
+    switch x { }
+}
+=== match_pattern
+module main
+f :: fn(x: i32) {
+    match x {
+        "a" -> { }
+        _ -> { }
+    }
+}
+=== foreign_expressions
+module main
+f :: fn(x: i32, p: ^i32, s: ^i32) {
+    x++
+    x--
+    ++x
+    x + x++
+    p^++
+    g(x++)
+    a := x --x
+    x--
+    y := 1
+    x--
+    y = 2
+    x--
+    y: i32
+    x--
+    y
+    x--
+    return
+    *p = 5
+    b := *(p)
+    c := x * *p
+    s->field = 1
+    s^->a->b = 2
+    s->5
+    (x + 1)->z
+    if x-- { }
+    if x++ { }
+    { x++ }
+    x++ }
+=== foreign_types
+module main
+a: i32*
+b: *i32
+c: &i32
+d: i32[4]
+e: lib.T[4][2]
+g: *&i32
+h: ^i32**
+i: i32[
+j: *
+f :: fn(x: i32*, y: *i32, z: i32[4]) -> i32* { }
+S :: struct { x: i32[3], y: *S }
+k := cast(i32*, 5)
+l: fn(*i32) -> i32[]
+m: *
+=== brace_placement
+module main
+f :: fn()
+{
+    let a = 1
+}
+g :: fn() {
+    if true
+    {
+        let b = 1
+    }
+    else {
+        let c = 1
+    }
+    if true { }
+    else if false {
+        let d = 1
+    }
+    match 1
+    {
+        _ -> { let e = 1 }
+    }
+    while true
+
+    { }
+}
+=== equals_for_comparison
+module main
+f :: fn(x: i32) {
+    if x = 5 {
+        let a = 1
+    }
+    while x = 5 { let b = 1 }
+    match x = 5 { _ -> { } }
+    c := (x = 5)
+    d := f(x = 5)
+    e := cast(i32, x = 5)
+    for i in 0..x = 5 { }
+}
+=== local_declarations
+module main
+f :: fn() {
+    g :: fn() { let a = 1 }
+    S :: struct { x i32 }
+    C :: choice { A, B 5 }
+    E :: extern fn()
+    K :: 5
+}
+=== name_first
+module main
+fn first(x: i32) {
+    let a = 1
+}
+struct S { x: i32 }
+choice C { A }
+extern fn puts()
+fn () { }
+return 5
+if true { x := 1 }
+=== missing_brace
+module main
+f :: fn() {
+    if true {
+        x := 1
+}
+
+g :: fn() { }
+=== missing_brace_last
+module main
+f :: fn() { }
+g :: fn() {
+    while true {
+        if true {
+            x := 1
+        }
+    match 1 {
+        _ -> { }
+}
+=== missing_brace_struct
+module main
+S :: struct {
+    x: i32
+T :: struct { y: i32 }
+=== missing_brace_choice
+module main
+C :: choice {
+    A(x: i32,
+    B
+f :: fn() { }
+=== missing_brace_match
+module main
+f :: fn() {
+    match 1 {
+        1 -> { }
+g :: fn() { }
+=== missing_brace_literal
+module main
+S :: struct { x: i32 }
+f :: fn() {
+    a := S{
+        x: 1
+g :: extern fn()
+=== missing_brace_tabs
+module main
+f :: fn() {
+	if true {
+	  if false {
+		x := 1
+ 	}
+}
+K :: 5
+g :: fn() { }
+=== extra_brace
+module main
+f :: fn() {
+    }
+}
+g :: fn() { let a = 1 }
+=== open_paren
+module main
+f :: fn(a: i32, b: i32) {
+    f(1,
+      2
+    x := (1 +
+          2 3
+    y := 5
+}
+=== recovery
+module main
+a :: fn(x i32) {
+    let not_reported = 1
+}
+b :: fn( {
+    { }
+c :: fn() -> 5 {
+    let not_reported = 1
+}
+d :: struct x {
+}
+e :: fn() { let reported = 1 }
+=== wide_line_numbers
+module main
+a :: 1
+b :: fn(x: i32) { }
+
+
+
+
+
+
+
+f :: fn() { b(true) }
+f :: fn() { b(1, 2) }
+=== not_ascii
+module main
+f :: fn() {
+	s := "héllo 世界"; t := "éé" + 1
+	"é" * 5
+}
+=== conversions
+module main
+S :: struct { x: i32, y: f64 }
+C :: choice { P(v: u8) }
+g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+h :: fn() -> S { }
+f :: fn(a: i32, b: i64, c: bool, d: f64, s: S, q: ^S, t: str, u: u8, v: u64) -> i32 {
+    g(t, a, q, s)
+    g(t, c, h(), h())
+    g(a, d, q^, &s)
+    g(u, 1, s, S{ x: b })
+    e: u8 = a
+    if a { }
+    while a + 1 { }
+    if q { }
+    a = b
+    a += b
+    a -= d
+    a *= u
+    a %= b
+    a &= c
+    a <<= b
+    x1 := a + b
+    x2 := b + a
+    x3 := u * d
+    x4 := d / a
+    x5 := a % b
+    x6 := a & v
+    x7 := u == v
+    x8 := (a + a + a + a + a + a + a + a + a + a + a) + b
+    x9: i64 = a +
+        a
+    y1 := C.P(a)
+    y2 := S{ x: b, y: a }
+    y3 := t == t
+    y4 := C.P(1) == C.P(1)
+    y5 := t < t
+    y6 := cast(^i32, a)
+    y7 := cast(^i32, a + 1)
+    y8: ^i32 = a + 1
+    y9: ^S = h()
+    z1: S = q
+    z2: ^i32 = 5
+    z3 := q.x
+    z4 := &q.x
+    z5: ^i32 = a
+    z6: ^i32 = K
+    z7: i32 = &a
+    z8: ^i32 = q^.x
+    return q
+}
+K :: 5
+=== ranges
+module main
+f :: fn() {
+    a: i8 = 128
+    b: i16 = 32768
+    c: i32 = 2147483648
+    d: i64 = 9223372036854775808
+    e: u8 = 256
+    g: u16 = 65536
+    h: u32 = 4294967296
+    i: i8 = -129
+    j: isize = 9223372036854775808
+}
+=== undeclared_help
+module main
+use lib
+K :: 5
+f :: fn() {
+    a := null
+    b := nil
+    c := NULL
+    d := nullptr
+    print("x")
+    println("x")
+    printf("x")
+    io.println("x")
+    fresh = 1
+    fresh += 1
+    fresh[0] = 1
+    missing.x.y = 1
+    lib.K = 5
+    lib.K += 1
+    K += 1
+    lib.g(1)
+    lib.g(1, true)
+    lib.gg(1)
+    lib.k
+    lib.Type
+    g: lib.Tipe
+    h: lib.countr
+    x := 1
+    x := 2
+    f := 1
+}
+f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
+--- lib.anv
+module lib
+K :: 5
+Type :: struct { x: i32 }
+counter: i32
+g :: fn(a: bool) { }
+=== undeclared_elsewhere
+module main
+use undeclared
+f :: fn() { }
+--- undeclared.anv
+module undeclared
+f :: fn() { fresh = missing.x }
+=== foreign_type_names
+module main
+a: int
+b: long
+c: short
+d: char
+e: byte
+g: uint
+h: float
+i: double
+j: string
+k: String
+l: boolean
+m: size_t
+n: int8_t
+o: int16_t
+p: int32_t
+q: int64_t
+r: uint8_t
+s: uint16_t
+t: uint32_t
+u: uint64_t
+v: ^void
+w: i31
+x: bol
+y: u6
+z: usiz
+f :: fn() -> void { a := int{ x: 1 }; b := Strin{ }; c := void{ } }
+=== suggestion_ties
+module main
+catb: i32
+cata: i32
+catc: i32
+S :: struct { fieldz: i32, fielda: i32 }
+C :: choice { Casez, Casea }
+f :: fn(s: S, c: C) {
+    catx
+    s.fieldx
+    S{ fieldx: 1 }
+    d := C.Casex
+    match c { Casex -> { } _ -> { } }
+}
+=== missing_arms
+module main
+One :: choice { A }
+Two :: choice { A, B, C }
+Many :: choice { A, B, C, D, E, F, G }
+f :: fn(o: One, t: Two, m: Many, n: i32) {
+    match o { }
+    match t { A -> { } }
+    match t { A -> { } B -> { } }
+    match m { }
+    match m { A -> { } }
+    match m { A -> { } B -> { } }
+    match m { A -> { } B -> { } Nope -> { } }
+    match n { 1 -> { } }
+}
+=== return_types
+module main
+use lib
+S :: struct { x: i32 }
+a :: fn() -> [3]S { return 5 }
+b :: fn() { return 5 }
+c :: fn() -> S {
+    if true { return true }
+}
+--- lib.anv
+module lib
+f :: fn() -> i32 { return true }
+=== redeclared_kinds
+module main
+use lib
+f :: fn(a: i32) -> i32 { return a }
+f :: fn(a: bool, b: bool) -> bool { return a }
+g :: 5
+g :: fn(a: i32) -> i32 { return true }
+h :: fn() -> i32 { return g }
+h :: struct { x: i32 }
+i :: struct { x: i32 }
+i :: choice { A, B }
+j :: choice { A, B }
+j: i32 = true
+k: i32
+k :: 2.5
+k :: fn() { return 1 }
+lib :: fn(a: i32) { }
+m :: struct { x: i32 }
+m :: struct { y: i32 }
+n: [g]i32
+main :: fn(p: i32) {
+    f(1)
+    f(true, true)
+    x: bool = f(1)
+    g(1)
+    y: bool = g
+    h()
+    s: i
+    s.x = true
+    t := i.A
+    u := j.A
+    k = true
+    lib(1)
+    lib.f(1)
+    v := m{ x: 1, y: 1 }
+    f := 1
+    p := true
+    p = 1
+    x := 2
+    x = true
+}
+--- lib.anv
+module lib
+f :: fn() { }
+f :: 5
