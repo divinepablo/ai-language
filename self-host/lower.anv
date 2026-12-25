@@ -658,15 +658,16 @@ lower_struct_lit :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
     # Unmentioned fields are zero, and the temp is reused across loop
     # iterations, so clear it on every evaluation.
     mem_zero(l, base, type_id)
-    e := types.at(l^.table, type_id)
+    # An index, not a pointer into the table: lowering a value can intern a
+    # type, and that may move the table's array.
+    members := cast(usize, types.at(l^.table, type_id)^.members)
     i := cast(usize, 0)
     while i < cast(usize, n^.nkids) {
         field := node(l, kid(l, n, i))
         slot_index := sema.find_member(l^.ck, l^.src, type_id,
                                       field^.name_begin, field^.name_len)
         if slot_index != 0 {
-            member := l^.table^.members + cast(usize, e^.members) +
-                      cast(usize, slot_index - 1)
+            member := l^.table^.members + members + cast(usize, slot_index - 1)
             ptr := field_addr(l, base, type_id, slot_index - 1, member^.type)
             value := lower_expr(l, kid(l, field, cast(usize, 0)))
             if is_aggregate(l, member^.type) {
