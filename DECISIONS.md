@@ -664,3 +664,65 @@ numbering, and every instruction.
 - **Scope.** Single module, matching the sema slice. Aggregate returns through
   a hidden `sret` pointer are lowered but not yet exercised by a single-module
   file in the comparison set.
+
+## D-0026 — the MIR text form becomes a serialization, not just a dump
+
+**Context.** Phase 7's Definition of Done is a Stage 1 `anvilc`, written
+substantially in Anvil, that builds via Stage 0 and passes the full test suite.
+Stage 1 cannot contain a backend — LLVM headers are confined to
+`compiler/src/backend/llvm/` by invariant 1 — so the self-hosted compiler has
+to hand its MIR to the existing C++ backend. The obvious seam is the MIR text
+form, which `bootstrap.stage1_diff` already verifies byte-for-byte.
+
+That seam did not hold: `anvilc --emit=mir` prints a struct or choice as just
+its nominal name (`Shape`), while the backend reads `type->fields` and
+`type->cases` to lay one out. The dump could be *compared* but not *read*.
+
+**Decision.** Add a `type` section to the module header, emitted by Stage 0 and
+Stage 1 alike:
+
+```
+module corpus.aggregates
+type @Sized = struct { i32, i32 }
+type @Inner = struct { i32, Deep }
+type @Wrapped = choice { Held(Inner), Pair(i32, i32), Ghost(Unused), Nothing() }
+```
+
+Only nominal types are declared. Pointers, arrays, slices and function types
+print in full wherever they appear, so a declaration would be redundant.
+
+**Consequences.**
+
+- **Field names are omitted; case names are kept.** MIR addresses fields
+  positionally (`fieldaddr v1, Shape.0`), so a field name is surface the
+  backend cannot use, and the typed-AST dump already compares names. Case names
+  stay because they make the tag order legible and tie each case to its payload
+  struct.
+- **Declaration order is a walk, not the interning order.** Both stages walk
+  the module in print order — globals, then each function's signature, slots
+  and instructions — and record a nominal type on first encounter, recursing
+  into its fields. Relying on the two type tables interning in the same order
+  would have been an unchecked assumption; a shared walk makes the order a
+  consequence of the module itself.
+- **A reader must create-then-fill.** The walk records a struct *before*
+  visiting its fields, so a struct reaching itself through a pointer
+  terminates — but that also means a declaration can mention a type declared
+  later (`Rect` before `Point`). Two passes — create every named type empty,
+  then fill — handles both that and genuine cycles.
+- **The negative control failed again, in the same way as D-0023.** Making
+  Stage 1 skip a choice case's field types was *not* detected: in every
+  existing source, each nominal type is also reachable some other way, because
+  a constructed or destructured case puts its payload struct in the instruction
+  stream. The distinguishing input is a case that is never constructed and
+  never bound, whose payload names a struct found nowhere else —
+  `Ghost(Unused)` in `tests/bootstrap/corpus/aggregates.anv`. That is not a
+  contrived gap: a choice is sized by its widest payload, so a reader that
+  never learns `Unused`'s layout computes the wrong size. With the input added,
+  the control fails precisely. **Third time this has happened — a differential
+  test's corpus is part of the test, not scenery.**
+- **Two unit tests pin the section**, one of which initially tested nothing:
+  it asserted "no `type @` lines" against `mirOf`, which prints a single
+  *function* and so can never emit them. Rewritten to print the module.
+
+**Still open.** The reader itself (`anvilc --from-mir`) and cross-module
+support in Stage 1; both are needed before the Phase 7 DoD is met.

@@ -24,6 +24,16 @@ value. Lowering the MIR slice also exposed two bugs in the earlier slices that
 their own dumps could not see — globals folded to `0`, and missing payload
 struct types for `fieldaddr`.
 
+The MIR text form is now a **complete serialization** rather than a debugging
+dump: a `type` section in the module header declares each nominal type's layout,
+which the instruction stream only names (D-0026). This is the seam Phase 7's
+Definition of Done needs — Stage 1 cannot contain a backend, so the self-hosted
+front end has to hand MIR to the C++ one. Both stages emit the section, so the
+differential test covers it. Two pieces remain before a Stage 1 `anvilc` exists:
+a reader (`--from-mir`, which must create named types before filling them, since
+a declaration may mention one declared later) and cross-module support in
+Stage 1's sema.
+
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
 portably — it resolves in the backend from the target's data layout, so
@@ -167,7 +177,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
-| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0025) |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0026). `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
 

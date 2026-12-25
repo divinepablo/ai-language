@@ -338,3 +338,60 @@ TEST_CASE("integer match lowers to value compares", "[mir]") {
     REQUIRE(text.find("icmp.eq") != std::string::npos);
     REQUIRE(text.find("const.i32 3") != std::string::npos);
 }
+
+TEST_CASE("the type section describes aggregate layouts", "[mir]") {
+    // A struct or choice prints as just its name in the instruction stream, so
+    // the module header declares each one's layout; that is what makes the
+    // dump a complete serialization rather than a debugging aid (D-0026).
+    Lowered lowered("module t\n"
+                    "Point :: struct {\n"
+                    "    x: i32\n"
+                    "    y: i32\n"
+                    "}\n"
+                    "Line :: struct {\n"
+                    "    from: Point\n"
+                    "    to: Point\n"
+                    "}\n"
+                    "Shape :: choice {\n"
+                    "    Circle(radius: f64)\n"
+                    "    Box(w: i32, h: i32)\n"
+                    "    Empty\n"
+                    "}\n"
+                    "main :: fn() -> i32 {\n"
+                    "    l: Line\n"
+                    "    s := Shape.Box(2, 3)\n"
+                    "    return l.from.x\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+
+    // Nested aggregates are named, not inlined, and each gets its own line.
+    REQUIRE(text.find("type @Line = struct { Point, Point }\n") != std::string::npos);
+    REQUIRE(text.find("type @Point = struct { i32, i32 }\n") != std::string::npos);
+    // Cases keep their names and tag order; an empty case prints empty parens.
+    REQUIRE(text.find("type @Shape = choice { Circle(f64), Box(i32, i32), Empty() }\n")
+            != std::string::npos);
+    // Payload structs are declared too: `fieldaddr` names them positionally.
+    REQUIRE(text.find("type @Shape.Box = struct { i32, i32 }\n") != std::string::npos);
+    // Declarations precede the instruction stream they describe.
+    REQUIRE(text.find("type @Line") < text.find("fn @t.main"));
+}
+
+TEST_CASE("the type section omits structural types", "[mir]") {
+    // Pointers, arrays, slices and function types print in full wherever they
+    // appear, so declaring them would be redundant. Printed through the module
+    // printer, since the function printer never emits a type section at all.
+    Lowered lowered("module t\n"
+                    "main :: fn() -> i32 {\n"
+                    "    buf: [4]i32\n"
+                    "    p := &buf[0]\n"
+                    "    f := main\n"
+                    "    return p^\n"
+                    "}\n");
+    INFO(lowered.diags.renderAll());
+    REQUIRE_FALSE(lowered.diags.hadError());
+    std::string text = mir::print(lowered.module);
+    REQUIRE(text.find("slot %0: [4]i32") != std::string::npos); // aggregates present
+    REQUIRE(text.find("type @") == std::string::npos);
+}

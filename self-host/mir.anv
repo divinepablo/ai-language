@@ -792,10 +792,181 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
     io.newline()
 }
 
+# --- the type section ------------------------------------------------------
+# A struct or choice prints as just its name, so the instruction text alone
+# cannot describe its layout. The `type` section makes the dump a complete
+# serialization (D-0026). Structural types need no declaration: their printed
+# form already spells them out.
+
+# Marks a nominal type on first encounter, recording it in visit order.
+# `seen` is indexed by type id; `ordered` collects the nominal ones.
+visit_type :: fn(table: ^types.Table, seen: ^u8, ordered: ^u32, count: ^usize,
+                 type_id: u32) {
+    if type_id == 0 {
+        return
+    }
+    if seen[cast(usize, type_id)] != 0 {
+        return
+    }
+    seen[cast(usize, type_id)] = 1
+    e := types.at(table, type_id)
+    k := e^.kind
+
+    if k == types.K_POINTER || k == types.K_ARRAY || k == types.K_SLICE {
+        visit_type(table, seen, ordered, count, e^.element)
+        return
+    }
+    if k == types.K_FN {
+        i := cast(usize, 0)
+        while i < cast(usize, e^.nparams) {
+            visit_type(table, seen, ordered, count,
+                       table^.params[cast(usize, e^.params) + i])
+            i += cast(usize, 1)
+        }
+        visit_type(table, seen, ordered, count, e^.ret)
+        return
+    }
+    if k == types.K_STRUCT {
+        # Recorded before its fields are visited, so a struct that reaches
+        # itself through a pointer terminates.
+        ordered[count^] = type_id
+        count^ += cast(usize, 1)
+        i := cast(usize, 0)
+        while i < cast(usize, e^.nmembers) {
+            visit_type(table, seen, ordered, count,
+                       (table^.members + cast(usize, e^.members) + i)^.type)
+            i += cast(usize, 1)
+        }
+        return
+    }
+    if k == types.K_CHOICE {
+        ordered[count^] = type_id
+        count^ += cast(usize, 1)
+        i := cast(usize, 0)
+        while i < cast(usize, e^.ncases) {
+            ci := table^.cases + cast(usize, e^.cases) + i
+            j := cast(usize, 0)
+            while j < cast(usize, ci^.nmembers) {
+                visit_type(table, seen, ordered, count,
+                           (table^.members + cast(usize, ci^.members) + j)^.type)
+                j += cast(usize, 1)
+            }
+            i += cast(usize, 1)
+        }
+        return
+    }
+}
+
+# Walks the module in print order, so Stage 0 and Stage 1 agree on which
+# nominal types appear and in what order.
+collect_types :: fn(m: ^Module, table: ^types.Table, seen: ^u8, ordered: ^u32,
+                    count: ^usize) {
+    g := cast(usize, 0)
+    while g < m^.global_count {
+        visit_type(table, seen, ordered, count, (m^.globals + g)^.type)
+        g += cast(usize, 1)
+    }
+
+    f := cast(usize, 0)
+    while f < m^.func_count {
+        fn_entry := m^.funcs + f
+        visit_type(table, seen, ordered, count, fn_entry^.type)
+        s := cast(usize, 0)
+        while s < cast(usize, fn_entry^.nslots) {
+            visit_type(table, seen, ordered, count,
+                       (m^.slots + cast(usize, fn_entry^.slots) + s)^.type)
+            s += cast(usize, 1)
+        }
+        b := cast(usize, 0)
+        while b < cast(usize, fn_entry^.nblocks) {
+            block := m^.blocks + cast(usize, fn_entry^.blocks) + b
+            inst := block^.first
+            while inst != 0 {
+                n := inst_at(m, inst)
+                visit_type(table, seen, ordered, count, n^.type)
+                visit_type(table, seen, ordered, count, n^.aux_type)
+                inst = n^.next
+            }
+            b += cast(usize, 1)
+        }
+        f += cast(usize, 1)
+    }
+}
+
+# Field names are deliberately absent: MIR addresses fields positionally, so a
+# name would be surface the backend cannot use. Case names stay, because they
+# make the tag order legible and tie each case to its payload struct.
+print_type_decl :: fn(table: ^types.Table, type_id: u32) {
+    e := types.at(table, type_id)
+    io.print("type @")
+    types.print_type(table, type_id)
+    io.print(" = ")
+
+    if e^.kind == types.K_STRUCT {
+        io.print("struct {")
+        i := cast(usize, 0)
+        while i < cast(usize, e^.nmembers) {
+            if i > cast(usize, 0) {
+                io.print(", ")
+            } else {
+                io.putchar(32)
+            }
+            types.print_type(table, (table^.members + cast(usize, e^.members) + i)^.type)
+            i += cast(usize, 1)
+        }
+        if e^.nmembers > 0 {
+            io.putchar(32)
+        }
+        io.print("}")
+        io.newline()
+        return
+    }
+
+    io.print("choice {")
+    i := cast(usize, 0)
+    while i < cast(usize, e^.ncases) {
+        if i > cast(usize, 0) {
+            io.print(", ")
+        } else {
+            io.putchar(32)
+        }
+        ci := table^.cases + cast(usize, e^.cases) + i
+        print_window(table^.src, ci^.name_begin, ci^.name_len)
+        io.putchar(40)                        # '('
+        j := cast(usize, 0)
+        while j < cast(usize, ci^.nmembers) {
+            if j > cast(usize, 0) {
+                io.print(", ")
+            }
+            types.print_type(table, (table^.members + cast(usize, ci^.members) + j)^.type)
+            j += cast(usize, 1)
+        }
+        io.putchar(41)                        # ')'
+        i += cast(usize, 1)
+    }
+    if e^.ncases > 0 {
+        io.putchar(32)
+    }
+    io.print("}")
+    io.newline()
+}
+
 print_module :: fn(m: ^Module, table: ^types.Table) {
     io.print("module ")
     print_window(m^.src, m^.name_begin, m^.name_len)
     io.newline()
+
+    seen := mem.alloc_zeroed(table^.count + cast(usize, 1))
+    ordered := cast(^u32, mem.alloc_zeroed((table^.count + cast(usize, 1)) * sizeof(u32)))
+    nominal_count := cast(usize, 0)
+    collect_types(m, table, seen, ordered, &nominal_count)
+    i_type := cast(usize, 0)
+    while i_type < nominal_count {
+        print_type_decl(table, ordered[i_type])
+        i_type += cast(usize, 1)
+    }
+    mem.free(seen)
+    mem.free(cast(^u8, ordered))
 
     i := cast(usize, 0)
     while i < m^.string_count {
