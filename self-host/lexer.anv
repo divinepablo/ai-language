@@ -9,6 +9,8 @@ module lexer
 # byte on every .anv file in the repository (D-0022).
 
 use std.mem
+use diag
+use messages
 use token
 
 Token :: struct {
@@ -41,7 +43,10 @@ Lexer :: struct {
     text_len: usize
     text_cap: usize
 
-    errors: u32
+    diags: ^diag.Engine
+    file: u32               # this source's id in `diags`
+    # A numeric literal reports only its first problem.
+    number_reported: bool
 }
 
 # ---------------------------------------------------------------------------
@@ -74,7 +79,7 @@ digit_value :: fn(c: u8) -> i32 {
 # Lexer state
 # ---------------------------------------------------------------------------
 
-new_lexer :: fn(src: ^u8, len: usize) -> Lexer {
+new_lexer :: fn(src: ^u8, len: usize, diags: ^diag.Engine, file: u32) -> Lexer {
     lx: Lexer
     lx.src = src
     lx.len = len
@@ -88,7 +93,8 @@ new_lexer :: fn(src: ^u8, len: usize) -> Lexer {
     lx.text_cap = cast(usize, 1024)
     lx.text = mem.alloc(lx.text_cap)
     lx.text_len = cast(usize, 0)
-    lx.errors = 0
+    lx.diags = diags
+    lx.file = file
     return lx
 }
 
@@ -97,6 +103,17 @@ release :: fn(lx: ^Lexer) {
     mem.free(lx^.text)
     lx^.count = cast(usize, 0)
     lx^.cap = cast(usize, 0)
+}
+
+error :: fn(lx: ^Lexer, id: u32, begin: usize, end: usize) {
+    diag.error(lx^.diags, id, lx^.file, begin, end)
+}
+
+number_error :: fn(lx: ^Lexer, id: u32, begin: usize, end: usize) {
+    if !lx^.number_reported {
+        error(lx, id, begin, end)
+        lx^.number_reported = true
+    }
 }
 
 at_end :: fn(lx: ^Lexer) -> bool {
@@ -275,7 +292,7 @@ digit_run :: fn(lx: ^Lexer, base: i32, start: u64) -> DigitRun {
         if c == 95 {    # '_'
             follow := digit_value(peek(lx, cast(usize, 1)))
             if !last_was_digit || follow < 0 || follow >= base {
-                lx^.errors += 1
+                number_error(lx, messages.M_UNDERSCORE, lx^.pos, lx^.pos + cast(usize, 1))
             }
             last_was_digit = false
             advance(lx)
@@ -302,6 +319,7 @@ digit_run :: fn(lx: ^Lexer, base: i32, start: u64) -> DigitRun {
 
 lex_number :: fn(lx: ^Lexer) {
     begin := lx^.pos
+    lx^.number_reported = false
     value := cast(u64, 0)
     overflow := false
     is_float := false
@@ -317,8 +335,9 @@ lex_number :: fn(lx: ^Lexer) {
             run := digit_run(lx, base, value)
             value = run.value
             overflow = run.overflow
-            if !run.any {
-                lx^.errors += 1
+            if !run.any && !lx^.number_reported {
+                diag.arg_byte(lx^.diags, prefix)
+                number_error(lx, messages.M_NO_DIGITS, begin, lx^.pos)
             }
             finish_number(lx, begin, value, overflow, false); return
         }
@@ -333,10 +352,7 @@ lex_number :: fn(lx: ^Lexer) {
     if peek(lx, cast(usize, 0)) == 46 && is_digit(peek(lx, cast(usize, 1))) {
         is_float = true
         advance(lx)
-        frac := digit_run(lx, 10, cast(u64, 0))
-        if !frac.any {
-            lx^.errors += 1
-        }
+        digit_run(lx, 10, cast(u64, 0))
     }
 
     c := peek(lx, cast(usize, 0))
@@ -354,7 +370,7 @@ lex_number :: fn(lx: ^Lexer) {
             }
             digit_run(lx, 10, cast(u64, 0))
         } else {
-            lx^.errors += 1
+            number_error(lx, messages.M_NO_EXPONENT, begin, lx^.pos)
         }
     }
 
@@ -365,10 +381,19 @@ lex_number :: fn(lx: ^Lexer) {
 # u64 saturation on overflow.
 finish_number :: fn(lx: ^Lexer, begin: usize, value: u64, overflow: bool, is_float: bool) {
     if !at_end(lx) && is_ident_char(peek(lx, cast(usize, 0))) {
+        junk := lx^.pos
         while !at_end(lx) && is_ident_char(peek(lx, cast(usize, 0))) {
             advance(lx)
         }
-        lx^.errors += 1
+        if !lx^.number_reported {
+            if is_digit(lx^.src[junk]) {
+                diag.arg_byte(lx^.diags, lx^.src[junk])
+                number_error(lx, messages.M_BAD_DIGIT, junk, lx^.pos)
+            } else {
+                diag.arg_window(lx^.diags, lx^.src, junk, lx^.pos - junk)
+                number_error(lx, messages.M_NUMBER_SUFFIX, junk, lx^.pos)
+            }
+        }
     }
 
     # Annotated, so the constants adapt to u32 rather than defaulting to i32.
@@ -379,7 +404,9 @@ finish_number :: fn(lx: ^Lexer, begin: usize, value: u64, overflow: bool, is_flo
     t := make_token(kind, begin, lx^.pos)
     if overflow {
         t.int_value = cast(u64, 18446744073709551615)
-        lx^.errors += 1
+        if !is_float {
+            number_error(lx, messages.M_INT_TOO_LARGE, begin, lx^.pos)
+        }
     } else {
         t.int_value = value
     }
@@ -387,36 +414,36 @@ finish_number :: fn(lx: ^Lexer, begin: usize, value: u64, overflow: bool, is_flo
 }
 
 # One character or escape inside a string or character literal, appended to
-# the text arena. Returns the number of logical characters added (0 or 1) and
-# whether the byte was non-ASCII.
-lex_escape :: fn(lx: ^Lexer) -> bool {
+# the text arena.
+lex_escape :: fn(lx: ^Lexer) {
+    begin := lx^.pos
     c := peek(lx, cast(usize, 0)); advance(lx)
     if c != 92 {        # not a backslash
-        push_text(lx, c); return c >= 128
+        push_text(lx, c); return
     }
     if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
-        return false    # caller reports the unterminated literal
+        return    # caller reports the unterminated literal
     }
     e := peek(lx, cast(usize, 0)); advance(lx)
-    if e == 110 { push_text(lx, 10); return false }      # \n
-    if e == 116 { push_text(lx, 9); return false }      # \t
-    if e == 114 { push_text(lx, 13); return false }      # \r
-    if e == 48  { push_text(lx, 0); return false }      # \0
-    if e == 92  { push_text(lx, 92); return false }      # backslash
-    if e == 34  { push_text(lx, 34); return false }      # \"
-    if e == 39  { push_text(lx, 39); return false }      # \'
+    if e == 110 { push_text(lx, 10); return }      # \n
+    if e == 116 { push_text(lx, 9); return }      # \t
+    if e == 114 { push_text(lx, 13); return }      # \r
+    if e == 48  { push_text(lx, 0); return }      # \0
+    if e == 92  { push_text(lx, 92); return }      # backslash
+    if e == 34  { push_text(lx, 34); return }      # \"
+    if e == 39  { push_text(lx, 39); return }      # \'
     if e == 120 {                                        # \xNN
         hi := digit_value(peek(lx, cast(usize, 0)))
         lo := digit_value(peek(lx, cast(usize, 1)))
         if hi < 0 || hi >= 16 || lo < 0 || lo >= 16 {
-            lx^.errors += 1
-            return false
+            error(lx, messages.M_HEX_ESCAPE, begin, lx^.pos)
+            return
         }
-        advance(lx); advance(lx); push_text(lx, cast(u8, hi * 16 + lo)); return false
+        advance(lx); advance(lx); push_text(lx, cast(u8, hi * 16 + lo)); return
     }
-    lx^.errors += 1
+    diag.arg_byte(lx^.diags, e)
+    error(lx, messages.M_BAD_ESCAPE, begin, lx^.pos)
     push_text(lx, e)    # best effort, as in Stage 0
-    return false
 }
 
 lex_string :: fn(lx: ^Lexer) {
@@ -425,7 +452,7 @@ lex_string :: fn(lx: ^Lexer) {
     text_begin := lx^.text_len
     while true {
         if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
-            lx^.errors += 1     # unterminated
+            error(lx, messages.M_STR_UNTERMINATED, begin, lx^.pos)
             break
         }
         if peek(lx, cast(usize, 0)) == 34 {
@@ -446,7 +473,6 @@ lex_char :: fn(lx: ^Lexer) {
     text_begin := lx^.text_len
     logical := 0
     terminated := false
-    non_ascii := false
     while true {
         if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
             break
@@ -456,15 +482,25 @@ lex_char :: fn(lx: ^Lexer) {
             terminated = true
             break
         }
-        if lex_escape(lx) {
-            non_ascii = true
-        }
+        lex_escape(lx)
         logical += 1
     }
 
     decoded := lx^.text_len - text_begin
-    if !terminated || logical == 0 || non_ascii || logical > 1 {
-        lx^.errors += 1
+    # Judged on the decoded bytes, so '\xFF' is as wrong as a raw UTF-8 one.
+    non_ascii := false
+    for i in text_begin..lx^.text_len {
+        if lx^.text[i] >= 128 {
+            non_ascii = true
+        }
+    }
+    problem: u32 = 0
+    if logical > 1 { problem = messages.M_CHAR_TOO_LONG }
+    if non_ascii { problem = messages.M_CHAR_NOT_ASCII }
+    if logical == 0 { problem = messages.M_CHAR_EMPTY }
+    if !terminated { problem = messages.M_CHAR_UNTERMINATED }
+    if problem != 0 {
+        error(lx, problem, begin, lx^.pos)
     }
 
     t := make_token(token.K_CHAR_LIT, begin, lx^.pos)
@@ -589,6 +625,7 @@ lex_operator :: fn(lx: ^Lexer) -> bool {
 # A byte that starts no token at all: report it and skip the whole UTF-8
 # sequence, so one bad character yields one error.
 skip_invalid :: fn(lx: ^Lexer) {
+    begin := lx^.pos
     c := peek(lx, cast(usize, 0))
     width := cast(usize, 1)
     if c >= 192 { width = cast(usize, 2) }
@@ -599,7 +636,12 @@ skip_invalid :: fn(lx: ^Lexer) {
             advance(lx)
         }
     }
-    lx^.errors += 1
+    if c >= 32 && c < 127 {
+        diag.arg_byte(lx^.diags, c)
+        error(lx, messages.M_UNEXPECTED_CHAR, begin, lx^.pos)
+    } else {
+        error(lx, messages.M_INVALID_CHAR, begin, lx^.pos)
+    }
 }
 
 # Lexes the whole source, ending with exactly one Eof token.

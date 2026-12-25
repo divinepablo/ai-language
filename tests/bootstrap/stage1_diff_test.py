@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Stage 0 vs Stage 1: the self-hosted front end must agree with the C++ one.
 
-Phase 7 ports the compiler into Anvil one stage at a time. This test covers the
-stages ported so far. It builds `self-host/main.anv` with Stage 0, then over
-every .anv file in the tree requires:
+Phase 7 ports the compiler into Anvil one stage at a time. This test compares
+the two front ends. Over every .anv file in the tree it requires of the two binaries:
 
   * identical token streams (`--emit=tokens`, D-0022),
   * identical ASTs (`--emit=ast`, D-0023),
@@ -28,10 +27,14 @@ The corpus under tests/bootstrap/corpus/ holds inputs the real sources do not
 reach. Some of it does not parse (`1..5`, `5.`) — that is intentional, and is
 why token emission happens before the parser runs.
 
-Usage: stage1_diff_test.py --anvilc <path> --root <repo> --workdir <dir>
+What invalid programs print is compared by diagnostics_test.py.
+
+Usage: stage1_diff_test.py --anvilc <stage0> --stage1 <stage1> --root <repo>
+                           --platform <dir>
 """
 
 import argparse
+import concurrent.futures
 import os
 import pathlib
 import re
@@ -97,35 +100,16 @@ def normalize(text: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--anvilc", required=True)
+    parser.add_argument("--stage1", required=True)
     parser.add_argument("--root", required=True)
-    parser.add_argument("--workdir", required=True)
+    parser.add_argument("--platform", required=True)
     args = parser.parse_args()
 
     anvilc = str(pathlib.Path(args.anvilc).resolve())
     root = pathlib.Path(args.root).resolve()
-    workdir = pathlib.Path(args.workdir).resolve()
-    workdir.mkdir(parents=True, exist_ok=True)
-
-    # Stage 0 finds the stdlib relative to its own executable; the Stage 1
-    # dumper is built into the work directory, so it is told where to look.
-    # Both sides search ANVIL_PATH, so this changes nothing about the inputs.
-    env = dict(os.environ, ANVIL_PATH=str(root / "stdlib"))
-
-    # --- build the Stage 1 lexer with Stage 0 ---------------------------
-    suffix = ".exe" if sys.platform == "win32" else ""
-    dumper = workdir / ("anvil-tokens" + suffix)
-    built = subprocess.run(
-        [anvilc, str(root / "self-host" / "main.anv"), "-o", str(dumper)],
-        capture_output=True,
-        text=True,
-    )
-    if built.returncode != 0:
-        print(
-            "FAIL: Stage 0 could not build the self-hosted lexer\n"
-            f"{built.stdout}{built.stderr}",
-            file=sys.stderr,
-        )
-        return 1
+    stage1 = str(pathlib.Path(args.stage1).resolve())
+    # self-host/ needs its platform layer; both sides get the same path.
+    env = dict(os.environ, ANVIL_PATH=str(pathlib.Path(args.platform).resolve()))
 
     sources = sorted(
         path
@@ -136,21 +120,33 @@ def main() -> int:
         print("FAIL: no .anv sources found to compare", file=sys.stderr)
         return 1
 
+    # Every dump of every file by both compilers, a few at a time: the processes
+    # are independent and starting them is nearly all this test does.
+    def dump(job):
+        compiler, kind, source = job
+        # A string read from the wrong buffer is arbitrary bytes; report it as a
+        # mismatch rather than failing to decode it.
+        return subprocess.run([compiler, f"--emit={kind}", str(source)], capture_output=True,
+                              text=True, errors="replace", env=env)
+
+    jobs = [(compiler, kind, source) for source in sources
+            for kind in ("tokens", "ast", "types", "mir") for compiler in (anvilc, stage1)]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        dumps = dict(zip(jobs, pool.map(dump, jobs)))
+
     # --- tokens ---------------------------------------------------------
     mismatches = []
     for source in sources:
-        stage0 = subprocess.run(
-            [anvilc, "--emit=tokens", str(source)], capture_output=True, text=True
-        )
-        stage1 = subprocess.run([str(dumper), str(source)], capture_output=True, text=True)
+        stage0 = dumps[anvilc, "tokens", source]
+        ours = dumps[stage1, "tokens", source]
 
         if not stage0.stdout:
             mismatches.append(f"{source.relative_to(root)}: Stage 0 emitted no tokens")
             continue
 
-        if normalize(stage0.stdout) != normalize(stage1.stdout):
+        if normalize(stage0.stdout) != normalize(ours.stdout):
             expected = normalize(stage0.stdout).splitlines()
-            actual = normalize(stage1.stdout).splitlines()
+            actual = normalize(ours.stdout).splitlines()
             detail = [f"{source.relative_to(root)}:"]
             for index in range(max(len(expected), len(actual))):
                 want = expected[index] if index < len(expected) else "<missing>"
@@ -174,17 +170,13 @@ def main() -> int:
     # order to Stage 0's (D-0018).
     ast_compared = 0
     for source in sources:
-        stage0 = subprocess.run(
-            [anvilc, "--emit=ast", str(source)], capture_output=True, text=True
-        )
+        stage0 = dumps[anvilc, "ast", source]
         if stage0.returncode != 0 or not stage0.stdout:
             continue  # does not parse; Stage 0 prints no AST, nothing to compare
-        stage1 = subprocess.run(
-            [str(dumper), "--ast", str(source)], capture_output=True, text=True, env=env
-        )
+        ours = dumps[stage1, "ast", source]
 
         expected = normalize(stage0.stdout)
-        actual = normalize(stage1.stdout)
+        actual = normalize(ours.stdout)
         ast_compared += 1
 
         if expected != actual:
@@ -208,17 +200,13 @@ def main() -> int:
     types_compared = 0
     verdicts_compared = 0
     for source in sources:
-        stage0 = subprocess.run(
-            [anvilc, "--emit=types", str(source)], capture_output=True, text=True
-        )
-        stage1 = subprocess.run(
-            [str(dumper), "--types", str(source)], capture_output=True, text=True, env=env
-        )
+        stage0 = dumps[anvilc, "types", source]
+        ours = dumps[stage1, "types", source]
 
         # Agreeing on accept-or-reject is what keeps a too-permissive Stage 1
         # honest; the dumps below can only speak for programs both accept.
         verdicts_compared += 1
-        if (stage0.returncode == 0) != (stage1.returncode == 0):
+        if (stage0.returncode == 0) != (ours.returncode == 0):
             accepted, rejected = ("Stage 0", "Stage 1") if stage0.returncode == 0 \
                 else ("Stage 1", "Stage 0")
             mismatches.append(
@@ -230,7 +218,7 @@ def main() -> int:
             continue  # does not parse or does not type-check
 
         expected = normalize(stage0.stdout)
-        actual = normalize(stage1.stdout)
+        actual = normalize(ours.stdout)
         types_compared += 1
 
         if expected != actual:
@@ -254,29 +242,19 @@ def main() -> int:
     # string interning across modules.
     mir_compared = 0
     for source in sources:
-        stage0 = subprocess.run(
-            [anvilc, "--emit=mir", str(source)], capture_output=True, text=True
-        )
+        stage0 = dumps[anvilc, "mir", source]
         if stage0.returncode != 0 or not stage0.stdout:
             continue  # does not parse or does not type-check
-        stage1 = subprocess.run(
-            [str(dumper), "--mir", str(source)],
-            capture_output=True,
-            text=True,
-            # A string read from the wrong buffer is arbitrary bytes; report it
-            # as a mismatch rather than failing to decode it.
-            errors="replace",
-            env=env,
-        )
+        ours = dumps[stage1, "mir", source]
 
         expected = stage0.stdout.replace("\r\n", "\n")
-        actual = stage1.stdout.replace("\r\n", "\n")
+        actual = ours.stdout.replace("\r\n", "\n")
         mir_compared += 1
 
-        if stage1.returncode != 0:
+        if ours.returncode != 0:
             mismatches.append(
                 f"{source.relative_to(root)} (MIR): Stage 1 exited with "
-                f"{stage1.returncode}"
+                f"{ours.returncode}"
             )
 
         if not mir_lines_agree(expected, actual):

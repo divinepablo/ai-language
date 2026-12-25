@@ -796,6 +796,24 @@ start :: fn() -> i32 {
 }
 )")
 
+ANVIL_DIAG(ConstantCycle, 313, "constant defined in terms of itself",
+R"(
+Constants may use each other in any order, but following the uses must end at a literal.
+Here it leads back to the constant itself, so it has no value.
+)",
+R"(
+module example
+
+WIDTH :: HEIGHT * 2
+HEIGHT :: WIDTH / 2
+)",
+R"(
+module example
+
+WIDTH :: HEIGHT * 2
+HEIGHT :: 40
+)")
+
 ANVIL_DIAG(MissingReturn, 400, "function can end without returning a value",
 R"(
 A function with a return type must return on every path. An 'if' without an 'else'

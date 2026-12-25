@@ -9,8 +9,8 @@ module mir
 # linked list (`next`), because lowering appends to whichever block is current
 # and blocks are built interleaved - a per-block window would not survive that.
 
-use std.io
 use std.mem
+use sink
 use types
 
 OP_CONST_INT     :: 0
@@ -88,6 +88,13 @@ Text :: struct {
     len: usize
 }
 
+# A float constant, kept as the literal it was written as plus a sign: Stage 0
+# folds `-1.5` into a number, and here the minus is all there is to fold.
+Float :: struct {
+    text: Text
+    negative: bool
+}
+
 # A link name, "<owner>.<name>"; an empty owner means the name stands bare.
 Link :: struct {
     owner: Text
@@ -106,7 +113,7 @@ Inst :: struct {
     cast_kind: u32
     aux_type: u32
     sym: Link                 # @name for calls, globals and function addresses
-    lit: Text                 # spelling of a float constant
+    lit: Float                # a float constant
     target0: u32
     target1: u32
     next: u32                 # next instruction in this block, 0 = end
@@ -143,7 +150,7 @@ Global :: struct {
     # Float initializers keep their source spelling: Stage 0 prints %g, and
     # reproducing that formatter would test printf rather than lowering, so
     # the bootstrap diff compares the two numerically (D-0025).
-    init: Text
+    init: Float
 }
 
 StrEntry :: struct {
@@ -481,34 +488,50 @@ print_text :: fn(t: Text) {
     print_window(t.src, t.begin, t.len)
 }
 
+# Without the `_` separators, which are Anvil's and which the reader's strtod
+# would stop at.
+print_float :: fn(f: Float) {
+    if f.negative {
+        sink.putchar('-')
+    }
+    i := cast(usize, 0)
+    while i < f.text.len {
+        c := f.text.src[f.text.begin + i]
+        if c != '_' {
+            sink.putchar(cast(i32, c))
+        }
+        i += cast(usize, 1)
+    }
+}
+
 print_window :: fn(buffer: ^u8, begin: usize, len: usize) {
     i := cast(usize, 0)
     while i < len {
-        io.putchar(cast(i32, buffer[begin + i]))
+        sink.putchar(cast(i32, buffer[begin + i]))
         i += cast(usize, 1)
     }
 }
 
 print_dec :: fn(value: u64) {
-    types.print_u64_dec(value)
+    sink.print_u64(value)
 }
 
 print_value :: fn(id: u32) {
-    io.putchar(118)                           # 'v'
+    sink.putchar(118)                           # 'v'
     print_dec(cast(u64, id))
 }
 
 print_link :: fn(l: Link) {
     if l.owner.len > cast(usize, 0) {
         print_text(l.owner)
-        io.putchar(46)                        # '.'
+        sink.putchar(46)                        # '.'
     }
     print_text(l.name)
 }
 
 print_type_suffix :: fn(m: ^Module, table: ^types.Table, type_id: u32) {
     if type_id == types.TY_NONE {
-        io.putchar(63)                        # '?'
+        sink.putchar(63)                        # '?'
         return
     }
     types.print_type(table, type_id)
@@ -519,7 +542,7 @@ print_args :: fn(m: ^Module, n: ^Inst, from: usize) {
     i := from
     while i < cast(usize, n^.nargs) {
         if i > from {
-            io.print(", ")
+            sink.print(", ")
         }
         print_value(m^.args[cast(usize, n^.args) + i])
         i += cast(usize, 1)
@@ -529,229 +552,229 @@ print_args :: fn(m: ^Module, n: ^Inst, from: usize) {
 print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
     n := inst_at(m, id)
     op := n^.op
-    io.print("  ")
+    sink.print("  ")
 
     if op == OP_CONST_INT {
         print_value(n^.result)
-        io.print(" = const.")
+        sink.print(" = const.")
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_dec(n^.imm)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_CONST_FLOAT {
         print_value(n^.result)
-        io.print(" = fconst.")
+        sink.print(" = fconst.")
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
-        print_text(n^.lit)
-        io.newline()
+        sink.putchar(32)
+        print_float(n^.lit)
+        sink.newline()
         return
     }
     if op == OP_CONST_STRING {
         print_value(n^.result)
-        io.print(" = str s")
+        sink.print(" = str s")
         print_dec(n^.imm)
-        io.newline()
+        sink.newline()
         return
     }
     if op >= OP_IADD && op <= OP_ASHR {
         if op == OP_FNEG {
             print_value(n^.result)
-            io.print(" = fneg.")
+            sink.print(" = fneg.")
             print_type_suffix(m, table, n^.type)
-            io.putchar(32)
+            sink.putchar(32)
             print_args(m, n, cast(usize, 0))
-            io.newline()
+            sink.newline()
             return
         }
         print_value(n^.result)
-        io.print(" = ")
-        io.print(op_name(op))
-        io.putchar(46)                        # '.'
+        sink.print(" = ")
+        sink.print(op_name(op))
+        sink.putchar(46)                        # '.'
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_ICMP {
         print_value(n^.result)
-        io.print(" = icmp.")
-        io.print(pred_name(n^.pred))
-        io.putchar(32)
+        sink.print(" = icmp.")
+        sink.print(pred_name(n^.pred))
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_FCMP {
         print_value(n^.result)
-        io.print(" = fcmp.")
-        io.print(pred_name(n^.pred))
-        io.putchar(32)
+        sink.print(" = fcmp.")
+        sink.print(pred_name(n^.pred))
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_CAST {
         print_value(n^.result)
-        io.print(" = cast.")
-        io.print(cast_name(n^.cast_kind))
-        io.putchar(46)
+        sink.print(" = cast.")
+        sink.print(cast_name(n^.cast_kind))
+        sink.putchar(46)
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
         # `int` is the one kind whose result depends on the source type: the
         # backend picks trunc/sext/zext, and extension follows the SOURCE
         # signedness (D-0027). Other kinds derive from the target alone.
         if n^.cast_kind == CAST_INT {
-            io.print(", ")
+            sink.print(", ")
             print_type_suffix(m, table, n^.aux_type)
         }
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_SLOT_ADDR {
         print_value(n^.result)
-        io.print(" = slotaddr %")
+        sink.print(" = slotaddr %")
         print_dec(n^.imm)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_GLOBAL_ADDR {
         print_value(n^.result)
-        io.print(" = globaladdr @")
+        sink.print(" = globaladdr @")
         print_link(n^.sym)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_FN_ADDR {
         print_value(n^.result)
-        io.print(" = fnaddr @")
+        sink.print(" = fnaddr @")
         print_link(n^.sym)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_LOAD {
         print_value(n^.result)
-        io.print(" = load.")
+        sink.print(" = load.")
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_STORE {
-        io.print("store ")
+        sink.print("store ")
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_PTR_ADD {
         print_value(n^.result)
         # The pointer type, because the backend scales the index by its element
         # and nothing else in the line carries it (D-0028).
-        io.print(" = ptradd.")
+        sink.print(" = ptradd.")
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_FIELD_ADDR {
         print_value(n^.result)
-        io.print(" = fieldaddr ")
+        sink.print(" = fieldaddr ")
         print_args(m, n, cast(usize, 0))
-        io.print(", ")
+        sink.print(", ")
         types.print_type(table, n^.aux_type)
-        io.putchar(46)
+        sink.putchar(46)
         print_dec(n^.imm)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_MEM_COPY {
-        io.print("memcopy.")
+        sink.print("memcopy.")
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_MEM_ZERO {
-        io.print("memzero.")
+        sink.print("memzero.")
         print_type_suffix(m, table, n^.type)
-        io.putchar(32)
+        sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_SIZE_OF {
         print_value(n^.result)
-        io.print(" = sizeof ")
+        sink.print(" = sizeof ")
         types.print_type(table, n^.aux_type)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_CALL_DIRECT {
         if n^.result != 0 {
             print_value(n^.result)
-            io.print(" = ")
+            sink.print(" = ")
         }
-        io.print("call @")
+        sink.print("call @")
         print_link(n^.sym)
-        io.putchar(40)                        # '('
+        sink.putchar(40)                        # '('
         print_args(m, n, cast(usize, 0))
-        io.putchar(41)                        # ')'
-        io.newline()
+        sink.putchar(41)                        # ')'
+        sink.newline()
         return
     }
     if op == OP_CALL_INDIRECT {
         if n^.result != 0 {
             print_value(n^.result)
-            io.print(" = ")
+            sink.print(" = ")
         }
-        io.print("calli ")
+        sink.print("calli ")
         print_value(m^.args[cast(usize, n^.args)])
-        io.putchar(40)
+        sink.putchar(40)
         print_args(m, n, cast(usize, 1))
-        io.putchar(41)
+        sink.putchar(41)
         # The callee is a value, so its signature is not recoverable from the
         # operands the way a direct call's is from its symbol (D-0027).
-        io.print(", ")
+        sink.print(", ")
         print_type_suffix(m, table, n^.aux_type)
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_BR {
-        io.print("br b")
+        sink.print("br b")
         print_dec(cast(u64, n^.target0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_COND_BR {
-        io.print("condbr ")
+        sink.print("condbr ")
         print_value(m^.args[cast(usize, n^.args)])
-        io.print(", b")
+        sink.print(", b")
         print_dec(cast(u64, n^.target0))
-        io.print(", b")
+        sink.print(", b")
         print_dec(cast(u64, n^.target1))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_RET {
-        io.print("ret ")
+        sink.print("ret ")
         print_args(m, n, cast(usize, 0))
-        io.newline()
+        sink.newline()
         return
     }
     if op == OP_RET_VOID {
-        io.print("ret")
-        io.newline()
+        sink.print("ret")
+        sink.newline()
         return
     }
-    io.print("unreachable")
-    io.newline()
+    sink.print("unreachable")
+    sink.newline()
 }
 
 print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
@@ -759,57 +782,57 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
     e := types.at(table, f^.type)
 
     if f^.is_extern {
-        io.print("extern fn @")
+        sink.print("extern fn @")
     } else {
-        io.print("fn @")
+        sink.print("fn @")
     }
     print_link(f^.name)
-    io.putchar(40)
+    sink.putchar(40)
     i := cast(usize, 0)
     while i < cast(usize, e^.nparams) {
         if i > cast(usize, 0) {
-            io.print(", ")
+            sink.print(", ")
         }
         types.print_type(table, table^.params[cast(usize, e^.params) + i])
         i += cast(usize, 1)
     }
-    io.putchar(41)
+    sink.putchar(41)
     if types.at(table, e^.ret)^.kind != types.K_VOID {
-        io.print(" -> ")
+        sink.print(" -> ")
         types.print_type(table, e^.ret)
     }
     if f^.is_extern {
-        io.newline()
+        sink.newline()
         return
     }
-    io.print(" {")
-    io.newline()
+    sink.print(" {")
+    sink.newline()
 
     s := cast(usize, 0)
     while s < cast(usize, f^.nslots) {
         slot := m^.slots + cast(usize, f^.slots) + s
-        io.print("  slot %")
+        sink.print("  slot %")
         print_dec(cast(u64, s))
-        io.print(": ")
+        sink.print(": ")
         types.print_type(table, slot^.type)
         if slot^.name.len > cast(usize, 0) {
-            io.print(" ; ")
+            sink.print(" ; ")
             print_text(slot^.name)
         }
         if s < cast(usize, f^.nparams) {
-            io.print(" (param)")
+            sink.print(" (param)")
         }
-        io.newline()
+        sink.newline()
         s += cast(usize, 1)
     }
 
     b := cast(usize, 0)
     while b < cast(usize, f^.nblocks) {
         block := m^.blocks + cast(usize, f^.blocks) + b
-        io.putchar(98)                        # 'b'
+        sink.putchar(98)                        # 'b'
         print_dec(cast(u64, block^.id))
-        io.print(":")
-        io.newline()
+        sink.print(":")
+        sink.newline()
         inst := block^.first
         while inst != 0 {
             print_inst(m, table, inst)
@@ -817,8 +840,8 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
         }
         b += cast(usize, 1)
     }
-    io.print("}")
-    io.newline()
+    sink.print("}")
+    sink.newline()
 }
 
 # --- the type section ------------------------------------------------------
@@ -927,63 +950,63 @@ collect_types :: fn(m: ^Module, table: ^types.Table, seen: ^u8, ordered: ^u32,
 # make the tag order legible and tie each case to its payload struct.
 print_type_decl :: fn(table: ^types.Table, type_id: u32) {
     e := types.at(table, type_id)
-    io.print("type @")
+    sink.print("type @")
     types.print_type(table, type_id)
-    io.print(" = ")
+    sink.print(" = ")
 
     if e^.kind == types.K_STRUCT {
-        io.print("struct {")
+        sink.print("struct {")
         i := cast(usize, 0)
         while i < cast(usize, e^.nmembers) {
             if i > cast(usize, 0) {
-                io.print(", ")
+                sink.print(", ")
             } else {
-                io.putchar(32)
+                sink.putchar(32)
             }
             types.print_type(table, (table^.members + cast(usize, e^.members) + i)^.type)
             i += cast(usize, 1)
         }
         if e^.nmembers > 0 {
-            io.putchar(32)
+            sink.putchar(32)
         }
-        io.print("}")
-        io.newline()
+        sink.print("}")
+        sink.newline()
         return
     }
 
-    io.print("choice {")
+    sink.print("choice {")
     i := cast(usize, 0)
     while i < cast(usize, e^.ncases) {
         if i > cast(usize, 0) {
-            io.print(", ")
+            sink.print(", ")
         } else {
-            io.putchar(32)
+            sink.putchar(32)
         }
         ci := table^.cases + cast(usize, e^.cases) + i
         print_window(table^.names, ci^.name_begin, ci^.name_len)
-        io.putchar(40)                        # '('
+        sink.putchar(40)                        # '('
         j := cast(usize, 0)
         while j < cast(usize, ci^.nmembers) {
             if j > cast(usize, 0) {
-                io.print(", ")
+                sink.print(", ")
             }
             types.print_type(table, (table^.members + cast(usize, ci^.members) + j)^.type)
             j += cast(usize, 1)
         }
-        io.putchar(41)                        # ')'
+        sink.putchar(41)                        # ')'
         i += cast(usize, 1)
     }
     if e^.ncases > 0 {
-        io.putchar(32)
+        sink.putchar(32)
     }
-    io.print("}")
-    io.newline()
+    sink.print("}")
+    sink.newline()
 }
 
 print_module :: fn(m: ^Module, table: ^types.Table) {
-    io.print("module ")
+    sink.print("module ")
     print_text(m^.name)
-    io.newline()
+    sink.newline()
 
     seen := mem.alloc_zeroed(table^.count + cast(usize, 1))
     ordered := cast(^u32, mem.alloc_zeroed((table^.count + cast(usize, 1)) * sizeof(u32)))
@@ -1000,47 +1023,47 @@ print_module :: fn(m: ^Module, table: ^types.Table) {
     i := cast(usize, 0)
     while i < m^.string_count {
         e := m^.strings + i
-        io.print("str s")
+        sink.print("str s")
         print_dec(cast(u64, i))
-        io.print(" = \"")
+        sink.print(" = \"")
         j := cast(usize, 0)
         while j < e^.len {
             c := m^.text[e^.begin + j]
-            if c == 10 { io.print("\\n") }
-            if c == 92 { io.print("\\\\") }
-            if c == 34 { io.print("\\\"") }
+            if c == 10 { sink.print("\\n") }
+            if c == 92 { sink.print("\\\\") }
+            if c == 34 { sink.print("\\\"") }
             plain := c != 10 && c != 92 && c != 34
             if plain {
                 if c < 32 {
                     hex := "0123456789ABCDEF"
-                    io.print("\\x")
-                    io.putchar(cast(i32, hex[cast(usize, c / 16)]))
-                    io.putchar(cast(i32, hex[cast(usize, c % 16)]))
+                    sink.print("\\x")
+                    sink.putchar(cast(i32, hex[cast(usize, c / 16)]))
+                    sink.putchar(cast(i32, hex[cast(usize, c % 16)]))
                 } else {
-                    io.putchar(cast(i32, c))
+                    sink.putchar(cast(i32, c))
                 }
             }
             j += cast(usize, 1)
         }
-        io.print("\"")
-        io.newline()
+        sink.print("\"")
+        sink.newline()
         i += cast(usize, 1)
     }
 
     g := cast(usize, 0)
     while g < m^.global_count {
         entry := m^.globals + g
-        io.print("global @")
+        sink.print("global @")
         print_link(entry^.name)
-        io.print(": ")
+        sink.print(": ")
         types.print_type(table, entry^.type)
-        io.print(" = ")
+        sink.print(" = ")
         if entry^.init_is_float {
-            print_text(entry^.init)
+            print_float(entry^.init)
         } else {
             print_dec(entry^.init_int)
         }
-        io.newline()
+        sink.newline()
         g += cast(usize, 1)
     }
 

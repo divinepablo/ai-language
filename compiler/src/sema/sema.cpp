@@ -255,6 +255,20 @@ private:
     // passes re-enter that module's scope before resolving anything.
     std::vector<uint32_t> structFiles_, choiceFiles_, fnFiles_, constFiles_, globalFiles_;
 
+    // Constants are evaluated when first needed, so that their order does not
+    // matter (D-0041). Failed means its error has been reported.
+    enum class ConstState { Waiting, Active, Done, Failed };
+    struct ConstEval {
+        const ast::ConstDecl* decl;
+        uint32_t file;
+        ConstState state = ConstState::Waiting;
+    };
+    std::unordered_map<const Symbol*, ConstEval> constEvals_;
+    uint32_t currentFile_ = 0;
+    // Set when folding fails because of a constant in the Failed state; the
+    // expression using it then needs no error of its own.
+    bool foldBlocked_ = false;
+
     static std::string joinPath(const std::vector<std::string>& parts) {
         std::string out;
         for (size_t i = 0; i < parts.size(); ++i) {
@@ -267,6 +281,7 @@ private:
 
     /// Scope stack for working inside one module: builtins, then its scope.
     void enterModule(uint32_t file) {
+        currentFile_ = file;
         scopes_.clear();
         localPool_.clear();
         scopes_.push_back(&builtins_);
@@ -530,6 +545,7 @@ private:
                                sym->isGlobal = true;
                                consts_.push_back({&c, sym});
                                constFiles_.push_back(fileIndex);
+                               constEvals_.emplace(sym, ConstEval{&c, fileIndex});
                                r_.declSymbols[&c] = sym;
                            },
                            [&](const ast::GlobalDecl& g) {
@@ -706,10 +722,7 @@ private:
         }
         for (size_t i = 0; i < consts_.size(); ++i) {
             enterModule(constFiles_[i]);
-            auto& [decl, sym] = consts_[i];
-            if (!initConstantSymbol(*sym, decl->value))
-                error(DiagCode::NotConstant, decl->value.span,
-                      "constant initializer must be a constant expression");
+            evaluateConstant(*consts_[i].second);
         }
         for (size_t i = 0; i < globals_.size(); ++i) {
             enterModule(globalFiles_[i]);
@@ -728,7 +741,8 @@ private:
                 }
                 sym->type = declared ? declared : it;
                 Symbol scratch;
-                if (!initConstantSymbol(scratch, *decl->init))
+                foldBlocked_ = false;
+                if (!initConstantSymbol(scratch, *decl->init) && !foldBlocked_)
                     error(DiagCode::NotConstant, decl->init->span,
                           "global initializer must be a constant expression");
                 sym->constIsFloat = scratch.constIsFloat;
@@ -738,6 +752,46 @@ private:
                 sym->type = declared ? declared : ctx_.errorType(); // zero-initialized
             }
         }
+    }
+
+    /// Evaluates a `::` constant unless that has been done, in the module that
+    /// declares it. Only used before any function body is checked, so the scope
+    /// stack never holds more than a module.
+    void evaluateConstant(Symbol& sym) {
+        ConstEval& eval = constEvals_.at(&sym);
+        if (eval.state == ConstState::Active) {
+            error(DiagCode::ConstantCycle, sym.span,
+                  "constant '" + sym.name + "' is defined in terms of itself");
+            eval.state = ConstState::Failed;
+        }
+        if (eval.state != ConstState::Waiting)
+            return;
+        eval.state = ConstState::Active;
+        uint32_t usingFile = currentFile_;
+        bool usingBlocked = foldBlocked_;
+        enterModule(eval.file);
+        foldBlocked_ = false;
+        bool ok = initConstantSymbol(sym, eval.decl->value);
+        if (!ok && !foldBlocked_)
+            error(DiagCode::NotConstant, eval.decl->value.span,
+                  "constant initializer must be a constant expression");
+        eval.state = ok ? ConstState::Done : ConstState::Failed;
+        foldBlocked_ = usingBlocked;
+        enterModule(usingFile);
+    }
+
+    /// The integer value of a name used in a constant expression.
+    std::optional<uint64_t> foldSymbol(Symbol* sym) {
+        if (!sym || sym->kind != Symbol::Kind::Const)
+            return std::nullopt;
+        evaluateConstant(*sym);
+        if (constEvals_.at(sym).state == ConstState::Failed) {
+            foldBlocked_ = true;
+            return std::nullopt;
+        }
+        if (sym->constIsFloat)
+            return std::nullopt;
+        return sym->constInt;
     }
 
     /// Fills a symbol's constant payload from an initializer expression.
@@ -792,10 +846,15 @@ private:
                     return static_cast<uint64_t>(e.value);
                 },
                 [&](const ast::IdentExpr& e) -> std::optional<uint64_t> {
-                    Symbol* sym = lookup(e.name);
-                    if (sym && sym->kind == Symbol::Kind::Const && !sym->constIsFloat)
-                        return sym->constInt;
-                    return std::nullopt;
+                    return foldSymbol(lookup(e.name));
+                },
+                [&](const ast::FieldExpr& e) -> std::optional<uint64_t> {
+                    // `module.NAME`; nothing else with a dot is constant.
+                    const auto* base = std::get_if<ast::IdentExpr>(&e.base->node);
+                    Symbol* moduleSym = base ? lookup(base->name) : nullptr;
+                    if (!moduleSym || moduleSym->kind != Symbol::Kind::Module)
+                        return std::nullopt;
+                    return foldSymbol(moduleMember(moduleSym->moduleIndex, e.field));
                 },
                 [&](const ast::UnaryExpr& e) -> std::optional<uint64_t> {
                     auto v = foldInt(*e.operand);
@@ -887,10 +946,12 @@ private:
                 },
                 [&](const ast::ArrayType& t) -> const Type* {
                     const Type* element = resolveType(*t.element);
+                    foldBlocked_ = false;
                     auto size = foldInt(*t.size);
                     if (!size) {
-                        error(DiagCode::ArraySize, t.size->span,
-                              "array size must be a constant expression");
+                        if (!foldBlocked_)
+                            error(DiagCode::ArraySize, t.size->span,
+                                  "array size must be a constant expression");
                         return ctx_.errorType();
                     }
                     if (*size == 0 || *size > (uint64_t(1) << 48)) {
