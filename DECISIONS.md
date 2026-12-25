@@ -1026,3 +1026,29 @@ replaces its rendering format.
   mutated sources got the same verdict from the compiler before and after.
 - **Stage 1 is unaffected.** It counts errors without formatting them, and no token, AST,
   type or MIR dump changed.
+
+---
+
+## D-0033 — The `anvil` command, one format, `anvil.toml` (2026-12-25)
+
+**Status:** accepted. Tier 1 of the developer experience brief.
+
+- **`anvil` is a second executable, not new modes of `anvilc`.** The compiler stays a
+  plain source-to-output program, which is what Phase 8 has to replace. `anvil` links the
+  same lexer and parser for formatting and finding tests, and runs `anvilc` to compile.
+- **The formatter has no settings and keeps the author's line breaks.** It decides
+  indentation, spacing, blank lines and comment alignment. Newlines are syntax in Anvil,
+  so a formatter that joined or split lines would be choosing statements.
+- **The formatter may not change a program.** It works on tokens, lexes its own output, and
+  refuses to write unless tokens and comments are the same ones (E0604).
+- **Continuation lines get one extra indent, never alignment under a bracket.** Alignment
+  breaks when a name changes length. This is visibly different from how `self-host/` is
+  written; that code is left alone until its port settles.
+- **A test is a function named `test_*` with no parameters and no result.** No new syntax.
+  Each runs in its own process, because a language with raw pointers needs a crash to
+  fail one test rather than all of them.
+- **`anvil.toml` holds a name, an entry file and dependencies by path.** Dependencies reach
+  the compiler as extra module roots through `ANVIL_PATH`, so `anvilc` knows nothing of
+  packages. Two packages that both define a module of the same name are not told apart.
+- **`anvil watch` polls modification times** four times a second. It needs no code per
+  platform and an Anvil project has few files.

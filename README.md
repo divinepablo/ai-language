@@ -25,6 +25,15 @@ $ echo $?
 76
 ```
 
+Day to day you use `anvil`, which creates, runs, tests and formats projects:
+
+```console
+$ anvil new hello && cd hello
+$ anvil run
+Hello from Anvil!
+$ anvil test && anvil fmt
+```
+
 ## Documentation
 
 | Document                                            | What it is                                                     |
@@ -121,6 +130,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 Linking an executable shells out to a C toolchain driver (`clang`/`gcc`/`cc`, or
 whatever `ANVIL_CC` points at) — see D-0015. The other `--emit` modes need no linker.
 
+## Using `anvil`
+
+```
+anvil new <name>              create a project
+anvil run [file] [-- args]    compile and run
+anvil test [--filter <text>]  run every function named test_...
+anvil check | build           report errors | write an executable to build/
+anvil fmt [--check]           rewrite files in the standard layout
+anvil watch [check|run|test]  repeat a command whenever a file is saved
+```
+
+`anvil help` has the full list and [the guide](docs/GUIDE.md#2-working-with-the-compiler)
+the details.
+
 ## Using the compiler
 
 ```
@@ -195,7 +218,7 @@ the extension at `build/compiler/anvilc.exe`.
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
 | `tests/golden/`       | End-to-end `.anv` programs + expected output (Phase 4+)     |
 | `tests/bootstrap/`    | Stage 0/1/2 bootstrap comparison scripts (Phase 8)          |
-| `tools/`              | Developer scripts                                           |
+| `tools/`              | The `anvil` command, the VS Code extension, developer scripts |
 | `docs/`               | Project charter and supporting documents                    |
 
 Naming note: "Anvil" / `.anv` / `anvilc` are the project's working names (kept from

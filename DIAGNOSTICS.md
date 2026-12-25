@@ -90,5 +90,6 @@ $ anvilc explain E0303
 | E0601 | no usable linker |
 | E0602 | linking failed |
 | E0603 | code generation failed |
+| E0604 | formatter refused its own output |
 | E0700 | malformed MIR text |
 <!-- codes:end -->

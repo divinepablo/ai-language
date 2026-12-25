@@ -37,7 +37,7 @@ print_u64 :: fn(value: u64) {
 
 print_i64 :: fn(value: i64) {
     if value < 0 {
-        putchar(45) # '-'
+        putchar(45)  # '-'
         print_u64(cast(u64, -value))
         return
     }
