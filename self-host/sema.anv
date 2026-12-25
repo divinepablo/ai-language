@@ -583,11 +583,17 @@ bound_here :: fn(c: ^Checker, begin: usize, len: usize) -> u32 {
     return module_member(c, c^.cur_unit, begin, len)
 }
 
-# Declares a name in the innermost scope. A name already bound there is an
-# error, and gives back the earlier symbol. The span is what an error underlines.
+# Declares a name in the innermost scope. The span is what an error underlines.
+#
+# A name already bound there is an error, and stays bound to the earlier symbol.
+# Two declarations of one kind then share that symbol. Otherwise the later one gets
+# a symbol of its own that no name leads to: later passes fill in a symbol from its
+# declaration, so one cannot stand for declarations that differ in more than their
+# value.
 declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize,
               span_begin: usize, span_end: usize) -> u32 {
     existing := bound_here(c, begin, len)
+    shared := false
     if existing != 0 {
         previous := sym(c, existing)
         diag.arg_window(c^.diags, c^.cur_src, begin, len)
@@ -598,6 +604,9 @@ declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize,
         diag.arg_window(c^.diags, c^.cur_src, begin, len)
         diag.note(c^.diags, messages.M_PREVIOUS_HERE, previous^.unit + 1,
                   previous^.span_begin, previous^.span_end)
+        shared = previous^.kind == kind && kind != SYM_FN
+    }
+    if shared {
         return existing
     }
     s: Symbol
@@ -610,6 +619,9 @@ declare :: fn(c: ^Checker, kind: u32, begin: usize, len: usize,
     s.span_end = span_end
     s.type = types.TY_ERROR
     id := add_symbol(c, s)
+    if existing != 0 {
+        return id
+    }
     bind(c, id)
     if c^.mark_count == cast(usize, 0) {
         # At the top level the range being filled grows with each name, so that

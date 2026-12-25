@@ -1002,3 +1002,48 @@ c :: fn() -> S {
 --- lib.anv
 module lib
 f :: fn() -> i32 { return true }
+=== redeclared_kinds
+module main
+use lib
+f :: fn(a: i32) -> i32 { return a }
+f :: fn(a: bool, b: bool) -> bool { return a }
+g :: 5
+g :: fn(a: i32) -> i32 { return true }
+h :: fn() -> i32 { return g }
+h :: struct { x: i32 }
+i :: struct { x: i32 }
+i :: choice { A, B }
+j :: choice { A, B }
+j: i32 = true
+k: i32
+k :: 2.5
+k :: fn() { return 1 }
+lib :: fn(a: i32) { }
+m :: struct { x: i32 }
+m :: struct { y: i32 }
+n: [g]i32
+main :: fn(p: i32) {
+    f(1)
+    f(true, true)
+    x: bool = f(1)
+    g(1)
+    y: bool = g
+    h()
+    s: i
+    s.x = true
+    t := i.A
+    u := j.A
+    k = true
+    lib(1)
+    lib.f(1)
+    v := m{ x: 1, y: 1 }
+    f := 1
+    p := true
+    p = 1
+    x := 2
+    x = true
+}
+--- lib.anv
+module lib
+f :: fn() { }
+f :: 5
