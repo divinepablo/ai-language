@@ -1216,6 +1216,10 @@ parser's recovery. Two choices were open:
 - A name declared again as another kind of thing gets a symbol of its own, as in
   Stage 0, so the first declaration is checked against itself. The case
   `redeclared_kinds` failed before Stage 1 did this.
+- **`-g` and `--checks` (D-0035) are refused by Stage 1,** though its usage text
+  lists them. Debug info needs positions that MIR text does not carry, and the
+  checks are inserted by Stage 0's lowering. A build that quietly lacked either
+  would be worse than an error.
 - The three errors only Stage 1 has - no code generator, one that does not start,
   no temporary file - are E0603, "code generation failed".
 

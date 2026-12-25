@@ -234,6 +234,12 @@ def main():
                   f"no error for the unusable code generator {backend}", done)
     check(not list(temp.iterdir()), "temporary files left after a failed launch")
 
+    # What Stage 1 cannot do yet it refuses, rather than quietly leaving out.
+    for flag in ("-g", "--checks"):
+        done = run([stage1, flag, "ok.anv"], workdir, env)
+        check(done.returncode == 2 and b"not supported by the Stage 1" in done.stderr,
+              f"{flag} is not refused", done)
+
     # --- 3. parity ------------------------------------------------------
     def parity(item):
         number, flags = item

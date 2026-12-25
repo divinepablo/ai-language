@@ -99,6 +99,9 @@ usage :: fn() {
     io.print("  --print-targets      list the target architectures this build supports\n")
     io.print("  -Xlink <arg>         pass <arg> straight to the linker (repeatable)\n")
     io.print("  -O0 -O1 -O2 -O3      optimization level (default: -O0)\n")
+    io.print("  -g                   include debug info for gdb and lldb\n")
+    io.print("  --checks             stop with a located message on an index out of bounds,\n")
+    io.print("                       a null pointer or a division by zero\n")
     io.print("  --keep-temps         keep the intermediate object file\n")
     io.print("  --version            print version information\n")
     io.print("  -h, --help           print this help\n")
@@ -204,6 +207,12 @@ parse_args :: fn(o: ^Options, argc: i32, argv: ^^u8) -> i32 {
         if same(arg, "--from-mir") {
             o^.from_mir = true
             continue
+        }
+        # Debug info needs source positions, which MIR text does not carry, and the
+        # checks are inserted while lowering, which only Stage 0 does (D-0042).
+        if same(arg, "-g") || same(arg, "--checks") {
+            complain("'", arg, "' is not supported by the Stage 1 compiler; use Stage 0's anvilc")
+            return EXIT_BAD
         }
         if starts_with(arg, "--diagnostics=") {
             format := after(arg, 14)
