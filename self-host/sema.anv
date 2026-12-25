@@ -37,6 +37,7 @@ Symbol :: struct {
     const_is_float: bool
     const_int: u64
     fn_node: u32            # for SYM_FN: the declaring AST node
+    decl_node: u32          # for SYM_CONST: the declaring AST node
 }
 
 Checker :: struct {
@@ -1228,7 +1229,11 @@ check_match :: fn(c: ^Checker, index: u32) {
                         if j < cast(usize, ci^.nmembers) {
                             bound = (c^.table^.members + cast(usize, ci^.members) + j)^.type
                         }
-                        declare(c, SYM_VAR, binder^.name_begin, binder^.name_len, bound)
+                        bid := declare(c, SYM_VAR, binder^.name_begin,
+                                       binder^.name_len, bound)
+                        if j == cast(usize, 0) {
+                            c^.node_syms[cast(usize, kid(c, arm, cast(usize, 0)))] = bid
+                        }
                         j += cast(usize, 1)
                     }
                 }
@@ -1373,6 +1378,7 @@ collect_top_level :: fn(c: ^Checker, file_index: u32) {
         }
         if k == ast.N_CONST {
             id := declare(c, SYM_CONST, d^.name_begin, d^.name_len, types.TY_ERROR)
+            sym(c, id)^.decl_node = decl_index
             sym(c, id)^.is_global = true
             c^.node_syms[cast(usize, decl_index)] = id
         }
@@ -1438,6 +1444,18 @@ resolve_type_defs :: fn(c: ^Checker, file_index: u32) {
                 ci.name_len = one^.name_len
                 ci.members = member_begin
                 ci.nmembers = member_count
+                if member_count > 0 {
+                    payload: types.Type
+                    payload.kind = types.K_STRUCT
+                    payload.name_synth = true
+                    payload.name_begin = types.synth_dotted_name(
+                        c^.table, c^.src, d^.name_begin, d^.name_len,
+                        one^.name_begin, one^.name_len)
+                    payload.name_len = d^.name_len + cast(usize, 1) + one^.name_len
+                    payload.members = member_begin
+                    payload.nmembers = member_count
+                    ci.payload = types.add(c^.table, payload)
+                }
                 types.add_case(c^.table, ci)
                 case_count += 1
                 j += cast(usize, 1)
@@ -1533,6 +1551,38 @@ resolve_signatures :: fn(c: ^Checker, file_index: u32) {
                     }
                 } else {
                     type_id = got
+                }
+                # A global's initializer must be constant, and the backend
+                # needs its value, so fold it the same way `::` constants are
+                # folded. A declared type still wins over the inferred one.
+                folded := fold_int(c, init)
+                if folded.ok {
+                    sym(c, id)^.const_int = folded.value
+                    if declared == 0 {
+                        picked: u32 = types.TY_U64
+                        if types.fits(folded.value, types.TY_I32) {
+                            picked = types.TY_I32
+                        } else {
+                            if types.fits(folded.value, types.TY_I64) {
+                                picked = types.TY_I64
+                            }
+                        }
+                        type_id = picked
+                    }
+                } else {
+                    value := node(c, init)
+                    if value^.kind == ast.N_FLOAT {
+                        sym(c, id)^.const_is_float = true
+                        if declared == 0 {
+                            type_id = types.TY_F64
+                        }
+                    }
+                    if value^.kind == ast.N_BOOL {
+                        sym(c, id)^.const_int = cast(u64, value^.aux)
+                        if declared == 0 {
+                            type_id = types.TY_BOOL
+                        }
+                    }
                 }
             }
             sym(c, id)^.type = type_id

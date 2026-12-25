@@ -12,6 +12,8 @@ use ast
 use parser
 use types
 use sema
+use mir
+use lower
 
 # libc argv access, so the dumper can take a path like any other tool.
 print_usize :: fn(value: usize) {
@@ -132,14 +134,42 @@ dump_types :: fn(source: str) -> u32 {
     return errors
 }
 
+dump_mir :: fn(source: str) -> u32 {
+    lx := lexer.new_lexer(source.ptr, source.len)
+    lexer.run(&lx)
+
+    arena := ast.new_arena()
+    ps := parser.new_parser(&lx, &arena)
+    root := parser.parse_file(&ps)
+
+    table := types.new_table(source.ptr)
+    ck := sema.new_checker(&arena, &table, source.ptr)
+    sema.run(&ck, root)
+
+    m := mir.new_module(source.ptr)
+    lw := lower.new_lowerer(&m, &arena, &ck, &table, source.ptr, lx.text)
+    lower.run(&lw, root)
+    mir.print_module(&m, &table)
+
+    errors := ck.errors + ps.errors + lw.errors
+    lower.release(&lw)
+    mir.release(&m)
+    sema.release(&ck)
+    types.release(&table)
+    ast.release(&arena)
+    lexer.release(&lx)
+    return errors
+}
+
 main :: fn(argc: i32, argv: ^^u8) -> i32 {
     if argc < 2 {
-        io.println("usage: anvil-tokens [--ast|--types] <file.anv>")
+        io.println("usage: anvil-tools [--ast|--types|--mir] <file.anv>")
         return 2
     }
 
     want_ast := false
     want_types := false
+    want_mir := false
     path_index := 1
     if argc >= 3 {
         if cstr_eq(argv[1], "--ast") {
@@ -148,6 +178,10 @@ main :: fn(argc: i32, argv: ^^u8) -> i32 {
         }
         if cstr_eq(argv[1], "--types") {
             want_types = true
+            path_index = 2
+        }
+        if cstr_eq(argv[1], "--mir") {
+            want_mir = true
             path_index = 2
         }
     }
@@ -161,6 +195,14 @@ main :: fn(argc: i32, argv: ^^u8) -> i32 {
             }
             if want_types {
                 errors := dump_types(source)
+                mem.free(source.ptr)
+                if errors > 0 {
+                    return 1
+                }
+                return 0
+            }
+            if want_mir {
+                errors := dump_mir(source)
                 mem.free(source.ptr)
                 if errors > 0 {
                     return 1

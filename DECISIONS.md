@@ -602,3 +602,65 @@ how to *know* the port is faithful before any of it can compile a program.
 - **The negative control was run deliberately this time** (see D-0023 for why):
   disabling integer-literal adaptation produces 7 mismatches with precise
   line-level reports.
+
+## D-0025 — MIR lowering in Anvil, verified against `--emit=mir`
+
+**Context.** The fourth Phase 7 slice ports target-independent lowering:
+`self-host/{mir,lower}.anv`, driven by `self-host/main.anv --mir`. Unlike the
+sema slice, the oracle already existed — `anvilc --emit=mir` — so Stage 0
+needed no new dump mode.
+
+**Decision.** `bootstrap.stage1_diff` gains a fourth comparison: on the same 12
+import-free files, Stage 1's MIR must match Stage 0's byte for byte, over
+`module`/`str`/`global` headers, function signatures, slot tables, block
+numbering, and every instruction.
+
+**Consequences and what the port cost.**
+
+- **Instructions live in one flat array, threaded per block.** Lowering appends
+  to whichever block is current, and blocks are built interleaved — an `if`
+  opens its merge block before its then-block is filled. So per-block windows
+  into a shared array cannot work. Each `Block` keeps `first`/`last` indices
+  and each `Inst` a `next`, giving O(1) append to any block. Slots and blocks
+  *do* use per-function windows, which is safe because functions are lowered to
+  completion one at a time.
+- **The shared-array bug resurfaced, in a new place.** Call arguments were
+  accumulated straight into the module's operand list, but lowering an argument
+  emits instructions that append operands of their own, so a nested expression
+  silently stole the window — `factorial(v11)` lowered as `factorial(v8)`. This
+  is exactly the parser's child-storage bug (D-0023) in different clothing, and
+  the fix is the same: a scratch stack with mark/take discipline. **An
+  append-only arena cannot be used as if it were per-node storage whenever the
+  thing being built can nest.** That now holds twice; it is worth treating as a
+  rule for the remaining ports rather than a coincidence.
+- **Two real gaps in the earlier slices, both found by this comparison.**
+  Stage 1's sema folded initializers for `::` constants but not for global
+  `var`s, so every global lowered as `= 0`; and it never synthesized the
+  payload struct types that `fieldaddr` names (`Shape.Circle`). Both are
+  front-end bugs that the types dump could not see, because neither value
+  appears in it — a later stage's differential test earns its keep partly by
+  auditing the earlier ones.
+- **Synthesized type names needed a second buffer.** `Shape.Circle` is not
+  contiguous anywhere in the source, so `types.Table` grew a names arena.
+  Types carry a *flag* saying which buffer their name window refers to rather
+  than a pointer, because the arena reallocates as it grows — a captured
+  pointer would dangle.
+- **Float values are compared numerically, not elided.** Stage 0 prints `%g`
+  (`2`, `1e+06`); Stage 1 prints the literal's source spelling (`2.0`,
+  `1000000.0`). Reimplementing `%g` in Anvil would test formatting rather than
+  lowering. The earlier slices elided float values (D-0022, D-0023); doing that
+  here would have left the *value* untested, so instead the test parses both
+  sides and compares as numbers. That keeps a wrong constant catchable: the
+  negative control truncating `2.75` to `2.7` is reported.
+- **Unreachable-block pruning had to be reproduced exactly.** Statement
+  lowering opens a fresh block after every terminator, so orphans accumulate;
+  both sides drop everything unreachable from entry and renumber preserving
+  order. Block ids are therefore a *result* of the prune, and any divergence in
+  it shows up as a renumbering of the whole function.
+- **Negative controls, both precise.** Lowering signed division as unsigned is
+  caught at `tests/bootstrap/corpus/expressions.anv` line 77 with the exact
+  opcode pair; truncating a float literal's spelling is caught numerically on
+  two lines of `float_math.anv`.
+- **Scope.** Single module, matching the sema slice. Aggregate returns through
+  a hidden `sret` pointer are lowered but not yet exercised by a single-module
+  file in the comparison set.

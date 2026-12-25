@@ -8,18 +8,28 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 **Phase 7 in progress (self-hosting port).** The **Stage 1 lexer now exists**:
 `self-host/{token,lexer,main}.anv` is the Anvil lexer plus a token dumper,
-compiled by Stage 0. `bootstrap.lexer_diff` requires its token stream to be
+compiled by Stage 0. `bootstrap.stage1_diff` requires its token stream to be
 byte-identical to `anvilc --emit=tokens` on every `.anv` file in the tree —
 including the Anvil lexer's own 684-line source, which it lexes correctly
 (D-0022). It recognizes every token kind and recovers from malformed input as
 Stage 0 does, but counts errors rather than formatting diagnostics.
+
+The port now reaches **MIR**: `self-host/{mir,lower}.anv` lowers the typed AST
+to the same three-address form Stage 0 produces, and the differential test
+requires the two to print identically — instruction for instruction, including
+block numbering after unreachable blocks are pruned (D-0025). Float constants
+are the one normalization: Stage 0 prints `%g` and Stage 1 the literal's source
+spelling, so the test compares those two numerically rather than eliding the
+value. Lowering the MIR slice also exposed two bugs in the earlier slices that
+their own dumps could not see — globals folded to `0`, and missing payload
+struct types for `fieldaddr`.
 
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
 portably — it resolves in the backend from the target's data layout, so
 `sizeof(Node)` is 16 on x86-64 and 8 on wasm32 from one MIR module — and making
 module-qualified constants adapt to the expected type (D-0022). Next in the
-charter's order: the parser/AST port.
+charter's order: Phase 8, bootstrap verification.
 
 | Stage 1 component | Source                    | State                               |
 | ----------------- | ------------------------- | ----------------------------------- |
@@ -28,7 +38,7 @@ charter's order: the parser/AST port.
 | Dumper / driver   | `self-host/main.anv`      | **done** (`--ast` and token modes)   |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done** for a single module      |
-| MIR lowering      | —                         | next                                |
+| MIR lowering      | `self-host/{mir,lower}.anv` | **done** for a single module      |
 
 **Phase 6 complete (2026-07-23) — cross-compilation proven, diagnostics upgraded.**
 The same Anvil source now compiles and *runs* on two genuinely different
@@ -156,6 +166,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
+| `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0025) |
 
 ### Cross-compilation
 

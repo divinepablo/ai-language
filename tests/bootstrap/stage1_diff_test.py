@@ -2,12 +2,13 @@
 """Stage 0 vs Stage 1: the self-hosted front end must agree with the C++ one.
 
 Phase 7 ports the compiler into Anvil one stage at a time. This test covers the
-stages ported so far — the lexer and the parser. It builds `self-host/main.anv`
-with Stage 0, then over every .anv file in the tree requires:
+stages ported so far. It builds `self-host/main.anv` with Stage 0, then over
+every .anv file in the tree requires:
 
   * identical token streams (`--emit=tokens`, D-0022),
-  * identical ASTs (`--emit=ast`, D-0023), and
-  * identical typed ASTs (`--emit=types`, D-0024).
+  * identical ASTs (`--emit=ast`, D-0023),
+  * identical typed ASTs (`--emit=types`, D-0024), and
+  * identical MIR (`--emit=mir`, D-0025).
 
 `anvilc --emit=tokens` is the contract both sides print:
 
@@ -22,7 +23,7 @@ The corpus under tests/bootstrap/corpus/ holds inputs the real sources do not
 reach. Some of it does not parse (`1..5`, `5.`) — that is intentional, and is
 why token emission happens before the parser runs.
 
-Usage: lexer_diff_test.py --anvilc <path> --root <repo> --workdir <dir>
+Usage: stage1_diff_test.py --anvilc <path> --root <repo> --workdir <dir>
 """
 
 import argparse
@@ -35,6 +36,51 @@ SEARCH_DIRS = ["stdlib", "self-host", "tests", "docs"]
 
 
 FLOAT = re.compile(r"\(float [^)]*\)")
+
+# `fconst.f64 2` / `global @m.x: f64 = 2.5`: the operand is a float Stage 0
+# printed with %g and Stage 1 printed verbatim from the source.
+FCONST = re.compile(r"^(\s*v\d+ = fconst\.f(?:32|64) )(\S+)$")
+FLOAT_GLOBAL = re.compile(r"^(global @\S+: f(?:32|64) = )(\S+)$")
+
+
+def float_operand(line: str):
+    """Splits a line carrying a float operand into (prefix, value)."""
+    for pattern in (FCONST, FLOAT_GLOBAL):
+        found = pattern.match(line)
+        if found:
+            return found.group(1), found.group(2)
+    return None
+
+
+def mir_lines_agree(expected: str, actual: str) -> bool:
+    """Compares MIR line by line, float operands numerically.
+
+    Stage 0 prints a float with %g ("2", "1e+06") and Stage 1 prints the
+    literal's source spelling ("2.0", "1000000.0"). Reimplementing %g in Anvil
+    would test formatting rather than lowering, so these are parsed and
+    compared as numbers -- which keeps the value itself under test, unlike
+    eliding it (D-0025).
+    """
+    want_lines = expected.splitlines()
+    got_lines = actual.splitlines()
+    if len(want_lines) != len(got_lines):
+        return False
+    return all(mir_line_agrees(w, g) for w, g in zip(want_lines, got_lines))
+
+
+def mir_line_agrees(want: str, got: str) -> bool:
+    if want == got:
+        return True
+    want_parts = float_operand(want)
+    got_parts = float_operand(got)
+    if not want_parts or not got_parts:
+        return False
+    if want_parts[0] != got_parts[0]:
+        return False
+    try:
+        return float(want_parts[1]) == float(got_parts[1])
+    except ValueError:
+        return False
 
 
 def normalize(text: str) -> str:
@@ -192,6 +238,42 @@ def main() -> int:
                         break
             mismatches.append("\n".join(detail))
 
+    # --- MIR ------------------------------------------------------------
+    # Single-module, like the type checker: lowering reads the typed AST, so
+    # the comparison set is the same (D-0025).
+    mir_compared = 0
+    for source in sources:
+        if any(line.startswith("use ") for line in
+               source.read_text(encoding="utf-8").splitlines()):
+            continue
+        stage0 = subprocess.run(
+            [anvilc, "--emit=mir", str(source)], capture_output=True, text=True
+        )
+        if stage0.returncode != 0 or not stage0.stdout:
+            continue  # does not parse or does not type-check
+        stage1 = subprocess.run(
+            [str(dumper), "--mir", str(source)], capture_output=True, text=True
+        )
+
+        expected = stage0.stdout.replace("\r\n", "\n")
+        actual = stage1.stdout.replace("\r\n", "\n")
+        mir_compared += 1
+
+        if not mir_lines_agree(expected, actual):
+            expected_lines = expected.splitlines()
+            actual_lines = actual.splitlines()
+            detail = [f"{source.relative_to(root)} (MIR):"]
+            for index in range(max(len(expected_lines), len(actual_lines))):
+                want = expected_lines[index] if index < len(expected_lines) else "<missing>"
+                got = actual_lines[index] if index < len(actual_lines) else "<missing>"
+                if not mir_line_agrees(want, got):
+                    detail.append(f"  line {index + 1}: stage0 {want!r}")
+                    detail.append(f"            stage1 {got!r}")
+                    if len(detail) > 7:
+                        detail.append("  ...")
+                        break
+            mismatches.append("\n".join(detail))
+
     if mismatches:
         print(f"FAIL: {len(mismatches)} mismatch(es):\n", file=sys.stderr)
         for mismatch in mismatches:
@@ -201,7 +283,8 @@ def main() -> int:
     print(
         f"stage0/stage1 agree: tokens on all {len(sources)} file(s), "
         f"ASTs on {ast_compared} parseable file(s), "
-        f"types on {types_compared} single-module file(s)"
+        f"types on {types_compared} single-module file(s), "
+        f"MIR on {mir_compared} single-module file(s)"
     )
     return 0
 

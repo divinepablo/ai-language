@@ -1,0 +1,852 @@
+module mir
+
+# The Stage 1 MIR representation and text printer (D-0025).
+#
+# Shapes follow compiler/include/anvil/mir/mir.hpp; the printed form must match
+# `anvilc --emit=mir` byte for byte, which is what the bootstrap diff compares.
+#
+# Instructions live in one flat array and are threaded per block as a singly
+# linked list (`next`), because lowering appends to whichever block is current
+# and blocks are built interleaved - a per-block window would not survive that.
+
+use std.io
+use std.mem
+use types
+
+OP_CONST_INT     :: 0
+OP_CONST_FLOAT   :: 1
+OP_CONST_STRING  :: 2
+OP_IADD          :: 3
+OP_ISUB          :: 4
+OP_IMUL          :: 5
+OP_SDIV          :: 6
+OP_UDIV          :: 7
+OP_SREM          :: 8
+OP_UREM          :: 9
+OP_FADD          :: 10
+OP_FSUB          :: 11
+OP_FMUL          :: 12
+OP_FDIV          :: 13
+OP_FNEG          :: 14
+OP_AND           :: 15
+OP_OR            :: 16
+OP_XOR           :: 17
+OP_SHL           :: 18
+OP_LSHR          :: 19
+OP_ASHR          :: 20
+OP_ICMP          :: 21
+OP_FCMP          :: 22
+OP_CAST          :: 23
+OP_SLOT_ADDR     :: 24
+OP_GLOBAL_ADDR   :: 25
+OP_FN_ADDR       :: 26
+OP_LOAD          :: 27
+OP_STORE         :: 28
+OP_PTR_ADD       :: 29
+OP_FIELD_ADDR    :: 30
+OP_MEM_COPY      :: 31
+OP_MEM_ZERO      :: 32
+OP_SIZE_OF       :: 33
+OP_CALL_DIRECT   :: 34
+OP_CALL_INDIRECT :: 35
+OP_BR            :: 36
+OP_COND_BR       :: 37
+OP_RET           :: 38
+OP_RET_VOID      :: 39
+OP_UNREACHABLE   :: 40
+
+PRED_EQ  :: 0
+PRED_NE  :: 1
+PRED_SLT :: 2
+PRED_SLE :: 3
+PRED_SGT :: 4
+PRED_SGE :: 5
+PRED_ULT :: 6
+PRED_ULE :: 7
+PRED_UGT :: 8
+PRED_UGE :: 9
+
+CAST_SAME      :: 0
+CAST_INT       :: 1
+CAST_BOOL_EXT  :: 2
+CAST_FP_EXT    :: 3
+CAST_FP_TRUNC  :: 4
+CAST_SITOFP    :: 5
+CAST_UITOFP    :: 6
+CAST_FPTOSI    :: 7
+CAST_FPTOUI    :: 8
+CAST_PTRTOINT  :: 9
+CAST_INTTOPTR  :: 10
+CAST_PTRCAST   :: 11
+
+Inst :: struct {
+    op: u32
+    type: u32                 # result type, or the operand type for stores
+    result: u32               # value id; 0 when the instruction yields nothing
+    args: u32                 # window into the args list
+    nargs: u32
+    imm: u64
+    fimm: f64
+    pred: u32
+    cast_kind: u32
+    aux_type: u32
+    sym_name_begin: usize     # @name for calls, globals and function addresses
+    sym_name_len: usize
+    sym_is_qualified: bool    # whether to print "<module>." before the name
+    target0: u32
+    target1: u32
+    next: u32                 # next instruction in this block, 0 = end
+}
+
+Block :: struct {
+    id: u32
+    first: u32
+    last: u32
+}
+
+Slot :: struct {
+    name_begin: usize
+    name_len: usize
+    name_src: ^u8             # slots may be named from a literal, not the source
+    type: u32
+}
+
+Func :: struct {
+    name_begin: usize
+    name_len: usize
+    is_qualified: bool
+    type: u32
+    is_extern: bool
+    nparams: u32
+    slots: u32                # window into the slot list
+    nslots: u32
+    blocks: u32               # window into the block list
+    nblocks: u32
+    num_values: u32
+}
+
+Global :: struct {
+    name_begin: usize
+    name_len: usize
+    is_qualified: bool
+    type: u32
+    init_is_float: bool
+    init_int: u64
+    # Float initializers keep their source spelling: Stage 0 prints %g, and
+    # reproducing that formatter would test printf rather than lowering, so
+    # the bootstrap diff compares the two numerically (D-0025).
+    init_begin: usize
+    init_len: usize
+}
+
+StrEntry :: struct {
+    begin: usize
+    len: usize
+}
+
+Module :: struct {
+    name_begin: usize         # module name, as a source window
+    name_len: usize
+    src: ^u8
+
+    insts: ^Inst
+    inst_count: usize
+    inst_cap: usize
+    args: ^u32
+    arg_count: usize
+    arg_cap: usize
+    # Call arguments are lowered one at a time, and lowering an argument emits
+    # instructions that append their own operands. So arguments accumulate on
+    # a scratch stack and are moved into `args` contiguously once all are in -
+    # the same discipline the AST arena uses for child nodes.
+    scratch: ^u32
+    scratch_count: usize
+    scratch_cap: usize
+    blocks: ^Block
+    block_count: usize
+    block_cap: usize
+    slots: ^Slot
+    slot_count: usize
+    slot_cap: usize
+    funcs: ^Func
+    func_count: usize
+    func_cap: usize
+    globals: ^Global
+    global_count: usize
+    global_cap: usize
+    strings: ^StrEntry
+    string_count: usize
+    string_cap: usize
+    text: ^u8                 # bytes of the interned string literals
+    text_len: usize
+    text_cap: usize
+}
+
+new_module :: fn(src: ^u8) -> Module {
+    m: Module
+    m.src = src
+    m.inst_cap = cast(usize, 256)
+    m.insts = cast(^Inst, mem.alloc_zeroed(m.inst_cap * sizeof(Inst)))
+    m.inst_count = cast(usize, 1)          # index 0 is the null instruction
+    m.arg_cap = cast(usize, 256)
+    m.args = cast(^u32, mem.alloc_zeroed(m.arg_cap * sizeof(u32)))
+    m.scratch_cap = cast(usize, 64)
+    m.scratch = cast(^u32, mem.alloc_zeroed(m.scratch_cap * sizeof(u32)))
+    m.block_cap = cast(usize, 64)
+    m.blocks = cast(^Block, mem.alloc_zeroed(m.block_cap * sizeof(Block)))
+    m.slot_cap = cast(usize, 64)
+    m.slots = cast(^Slot, mem.alloc_zeroed(m.slot_cap * sizeof(Slot)))
+    m.func_cap = cast(usize, 32)
+    m.funcs = cast(^Func, mem.alloc_zeroed(m.func_cap * sizeof(Func)))
+    m.global_cap = cast(usize, 16)
+    m.globals = cast(^Global, mem.alloc_zeroed(m.global_cap * sizeof(Global)))
+    m.string_cap = cast(usize, 16)
+    m.strings = cast(^StrEntry, mem.alloc_zeroed(m.string_cap * sizeof(StrEntry)))
+    m.text_cap = cast(usize, 256)
+    m.text = mem.alloc_zeroed(m.text_cap)
+    return m
+}
+
+release :: fn(m: ^Module) {
+    mem.free(cast(^u8, m^.insts))
+    mem.free(cast(^u8, m^.args))
+    mem.free(cast(^u8, m^.scratch))
+    mem.free(cast(^u8, m^.blocks))
+    mem.free(cast(^u8, m^.slots))
+    mem.free(cast(^u8, m^.funcs))
+    mem.free(cast(^u8, m^.globals))
+    mem.free(cast(^u8, m^.strings))
+    mem.free(m^.text)
+}
+
+inst_at :: fn(m: ^Module, id: u32) -> ^Inst {
+    return m^.insts + cast(usize, id)
+}
+
+add_inst :: fn(m: ^Module, n: Inst) -> u32 {
+    if m^.inst_count == m^.inst_cap {
+        bigger_cap := m^.inst_cap * 2
+        bigger := cast(^Inst, mem.alloc_zeroed(bigger_cap * sizeof(Inst)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.insts), m^.inst_count * sizeof(Inst))
+        mem.free(cast(^u8, m^.insts))
+        m^.insts = bigger
+        m^.inst_cap = bigger_cap
+    }
+    id := cast(u32, m^.inst_count)
+    m^.insts[m^.inst_count] = n
+    m^.inst_count += cast(usize, 1)
+    return id
+}
+
+add_arg :: fn(m: ^Module, value: u32) {
+    if m^.arg_count == m^.arg_cap {
+        bigger_cap := m^.arg_cap * 2
+        bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.args), m^.arg_count * sizeof(u32))
+        mem.free(cast(^u8, m^.args))
+        m^.args = bigger
+        m^.arg_cap = bigger_cap
+    }
+    m^.args[m^.arg_count] = value
+    m^.arg_count += cast(usize, 1)
+}
+
+ArgSpan :: struct {
+    begin: u32
+    count: u32
+}
+
+push_scratch :: fn(m: ^Module, value: u32) {
+    if m^.scratch_count == m^.scratch_cap {
+        bigger_cap := m^.scratch_cap * 2
+        bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.scratch), m^.scratch_count * sizeof(u32))
+        mem.free(cast(^u8, m^.scratch))
+        m^.scratch = bigger
+        m^.scratch_cap = bigger_cap
+    }
+    m^.scratch[m^.scratch_count] = value
+    m^.scratch_count += cast(usize, 1)
+}
+
+# Moves the operands pushed since `mark` into the permanent list.
+take_scratch :: fn(m: ^Module, mark: usize) -> ArgSpan {
+    span: ArgSpan
+    span.begin = cast(u32, m^.arg_count)
+    span.count = cast(u32, m^.scratch_count - mark)
+    i := mark
+    while i < m^.scratch_count {
+        add_arg(m, m^.scratch[i])
+        i += cast(usize, 1)
+    }
+    m^.scratch_count = mark
+    return span
+}
+
+add_block :: fn(m: ^Module, b: Block) -> u32 {
+    if m^.block_count == m^.block_cap {
+        bigger_cap := m^.block_cap * 2
+        bigger := cast(^Block, mem.alloc_zeroed(bigger_cap * sizeof(Block)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.blocks), m^.block_count * sizeof(Block))
+        mem.free(cast(^u8, m^.blocks))
+        m^.blocks = bigger
+        m^.block_cap = bigger_cap
+    }
+    index := cast(u32, m^.block_count)
+    m^.blocks[m^.block_count] = b
+    m^.block_count += cast(usize, 1)
+    return index
+}
+
+add_slot :: fn(m: ^Module, s: Slot) -> u32 {
+    if m^.slot_count == m^.slot_cap {
+        bigger_cap := m^.slot_cap * 2
+        bigger := cast(^Slot, mem.alloc_zeroed(bigger_cap * sizeof(Slot)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.slots), m^.slot_count * sizeof(Slot))
+        mem.free(cast(^u8, m^.slots))
+        m^.slots = bigger
+        m^.slot_cap = bigger_cap
+    }
+    index := cast(u32, m^.slot_count)
+    m^.slots[m^.slot_count] = s
+    m^.slot_count += cast(usize, 1)
+    return index
+}
+
+add_func :: fn(m: ^Module, f: Func) -> u32 {
+    if m^.func_count == m^.func_cap {
+        bigger_cap := m^.func_cap * 2
+        bigger := cast(^Func, mem.alloc_zeroed(bigger_cap * sizeof(Func)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.funcs), m^.func_count * sizeof(Func))
+        mem.free(cast(^u8, m^.funcs))
+        m^.funcs = bigger
+        m^.func_cap = bigger_cap
+    }
+    index := cast(u32, m^.func_count)
+    m^.funcs[m^.func_count] = f
+    m^.func_count += cast(usize, 1)
+    return index
+}
+
+add_global :: fn(m: ^Module, g: Global) {
+    if m^.global_count == m^.global_cap {
+        bigger_cap := m^.global_cap * 2
+        bigger := cast(^Global, mem.alloc_zeroed(bigger_cap * sizeof(Global)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.globals), m^.global_count * sizeof(Global))
+        mem.free(cast(^u8, m^.globals))
+        m^.globals = bigger
+        m^.global_cap = bigger_cap
+    }
+    m^.globals[m^.global_count] = g
+    m^.global_count += cast(usize, 1)
+}
+
+push_text :: fn(m: ^Module, byte: u8) {
+    if m^.text_len == m^.text_cap {
+        bigger_cap := m^.text_cap * 2
+        bigger := mem.alloc_zeroed(bigger_cap)
+        mem.copy(bigger, m^.text, m^.text_len)
+        mem.free(m^.text)
+        m^.text = bigger
+        m^.text_cap = bigger_cap
+    }
+    m^.text[m^.text_len] = byte
+    m^.text_len += cast(usize, 1)
+}
+
+# Interns a string literal's bytes, returning its index. Equal contents share
+# one entry, as in Stage 0.
+intern_string :: fn(m: ^Module, src: ^u8, begin: usize, len: usize) -> u64 {
+    i := cast(usize, 0)
+    while i < m^.string_count {
+        e := m^.strings + i
+        if e^.len == len {
+            same := true
+            j := cast(usize, 0)
+            while j < len {
+                if m^.text[e^.begin + j] != src[begin + j] {
+                    same = false
+                }
+                j += cast(usize, 1)
+            }
+            if same {
+                return cast(u64, i)
+            }
+        }
+        i += cast(usize, 1)
+    }
+    if m^.string_count == m^.string_cap {
+        bigger_cap := m^.string_cap * 2
+        bigger := cast(^StrEntry, mem.alloc_zeroed(bigger_cap * sizeof(StrEntry)))
+        mem.copy(cast(^u8, bigger), cast(^u8, m^.strings), m^.string_count * sizeof(StrEntry))
+        mem.free(cast(^u8, m^.strings))
+        m^.strings = bigger
+        m^.string_cap = bigger_cap
+    }
+    entry: StrEntry
+    entry.begin = m^.text_len
+    entry.len = len
+    j := cast(usize, 0)
+    while j < len {
+        push_text(m, src[begin + j])
+        j += cast(usize, 1)
+    }
+    index := m^.string_count
+    m^.strings[m^.string_count] = entry
+    m^.string_count += cast(usize, 1)
+    return cast(u64, index)
+}
+
+# ---------------------------------------------------------------------------
+# Text form. A transcription of compiler/src/mir/print.cpp.
+# ---------------------------------------------------------------------------
+
+op_name :: fn(op: u32) -> str {
+    match op {
+        0 -> { return "const" }
+        1 -> { return "fconst" }
+        2 -> { return "str" }
+        3 -> { return "iadd" }
+        4 -> { return "isub" }
+        5 -> { return "imul" }
+        6 -> { return "sdiv" }
+        7 -> { return "udiv" }
+        8 -> { return "srem" }
+        9 -> { return "urem" }
+        10 -> { return "fadd" }
+        11 -> { return "fsub" }
+        12 -> { return "fmul" }
+        13 -> { return "fdiv" }
+        14 -> { return "fneg" }
+        15 -> { return "and" }
+        16 -> { return "or" }
+        17 -> { return "xor" }
+        18 -> { return "shl" }
+        19 -> { return "lshr" }
+        20 -> { return "ashr" }
+        _ -> { return "?" }
+    }
+    return "?"
+}
+
+pred_name :: fn(pred: u32) -> str {
+    match pred {
+        0 -> { return "eq" }
+        1 -> { return "ne" }
+        2 -> { return "slt" }
+        3 -> { return "sle" }
+        4 -> { return "sgt" }
+        5 -> { return "sge" }
+        6 -> { return "ult" }
+        7 -> { return "ule" }
+        8 -> { return "ugt" }
+        9 -> { return "uge" }
+        _ -> { return "?" }
+    }
+    return "?"
+}
+
+cast_name :: fn(kind: u32) -> str {
+    match kind {
+        0 -> { return "same" }
+        1 -> { return "int" }
+        2 -> { return "boolext" }
+        3 -> { return "fpext" }
+        4 -> { return "fptrunc" }
+        5 -> { return "sitofp" }
+        6 -> { return "uitofp" }
+        7 -> { return "fptosi" }
+        8 -> { return "fptoui" }
+        9 -> { return "ptrtoint" }
+        10 -> { return "inttoptr" }
+        11 -> { return "ptrcast" }
+        _ -> { return "?" }
+    }
+    return "?"
+}
+
+print_window :: fn(buffer: ^u8, begin: usize, len: usize) {
+    i := cast(usize, 0)
+    while i < len {
+        io.putchar(cast(i32, buffer[begin + i]))
+        i += cast(usize, 1)
+    }
+}
+
+print_dec :: fn(value: u64) {
+    types.print_u64_dec(value)
+}
+
+print_value :: fn(id: u32) {
+    io.putchar(118)                           # 'v'
+    print_dec(cast(u64, id))
+}
+
+# A link name: "<module>.<name>", bare for extern functions and the root
+# module's `main`.
+print_sym :: fn(m: ^Module, qualified: bool, begin: usize, len: usize) {
+    if qualified {
+        print_window(m^.src, m^.name_begin, m^.name_len)
+        io.putchar(46)                        # '.'
+    }
+    print_window(m^.src, begin, len)
+}
+
+print_type_suffix :: fn(m: ^Module, table: ^types.Table, type_id: u32) {
+    if type_id == 0 {
+        io.putchar(63)                        # '?'
+        return
+    }
+    types.print_type(table, type_id)
+}
+
+# Space-separated operand list, from `from` onwards.
+print_args :: fn(m: ^Module, n: ^Inst, from: usize) {
+    i := from
+    while i < cast(usize, n^.nargs) {
+        if i > from {
+            io.print(", ")
+        }
+        print_value(m^.args[cast(usize, n^.args) + i])
+        i += cast(usize, 1)
+    }
+}
+
+print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
+    n := inst_at(m, id)
+    op := n^.op
+    io.print("  ")
+
+    if op == OP_CONST_INT {
+        print_value(n^.result)
+        io.print(" = const.")
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_dec(n^.imm)
+        io.newline()
+        return
+    }
+    if op == OP_CONST_FLOAT {
+        print_value(n^.result)
+        io.print(" = fconst.")
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_window(m^.src, n^.sym_name_begin, n^.sym_name_len)
+        io.newline()
+        return
+    }
+    if op == OP_CONST_STRING {
+        print_value(n^.result)
+        io.print(" = str s")
+        print_dec(n^.imm)
+        io.newline()
+        return
+    }
+    if op >= OP_IADD && op <= OP_ASHR {
+        if op == OP_FNEG {
+            print_value(n^.result)
+            io.print(" = fneg.")
+            print_type_suffix(m, table, n^.type)
+            io.putchar(32)
+            print_args(m, n, cast(usize, 0))
+            io.newline()
+            return
+        }
+        print_value(n^.result)
+        io.print(" = ")
+        io.print(op_name(op))
+        io.putchar(46)                        # '.'
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_ICMP {
+        print_value(n^.result)
+        io.print(" = icmp.")
+        io.print(pred_name(n^.pred))
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_FCMP {
+        print_value(n^.result)
+        io.print(" = fcmp.")
+        io.print(pred_name(n^.pred))
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_CAST {
+        print_value(n^.result)
+        io.print(" = cast.")
+        io.print(cast_name(n^.cast_kind))
+        io.putchar(46)
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_SLOT_ADDR {
+        print_value(n^.result)
+        io.print(" = slotaddr %")
+        print_dec(n^.imm)
+        io.newline()
+        return
+    }
+    if op == OP_GLOBAL_ADDR {
+        print_value(n^.result)
+        io.print(" = globaladdr @")
+        print_sym(m, n^.sym_is_qualified, n^.sym_name_begin, n^.sym_name_len)
+        io.newline()
+        return
+    }
+    if op == OP_FN_ADDR {
+        print_value(n^.result)
+        io.print(" = fnaddr @")
+        print_sym(m, n^.sym_is_qualified, n^.sym_name_begin, n^.sym_name_len)
+        io.newline()
+        return
+    }
+    if op == OP_LOAD {
+        print_value(n^.result)
+        io.print(" = load.")
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_STORE {
+        io.print("store ")
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_PTR_ADD {
+        print_value(n^.result)
+        io.print(" = ptradd ")
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_FIELD_ADDR {
+        print_value(n^.result)
+        io.print(" = fieldaddr ")
+        print_args(m, n, cast(usize, 0))
+        io.print(", ")
+        types.print_type(table, n^.aux_type)
+        io.putchar(46)
+        print_dec(n^.imm)
+        io.newline()
+        return
+    }
+    if op == OP_MEM_COPY {
+        io.print("memcopy.")
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_MEM_ZERO {
+        io.print("memzero.")
+        print_type_suffix(m, table, n^.type)
+        io.putchar(32)
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_SIZE_OF {
+        print_value(n^.result)
+        io.print(" = sizeof ")
+        types.print_type(table, n^.aux_type)
+        io.newline()
+        return
+    }
+    if op == OP_CALL_DIRECT {
+        if n^.result != 0 {
+            print_value(n^.result)
+            io.print(" = ")
+        }
+        io.print("call @")
+        print_sym(m, n^.sym_is_qualified, n^.sym_name_begin, n^.sym_name_len)
+        io.putchar(40)                        # '('
+        print_args(m, n, cast(usize, 0))
+        io.putchar(41)                        # ')'
+        io.newline()
+        return
+    }
+    if op == OP_CALL_INDIRECT {
+        if n^.result != 0 {
+            print_value(n^.result)
+            io.print(" = ")
+        }
+        io.print("calli ")
+        print_value(m^.args[cast(usize, n^.args)])
+        io.putchar(40)
+        print_args(m, n, cast(usize, 1))
+        io.putchar(41)
+        io.newline()
+        return
+    }
+    if op == OP_BR {
+        io.print("br b")
+        print_dec(cast(u64, n^.target0))
+        io.newline()
+        return
+    }
+    if op == OP_COND_BR {
+        io.print("condbr ")
+        print_value(m^.args[cast(usize, n^.args)])
+        io.print(", b")
+        print_dec(cast(u64, n^.target0))
+        io.print(", b")
+        print_dec(cast(u64, n^.target1))
+        io.newline()
+        return
+    }
+    if op == OP_RET {
+        io.print("ret ")
+        print_args(m, n, cast(usize, 0))
+        io.newline()
+        return
+    }
+    if op == OP_RET_VOID {
+        io.print("ret")
+        io.newline()
+        return
+    }
+    io.print("unreachable")
+    io.newline()
+}
+
+print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
+    f := m^.funcs + cast(usize, index)
+    e := types.at(table, f^.type)
+
+    if f^.is_extern {
+        io.print("extern fn @")
+    } else {
+        io.print("fn @")
+    }
+    print_sym(m, f^.is_qualified, f^.name_begin, f^.name_len)
+    io.putchar(40)
+    i := cast(usize, 0)
+    while i < cast(usize, e^.nparams) {
+        if i > cast(usize, 0) {
+            io.print(", ")
+        }
+        types.print_type(table, table^.params[cast(usize, e^.params) + i])
+        i += cast(usize, 1)
+    }
+    io.putchar(41)
+    if types.at(table, e^.ret)^.kind != types.K_VOID {
+        io.print(" -> ")
+        types.print_type(table, e^.ret)
+    }
+    if f^.is_extern {
+        io.newline()
+        return
+    }
+    io.print(" {")
+    io.newline()
+
+    s := cast(usize, 0)
+    while s < cast(usize, f^.nslots) {
+        slot := m^.slots + cast(usize, f^.slots) + s
+        io.print("  slot %")
+        print_dec(cast(u64, s))
+        io.print(": ")
+        types.print_type(table, slot^.type)
+        if slot^.name_len > cast(usize, 0) {
+            io.print(" ; ")
+            print_window(slot^.name_src, slot^.name_begin, slot^.name_len)
+        }
+        if s < cast(usize, f^.nparams) {
+            io.print(" (param)")
+        }
+        io.newline()
+        s += cast(usize, 1)
+    }
+
+    b := cast(usize, 0)
+    while b < cast(usize, f^.nblocks) {
+        block := m^.blocks + cast(usize, f^.blocks) + b
+        io.putchar(98)                        # 'b'
+        print_dec(cast(u64, block^.id))
+        io.print(":")
+        io.newline()
+        inst := block^.first
+        while inst != 0 {
+            print_inst(m, table, inst)
+            inst = inst_at(m, inst)^.next
+        }
+        b += cast(usize, 1)
+    }
+    io.print("}")
+    io.newline()
+}
+
+print_module :: fn(m: ^Module, table: ^types.Table) {
+    io.print("module ")
+    print_window(m^.src, m^.name_begin, m^.name_len)
+    io.newline()
+
+    i := cast(usize, 0)
+    while i < m^.string_count {
+        e := m^.strings + i
+        io.print("str s")
+        print_dec(cast(u64, i))
+        io.print(" = \"")
+        j := cast(usize, 0)
+        while j < e^.len {
+            c := m^.text[e^.begin + j]
+            if c == 10 { io.print("\\n") }
+            if c == 92 { io.print("\\\\") }
+            if c == 34 { io.print("\\\"") }
+            plain := c != 10 && c != 92 && c != 34
+            if plain {
+                if c < 32 {
+                    hex := "0123456789ABCDEF"
+                    io.print("\\x")
+                    io.putchar(cast(i32, hex[cast(usize, c / 16)]))
+                    io.putchar(cast(i32, hex[cast(usize, c % 16)]))
+                } else {
+                    io.putchar(cast(i32, c))
+                }
+            }
+            j += cast(usize, 1)
+        }
+        io.print("\"")
+        io.newline()
+        i += cast(usize, 1)
+    }
+
+    g := cast(usize, 0)
+    while g < m^.global_count {
+        entry := m^.globals + g
+        io.print("global @")
+        print_sym(m, entry^.is_qualified, entry^.name_begin, entry^.name_len)
+        io.print(": ")
+        types.print_type(table, entry^.type)
+        io.print(" = ")
+        if entry^.init_is_float {
+            print_window(m^.src, entry^.init_begin, entry^.init_len)
+        } else {
+            print_dec(entry^.init_int)
+        }
+        io.newline()
+        g += cast(usize, 1)
+    }
+
+    f := cast(usize, 0)
+    while f < m^.func_count {
+        print_func(m, table, cast(u32, f))
+        f += cast(usize, 1)
+    }
+}

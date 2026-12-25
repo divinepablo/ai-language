@@ -49,7 +49,12 @@ Type :: struct {
     params: u32          # K_FN: window into the params list
     nparams: u32
     ret: u32
-    name_begin: usize    # nominal name, as a window into the source
+    # Nominal name. Usually a window into the source, but payload structs are
+    # synthesized ("Shape.Circle" is not contiguous anywhere), so a flag says
+    # which buffer the window refers to. A flag rather than a pointer because
+    # the synthesized-name buffer can reallocate as it grows.
+    name_synth: bool
+    name_begin: usize
     name_len: usize
     members: u32         # K_STRUCT: window into the member list
     nmembers: u32
@@ -84,7 +89,10 @@ Table :: struct {
     params: ^u32
     param_count: usize
     param_cap: usize
-    src: ^u8             # for printing nominal names
+    src: ^u8             # source buffer, for names taken from it
+    names: ^u8           # synthesized names
+    name_len: usize
+    name_cap: usize
 }
 
 new_table :: fn(src: ^u8) -> Table {
@@ -102,6 +110,9 @@ new_table :: fn(src: ^u8) -> Table {
     t.param_cap = cast(usize, 64)
     t.params = cast(^u32, mem.alloc_zeroed(t.param_cap * sizeof(u32)))
     t.param_count = cast(usize, 0)
+    t.name_cap = cast(usize, 256)
+    t.names = mem.alloc_zeroed(t.name_cap)
+    t.name_len = cast(usize, 0)
 
     t.types[TY_ERROR].kind = K_ERROR
     t.types[TY_VOID].kind = K_VOID
@@ -119,6 +130,7 @@ release :: fn(t: ^Table) {
     mem.free(cast(^u8, t^.members))
     mem.free(cast(^u8, t^.cases))
     mem.free(cast(^u8, t^.params))
+    mem.free(t^.names)
     t^.count = cast(usize, 0)
 }
 
@@ -178,6 +190,39 @@ add_param :: fn(t: ^Table, id: u32) {
     }
     t^.params[t^.param_count] = id
     t^.param_count += cast(usize, 1)
+}
+
+# Appends a byte to the synthesized-name buffer.
+push_name_byte :: fn(t: ^Table, byte: u8) {
+    if t^.name_len == t^.name_cap {
+        bigger_cap := t^.name_cap * 2
+        bigger := mem.alloc_zeroed(bigger_cap)
+        mem.copy(bigger, t^.names, t^.name_len)
+        mem.free(t^.names)
+        t^.names = bigger
+        t^.name_cap = bigger_cap
+    }
+    t^.names[t^.name_len] = byte
+    t^.name_len += cast(usize, 1)
+}
+
+# Builds "<owner>.<case>" in the synthesized-name buffer and returns where it
+# starts; the caller knows the length.
+synth_dotted_name :: fn(t: ^Table, src: ^u8, owner_begin: usize, owner_len: usize,
+                        case_begin: usize, case_len: usize) -> usize {
+    begin := t^.name_len
+    i := cast(usize, 0)
+    while i < owner_len {
+        push_name_byte(t, src[owner_begin + i])
+        i += cast(usize, 1)
+    }
+    push_name_byte(t, 46)                     # '.'
+    i = cast(usize, 0)
+    while i < case_len {
+        push_name_byte(t, src[case_begin + i])
+        i += cast(usize, 1)
+    }
+    return begin
 }
 
 # --- interning -------------------------------------------------------------
@@ -405,7 +450,11 @@ print_type :: fn(t: ^Table, id: u32) {
     # struct and choice print as their declared name
     i := cast(usize, 0)
     while i < e^.name_len {
-        io.putchar(cast(i32, t^.src[e^.name_begin + i]))
+        if e^.name_synth {
+            io.putchar(cast(i32, t^.names[e^.name_begin + i]))
+        } else {
+            io.putchar(cast(i32, t^.src[e^.name_begin + i]))
+        }
         i += cast(usize, 1)
     }
 }
