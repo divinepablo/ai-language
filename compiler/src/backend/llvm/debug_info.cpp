@@ -220,7 +220,9 @@ void DebugInfo::beginFunction(const mir::Function& fn, llvm::Function* function,
     std::vector<Span> blocks;
     for (const mir::Slot& slot : fn.slots)
         if (slot.span.isValid() && slot.scope.isValid() &&
-            std::find(blocks.begin(), blocks.end(), slot.scope) == blocks.end())
+            // Not std::find, which MSVC's library fails to compile for a Span.
+            std::none_of(blocks.begin(), blocks.end(),
+                         [&](const Span& block) { return block == slot.scope; }))
             blocks.push_back(slot.scope);
     std::sort(blocks.begin(), blocks.end(), [](const Span& a, const Span& b) {
         return a.begin != b.begin ? a.begin < b.begin : a.end > b.end;

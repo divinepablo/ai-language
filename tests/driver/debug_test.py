@@ -150,10 +150,15 @@ def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:
     check("!dbg" not in run(anvilc, "--emit=llvm-ir", str(source)).stdout, "debug info leaked")
 
 
+def works(debugger: str) -> bool:
+    """Being installed is not enough: lldb on Windows needs one exact Python version."""
+    return shutil.which(debugger) is not None and run(debugger, "--version").returncode == 0
+
+
 def test_debugger(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
     exe = work / "debug"
     compile_to(anvilc, source, exe, "-g")
-    if shutil.which("gdb"):
+    if works("gdb"):
         output = run("gdb", "-nx", "-batch", "-ex", "break main", "-ex", "run", "-ex", "next",
                      "-ex", "next", "-ex", "print p.x", "-ex", f"break {source.name}:31",
                      "-ex", "continue", "-ex", "info args", "-ex", "print total",
@@ -164,7 +169,7 @@ def test_debugger(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None
                          "$6 = {0, 0, 0}"):
             check(expected in output, f"gdb output lacks {expected!r}:\n{output}")
         print("ok: gdb")
-    elif shutil.which("lldb"):
+    elif works("lldb"):
         output = run("lldb", "-b", "-o", "b main", "-o", "run", "-o", "next", "-o", "next",
                      "-o", "frame variable p", "-o", f"b {source.name}:31", "-o", "continue",
                      "-o", "frame variable total name", str(exe)).stdout
@@ -174,7 +179,7 @@ def test_debugger(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None
     else:
         ir = run(anvilc, "--emit=llvm-ir", "-g", str(source)).stdout
         check('DILocalVariable(name: "total"' in ir, "no debug info in the IR")
-        print("ok: debug info (no debugger here to try it with)")
+        print("ok: debug info (no working debugger here to try it with)")
 
     # The other debug formats and the optimizer have to accept the same description.
     for flags in (["-O2"], ["--target=x86_64-pc-windows-msvc"], ["--target=aarch64-apple-darwin"],
