@@ -181,7 +181,7 @@ make :: fn() -> Cage {
         assert want in page, want
     assert "test_nothing" not in page and "return" not in page.split("<script>")[0]
     ids = set(re.findall(r' id="([^"]+)"', page))
-    links = set(re.findall(r'href="#([^"]+)"', page))
+    links = set(re.findall(r'href="#([^"]+)"', page.split("<script>")[0]))
     assert links <= ids, links - ids
 
     run("doc", "--std", "-o", "out")
@@ -192,7 +192,7 @@ make :: fn() -> Cage {
     for name in re.findall(r'<details.*?</details>', page, re.S):
         for item in re.findall(r'id="([^"]+)"><pre class="sig">(.*?)</pre>', name, re.S):
             known = "<b>extern</b>" in item[1] or item[0].startswith("std.panic.")
-            assert known or item[0].startswith("std.testing."), f"{item[0]} has no documentation"
+            assert known, f"{item[0]} has no documentation"
 
     run("doc", "--theme", code=2, has="takes only")
     write(root / "src/bad.anv", "module bad\nf :: fn( {\n}\n")

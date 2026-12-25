@@ -5,6 +5,7 @@ module std.testing
 
 use std.io
 
+# The number of checks that have failed. Read it with `failed`.
 failures: i32
 
 # Fails the test unless `ok` holds. `what` says what was expected.
@@ -51,6 +52,7 @@ failed :: fn() -> i32 {
     return failures
 }
 
+# Records a failure and prints `what`, without ending the line, so that more can follow.
 fail :: fn(what: str) {
     failures += 1
     io.print("check failed: ")
