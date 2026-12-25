@@ -505,3 +505,60 @@ module main
 S :: struct { x: i32 }
 f :: fn() {
     a := S{ x: 1
+=== const_cycles
+module main
+use lib
+SELF :: SELF
+A :: B + 1
+B :: C / C
+C :: 1 / A
+USER :: A + 1
+MORE :: USER + 1 / 0
+FAR :: lib.X + 1
+size: [A]i32
+g := B + 1
+main :: fn() -> i32 { return USER + FAR }
+--- lib.anv
+module lib
+W :: X
+X :: Y
+Y :: -X
+=== const_cycle_in_type
+module main
+S :: struct { a: [N]i32, b: [N]i32 }
+N :: M
+M :: N
+f :: fn(x: [N]i32) { }
+=== const_dependencies
+module main
+use lib
+BAD :: f()
+AFTER :: BAD + 1
+size: [AFTER]i32
+g := AFTER
+EARLY :: LATER + 1
+LATER :: 2.5
+P :: lib.nothing
+Q :: lib.f
+R :: lib.F + 1
+T :: nolib.x
+V :: lib.T
+size2: [lib.F]i32
+small: u8 = BIG
+BIG :: HUGE - 1
+HUGE :: 300
+f :: fn() -> i32 { return 1 }
+--- lib.anv
+module lib
+F :: 1.5
+T :: struct { x: i32 }
+f :: fn() { }
+=== const_redeclared
+module main
+X :: Y
+Y :: 1
+Y :: X
+X :: 0
+f :: fn() { }
+f :: 0
+z: [X]i32

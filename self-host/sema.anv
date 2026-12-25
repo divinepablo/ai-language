@@ -35,6 +35,13 @@ SYM_CONST    :: 3
 SYM_TYPENAME :: 4
 SYM_MODULE   :: 5
 
+# Constants are evaluated when first needed, so that their order does not matter
+# (D-0041). FAILED means its error has been reported.
+CONST_WAITING :: 0
+CONST_ACTIVE  :: 1
+CONST_DONE    :: 2
+CONST_FAILED  :: 3
+
 Symbol :: struct {
     kind: u32
     name_src: ^u8           # buffer the name window refers to
@@ -51,6 +58,7 @@ Symbol :: struct {
     const_int: u64
     fn_node: u32            # for SYM_FN: the declaring AST node
     decl_node: u32          # for SYM_CONST: the declaring AST node
+    const_state: u32        # for SYM_CONST: CONST_*
     module_unit: u32        # for SYM_MODULE: the unit the alias names
 }
 
@@ -98,6 +106,9 @@ Checker :: struct {
     builtin_names: ^u8      # names not present in the source (just "str")
     current_ret: u32
     loop_depth: i32
+    # Set when folding fails because of a FAILED constant; the expression using
+    # it then needs no error of its own.
+    fold_blocked: bool
     diags: ^diag.Engine
 }
 
@@ -519,9 +530,12 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
     }
     if k == ast.N_ARRAY {
         element := resolve_type(c, kid(c, n, cast(usize, 1)))
+        c^.fold_blocked = false
         folded := fold_int(c, kid(c, n, cast(usize, 0)))
         if !folded.ok {
-            fail_at(c, messages.M_ARRAY_SIZE_CONST, kid(c, n, cast(usize, 0)))
+            if !c^.fold_blocked {
+                fail_at(c, messages.M_ARRAY_SIZE_CONST, kid(c, n, cast(usize, 0)))
+            }
             return types.TY_ERROR
         }
         if folded.value == cast(u64, 0) || folded.value > cast(u64, 281474976710656) {
@@ -553,6 +567,26 @@ Folded :: struct {
     value: u64
 }
 
+# The integer value of a name used in a constant expression.
+fold_symbol :: fn(c: ^Checker, id: u32) -> Folded {
+    r: Folded
+    if id == 0 {
+        return r
+    }
+    if sym(c, id)^.kind != SYM_CONST {
+        return r
+    }
+    evaluate_constant(c, id)
+    s := sym(c, id)
+    if s^.const_state == CONST_FAILED {
+        c^.fold_blocked = true
+        return r
+    }
+    r.ok = !s^.const_is_float
+    r.value = s^.const_int
+    return r
+}
+
 # Untyped u64 arithmetic with wraparound, as in Stage 0. Used for array sizes
 # and `::` initializers, which are folded rather than type-checked - which is
 # why constant initializers carry no expression type on either side.
@@ -570,15 +604,23 @@ fold_int :: fn(c: ^Checker, index: u32) -> Folded {
         return r
     }
     if k == ast.N_IDENT {
-        id := lookup(c, n^.name_begin, n^.name_len)
-        if id != 0 {
-            s := sym(c, id)
-            if s^.kind == SYM_CONST && !s^.const_is_float {
-                r.ok = true
-                r.value = s^.const_int
-            }
+        return fold_symbol(c, lookup(c, n^.name_begin, n^.name_len))
+    }
+    if k == ast.N_FIELD {
+        # `module.NAME`; nothing else with a dot is constant.
+        base := node(c, kid(c, n, cast(usize, 0)))
+        if base^.kind != ast.N_IDENT {
+            return r
         }
-        return r
+        alias := lookup(c, base^.name_begin, base^.name_len)
+        if alias == 0 {
+            return r
+        }
+        if sym(c, alias)^.kind != SYM_MODULE {
+            return r
+        }
+        return fold_symbol(c, module_member(c, sym(c, alias)^.module_unit,
+                                            n^.name_begin, n^.name_len))
     }
     if k == ast.N_UNARY {
         inner := fold_int(c, kid(c, n, cast(usize, 0)))
@@ -1998,7 +2040,9 @@ collect_top_level :: fn(c: ^Checker) {
         }
         if k == ast.N_CONST {
             id := declare_named(c, SYM_CONST, d)
-            sym(c, id)^.decl_node = decl_index
+            if sym(c, id)^.decl_node == 0 {        # a redeclaration keeps the first
+                sym(c, id)^.decl_node = decl_index
+            }
             sym(c, id)^.is_global = true
             c^.node_syms[cast(usize, decl_index)] = id
         }
@@ -2225,14 +2269,36 @@ constant_value :: fn(c: ^Checker, index: u32) -> Constant {
     return r
 }
 
-resolve_constant :: fn(c: ^Checker, decl_index: u32) {
-    value := kid(c, node(c, decl_index), cast(usize, 0))
-    found := constant_value(c, value)
-    if !found.ok {
-        fail_at(c, messages.M_CONST_INIT, value)
+# Evaluates a `::` constant unless that has been done, in the module that
+# declares it.
+evaluate_constant :: fn(c: ^Checker, id: u32) {
+    s := sym(c, id)                # stays put: folding declares no symbols
+    if s^.const_state == CONST_ACTIVE {
+        diag.arg_window(c^.diags, s^.name_src, s^.name_begin, s^.name_len)
+        diag.error(c^.diags, messages.M_CONST_CYCLE, s^.unit + 1,
+                   s^.span_begin, s^.span_end)
+        s^.const_state = CONST_FAILED
+    }
+    if s^.const_state != CONST_WAITING {
         return
     }
-    s := sym(c, c^.node_syms[cast(usize, decl_index)])
+    s^.const_state = CONST_ACTIVE
+    using_unit := c^.cur_unit
+    using_blocked := c^.fold_blocked
+    enter_module(c, s^.unit)
+    c^.fold_blocked = false
+    value := kid(c, node(c, s^.decl_node), cast(usize, 0))
+    found := constant_value(c, value)
+    if !found.ok && !c^.fold_blocked {
+        fail_at(c, messages.M_CONST_INIT, value)
+    }
+    c^.fold_blocked = using_blocked
+    enter_module(c, using_unit)
+    if !found.ok {
+        s^.const_state = CONST_FAILED
+        return
+    }
+    s^.const_state = CONST_DONE
     s^.const_int = found.value
     s^.const_is_float = found.is_float
     if s^.type == types.TY_ERROR {
@@ -2262,8 +2328,9 @@ resolve_global :: fn(c: ^Checker, var_index: u32) {
             }
         }
         # The backend needs the value itself, so it has to be a constant.
+        c^.fold_blocked = false
         found := constant_value(c, init)
-        if !found.ok {
+        if !found.ok && !c^.fold_blocked {
             fail_at(c, messages.M_GLOBAL_INIT, init)
         }
         sym(c, id)^.const_int = found.value
@@ -2386,7 +2453,7 @@ run_pass :: fn(c: ^Checker, pass: u32, state: ^u8) {
             if pass == PASS_BODIES { check_body(c, index) }
         }
         if k == ast.N_CONST && pass == PASS_CONSTANTS {
-            resolve_constant(c, index)
+            evaluate_constant(c, c^.node_syms[cast(usize, index)])
         }
         if k == ast.N_GLOBAL && pass == PASS_GLOBALS {
             resolve_global(c, kid(c, node(c, index), cast(usize, 0)))

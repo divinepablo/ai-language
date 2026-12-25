@@ -111,6 +111,7 @@ M_EXTERN_PARAM :: 90
 M_EXTERN_RETURN :: 91
 M_CONST_INIT :: 92
 M_GLOBAL_INIT :: 93
+M_CONST_CYCLE :: 163
 M_INFER_VOID :: 94
 
 # types
@@ -289,6 +290,7 @@ text :: fn(id: u32) -> str {
     if id == M_EXTERN_PARAM { return "extern functions cannot take '$1' by value; pass a pointer instead" }
     if id == M_EXTERN_RETURN { return "extern functions cannot return '$1' by value" }
     if id == M_CONST_INIT { return "constant initializer must be a constant expression" }
+    if id == M_CONST_CYCLE { return "constant '$1' is defined in terms of itself" }
     if id == M_GLOBAL_INIT { return "global initializer must be a constant expression" }
     if id == M_INFER_VOID { return "cannot infer a type from an expression that returns nothing" }
     # types

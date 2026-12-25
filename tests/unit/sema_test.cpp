@@ -369,6 +369,19 @@ TEST_CASE("constant folding feeds array sizes", "[sema]") {
     REQUIRE_FALSE(c.diags.hadError());
 }
 
+TEST_CASE("constants may be used before they are defined", "[sema]") {
+    REQUIRE(Checked("module t\nB :: A + 1\nA :: C * 2\nC :: 4\nbuf: [B]i32\nn: u8 = B\n").firstError() == "");
+    REQUIRE(Checked("module t\nS :: struct { cells: [N]i32 }\nN :: 4\n").firstError() == "");
+    REQUIRE(Checked("module t\nn: u8 = B\nB :: A\nA :: 300\n").firstError() ==
+            "initializer: expected 'u8', found 'i32'");
+}
+
+TEST_CASE("a constant that depends on itself is one error", "[sema]") {
+    REQUIRE(Checked("module t\nA :: A\n").firstError() == "constant 'A' is defined in terms of itself");
+    REQUIRE(Checked("module t\nU :: A + 1\nA :: B\nB :: A\nbuf: [U]i32\ng := B\n").firstError() ==
+            "constant 'A' is defined in terms of itself");
+}
+
 TEST_CASE("array size must be constant and positive", "[sema]") {
     REQUIRE(semaError("n := 4\nbuf: [n]i32") == "array size must be a constant expression");
     REQUIRE(semaError("buf: [0]i32") == "array size must be positive");
