@@ -27,6 +27,7 @@ Usage: stage1_diff_test.py --anvilc <path> --root <repo> --workdir <dir>
 """
 
 import argparse
+import os
 import pathlib
 import re
 import subprocess
@@ -88,17 +89,6 @@ def normalize(text: str) -> str:
     return FLOAT.sub("(float ?)", text.replace("\r\n", "\n"))
 
 
-def root_block(text: str) -> str:
-    """Stage 0 prints one `(file ...)` block per module, root first."""
-    lines = text.splitlines(keepends=True)
-    kept = []
-    for index, line in enumerate(lines):
-        if index > 0 and line.startswith("(file "):
-            break
-        kept.append(line)
-    return "".join(kept)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--anvilc", required=True)
@@ -110,6 +100,11 @@ def main() -> int:
     root = pathlib.Path(args.root).resolve()
     workdir = pathlib.Path(args.workdir).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
+
+    # Stage 0 finds the stdlib relative to its own executable; the Stage 1
+    # dumper is built into the work directory, so it is told where to look.
+    # Both sides search ANVIL_PATH, so this changes nothing about the inputs.
+    env = dict(os.environ, ANVIL_PATH=str(root / "stdlib"))
 
     # --- build the Stage 1 lexer with Stage 0 ---------------------------
     suffix = ".exe" if sys.platform == "win32" else ""
@@ -163,15 +158,15 @@ def main() -> int:
             mismatches.append("\n".join(detail))
 
     # --- ASTs -----------------------------------------------------------
-    # Two normalizations, both deliberate:
-    #  * Stage 0 prints the AST of every module in the import graph, root
-    #    first, while the Stage 1 dumper parses a single file. Compare the
-    #    root block only.
-    #  * Float literals are printed by Stage 0 as %g of the parsed double and
-    #    by Stage 1 as the literal's source text. Matching printf across two
-    #    languages would test formatting rather than parsing, so the value is
-    #    elided on both sides; the literal's position and kind are still
-    #    compared (D-0023).
+    # One normalization, deliberate: float literals are printed by Stage 0 as
+    # %g of the parsed double and by Stage 1 as the literal's source text.
+    # Matching printf across two languages would test formatting rather than
+    # parsing, so the value is elided on both sides; the literal's position and
+    # kind are still compared (D-0023).
+    #
+    # Both sides print one `(file ...)` block per module in the import graph,
+    # root first, so this also pins the Stage 1 loader's search order and walk
+    # order to Stage 0's (D-0018).
     ast_compared = 0
     for source in sources:
         stage0 = subprocess.run(
@@ -180,10 +175,10 @@ def main() -> int:
         if stage0.returncode != 0 or not stage0.stdout:
             continue  # does not parse; Stage 0 prints no AST, nothing to compare
         stage1 = subprocess.run(
-            [str(dumper), "--ast", str(source)], capture_output=True, text=True
+            [str(dumper), "--ast", str(source)], capture_output=True, text=True, env=env
         )
 
-        expected = root_block(normalize(stage0.stdout))
+        expected = normalize(stage0.stdout)
         actual = normalize(stage1.stdout)
         ast_compared += 1
 
@@ -216,7 +211,7 @@ def main() -> int:
         if stage0.returncode != 0 or not stage0.stdout:
             continue  # does not parse or does not type-check
         stage1 = subprocess.run(
-            [str(dumper), "--types", str(source)], capture_output=True, text=True
+            [str(dumper), "--types", str(source)], capture_output=True, text=True, env=env
         )
 
         expected = normalize(stage0.stdout)
@@ -252,7 +247,7 @@ def main() -> int:
         if stage0.returncode != 0 or not stage0.stdout:
             continue  # does not parse or does not type-check
         stage1 = subprocess.run(
-            [str(dumper), "--mir", str(source)], capture_output=True, text=True
+            [str(dumper), "--mir", str(source)], capture_output=True, text=True, env=env
         )
 
         expected = stage0.stdout.replace("\r\n", "\n")

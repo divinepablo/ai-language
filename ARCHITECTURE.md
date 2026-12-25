@@ -42,8 +42,18 @@ as one compiled directly. The second property is the one that matters, and is
 what found `ret` and `ptradd` printing no type — a perfect round-trip over a
 module the backend then crashed on.
 
-One piece remains before a Stage 1 `anvilc` exists: cross-module support in
-Stage 1's sema, which is still single-module.
+Stage 1 now **loads its own import graph**: `self-host/loader.anv` resolves
+`use a.b` to `a/b.anv` through the same four-step search Stage 0 uses, and
+parses the root file plus every transitive import into one shared AST arena
+(D-0029). One arena means node ids are unique program-wide, so the per-node side
+tables in sema stay plain arrays; each file keeps its own source buffer, so a
+name window only means something paired with the `ast.Unit` it came from. The
+differential test now compares the `--emit=ast` dump of *every* module in the
+graph rather than the root block alone, which pins the loader's search order and
+its depth-first walk order to Stage 0's.
+
+One piece remains before a Stage 1 `anvilc` exists: cross-module name resolution
+in Stage 1's sema, which still checks the root module alone.
 
 Getting there required two language fixes rather than workarounds: `sizeof(T)`
 (D-0021), without which a growable array of `Token` could not be allocated
@@ -57,6 +67,7 @@ charter's order: Phase 8, bootstrap verification.
 | Token kinds       | `self-host/token.anv`     | **done**, names pinned to Stage 0   |
 | Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
 | Dumper / driver   | `self-host/main.anv`      | **done** (`--ast` and token modes)   |
+| Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done** for a single module      |
 | MIR lowering      | `self-host/{mir,lower}.anv` | **done** for a single module      |
@@ -189,7 +200,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `docs.guide_examples` | Every complete program in `docs/GUIDE.md` is extracted and type-checked, so the guide cannot drift from the compiler (`tests/docs/guide_examples_test.py`) |
 | `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
-| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0026). `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
+| `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and MIR on the import-free ones (D-0022..D-0026). `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
 

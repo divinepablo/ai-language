@@ -88,6 +88,18 @@ Node :: struct {
     int_value: u64
 }
 
+# One parsed file of the program: the N_FILE root plus the buffers its name
+# windows point into. The loader appends these in import order, root first
+# (D-0018), so later passes can walk the whole program without knowing
+# anything about how files are found on disk.
+Unit :: struct {
+    src: ^u8             # source bytes of the file
+    text: ^u8            # that file's lexer text arena, for string literals
+    root: u32            # the N_FILE node
+    name_begin: usize    # module name window into src (len 0 when absent)
+    name_len: usize
+}
+
 Arena :: struct {
     nodes: ^Node
     count: usize
@@ -103,6 +115,10 @@ Arena :: struct {
     scratch: ^u32
     scratch_count: usize
     scratch_cap: usize
+    # The program's files, in the order the loader found them.
+    units: ^Unit
+    unit_count: usize
+    unit_cap: usize
 }
 
 KidSpan :: struct {
@@ -122,6 +138,9 @@ new_arena :: fn() -> Arena {
     a.scratch_cap = cast(usize, 256)
     a.scratch = cast(^u32, mem.alloc(a.scratch_cap * sizeof(u32)))
     a.scratch_count = cast(usize, 0)
+    a.unit_cap = cast(usize, 8)
+    a.units = cast(^Unit, mem.alloc_zeroed(a.unit_cap * sizeof(Unit)))
+    a.unit_count = cast(usize, 0)
     return a
 }
 
@@ -129,7 +148,28 @@ release :: fn(a: ^Arena) {
     mem.free(cast(^u8, a^.nodes))
     mem.free(cast(^u8, a^.kids))
     mem.free(cast(^u8, a^.scratch))
+    mem.free(cast(^u8, a^.units))
     a^.count = cast(usize, 0)
+    a^.unit_count = cast(usize, 0)
+}
+
+unit_at :: fn(a: ^Arena, index: u32) -> ^Unit {
+    return a^.units + cast(usize, index)
+}
+
+add_unit :: fn(a: ^Arena, u: Unit) -> u32 {
+    if a^.unit_count == a^.unit_cap {
+        bigger_cap := a^.unit_cap * 2
+        bigger := cast(^Unit, mem.alloc_zeroed(bigger_cap * sizeof(Unit)))
+        mem.copy(cast(^u8, bigger), cast(^u8, a^.units), a^.unit_count * sizeof(Unit))
+        mem.free(cast(^u8, a^.units))
+        a^.units = bigger
+        a^.unit_cap = bigger_cap
+    }
+    index := cast(u32, a^.unit_count)
+    a^.units[a^.unit_count] = u
+    a^.unit_count += cast(usize, 1)
+    return index
 }
 
 empty_node :: fn() -> Node {

@@ -1,0 +1,412 @@
+module loader
+
+# Stage 1 module loading (D-0018): the root file plus every transitively `use`d
+# module, lexed and parsed into one shared AST arena.
+#
+# `use a.b` maps to a/b.anv, searched in the importing file's directory, then
+# the root file's directory, then each ANVIL_PATH entry, then the stdlib beside
+# the compiler - the same order as ModuleLoader in
+# compiler/src/driver/main.cpp. The order files are *visited* matters just as
+# much: Stage 0 walks the import graph depth-first, appending each file before
+# recursing into it, and the two AST dumps are compared file for file.
+#
+# One arena for the whole program means node ids are unique program-wide, so
+# the per-node side tables in sema stay plain arrays. Each file keeps its own
+# source buffer, so a name window is only meaningful together with the unit it
+# came from; ast.Unit pairs the two.
+#
+# Diagnostics are counted, not formatted, as elsewhere in the port. Stage 0
+# also leaves a module that failed to open marked as in-progress, so a second
+# `use` of it reports a cycle; nothing here reproduces that bookkeeping,
+# because it only shows up in a compilation that already failed.
+
+use std.io
+use std.mem
+use std.buf
+use lexer
+use ast
+use parser
+
+getenv :: extern fn(name: ^u8) -> ^u8
+
+Source :: struct {
+    lx: lexer.Lexer
+    bytes: str            # the file's contents (owned)
+    dir: str              # the directory holding it (owned), empty for the cwd
+    path: str             # the path it was found at (owned), for diagnostics
+    # The module name this file was loaded as - its own for the root, the `use`
+    # path for an import. Keyed the same way Stage 0 keys its state map.
+    key_src: ^u8
+    key_begin: usize
+    key_len: usize
+    loading: bool         # on the depth-first stack
+}
+
+Program :: struct {
+    arena: ^ast.Arena
+    units: ^Source
+    count: usize
+    cap: usize
+    root_dir: str
+    # Fallback search directories, each NUL-terminated: ANVIL_PATH entries
+    # first, then the stdlib relative to the executable.
+    dirs: buf.ByteBuf
+    errors: u32
+}
+
+# --- small helpers ---------------------------------------------------------
+
+cstr :: fn(p: ^u8) -> str {
+    n := cast(usize, 0)
+    while p[n] != 0 {
+        n += cast(usize, 1)
+    }
+    out: str
+    out.ptr = p
+    out.len = n
+    return out
+}
+
+# A heap copy of `s` with a trailing NUL, so the same bytes serve as both a
+# str and a C string. The NUL is not part of the returned length.
+own :: fn(s: str) -> str {
+    p := mem.alloc(s.len + cast(usize, 1))
+    mem.copy(p, s.ptr, s.len)
+    p[s.len] = 0
+    out: str
+    out.ptr = p
+    out.len = s.len
+    return out
+}
+
+# Everything before the last path separator; empty when there is none.
+dir_of :: fn(path: str) -> str {
+    i := path.len
+    while i > cast(usize, 0) {
+        i -= cast(usize, 1)
+        if path[i] == 47 || path[i] == 92 {     # '/' or '\'
+            out: str
+            out.ptr = path.ptr
+            out.len = i
+            return out
+        }
+    }
+    out: str
+    out.ptr = path.ptr
+    out.len = cast(usize, 0)
+    return out
+}
+
+bytes_equal :: fn(a: ^u8, a_begin: usize, a_len: usize,
+                  b: ^u8, b_begin: usize, b_len: usize) -> bool {
+    if a_len != b_len {
+        return false
+    }
+    i := cast(usize, 0)
+    while i < a_len {
+        if a[a_begin + i] != b[b_begin + i] {
+            return false
+        }
+        i += cast(usize, 1)
+    }
+    return true
+}
+
+exists :: fn(path: ^u8) -> bool {
+    f := io.fopen(path, "rb")
+    if cast(usize, f) == 0 {
+        return false
+    }
+    io.fclose(f)
+    return true
+}
+
+# --- search path -----------------------------------------------------------
+
+push_dir :: fn(p: ^Program, dir: str) {
+    if dir.len == cast(usize, 0) {
+        return
+    }
+    buf.push_str(&p^.dirs, dir)
+    buf.push(&p^.dirs, 0)
+}
+
+# ANVIL_PATH is a ';'-separated list, as in Stage 0.
+push_env_dirs :: fn(p: ^Program) {
+    raw := getenv("ANVIL_PATH")
+    if cast(usize, raw) == 0 {
+        return
+    }
+    paths := cstr(raw)
+    start := cast(usize, 0)
+    while start <= paths.len {
+        end := start
+        while end < paths.len {
+            if paths[end] == 59 {               # ';'
+                break
+            }
+            end += cast(usize, 1)
+        }
+        if end > start {
+            entry: str
+            entry.ptr = paths.ptr + start
+            entry.len = end - start
+            push_dir(p, entry)
+        }
+        start = end + cast(usize, 1)
+    }
+}
+
+# The build layout (build/compiler/anvilc -> repo/stdlib) and then the
+# conventional installed one (anvilc beside stdlib/), exactly as Stage 0.
+push_stdlib_dirs :: fn(p: ^Program, exe: ^u8) {
+    if cast(usize, exe) == 0 {
+        return
+    }
+    parent := dir_of(cstr(exe))
+    if parent.len == cast(usize, 0) {
+        return
+    }
+    b := buf.new_buf()
+    buf.push_str(&b, parent)
+    buf.push_str(&b, "/../../stdlib")
+    push_dir(p, buf.view(&b))
+    b.len = cast(usize, 0)
+    buf.push_str(&b, parent)
+    buf.push_str(&b, "/stdlib")
+    push_dir(p, buf.view(&b))
+    buf.release(&b)
+}
+
+new_program :: fn(arena: ^ast.Arena, exe: ^u8) -> Program {
+    p: Program
+    p.arena = arena
+    p.cap = cast(usize, 8)
+    p.units = cast(^Source, mem.alloc_zeroed(p.cap * sizeof(Source)))
+    p.count = cast(usize, 0)
+    p.dirs = buf.new_buf()
+    p.errors = 0
+    push_env_dirs(&p)
+    push_stdlib_dirs(&p, exe)
+    return p
+}
+
+release :: fn(p: ^Program) {
+    i := cast(usize, 0)
+    while i < p^.count {
+        u := p^.units + i
+        lexer.release(&u^.lx)
+        mem.free(u^.bytes.ptr)
+        mem.free(u^.dir.ptr)
+        mem.free(u^.path.ptr)
+        i += cast(usize, 1)
+    }
+    mem.free(cast(^u8, p^.units))
+    mem.free(p^.root_dir.ptr)
+    buf.release(&p^.dirs)
+    p^.count = cast(usize, 0)
+}
+
+unit :: fn(p: ^Program, index: usize) -> ^Source {
+    return p^.units + index
+}
+
+add_source :: fn(p: ^Program, s: Source) -> usize {
+    if p^.count == p^.cap {
+        bigger_cap := p^.cap * 2
+        bigger := cast(^Source, mem.alloc_zeroed(bigger_cap * sizeof(Source)))
+        mem.copy(cast(^u8, bigger), cast(^u8, p^.units), p^.count * sizeof(Source))
+        mem.free(cast(^u8, p^.units))
+        p^.units = bigger
+        p^.cap = bigger_cap
+    }
+    index := p^.count
+    p^.units[p^.count] = s
+    p^.count += cast(usize, 1)
+    return index
+}
+
+# The unit loaded under this module name, plus one; 0 when there is none.
+find_unit :: fn(p: ^Program, src: ^u8, begin: usize, len: usize) -> usize {
+    i := cast(usize, 0)
+    while i < p^.count {
+        u := p^.units + i
+        if bytes_equal(u^.key_src, u^.key_begin, u^.key_len, src, begin, len) {
+            return i + cast(usize, 1)
+        }
+        i += cast(usize, 1)
+    }
+    return cast(usize, 0)
+}
+
+# --- parsing ---------------------------------------------------------------
+
+# Reads, lexes and parses one file, appending it to the program. Returns the
+# unit index plus one, or 0 when the file could not be read.
+load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
+                key_len: usize) -> usize {
+    owned_path := own(path)
+    match io.read_file(owned_path.ptr) {
+        Ok(data) -> {
+            s: Source
+            s.bytes = data
+            s.path = owned_path
+            s.dir = own(dir_of(owned_path))
+            s.key_src = key_src
+            s.key_begin = key_begin
+            s.key_len = key_len
+            s.loading = true
+            s.lx = lexer.new_lexer(data.ptr, data.len)
+            lexer.run(&s.lx)
+            index := add_source(p, s)
+            # The lexer struct was copied into the array, so parse from the
+            # copy: its token array is the one that stays alive.
+            held := p^.units + index
+            ps := parser.new_parser(&held^.lx, p^.arena)
+            root := parser.parse_file(&ps)
+            p^.errors += held^.lx.errors + ps.errors
+
+            held = p^.units + index
+            u: ast.Unit
+            u.src = held^.bytes.ptr
+            u.text = held^.lx.text
+            u.root = root
+            file_node := p^.arena^.nodes + cast(usize, root)
+            u.name_begin = file_node^.name_begin
+            u.name_len = file_node^.name_len
+            ast.add_unit(p^.arena, u)
+            return index + cast(usize, 1)
+        }
+        Err(code) -> {
+            mem.free(owned_path.ptr)
+            p^.errors += 1
+            return cast(usize, 0)
+        }
+    }
+    return cast(usize, 0)
+}
+
+# Appends "<dir>/<a>/<b>.anv" for a dotted module path; with an empty dir the
+# relative path stands alone, as std::filesystem's operator/ gives.
+build_candidate :: fn(b: ^buf.ByteBuf, dir: str, src: ^u8, begin: usize, len: usize) {
+    b^.len = cast(usize, 0)
+    if dir.len > cast(usize, 0) {
+        buf.push_str(b, dir)
+        buf.push(b, 47)                         # '/'
+    }
+    i := cast(usize, 0)
+    while i < len {
+        ch := src[begin + i]
+        if ch == 46 {                           # '.' separates path segments
+            ch = 47
+        }
+        buf.push(b, ch)
+        i += cast(usize, 1)
+    }
+    buf.push_str(b, ".anv")
+    buf.push(b, 0)
+    b^.len -= cast(usize, 1)                    # the NUL is for fopen only
+}
+
+# Walks the candidate directories in Stage 0's order and returns the first
+# existing file, or an empty str.
+find_module :: fn(p: ^Program, b: ^buf.ByteBuf, importer_dir: str,
+                  src: ^u8, begin: usize, len: usize) -> str {
+    build_candidate(b, importer_dir, src, begin, len)
+    if exists(b^.data) {
+        return buf.view(b)
+    }
+    build_candidate(b, p^.root_dir, src, begin, len)
+    if exists(b^.data) {
+        return buf.view(b)
+    }
+    i := cast(usize, 0)
+    while i < p^.dirs.len {
+        entry: str
+        entry.ptr = p^.dirs.data + i
+        entry.len = cast(usize, 0)
+        while p^.dirs.data[i + entry.len] != 0 {
+            entry.len += cast(usize, 1)
+        }
+        build_candidate(b, entry, src, begin, len)
+        if exists(b^.data) {
+            return buf.view(b)
+        }
+        i += entry.len + cast(usize, 1)
+    }
+    empty: str
+    empty.len = cast(usize, 0)
+    return empty
+}
+
+# Loads every module `use`d by unit `index`, depth-first.
+load_imports :: fn(p: ^Program, index: usize) {
+    candidate := buf.new_buf()
+    file_index := ast.unit_at(p^.arena, cast(u32, index))^.root
+    file_node := p^.arena^.nodes + cast(usize, file_index)
+    uses := cast(usize, file_node^.aux)
+    i := cast(usize, 0)
+    while i < uses {
+        importer := unit(p, index)
+        src := importer^.bytes.ptr
+        importer_dir := importer^.dir
+        use_index := ast.kid_at(p^.arena, p^.arena^.nodes + cast(usize, file_index), i)
+        use_node := p^.arena^.nodes + cast(usize, use_index)
+        begin := use_node^.name_begin
+        len := use_node^.name_len
+
+        found := find_unit(p, src, begin, len)
+        if found != cast(usize, 0) {
+            if unit(p, found - cast(usize, 1))^.loading {
+                p^.errors += 1                  # cyclic import
+            }
+            i += cast(usize, 1)
+            continue
+        }
+
+        path := find_module(p, &candidate, importer_dir, src, begin, len)
+        if path.len == cast(usize, 0) {
+            p^.errors += 1                      # no such module
+            i += cast(usize, 1)
+            continue
+        }
+
+        loaded := load_file(p, path, src, begin, len)
+        if loaded == cast(usize, 0) {
+            i += cast(usize, 1)
+            continue
+        }
+        child := loaded - cast(usize, 1)
+        declared := ast.unit_at(p^.arena, cast(u32, child))
+        if !bytes_equal(declared^.src, declared^.name_begin, declared^.name_len,
+                        src, begin, len) {
+            p^.errors += 1                      # file declares another module
+        }
+        load_imports(p, child)
+        unit(p, child)^.loading = false
+        i += cast(usize, 1)
+    }
+    buf.release(&candidate)
+}
+
+# Loads the root file and its imports. Returns false when the root itself
+# could not be read.
+load :: fn(p: ^Program, path: ^u8) -> bool {
+    root_path := cstr(path)
+    p^.root_dir = own(dir_of(root_path))
+    loaded := load_file(p, root_path, path, cast(usize, 0), cast(usize, 0))
+    if loaded == cast(usize, 0) {
+        return false
+    }
+    index := loaded - cast(usize, 1)
+    # The root is keyed by its own declared module name, and is never "loading":
+    # a later `use` of it is a repeat, not a cycle - again as in Stage 0.
+    declared := ast.unit_at(p^.arena, cast(u32, index))
+    held := unit(p, index)
+    held^.key_src = declared^.src
+    held^.key_begin = declared^.name_begin
+    held^.key_len = declared^.name_len
+    held^.loading = false
+    load_imports(p, index)
+    return true
+}

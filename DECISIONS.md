@@ -811,3 +811,57 @@ lowered one: the driver's emit-and-link tail is now shared by both.
 seam itself is now proven end to end: every golden test, including the
 multi-module one and the ones using aggregate returns, compiles and runs
 identically through MIR text.
+
+---
+
+## D-0029 — Stage 1 loads its own import graph into one shared AST arena
+
+**Date.** 2026-12-25
+**Status.** Accepted
+**Phase.** 7 (self-hosting port)
+
+**Context.** Stage 1's front end stopped at the file it was handed. Everything
+past the lexer — sema, lowering, and eventually a Stage 1 `anvilc` — needs the
+whole program, because `use` makes names from other files visible. Stage 0 does
+this in its driver: a `ModuleLoader` walks the import graph and hands sema a
+vector of parsed files.
+
+The port had to answer one structural question first. Stage 0 keeps a
+`SourceManager` and one AST per file; node identity is the node's address, and
+`Span` offsets are per file. Stage 1's AST is a flat arena with index identity,
+which is what lets every sema side table be a plain array indexed by node id.
+With several files, either node ids stay per-file (and every side table grows a
+file dimension) or the arena is shared (and name windows stop being
+self-describing, because offset 42 means something different in each file).
+
+**Decision.** One arena for the whole program. `self-host/loader.anv` lexes and
+parses the root file plus every transitive import into it, appending an
+`ast.Unit` per file that pairs the file's `N_FILE` root with the two buffers its
+windows point into — its source bytes and its lexer's decoded-text arena.
+
+**Consequences.**
+
+- **Node ids stay unique program-wide**, so `expr_types` and `node_syms` remain
+  plain arrays. That was the point.
+- **A name window is only meaningful with its unit.** The cost of the shared
+  arena is that `begin`/`len` no longer identify bytes on their own; whoever
+  compares two names must now say which buffer each came from. `ast.Unit` is
+  that pairing, and sema and lowering are the next places to learn it.
+- **The search path and the walk order are both copied from Stage 0**, not
+  reinvented: importing file's directory, root file's directory, each
+  `ANVIL_PATH` entry, then the stdlib beside the executable; depth-first, each
+  file appended before its imports are visited. They have to match, because
+  `--emit=ast` prints one block per module in that order and the differential
+  test now compares *all* of it rather than the root block alone. Breaking the
+  walk to breadth-first was the negative control: 5 of 28 files have graphs deep
+  enough to tell the two apart, and the test named the exact line each diverged
+  on.
+- **Stage 1 finds the stdlib via `ANVIL_PATH`, not via its own path.** Stage 0
+  derives stdlib locations from `executablePath()`; Anvil has no portable
+  equivalent, so the loader uses `argv[0]`'s directory for the same two relative
+  layouts and the test sets `ANVIL_PATH` for the dumper, which Stage 0 honors
+  too. This is a gap to close when Stage 1 becomes a real driver.
+- **A failed open is not recorded.** Stage 0 marks a module in-progress *before*
+  parsing it, so a module whose file cannot be opened is later reported as a
+  cyclic import. Nothing here reproduces that, because it only shows up in a
+  compilation that already failed.

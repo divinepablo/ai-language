@@ -1,8 +1,9 @@
 module main
 
-# Stage 1 token dumper: reads a .anv file, lexes it with the Anvil lexer, and
-# prints the same `<Kind> <begin>-<end>[ payload]` stream that
-# `anvilc --emit=tokens` prints. The bootstrap test diffs the two (D-0022).
+# Stage 1 front-end dumper: loads a .anv file and its imports, runs the Anvil
+# lexer, parser and type checker over them, and prints the same canonical dumps
+# `anvilc --emit=tokens|ast|types|mir` prints. The bootstrap test diffs the two
+# (D-0022).
 
 use std.io
 use std.mem
@@ -10,6 +11,7 @@ use token
 use lexer
 use ast
 use parser
+use loader
 use types
 use sema
 use mir
@@ -95,69 +97,57 @@ cstr_eq :: fn(p: ^u8, s: str) -> bool {
     return p[i] == 0
 }
 
-dump_ast :: fn(source: str) {
-    lx := lexer.new_lexer(source.ptr, source.len)
-    lexer.run(&lx)
-
-    arena := ast.new_arena()
-    ps := parser.new_parser(&lx, &arena)
-    root := parser.parse_file(&ps)
-
-    pr: ast.Printer
-    pr.arena = &arena
-    pr.src = source.ptr
-    pr.text = lx.text
-    ast.print_file(&pr, root)
-
-    ast.release(&arena)
-    lexer.release(&lx)
+# Stage 0 prints one `(file ...)` block per module in the import graph, root
+# first; so does this.
+dump_ast :: fn(prog: ^loader.Program) {
+    arena := prog^.arena
+    i := cast(usize, 0)
+    while i < arena^.unit_count {
+        u := ast.unit_at(arena, cast(u32, i))
+        pr: ast.Printer
+        pr.arena = arena
+        pr.src = u^.src
+        pr.text = u^.text
+        ast.print_file(&pr, u^.root)
+        i += cast(usize, 1)
+    }
 }
 
-dump_types :: fn(source: str) -> u32 {
-    lx := lexer.new_lexer(source.ptr, source.len)
-    lexer.run(&lx)
+# The typed-AST dump covers the root module only, as Stage 0's does, even
+# though the whole program is checked.
+dump_types :: fn(prog: ^loader.Program) -> u32 {
+    arena := prog^.arena
+    root_unit := ast.unit_at(arena, cast(u32, 0))
 
-    arena := ast.new_arena()
-    ps := parser.new_parser(&lx, &arena)
-    root := parser.parse_file(&ps)
+    table := types.new_table(root_unit^.src)
+    ck := sema.new_checker(arena, &table, root_unit^.src)
+    sema.run(&ck, root_unit^.root)
+    sema.dump_types(&ck, root_unit^.root)
 
-    table := types.new_table(source.ptr)
-    ck := sema.new_checker(&arena, &table, source.ptr)
-    sema.run(&ck, root)
-    sema.dump_types(&ck, root)
-
-    errors := ck.errors + ps.errors
+    errors := ck.errors + prog^.errors
     sema.release(&ck)
     types.release(&table)
-    ast.release(&arena)
-    lexer.release(&lx)
     return errors
 }
 
-dump_mir :: fn(source: str) -> u32 {
-    lx := lexer.new_lexer(source.ptr, source.len)
-    lexer.run(&lx)
+dump_mir :: fn(prog: ^loader.Program) -> u32 {
+    arena := prog^.arena
+    root_unit := ast.unit_at(arena, cast(u32, 0))
 
-    arena := ast.new_arena()
-    ps := parser.new_parser(&lx, &arena)
-    root := parser.parse_file(&ps)
+    table := types.new_table(root_unit^.src)
+    ck := sema.new_checker(arena, &table, root_unit^.src)
+    sema.run(&ck, root_unit^.root)
 
-    table := types.new_table(source.ptr)
-    ck := sema.new_checker(&arena, &table, source.ptr)
-    sema.run(&ck, root)
-
-    m := mir.new_module(source.ptr)
-    lw := lower.new_lowerer(&m, &arena, &ck, &table, source.ptr, lx.text)
-    lower.run(&lw, root)
+    m := mir.new_module(root_unit^.src)
+    lw := lower.new_lowerer(&m, arena, &ck, &table, root_unit^.src, root_unit^.text)
+    lower.run(&lw, root_unit^.root)
     mir.print_module(&m, &table)
 
-    errors := ck.errors + ps.errors + lw.errors
+    errors := ck.errors + prog^.errors + lw.errors
     lower.release(&lw)
     mir.release(&m)
     sema.release(&ck)
     types.release(&table)
-    ast.release(&arena)
-    lexer.release(&lx)
     return errors
 }
 
@@ -186,29 +176,37 @@ main :: fn(argc: i32, argv: ^^u8) -> i32 {
         }
     }
 
+    # Everything past the lexer works on the whole import graph, so it goes
+    # through the loader; the token dump is per file and needs none of it.
+    if want_ast || want_types || want_mir {
+        arena := ast.new_arena()
+        prog := loader.new_program(&arena, argv[0])
+        if !loader.load(&prog, argv[path_index]) {
+            io.println("cannot open input file")
+            loader.release(&prog)
+            ast.release(&arena)
+            return 1
+        }
+        errors := cast(u32, 0)
+        if want_ast {
+            dump_ast(&prog)
+        }
+        if want_types {
+            errors = dump_types(&prog)
+        }
+        if want_mir {
+            errors = dump_mir(&prog)
+        }
+        loader.release(&prog)
+        ast.release(&arena)
+        if errors > 0 {
+            return 1
+        }
+        return 0
+    }
+
     match io.read_file(argv[path_index]) {
         Ok(source) -> {
-            if want_ast {
-                dump_ast(source)
-                mem.free(source.ptr)
-                return 0
-            }
-            if want_types {
-                errors := dump_types(source)
-                mem.free(source.ptr)
-                if errors > 0 {
-                    return 1
-                }
-                return 0
-            }
-            if want_mir {
-                errors := dump_mir(source)
-                mem.free(source.ptr)
-                if errors > 0 {
-                    return 1
-                }
-                return 0
-            }
             lx := lexer.new_lexer(source.ptr, source.len)
             lexer.run(&lx)
             dump(&lx)
