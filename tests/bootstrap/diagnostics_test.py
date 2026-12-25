@@ -16,6 +16,10 @@ Two sources of invalid programs:
 
 Usage: diagnostics_test.py --anvilc <stage0> --stage1 <stage1> --root <repo>
                            --workdir <dir> [--mutants N] [--seed N]
+                           [--names stage0,stage1]
+
+--names is for comparing two other stages, such as Stage 1 and Stage 2: it says what
+to call the compilers given as --anvilc and --stage1.
 """
 
 import argparse
@@ -38,6 +42,9 @@ UNREACHABLE = {
     "M_BACKEND_LAUNCH": "driver; see stage1_driver_test.py",
     "M_NO_TEMP": "needs an unwritable temporary directory",
 }
+
+# What to call the two compilers.
+NAMES = ["stage0", "stage1"]
 
 # Valid programs to mutate: between them they use every construct.
 SEEDS = [
@@ -106,7 +113,7 @@ def compare(name, cwd, stage0, stage1, env):
             w = left[i] if i < len(left) else "<missing>"
             g = right[i] if i < len(right) else "<missing>"
             if w != g:
-                detail += [f"  line {i + 1}: stage0 {w!r}", f"            stage1 {g!r}"]
+                detail += [f"  line {i + 1}: {NAMES[0]} {w!r}", f"            {NAMES[1]} {g!r}"]
                 break
         problem = "\n".join(detail)
     else:
@@ -151,7 +158,9 @@ def main():
     parser.add_argument("--workdir", required=True)
     parser.add_argument("--mutants", type=int, default=400)
     parser.add_argument("--seed", type=int, default=20251225)
+    parser.add_argument("--names", default=",".join(NAMES))
     args = parser.parse_args()
+    NAMES[:] = args.names.split(",")
 
     stage0 = str(pathlib.Path(args.anvilc).resolve())
     stage1 = str(pathlib.Path(args.stage1).resolve())
@@ -191,7 +200,7 @@ def main():
     printed = "\n".join(text for _, text, _ in results[: len(cases)])
     for (name, _), (_, _, rejected) in zip(jobs[: len(cases)], results):
         if not rejected:
-            problems.append(f"{name}: a case that Stage 0 accepts tests nothing")
+            problems.append(f"{name}: a case that {NAMES[0]} accepts tests nothing")
     for name, pattern in message_table(root).items():
         if name not in UNREACHABLE and not pattern.search(printed):
             problems.append(f"no case prints {name} ({pattern.pattern})")
@@ -202,7 +211,7 @@ def main():
             print(problem, file=sys.stderr)
         return 1
     rejected = sum(r for _, _, r in results[len(cases):])
-    print(f"stage0/stage1 print the same diagnostics: {len(cases)} case(s) covering "
+    print(f"{'/'.join(NAMES)} print the same diagnostics: {len(cases)} case(s) covering "
           f"{len(message_table(root)) - len(UNREACHABLE)} message(s), and {args.mutants} "
           f"mutant(s) of which {rejected} are invalid")
     return 0

@@ -24,11 +24,28 @@ find_package(Python3 COMPONENTS Interpreter)
 
 if(Python3_Interpreter_FOUND)
     file(GLOB ANVIL_GOLDEN_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.anv")
-    # The suite runs against both compilers: `<test>` is Stage 0 and
-    # `stage1.<test>` the self-hosted Stage 1 (D-0038), with identical
-    # expectations. Only the C++ unit tests are Stage 0's alone.
-    set(ANVIL_COMPILERS "$<TARGET_FILE:anvilc>" "${ANVIL_STAGE1}")
-    set(ANVIL_PREFIXES "" "stage1.")
+
+    # Phase 8: the compiler built by itself is the same compiler (D-0043). This
+    # builds Stages 1 to 3 and puts Stage 2 next to anvilc, where it looks for its
+    # code generator. The stage2.* tests need it, so ctest runs this before any of
+    # them, and does not run them if it fails.
+    set(ANVIL_STAGE2 "${CMAKE_BINARY_DIR}/compiler/anvilc2${CMAKE_EXECUTABLE_SUFFIX}")
+    add_test(NAME bootstrap.stages
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/bootstrap_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap"
+                     --install "${ANVIL_STAGE2}")
+    set_tests_properties(bootstrap.stages PROPERTIES FIXTURES_SETUP stage2)
+
+    # The suite runs against three compilers: `<test>` is Stage 0, `stage1.<test>`
+    # the self-hosted compiler built by Stage 0 (D-0038) and `stage2.<test>` the one
+    # built by Stage 1, with identical expectations. Only the C++ unit tests are
+    # Stage 0's alone.
+    set(ANVIL_COMPILERS "$<TARGET_FILE:anvilc>" "${ANVIL_STAGE1}" "${ANVIL_STAGE2}")
+    set(ANVIL_PREFIXES "" "stage1." "stage2.")
     foreach(anvil_compiler prefix IN ZIP_LISTS ANVIL_COMPILERS ANVIL_PREFIXES)
         set(work_dir "${CMAKE_CURRENT_BINARY_DIR}/${prefix}")
 
@@ -144,6 +161,25 @@ if(Python3_Interpreter_FOUND)
                      --root "${CMAKE_SOURCE_DIR}"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/stage1 driver")
 
+    # Both again for Stage 2, whose diagnostics are compared with Stage 1's, on
+    # other mutants than above.
+    add_test(NAME stage2.diagnostics
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/diagnostics_test.py"
+                     --anvilc "${ANVIL_STAGE1}"
+                     --stage1 "${ANVIL_STAGE2}"
+                     --names stage1,stage2
+                     --mutants 100 --seed 8
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/stage2.diagnostics")
+    add_test(NAME stage2.driver
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/stage1_driver_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE2}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/stage2 driver")
+
     # Phase 7: MIR text has to be a real serialization, because that is how the
     # self-hosted front end reaches the backend. Round-trip plus behaviour.
     add_test(NAME bootstrap.mir_roundtrip
@@ -193,6 +229,10 @@ if(Python3_Interpreter_FOUND)
     else()
         message(WARNING "node and/or wasm-ld not found: cross-compilation tests disabled")
     endif()
+
+    get_property(anvil_tests DIRECTORY PROPERTY TESTS)
+    list(FILTER anvil_tests INCLUDE REGEX "^stage2\\.")
+    set_tests_properties(${anvil_tests} PROPERTIES FIXTURES_REQUIRED stage2)
 else()
     message(WARNING "Python3 not found: golden end-to-end tests are disabled")
 endif()
