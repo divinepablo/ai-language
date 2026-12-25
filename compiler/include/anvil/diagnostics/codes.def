@@ -1,0 +1,1035 @@
+// The registry of diagnostic codes: one ANVIL_DIAG per code, in ascending order.
+//
+//   ANVIL_DIAG(name, number, title, explanation, wrong, right)
+//
+// Numbers are permanent; see DIAGNOSTICS.md for the ranges and the rules. `wrong`
+// must be a complete program that triggers exactly this code and `right` one that
+// compiles: the driver.explain test runs both. Leave them empty only when a single
+// file cannot show the problem.
+
+ANVIL_DIAG(UnexpectedCharacter, 1, "unexpected character",
+R"(
+The source contains a character that is not part of any Anvil token. Names use
+ASCII letters, digits and underscores; other characters may only appear inside
+string literals and comments.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    price$ := 5
+    return price
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    price := 5
+    return price
+}
+)")
+
+ANVIL_DIAG(UnterminatedString, 2, "unterminated string literal",
+R"(
+A string literal has to close on the line it opens on. To put a line break in
+the text, write the escape \n instead of pressing Enter.
+)",
+R"(
+module example
+
+greeting :: fn() -> str {
+    return "hello
+}
+)",
+R"(
+module example
+
+greeting :: fn() -> str {
+    return "hello\n"
+}
+)")
+
+ANVIL_DIAG(InvalidCharLiteral, 3, "invalid character literal",
+R"(
+Single quotes hold exactly one ASCII character or one escape, and the literal is
+a small integer (u8 unless the context asks for another integer type). Text
+belongs in double quotes.
+)",
+R"(
+module example
+
+letter :: fn() -> u8 {
+    return 'ab'
+}
+)",
+R"(
+module example
+
+letter :: fn() -> u8 {
+    return 'a'
+}
+)")
+
+ANVIL_DIAG(InvalidEscape, 4, "invalid escape sequence",
+R"(
+The escapes are \n, \t, \r, \0, \\, \", \' and \xNN, where NN is exactly two
+hexadecimal digits. To write a backslash itself, double it.
+)",
+R"(
+module example
+
+path :: fn() -> str {
+    return "C:\dir"
+}
+)",
+R"(
+module example
+
+path :: fn() -> str {
+    return "C:\\dir"
+}
+)")
+
+ANVIL_DIAG(InvalidNumber, 5, "malformed numeric literal",
+R"(
+Numbers are written in decimal, or with a 0x, 0o or 0b prefix. An underscore may
+separate digits but must have a digit on each side. There are no type suffixes:
+give the variable a type instead.
+)",
+R"(
+module example
+
+size :: fn() -> i64 {
+    return 10L
+}
+)",
+R"(
+module example
+
+size :: fn() -> i64 {
+    return 10
+}
+)")
+
+ANVIL_DIAG(IntegerTooLarge, 6, "integer literal too large for any type",
+R"(
+The largest integer Anvil can represent is 18446744073709551615, the maximum of
+u64.
+)",
+R"(
+module example
+
+big :: fn() -> u64 {
+    return 99999999999999999999
+}
+)",
+R"(
+module example
+
+big :: fn() -> u64 {
+    return 18446744073709551615
+}
+)")
+
+ANVIL_DIAG(ForeignComment, 7, "comment written with '//' or '/*'",
+R"(
+Comments start with # and run to the end of the line. There is no block comment;
+put a # on every line.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    // all good
+    return 0
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    # all good
+    return 0
+}
+)")
+
+ANVIL_DIAG(UnexpectedToken, 100, "unexpected token",
+R"(
+The parser needed one thing and found another. The message names both. The real
+slip is usually at the marked place or just before it: a missing comma, a missing
+closing parenthesis, or an unfinished expression on the line above.
+)",
+R"(
+module example
+
+add :: fn(a: i32, b: i32) -> i32 {
+    return a + b
+}
+
+main :: fn() -> i32 {
+    return add(1, 2
+}
+)",
+R"(
+module example
+
+add :: fn(a: i32, b: i32) -> i32 {
+    return a + b
+}
+
+main :: fn() -> i32 {
+    return add(1, 2)
+}
+)")
+
+ANVIL_DIAG(UnclosedBrace, 101, "unclosed '{'",
+R"(
+A '{' has no matching '}'. A missing brace is often noticed far from where it was
+forgotten, so the compiler uses the indentation and the next top-level declaration
+to point at the brace that is most likely unclosed.
+)",
+R"(
+module example
+
+count :: fn(n: i32) -> i32 {
+    total := 0
+    while total < n {
+        total += 1
+    return total
+}
+
+main :: fn() -> i32 {
+    return count(3)
+}
+)",
+R"(
+module example
+
+count :: fn(n: i32) -> i32 {
+    total := 0
+    while total < n {
+        total += 1
+    }
+    return total
+}
+
+main :: fn() -> i32 {
+    return count(3)
+}
+)")
+
+ANVIL_DIAG(BracePlacement, 102, "'{' or 'else' on the wrong line",
+R"(
+Statements end at the end of a line, so a '{' has to sit on the line of the thing
+it opens, and 'else' has to sit on the same line as the '}' before it.
+)",
+R"(
+module example
+
+sign :: fn(x: i32) -> i32 {
+    if x < 0 {
+        return -1
+    }
+    else {
+        return 1
+    }
+}
+)",
+R"(
+module example
+
+sign :: fn(x: i32) -> i32 {
+    if x < 0 {
+        return -1
+    } else {
+        return 1
+    }
+}
+)")
+
+ANVIL_DIAG(NameFirst, 103, "declaration is not name-first",
+R"(
+Every Anvil declaration starts with the name being declared:
+
+    count: i32 = 0             a variable with a type
+    count := 0                 a variable whose type is inferred
+    LIMIT :: 10                a constant
+    main :: fn() -> i32 { }    a function
+
+There is no let, var or const keyword, and the type never comes first.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    i32 count = 0
+    return count
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    count: i32 = 0
+    return count
+}
+)")
+
+ANVIL_DIAG(ModuleHeader, 104, "missing or repeated 'module' line",
+R"(
+Every file starts with exactly one module line. For a file that other files
+import, the name must match its path: std/io.anv declares 'module std.io'.
+)",
+R"(
+main :: fn() -> i32 {
+    return 0
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    return 0
+}
+)")
+
+ANVIL_DIAG(DeclarationPlacement, 105, "declaration or statement in the wrong place",
+R"(
+Constants, functions, structs and choices are declared at the top level of a file,
+never inside a function. Statements are the opposite: they only run inside a
+function. 'use' lines come right after the module line.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    LIMIT :: 10
+    return LIMIT
+}
+)",
+R"(
+module example
+
+LIMIT :: 10
+
+main :: fn() -> i32 {
+    return LIMIT
+}
+)")
+
+ANVIL_DIAG(ForeignSyntax, 106, "syntax from another language",
+R"(
+The code uses a form that other languages have and Anvil spells differently:
+
+    x++               x += 1
+    a and b, a or b   a && b, a || b
+    *p                p^
+    p->x              p^.x
+    T*, *T            ^T
+    T[4]              [4]T
+    if x = 1          if x == 1
+)",
+R"(
+module example
+
+next :: fn(p: ^i32) -> i32 {
+    return *p + 1
+}
+)",
+R"(
+module example
+
+next :: fn(p: ^i32) -> i32 {
+    return p^ + 1
+}
+)")
+
+ANVIL_DIAG(UndeclaredName, 200, "undeclared identifier",
+R"(
+No variable, constant, function or module with this name is visible here. Check
+the spelling, declare the name with ':=' first, or import the module it lives in
+with 'use'. A variable declared inside a block is not visible after the block.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    count := 1
+    return conut
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    count := 1
+    return count
+}
+)")
+
+ANVIL_DIAG(UnknownType, 201, "unknown type",
+R"(
+No type with this name is visible. The built-in types are i8 to i64, u8 to u64,
+isize, usize, f32, f64, bool and str. A type from another module is written with
+the module's name in front, as in 'buf.Buf'.
+)",
+R"(
+module example
+
+twice :: fn(x: int) -> i32 {
+    return x * 2
+}
+)",
+R"(
+module example
+
+twice :: fn(x: i32) -> i32 {
+    return x * 2
+}
+)")
+
+ANVIL_DIAG(Redeclaration, 202, "name declared twice",
+R"(
+A name can be declared once per scope; the same goes for parameters, fields and
+cases. ':=' always declares a new variable, so use '=' to change one that already
+exists. An inner block may reuse a name from an outer one.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    count := 1
+    count := 2
+    return count
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    count := 1
+    count = 2
+    return count
+}
+)")
+
+ANVIL_DIAG(UnknownMember, 203, "no such field, case or module member",
+R"(
+The struct has no field, the choice has no case, or the module has no declaration
+with this name. The note, where there is one, points at the declaration to
+check.
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+height :: fn(p: Point) -> i32 {
+    return p.z
+}
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+    y: i32
+}
+
+height :: fn(p: Point) -> i32 {
+    return p.y
+}
+)")
+
+ANVIL_DIAG(WrongKindOfName, 204, "name used as the wrong kind of thing",
+R"(
+The name exists, but it is a type where a value is needed, a value where a type is
+needed, or a module on its own.
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+}
+
+main :: fn() -> i32 {
+    p := Point
+    return 0
+}
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+}
+
+main :: fn() -> i32 {
+    p := Point{ x: 1 }
+    return p.x
+}
+)")
+
+ANVIL_DIAG(TypeMismatch, 300, "type mismatch",
+R"(
+A value has a different type than the place it goes to. Anvil never converts
+implicitly, not even from a small integer type to a larger one. Convert with
+'cast(T, value)', or change one of the two types. Literals are the exception:
+they take on the type the context expects.
+)",
+R"(
+module example
+
+widen :: fn(x: i32) -> i64 {
+    return x
+}
+)",
+R"(
+module example
+
+widen :: fn(x: i32) -> i64 {
+    return cast(i64, x)
+}
+)")
+
+ANVIL_DIAG(OperandTypes, 301, "operator cannot take these operands",
+R"(
+Both sides of an arithmetic, bitwise or comparison operator must have exactly the
+same type, and the type must support the operator. '%' and the bitwise operators
+need integers; '&&', '||' and '!' need bool. Structs, choices and slices cannot be
+compared with '=='.
+)",
+R"(
+module example
+
+sum :: fn(a: i32, b: i64) -> i64 {
+    return a + b
+}
+)",
+R"(
+module example
+
+sum :: fn(a: i32, b: i64) -> i64 {
+    return cast(i64, a) + b
+}
+)")
+
+ANVIL_DIAG(LiteralOutOfRange, 302, "literal does not fit its type",
+R"(
+A literal takes on the type its context expects, and its value has to be
+representable in that type. Nothing is truncated silently.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    level: u8 = 300
+    return 0
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    level: u16 = 300
+    return 0
+}
+)")
+
+ANVIL_DIAG(ConditionNotBool, 303, "condition is not a bool",
+R"(
+'if' and 'while' take a bool and nothing else. Numbers and pointers are not true or
+false by themselves; compare them with something.
+)",
+R"(
+module example
+
+is_set :: fn(flags: i32) -> bool {
+    if flags {
+        return true
+    }
+    return false
+}
+)",
+R"(
+module example
+
+is_set :: fn(flags: i32) -> bool {
+    if flags != 0 {
+        return true
+    }
+    return false
+}
+)")
+
+ANVIL_DIAG(ArgumentCount, 304, "wrong number of arguments",
+R"(
+A call has to pass exactly as many arguments as the function has parameters; there
+are no default or optional ones. The same holds for the payload of a choice case,
+and for the names a match pattern binds.
+)",
+R"(
+module example
+
+add :: fn(a: i32, b: i32) -> i32 {
+    return a + b
+}
+
+main :: fn() -> i32 {
+    return add(1)
+}
+)",
+R"(
+module example
+
+add :: fn(a: i32, b: i32) -> i32 {
+    return a + b
+}
+
+main :: fn() -> i32 {
+    return add(1, 2)
+}
+)")
+
+ANVIL_DIAG(UnsupportedOperation, 305, "type does not support this operation",
+R"(
+Only functions can be called, only arrays, slices and pointers can be indexed, only
+pointers can be dereferenced with '^', and only structs and slices have members. To
+reach a field through a pointer, dereference it first: 'p^.x'.
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+}
+
+left :: fn(p: ^Point) -> i32 {
+    return p.x
+}
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+}
+
+left :: fn(p: ^Point) -> i32 {
+    return p^.x
+}
+)")
+
+ANVIL_DIAG(InvalidCast, 306, "invalid cast",
+R"(
+'cast' converts between numeric types, from bool to a number, between pointer types,
+and between pointers and usize or isize. Other conversions do not exist. In
+particular, an integer becomes a pointer only through usize.
+)",
+R"(
+module example
+
+nothing :: fn() -> ^i32 {
+    return cast(^i32, 0)
+}
+)",
+R"(
+module example
+
+nothing :: fn() -> ^i32 {
+    return cast(^i32, cast(usize, 0))
+}
+)")
+
+ANVIL_DIAG(NotAssignable, 307, "expression is not a place in memory",
+R"(
+Assignment and '&' need something that has an address: a variable, a field, an
+element or a dereferenced pointer. Constants, functions and temporary results have
+none. To change a value over time, declare it with ':=' instead of '::'.
+)",
+R"(
+module example
+
+LIMIT :: 10
+
+main :: fn() -> i32 {
+    LIMIT = 20
+    return LIMIT
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    limit := 10
+    limit = 20
+    return limit
+}
+)")
+
+ANVIL_DIAG(InfiniteSize, 308, "type contains itself by value",
+R"(
+A type that stores itself by value would need infinite memory. Store a pointer to
+the next value instead.
+)",
+R"(
+module example
+
+Node :: struct {
+    value: i32
+    next: Node
+}
+)",
+R"(
+module example
+
+Node :: struct {
+    value: i32
+    next: ^Node
+}
+)")
+
+ANVIL_DIAG(ExternAggregate, 309, "extern function passes a struct by value",
+R"(
+An extern function follows the C calling convention, and Anvil does not implement
+the part of it that passes structs, choices, arrays or slices by value. Pass a
+pointer.
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+}
+
+draw :: extern fn(p: Point)
+)",
+R"(
+module example
+
+Point :: struct {
+    x: i32
+}
+
+draw :: extern fn(p: ^Point)
+)")
+
+ANVIL_DIAG(NothingToInfer, 310, "no value to infer a type from",
+R"(
+':=' takes the variable's type from the value on the right, but the call on the
+right returns nothing.
+)",
+R"(
+module example
+
+work :: fn() {
+}
+
+main :: fn() -> i32 {
+    result := work()
+    return 0
+}
+)",
+R"(
+module example
+
+work :: fn() -> i32 {
+    return 1
+}
+
+main :: fn() -> i32 {
+    result := work()
+    return result
+}
+)")
+
+ANVIL_DIAG(ArraySize, 311, "invalid array size",
+R"(
+The size in '[N]T' is part of the type, so it has to be a positive constant known at
+compile time. For a size that is only known at run time, allocate memory with
+std.mem and use a pointer or a slice.
+)",
+R"(
+module example
+
+zeroes :: fn(n: usize) {
+    data: [n]i32
+}
+)",
+R"(
+module example
+
+COUNT :: 16
+
+zeroes :: fn() {
+    data: [COUNT]i32
+}
+)")
+
+ANVIL_DIAG(NotConstant, 312, "initializer is not a constant",
+R"(
+The value of a '::' constant or of a module-level variable is computed at compile
+time, so it can only use literals, other constants and operators. Compute anything
+else inside a function.
+)",
+R"(
+module example
+
+start :: fn() -> i32 {
+    return 1
+}
+
+FIRST :: start()
+)",
+R"(
+module example
+
+FIRST :: 1
+
+start :: fn() -> i32 {
+    return FIRST
+}
+)")
+
+ANVIL_DIAG(ConstantCycle, 313, "constant defined in terms of itself",
+R"(
+Constants may use each other in any order, but following the uses must end at a literal.
+Here it leads back to the constant itself, so it has no value.
+)",
+R"(
+module example
+
+WIDTH :: HEIGHT * 2
+HEIGHT :: WIDTH / 2
+)",
+R"(
+module example
+
+WIDTH :: HEIGHT * 2
+HEIGHT :: 40
+)")
+
+ANVIL_DIAG(MissingReturn, 400, "function can end without returning a value",
+R"(
+A function with a return type must return on every path. An 'if' without an 'else'
+does not count, and neither does a loop, because the compiler does not assume that
+its body runs.
+)",
+R"(
+module example
+
+sign :: fn(x: i32) -> i32 {
+    if x < 0 {
+        return -1
+    }
+}
+)",
+R"(
+module example
+
+sign :: fn(x: i32) -> i32 {
+    if x < 0 {
+        return -1
+    }
+    return 1
+}
+)")
+
+ANVIL_DIAG(ReturnValue, 401, "return does not match the function",
+R"(
+A function with a return type has to return a value, and a function without one
+cannot. The return type goes after the parameters: 'fn() -> i32'.
+)",
+R"(
+module example
+
+answer :: fn() {
+    return 42
+}
+)",
+R"(
+module example
+
+answer :: fn() -> i32 {
+    return 42
+}
+)")
+
+ANVIL_DIAG(OutsideLoop, 402, "break or continue outside of a loop",
+R"(
+'break' and 'continue' only make sense inside a 'while' or 'for' body. To leave a
+function early, use 'return'. A 'match' arm never falls through, so it needs no
+'break'.
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    break
+    return 0
+}
+)",
+R"(
+module example
+
+main :: fn() -> i32 {
+    while true {
+        break
+    }
+    return 0
+}
+)")
+
+ANVIL_DIAG(MatchNotExhaustive, 403, "match does not cover every value",
+R"(
+A match on a choice needs an arm for every case, or a '_' arm for the rest. A match
+on an integer always needs '_'.
+)",
+R"(
+module example
+
+Light :: choice {
+    Red
+    Green
+}
+
+go :: fn(light: Light) -> bool {
+    match light {
+        Green -> { return true }
+    }
+    return false
+}
+)",
+R"(
+module example
+
+Light :: choice {
+    Red
+    Green
+}
+
+go :: fn(light: Light) -> bool {
+    match light {
+        Green -> { return true }
+        Red -> { return false }
+    }
+    return false
+}
+)")
+
+ANVIL_DIAG(InvalidPattern, 404, "invalid match pattern",
+R"(
+Integers are matched against integer literals and choices against case names, each at
+most once. Other types, such as bool and str, cannot be matched; use 'if'.
+)",
+R"(
+module example
+
+name :: fn(x: i32) -> i32 {
+    match x {
+        1 -> { return 10 }
+        1 -> { return 20 }
+        _ -> { return 0 }
+    }
+}
+)",
+R"(
+module example
+
+name :: fn(x: i32) -> i32 {
+    match x {
+        1 -> { return 10 }
+        2 -> { return 20 }
+        _ -> { return 0 }
+    }
+}
+)")
+
+ANVIL_DIAG(ModuleNotFound, 500, "module not found",
+R"(
+'use a.b' loads the file a/b.anv. The compiler looks next to the importing file, next
+to the main file, in the directories listed in ANVIL_PATH, and in the standard
+library.
+)",
+R"(
+module example
+
+use std.oi
+
+main :: fn() -> i32 {
+    return 0
+}
+)",
+R"(
+module example
+
+use std.io
+
+main :: fn() -> i32 {
+    return 0
+}
+)")
+
+ANVIL_DIAG(CyclicImport, 501, "modules import each other",
+R"(
+Module a uses b while b, directly or through others, uses a. Move what both need into
+a third module that each can import.
+)",
+"",
+"")
+
+ANVIL_DIAG(ModuleNameMismatch, 502, "module line does not match the file",
+R"(
+A file reached with 'use a.b' has to declare 'module a.b'. Rename the file or change
+its module line.
+)",
+"",
+"")
+
+ANVIL_DIAG(CannotOpenFile, 600, "cannot open the input file",
+R"(
+The file does not exist or cannot be read. The path is relative to the directory
+anvilc runs in.
+)",
+"",
+"")
+
+ANVIL_DIAG(LinkerUnavailable, 601, "no usable linker",
+R"(
+Anvil compiles to an object file and calls a C toolchain driver (clang, gcc or cc) to
+link it, or wasm-ld for wasm targets. Install one, or point ANVIL_CC (ANVIL_WASM_LD
+for wasm) at it. '--emit=obj' and '--check' need no linker.
+)",
+"",
+"")
+
+ANVIL_DIAG(LinkFailed, 602, "linking failed",
+R"(
+The program compiled, but the linker rejected it. Its own output is printed above the
+error. The usual causes are an extern function that no linked library defines (add the
+library with -Xlink) and a program without a 'main' function (use --emit=obj or --check
+for a library).
+)",
+"",
+"")
+
+ANVIL_DIAG(BackendFailed, 603, "code generation failed",
+R"(
+The backend could not produce the output: the target triple is unknown to this build
+(see --print-targets) or the output file cannot be written.
+)",
+"",
+"")
+
+ANVIL_DIAG(InvalidMir, 700, "malformed MIR text",
+R"(
+With --from-mir the input is the compiler's own intermediate text, as --emit=mir writes
+it. If anvilc wrote the file and it was not edited, this is a compiler bug.
+)",
+"",
+"")

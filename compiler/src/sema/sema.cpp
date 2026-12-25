@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace anvil::sema {
 
@@ -113,7 +114,9 @@ std::string closestName(const std::string& typed, const std::vector<std::string>
     size_t bestDistance = limit + 1;
     for (const std::string& candidate : names) {
         size_t distance = editDistance(typed, candidate, limit);
-        if (distance < bestDistance) {
+        // Candidates come from hash maps, so break ties by name to keep the
+        // output the same from run to run.
+        if (distance < bestDistance || (distance == bestDistance && candidate < best)) {
             bestDistance = distance;
             best = candidate;
         }
@@ -128,6 +131,58 @@ std::string withSuggestion(std::string message, const std::string& suggestion) {
     return message + "; did you mean '" + suggestion + "'?";
 }
 
+/// The names other languages use for Anvil's built-in types.
+std::string builtinTypeFor(const std::string& name) {
+    static const std::unordered_map<std::string, std::string> kNames = {
+        {"int", "i32"},    {"long", "i64"},     {"short", "i16"},    {"char", "u8"},
+        {"byte", "u8"},    {"uint", "u32"},     {"float", "f32"},    {"double", "f64"},
+        {"string", "str"}, {"String", "str"},   {"boolean", "bool"}, {"size_t", "usize"},
+        {"int8_t", "i8"},  {"int16_t", "i16"},  {"int32_t", "i32"},  {"int64_t", "i64"},
+        {"uint8_t", "u8"}, {"uint16_t", "u16"}, {"uint32_t", "u32"}, {"uint64_t", "u64"},
+    };
+    auto it = kNames.find(name);
+    return it == kNames.end() ? std::string{} : it->second;
+}
+
+const std::vector<std::string>& primitiveTypeNames() {
+    static const std::vector<std::string> kNames = {"i8",   "i16",   "i32",  "i64", "u8",
+                                                    "u16",  "u32",   "u64",  "f32", "f64",
+                                                    "bool", "usize", "isize"};
+    return kNames;
+}
+
+/// "'u8' holds 0 to 255". Pointer-sized types depend on the target, so they
+/// (and non-integers) get nothing.
+std::string rangeHelp(const Type* type) {
+    const char* range = nullptr;
+    switch (type->prim) {
+    case PrimKind::I8:
+        range = "-128 to 127";
+        break;
+    case PrimKind::I16:
+        range = "-32768 to 32767";
+        break;
+    case PrimKind::I32:
+        range = "-2147483648 to 2147483647";
+        break;
+    case PrimKind::I64:
+        range = "-9223372036854775808 to 9223372036854775807";
+        break;
+    case PrimKind::U8:
+        range = "0 to 255";
+        break;
+    case PrimKind::U16:
+        range = "0 to 65535";
+        break;
+    case PrimKind::U32:
+        range = "0 to 4294967295";
+        break;
+    default:
+        return {};
+    }
+    return "'" + typeToString(type) + "' holds " + range;
+}
+
 bool isLiteralLike(const ast::Expr& expr) {
     if (std::holds_alternative<ast::IntLitExpr>(expr.node) ||
         std::holds_alternative<ast::FloatLitExpr>(expr.node) ||
@@ -140,14 +195,14 @@ bool isLiteralLike(const ast::Expr& expr) {
 
 class Checker {
 public:
-    Checker(DiagnosticEngine& diags, SemaResult& result)
-        : diags_(diags), r_(result), ctx_(result.types) {
-        // `str` is the builtin name for []u8 — the length-carrying string type
-        // (D-0017). Lives below every module scope.
-        Symbol* strSym = makeSymbol(Symbol::Kind::TypeName, "str", Span{});
-        strSym->type = ctx_.sliceOf(ctx_.prim(PrimKind::U8));
-        builtins_["str"] = strSym;
-    }
+  Checker(const SourceManager& sm, DiagnosticEngine& diags, SemaResult& result)
+      : sm_(sm), diags_(diags), r_(result), ctx_(result.types) {
+      // `str` is the builtin name for []u8 — the length-carrying string type
+      // (D-0017). Lives below every module scope.
+      Symbol* strSym = makeSymbol(Symbol::Kind::TypeName, "str", Span{});
+      strSym->type = ctx_.sliceOf(ctx_.prim(PrimKind::U8));
+      builtins_["str"] = strSym;
+  }
 
     void run(const std::vector<const ast::SourceFile*>& files) {
         files_ = files;
@@ -170,6 +225,7 @@ public:
 private:
     using Scope = std::unordered_map<std::string, Symbol*>;
 
+    const SourceManager& sm_;
     DiagnosticEngine& diags_;
     SemaResult& r_;
     TypeContext& ctx_;
@@ -182,8 +238,13 @@ private:
     std::vector<Scope*> scopes_; // [builtins, module, locals...]
 
     const Type* currentReturn_ = nullptr;
-    std::string currentFnName_;
+    const ast::FnDecl* currentFn_ = nullptr;
     int loopDepth_ = 0;
+
+    // The expression being checked as an assignment target or as the left side of
+    // a '.', which changes what an undeclared name most likely means.
+    const ast::Expr* assignTarget_ = nullptr;
+    const ast::Expr* memberBase_ = nullptr;
 
     std::vector<std::pair<const ast::StructDecl*, Type*>> structs_;
     std::vector<std::pair<const ast::ChoiceDecl*, Type*>> choices_;
@@ -241,8 +302,8 @@ private:
     // Infrastructure
     // -----------------------------------------------------------------------
 
-    DiagnosticBuilder error(Span span, std::string message) {
-        return diags_.error(span, std::move(message));
+    DiagnosticBuilder error(DiagCode code, Span span, std::string message) {
+        return diags_.error(code, span, std::move(message));
     }
 
     /// Names currently visible for which `accept` holds — the candidate pool
@@ -287,7 +348,10 @@ private:
         Scope& scope = *scopes_.back();
         if (scope.count(name)) {
             Symbol* previous = scope[name];
-            auto diag = error(span, "redeclaration of '" + name + "'");
+            auto diag = error(DiagCode::Redeclaration, span, "redeclaration of '" + name + "'");
+            if (kind == Symbol::Kind::Var && previous->kind == Symbol::Kind::Var &&
+                scopes_.size() > 2)
+                diag.help("to change the existing variable, use '=' instead of ':='");
             if (previous->span.isValid())
                 diag.note(previous->span, "previous declaration of '" + name + "' here");
             return previous;
@@ -302,14 +366,129 @@ private:
         return type;
     }
 
+    /// Source text of an expression, for quoting it back inside a suggestion.
+    /// Long or multi-line expressions become "...".
+    std::string quoted(const ast::Expr& expr) const {
+        std::string_view text = sm_.text(expr.span);
+        if (text.empty() || text.size() > 40 || text.find('\n') != std::string_view::npos)
+            return "...";
+        return std::string(text);
+    }
+
+    /// Expressions a postfix '^' or a prefix '&' can be put on as they stand.
+    static bool isPostfixForm(const ast::Expr& expr) {
+        return std::holds_alternative<ast::IdentExpr>(expr.node) ||
+               std::holds_alternative<ast::FieldExpr>(expr.node) ||
+               std::holds_alternative<ast::IndexExpr>(expr.node) ||
+               std::holds_alternative<ast::DerefExpr>(expr.node);
+    }
+
+    /// How to turn `value` of type `got` into a `want`, when there is one obvious way.
+    std::string conversionHelp(const Type* want, const Type* got, const ast::Expr& value) {
+        const Type* u8 = ctx_.prim(PrimKind::U8);
+        if (isNumeric(want) && (isNumeric(got) || isBool(got)))
+            return "convert it explicitly: 'cast(" + typeToString(want) + ", " + quoted(value) +
+                   ")'";
+        if (isBool(want) && isNumeric(got))
+            return "compare it with something: '" + quoted(value) + " != 0'";
+        if (want == ctx_.pointerTo(u8) && got == ctx_.sliceOf(u8))
+            return "a 'str' is not NUL-terminated; use 'to_cstr' from std.str for a C string, or "
+                   "'.ptr' for the bytes alone";
+        if (want->kind == Type::Kind::Pointer && want->element == got && isPostfixForm(value) &&
+            !lvalueError(value))
+            return "take its address: '&" + quoted(value) + "'";
+        if (got->kind == Type::Kind::Pointer && got->element == want && isPostfixForm(value))
+            return "dereference it: '" + quoted(value) + "^'";
+        return {};
+    }
+
+    /// For two numbers of different types: convert the narrower side.
+    std::string operandHelp(const Type* lt, const Type* rt, const ast::Expr& lhs,
+                            const ast::Expr& rhs) {
+        if (!isNumeric(lt) || !isNumeric(rt) || lt == rt)
+            return {};
+        auto rank = [](const Type* t) {
+            switch (t->prim) {
+            case PrimKind::I8:
+            case PrimKind::U8:
+                return 1;
+            case PrimKind::I16:
+            case PrimKind::U16:
+                return 2;
+            case PrimKind::I32:
+            case PrimKind::U32:
+                return 3;
+            case PrimKind::F32:
+                return 5;
+            case PrimKind::F64:
+                return 6;
+            default:
+                return 4;
+            }
+        };
+        bool convertLeft = rank(lt) < rank(rt);
+        return "convert one side, for example 'cast(" + typeToString(convertLeft ? rt : lt) + ", " +
+               quoted(convertLeft ? lhs : rhs) + ")'";
+    }
+
+    std::string undeclaredHelp(const std::string& name, const ast::Expr& expr) const {
+        if (name == "null" || name == "nil" || name == "NULL" || name == "nullptr")
+            return "there is no null literal; write 'cast(^T, cast(usize, 0))'";
+        if (name == "print" || name == "println" || name == "printf")
+            return "printing is in the standard library: add 'use std.io' and call "
+                   "'io.println(...)'";
+        if (&expr == memberBase_)
+            return "if '" + name + "' is a module, import it at the top of the file with 'use'";
+        if (&expr == assignTarget_)
+            return "to declare a new variable, use ':=' instead of '='";
+        return {};
+    }
+
+    /// "'A'", "'A' and 'B'", "'A', 'B' and 3 more".
+    static std::string nameList(const std::vector<std::string>& names) {
+        constexpr size_t kShown = 4;
+        size_t shown = names.size() > kShown + 1 ? kShown : names.size();
+        std::string out;
+        for (size_t i = 0; i < shown; ++i) {
+            if (i > 0)
+                out += (i + 1 == names.size()) ? " and " : ", ";
+            out += "'" + names[i] + "'";
+        }
+        if (shown < names.size())
+            out += " and " + std::to_string(names.size() - shown) + " more";
+        return out;
+    }
+
+    /// Names declared in another module, for suggestions after 'io.'.
+    std::vector<std::string> memberNames(uint32_t moduleIndex, bool types) const {
+        std::vector<std::string> names;
+        for (const auto& [name, sym] : moduleScopes_[moduleIndex]) {
+            if (sym->kind != Symbol::Kind::Module && (sym->kind == Symbol::Kind::TypeName) == types)
+                names.push_back(name);
+        }
+        return names;
+    }
+
+    std::string unknownTypeSuggestion(const std::string& name) const {
+        std::string builtin = builtinTypeFor(name);
+        if (!builtin.empty())
+            return builtin;
+        std::vector<std::string> names = visibleNames(
+            [](const Symbol& candidate) { return candidate.kind == Symbol::Kind::TypeName; });
+        names.insert(names.end(), primitiveTypeNames().begin(), primitiveTypeNames().end());
+        return closestName(name, names);
+    }
+
     /// Reports a type mismatch unless the types agree. Returns the diagnostic
     /// so callers can point at the declaration that set the expectation.
-    std::optional<DiagnosticBuilder> requireMatch(const Type* want, const Type* got, Span span,
-                                                  const std::string& what) {
+    std::optional<DiagnosticBuilder> requireMatch(const Type* want, const Type* got,
+                                                  const ast::Expr& value, const std::string& what) {
         if (want->isError() || got->isError() || want == got)
             return std::nullopt;
-        return error(span, what + ": expected '" + typeToString(want) + "', found '" +
-                               typeToString(got) + "'");
+        return error(DiagCode::TypeMismatch, value.span,
+                     what + ": expected '" + typeToString(want) + "', found '" + typeToString(got) +
+                         "'")
+            .help(conversionHelp(want, got, value));
     }
 
     // -----------------------------------------------------------------------
@@ -385,7 +564,8 @@ private:
             std::string target = joinPath(use.path);
             auto it = moduleByName_.find(target);
             if (it == moduleByName_.end()) {
-                error(use.span, "module '" + target + "' is not part of this compilation");
+                error(DiagCode::ModuleNotFound, use.span,
+                      "module '" + target + "' is not part of this compilation");
                 continue;
             }
             Symbol* alias = declare(Symbol::Kind::Module, use.path.back(), use.span);
@@ -405,7 +585,7 @@ private:
             for (const ast::FieldDef& field : decl->fields) {
                 auto [previous, inserted] = seen.emplace(field.name, field.nameSpan);
                 if (!inserted)
-                    error(field.nameSpan,
+                    error(DiagCode::Redeclaration, field.nameSpan,
                           "duplicate field '" + field.name + "' in struct '" + decl->name + "'")
                         .note(previous->second, "first declared here");
                 type->fields.push_back(
@@ -418,14 +598,14 @@ private:
             std::unordered_set<std::string> seenCases;
             for (const ast::ChoiceCase& c : decl->cases) {
                 if (!seenCases.insert(c.name).second)
-                    error(c.nameSpan,
+                    error(DiagCode::Redeclaration, c.nameSpan,
                           "duplicate case '" + c.name + "' in choice '" + decl->name + "'");
                 Type::Case caseInfo{c.name, c.nameSpan, {}, nullptr};
                 std::unordered_set<std::string> seenFields;
                 for (const ast::FieldDef& field : c.fields) {
                     if (!seenFields.insert(field.name).second)
-                        error(field.nameSpan, "duplicate field '" + field.name + "' in case '" +
-                                                  c.name + "'");
+                        error(DiagCode::Redeclaration, field.nameSpan,
+                              "duplicate field '" + field.name + "' in case '" + c.name + "'");
                     caseInfo.fields.push_back(
                         Type::Field{field.name, field.nameSpan, resolveType(field.type)});
                 }
@@ -446,11 +626,13 @@ private:
         for (auto& [decl, type] : structs_) {
             // One report per cycle, at the declaration that rooted the search.
             if (byValueCycleDfs(type, state))
-                error(decl->nameSpan, "struct '" + type->name + "' contains itself by value");
+                error(DiagCode::InfiniteSize, decl->nameSpan,
+                      "struct '" + type->name + "' contains itself by value");
         }
         for (auto& [decl, type] : choices_) {
             if (byValueCycleDfs(type, state))
-                error(decl->nameSpan, "choice '" + type->name + "' contains itself by value");
+                error(DiagCode::InfiniteSize, decl->nameSpan,
+                      "choice '" + type->name + "' contains itself by value");
         }
     }
 
@@ -515,21 +697,23 @@ private:
             for (const ast::Param& param : decl->params) {
                 auto [previous, inserted] = seen.emplace(param.name, param.nameSpan);
                 if (!inserted)
-                    error(param.nameSpan, "duplicate parameter '" + param.name + "'")
+                    error(DiagCode::Redeclaration, param.nameSpan,
+                          "duplicate parameter '" + param.name + "'")
                         .note(previous->second, "first declared here");
                 const Type* pt = resolveType(param.type);
                 // Anvil's internal aggregate passing is not the platform's C
                 // struct ABI (D-0017); at the FFI boundary, pass pointers.
                 if (decl->isExtern && isAggregateType(pt))
-                    error(param.nameSpan, "extern functions cannot take '" + typeToString(pt) +
-                                              "' by value; pass a pointer instead");
+                    error(DiagCode::ExternAggregate, param.nameSpan,
+                          "extern functions cannot take '" + typeToString(pt) +
+                              "' by value; pass a pointer instead");
                 params.push_back(pt);
             }
             const Type* ret =
                 decl->returnType ? resolveType(*decl->returnType) : ctx_.voidType();
             if (decl->isExtern && isAggregateType(ret))
-                error(decl->nameSpan, "extern functions cannot return '" + typeToString(ret) +
-                                          "' by value");
+                error(DiagCode::ExternAggregate, decl->nameSpan,
+                      "extern functions cannot return '" + typeToString(ret) + "' by value");
             sym->type = ctx_.fnType(std::move(params), ret);
         }
         for (size_t i = 0; i < consts_.size(); ++i) {
@@ -545,9 +729,9 @@ private:
             if (decl->init) {
                 const Type* it = check(*decl->init, declared);
                 if (declared)
-                    requireMatch(declared, it, decl->init->span, "initializer");
+                    requireMatch(declared, it, *decl->init, "initializer");
                 else if (it->isVoid()) {
-                    error(decl->init->span,
+                    error(DiagCode::NothingToInfer, decl->init->span,
                           "cannot infer a type from an expression that returns nothing");
                     it = ctx_.errorType();
                 }
@@ -555,7 +739,8 @@ private:
                 Symbol scratch;
                 foldBlocked_ = false;
                 if (!initConstantSymbol(scratch, *decl->init) && !foldBlocked_)
-                    error(decl->init->span, "global initializer must be a constant expression");
+                    error(DiagCode::NotConstant, decl->init->span,
+                          "global initializer must be a constant expression");
                 sym->constIsFloat = scratch.constIsFloat;
                 sym->constInt = scratch.constInt;
                 sym->constFloat = scratch.constFloat;
@@ -571,7 +756,8 @@ private:
     void evaluateConstant(Symbol& sym) {
         ConstEval& eval = constEvals_.at(&sym);
         if (eval.state == ConstState::Active) {
-            error(sym.span, "constant '" + sym.name + "' is defined in terms of itself");
+            error(DiagCode::ConstantCycle, sym.span,
+                  "constant '" + sym.name + "' is defined in terms of itself");
             eval.state = ConstState::Failed;
         }
         if (eval.state != ConstState::Waiting)
@@ -583,7 +769,8 @@ private:
         foldBlocked_ = false;
         bool ok = initConstantSymbol(sym, eval.decl->value);
         if (!ok && !foldBlocked_)
-            error(eval.decl->value.span, "constant initializer must be a constant expression");
+            error(DiagCode::NotConstant, eval.decl->value.span,
+                  "constant initializer must be a constant expression");
         eval.state = ok ? ConstState::Done : ConstState::Failed;
         foldBlocked_ = usingBlocked;
         enterModule(usingFile);
@@ -715,30 +902,37 @@ private:
                     if (!t.qualifier.empty()) {
                         Symbol* moduleSym = lookup(t.qualifier);
                         if (!moduleSym || moduleSym->kind != Symbol::Kind::Module) {
-                            error(typeExpr.span, "'" + t.qualifier + "' is not an imported "
-                                                 "module");
+                            error(DiagCode::UndeclaredName, typeExpr.span,
+                                  "'" + t.qualifier +
+                                      "' is not an imported "
+                                      "module")
+                                .help("import it at the top of the file with 'use'");
                             return ctx_.errorType();
                         }
                         Symbol* member = moduleMember(moduleSym->moduleIndex, t.name);
                         if (!member || member->kind != Symbol::Kind::TypeName) {
-                            error(typeExpr.span, "module '" + t.qualifier +
-                                                     "' has no type '" + t.name + "'");
+                            error(DiagCode::UnknownMember, typeExpr.span,
+                                  withSuggestion(
+                                      "module '" + t.qualifier + "' has no type '" + t.name + "'",
+                                      closestName(t.name,
+                                                  memberNames(moduleSym->moduleIndex, true))));
                             return ctx_.errorType();
                         }
                         return member->type;
                     }
                     Symbol* sym = lookup(t.name);
                     if (!sym) {
-                        error(typeExpr.span,
+                        error(DiagCode::UnknownType, typeExpr.span,
                               withSuggestion("unknown type '" + t.name + "'",
-                                             suggestFor(t.name, [](const Symbol& candidate) {
-                                                 return candidate.kind ==
-                                                        Symbol::Kind::TypeName;
-                                             })));
+                                             unknownTypeSuggestion(t.name)))
+                            .help(t.name == "void" ? "a function that returns nothing has no '->' "
+                                                     "part; a pointer to raw bytes is '^u8'"
+                                                   : "");
                         return ctx_.errorType();
                     }
                     if (sym->kind != Symbol::Kind::TypeName) {
-                        error(typeExpr.span, "'" + t.name + "' is not a type");
+                        error(DiagCode::WrongKindOfName, typeExpr.span,
+                              "'" + t.name + "' is not a type");
                         return ctx_.errorType();
                     }
                     return sym->type;
@@ -752,11 +946,12 @@ private:
                     auto size = foldInt(*t.size);
                     if (!size) {
                         if (!foldBlocked_)
-                            error(t.size->span, "array size must be a constant expression");
+                            error(DiagCode::ArraySize, t.size->span,
+                                  "array size must be a constant expression");
                         return ctx_.errorType();
                     }
                     if (*size == 0 || *size > (uint64_t(1) << 48)) {
-                        error(t.size->span, "array size must be positive");
+                        error(DiagCode::ArraySize, t.size->span, "array size must be positive");
                         return ctx_.errorType();
                     }
                     return ctx_.arrayOf(element, *size);
@@ -791,20 +986,23 @@ private:
             pushScope();
             for (size_t i = 0; i < decl->params.size(); ++i) {
                 const ast::Param& param = decl->params[i];
+                if (scopes_.back()->count(param.name))
+                    continue; // a duplicate, reported with the signature
                 Symbol* psym = declare(Symbol::Kind::Param, param.name, param.nameSpan);
                 psym->type = sym->type->fnParams[i];
                 r_.declSymbols[&param] = psym;
             }
             currentReturn_ = sym->type->fnReturn;
-            currentFnName_ = decl->name;
+            currentFn_ = decl;
             loopDepth_ = 0;
             // Statements share the parameter scope so locals can't shadow params.
             for (const ast::Stmt& stmt : decl->body->stmts)
                 checkStmt(stmt);
             if (!currentReturn_->isVoid() && !currentReturn_->isError() &&
                 !blockAlwaysReturns(*decl->body))
-                error(decl->nameSpan,
-                      "function '" + decl->name + "' must return a value on all paths");
+                error(DiagCode::MissingReturn, decl->nameSpan,
+                      "function '" + decl->name + "' must return a value on all paths")
+                    .help("add a 'return' after the last statement");
             popScope();
         }
     }
@@ -817,31 +1015,31 @@ private:
     }
 
     void checkStmt(const ast::Stmt& stmt) {
-        std::visit(
-            Overloaded{
-                [&](const ast::ExprStmt& s) { check(s.expr, nullptr); },
-                [&](const ast::VarDeclStmt& s) { checkLocalVar(s.decl); },
-                [&](const ast::AssignStmt& s) { checkAssign(s); },
-                [&](const ast::ReturnStmt& s) { checkReturn(s, stmt.span); },
-                [&](const ast::IfStmt& s) { checkIf(s); },
-                [&](const ast::WhileStmt& s) {
-                    checkCondition(s.cond);
-                    ++loopDepth_;
-                    checkBlock(s.body);
-                    --loopDepth_;
-                },
-                [&](const ast::ForStmt& s) { checkFor(s); },
-                [&](const ast::BreakStmt&) {
-                    if (loopDepth_ == 0)
-                        error(stmt.span, "break outside of a loop");
-                },
-                [&](const ast::ContinueStmt&) {
-                    if (loopDepth_ == 0)
-                        error(stmt.span, "continue outside of a loop");
-                },
-                [&](const ast::MatchStmt& s) { checkMatch(s, stmt.span); },
-            },
-            stmt.node);
+        std::visit(Overloaded{
+                       [&](const ast::ExprStmt& s) { check(s.expr, nullptr); },
+                       [&](const ast::VarDeclStmt& s) { checkLocalVar(s.decl); },
+                       [&](const ast::AssignStmt& s) { checkAssign(s); },
+                       [&](const ast::ReturnStmt& s) { checkReturn(s, stmt.span); },
+                       [&](const ast::IfStmt& s) { checkIf(s); },
+                       [&](const ast::WhileStmt& s) {
+                           checkCondition(s.cond);
+                           ++loopDepth_;
+                           checkBlock(s.body);
+                           --loopDepth_;
+                       },
+                       [&](const ast::ForStmt& s) { checkFor(s); },
+                       [&](const ast::BreakStmt&) {
+                           if (loopDepth_ == 0)
+                               error(DiagCode::OutsideLoop, stmt.span, "break outside of a loop");
+                       },
+                       [&](const ast::ContinueStmt&) {
+                           if (loopDepth_ == 0)
+                               error(DiagCode::OutsideLoop, stmt.span,
+                                     "continue outside of a loop");
+                       },
+                       [&](const ast::MatchStmt& s) { checkMatch(s); },
+                   },
+                   stmt.node);
     }
 
     void checkLocalVar(const ast::VarDecl& decl) {
@@ -850,12 +1048,12 @@ private:
             type = resolveType(*decl.type);
             if (decl.init) {
                 const Type* it = check(*decl.init, type);
-                requireMatch(type, it, decl.init->span, "initializer");
+                requireMatch(type, it, *decl.init, "initializer");
             }
         } else {
             const Type* it = check(*decl.init, nullptr);
             if (it->isVoid()) {
-                error(decl.init->span,
+                error(DiagCode::NothingToInfer, decl.init->span,
                       "cannot infer a type from an expression that returns nothing");
                 it = ctx_.errorType();
             }
@@ -869,7 +1067,9 @@ private:
     void checkCondition(const ast::Expr& cond) {
         const Type* t = check(cond, ctx_.boolType());
         if (!t->isError() && !isBool(t))
-            error(cond.span, "condition must be 'bool', found '" + typeToString(t) + "'");
+            error(DiagCode::ConditionNotBool, cond.span,
+                  "condition must be 'bool', found '" + typeToString(t) + "'")
+                .help(conversionHelp(ctx_.boolType(), t, cond));
     }
 
     void checkIf(const ast::IfStmt& s) {
@@ -888,7 +1088,7 @@ private:
         const Type* bt = check(s.rangeBegin, nullptr);
         const Type* et = check(s.rangeEnd, bt);
         if (!bt->isError() && !et->isError() && (!isInteger(bt) || bt != et))
-            error(Span::merge(s.rangeBegin.span, s.rangeEnd.span),
+            error(DiagCode::OperandTypes, Span::merge(s.rangeBegin.span, s.rangeEnd.span),
                   "for-range bounds must be integers of the same type");
         pushScope();
         Symbol* sym = declare(Symbol::Kind::Var, s.var, s.varSpan);
@@ -904,23 +1104,31 @@ private:
     void checkReturn(const ast::ReturnStmt& s, Span span) {
         if (s.value) {
             if (currentReturn_->isVoid()) {
-                error(span, "this function does not return a value");
+                error(DiagCode::ReturnValue, span, "this function does not return a value")
+                    .help("to return one, declare its type: '" + currentFn_->name +
+                          " :: fn(...) -> T'");
                 check(*s.value, nullptr);
                 return;
             }
             const Type* t = check(*s.value, currentReturn_);
-            requireMatch(currentReturn_, t, s.value->span, "return value");
+            if (auto diag = requireMatch(currentReturn_, t, *s.value, "return value")) {
+                if (currentFn_->returnType)
+                    diag->note(currentFn_->returnType->span, "return type declared here");
+            }
         } else if (!currentReturn_->isVoid()) {
-            error(span, "return without a value in a function returning '" +
-                            typeToString(currentReturn_) + "'");
+            error(DiagCode::ReturnValue, span,
+                  "return without a value in a function returning '" +
+                      typeToString(currentReturn_) + "'");
         }
     }
 
     void checkAssign(const ast::AssignStmt& s) {
+        assignTarget_ = s.op == TokenKind::Assign ? &s.target : nullptr;
         const Type* tt = check(s.target, nullptr);
+        assignTarget_ = nullptr;
         if (!tt->isError()) {
             if (auto msg = lvalueError(s.target))
-                error(s.target.span, *msg);
+                error(DiagCode::NotAssignable, s.target.span, *msg).help(assignHelp(s.target));
         }
         const Type* vt = check(s.value, tt->isError() ? nullptr : tt);
         if (tt->isError() || vt->isError())
@@ -929,7 +1137,7 @@ private:
         auto opName = [&] { return std::string(tokenKindName(s.op)); };
         switch (s.op) {
         case TokenKind::Assign:
-            requireMatch(tt, vt, s.value.span, "assignment");
+            requireMatch(tt, vt, s.value, "assignment");
             break;
         case TokenKind::PlusEq:
         case TokenKind::MinusEq:
@@ -937,34 +1145,47 @@ private:
                 break;
             if (isNumeric(tt) && tt == vt)
                 break;
-            error(s.opSpan, "operator '" + opName() + "' requires matching numeric operands, found '" +
-                                typeToString(tt) + "' and '" + typeToString(vt) + "'");
+            error(DiagCode::OperandTypes, s.opSpan,
+                  "operator '" + opName() + "' requires matching numeric operands, found '" +
+                      typeToString(tt) + "' and '" + typeToString(vt) + "'")
+                .help(isNumeric(tt) && isNumeric(vt) ? conversionHelp(tt, vt, s.value) : "");
             break;
         case TokenKind::StarEq:
         case TokenKind::SlashEq:
             if (!(isNumeric(tt) && tt == vt))
-                error(s.opSpan, "operator '" + opName() +
-                                    "' requires matching numeric operands, found '" +
-                                    typeToString(tt) + "' and '" + typeToString(vt) + "'");
+                error(DiagCode::OperandTypes, s.opSpan,
+                      "operator '" + opName() + "' requires matching numeric operands, found '" +
+                          typeToString(tt) + "' and '" + typeToString(vt) + "'")
+                    .help(isNumeric(tt) && isNumeric(vt) ? conversionHelp(tt, vt, s.value) : "");
             break;
         case TokenKind::PercentEq:
         case TokenKind::AmpEq:
         case TokenKind::PipeEq:
         case TokenKind::TildeEq:
             if (!(isInteger(tt) && tt == vt))
-                error(s.opSpan, "operator '" + opName() +
-                                    "' requires matching integer operands, found '" +
-                                    typeToString(tt) + "' and '" + typeToString(vt) + "'");
+                error(DiagCode::OperandTypes, s.opSpan,
+                      "operator '" + opName() + "' requires matching integer operands, found '" +
+                          typeToString(tt) + "' and '" + typeToString(vt) + "'")
+                    .help(isInteger(tt) && isInteger(vt) ? conversionHelp(tt, vt, s.value) : "");
             break;
         case TokenKind::ShlEq:
         case TokenKind::ShrEq:
             if (!(isInteger(tt) && isInteger(vt)))
-                error(s.opSpan, "operator '" + opName() + "' requires integer operands, found '" +
-                                    typeToString(tt) + "' and '" + typeToString(vt) + "'");
+                error(DiagCode::OperandTypes, s.opSpan,
+                      "operator '" + opName() + "' requires integer operands, found '" +
+                          typeToString(tt) + "' and '" + typeToString(vt) + "'");
             break;
         default:
             break;
         }
+    }
+
+    std::string assignHelp(const ast::Expr& target) const {
+        auto it = r_.identRefs.find(&target);
+        if (it != r_.identRefs.end() && it->second->kind == Symbol::Kind::Const)
+            return "'::' declares a constant; for a value that changes, declare a variable with "
+                   "':='";
+        return {};
     }
 
     /// Returns an error message if the expression cannot be assigned through.
@@ -1014,12 +1235,12 @@ private:
         return "left side of assignment is not assignable";
     }
 
-    void checkMatch(const ast::MatchStmt& s, Span stmtSpan) {
+    void checkMatch(const ast::MatchStmt& s) {
         const Type* st = check(s.scrutinee, nullptr);
         bool isInt = isInteger(st);
         bool isChoice = st->kind == Type::Kind::Choice;
         if (!st->isError() && !isInt && !isChoice)
-            error(s.scrutinee.span,
+            error(DiagCode::InvalidPattern, s.scrutinee.span,
                   "match requires an integer or choice value, found '" + typeToString(st) + "'");
 
         bool hasWildcard = false;
@@ -1033,39 +1254,40 @@ private:
                     [&](const ast::WildcardPattern&) { hasWildcard = true; },
                     [&](const ast::IntPattern& p) {
                         if (isChoice)
-                            error(arm.pattern.span, "pattern does not match the scrutinee type");
+                            error(DiagCode::InvalidPattern, arm.pattern.span,
+                                  "pattern does not match the scrutinee type");
                         else if (isInt) {
                             if (!seenValues.insert(p.value).second)
-                                error(arm.pattern.span, "duplicate match arm for value " +
-                                                            std::to_string(p.value));
+                                error(DiagCode::InvalidPattern, arm.pattern.span,
+                                      "duplicate match arm for value " + std::to_string(p.value));
                             if (!intLitFits(p.value, st->prim))
-                                error(arm.pattern.span, "integer literal does not fit in type '" +
-                                                            typeToString(st) + "'");
+                                error(DiagCode::LiteralOutOfRange, arm.pattern.span,
+                                      "integer literal does not fit in type '" + typeToString(st) +
+                                          "'")
+                                    .help(rangeHelp(st));
                         }
                     },
                     [&](const ast::CasePattern& p) {
                         if (isInt) {
-                            error(arm.pattern.span, "pattern does not match the scrutinee type");
+                            error(DiagCode::InvalidPattern, arm.pattern.span,
+                                  "pattern does not match the scrutinee type");
                             return;
                         }
                         if (!isChoice)
                             return; // scrutinee already reported
                         const Type::Case* c = st->findCase(p.caseName);
                         if (!c) {
-                            std::vector<std::string> caseNames;
-                            for (const Type::Case& candidate : st->cases)
-                                caseNames.push_back(candidate.name);
-                            error(arm.pattern.span,
+                            error(DiagCode::UnknownMember, arm.pattern.span,
                                   withSuggestion("'" + p.caseName + "' is not a case of '" +
                                                      st->name + "'",
-                                                 closestName(p.caseName, caseNames)));
+                                                 closestName(p.caseName, caseNamesOf(*st))));
                             return;
                         }
                         if (!seenCases.insert(p.caseName).second)
-                            error(arm.pattern.span,
+                            error(DiagCode::InvalidPattern, arm.pattern.span,
                                   "duplicate match arm for case '" + p.caseName + "'");
                         if (!p.binders.empty() && p.binders.size() != c->fields.size()) {
-                            error(arm.pattern.span,
+                            error(DiagCode::ArgumentCount, arm.pattern.span,
                                   "case '" + p.caseName + "' has " +
                                       std::to_string(c->fields.size()) +
                                       " payload field(s), but the pattern binds " +
@@ -1090,10 +1312,21 @@ private:
             popScope();
         }
 
-        if (isChoice && !hasWildcard && seenCases.size() < st->cases.size())
-            error(stmtSpan, "match on '" + st->name + "' does not cover all cases");
+        if (isChoice && !hasWildcard && seenCases.size() < st->cases.size()) {
+            std::vector<std::string> missing;
+            for (const Type::Case& candidate : st->cases) {
+                if (!seenCases.count(candidate.name))
+                    missing.push_back(candidate.name);
+            }
+            error(DiagCode::MatchNotExhaustive, s.scrutinee.span,
+                  "match on '" + st->name + "' does not cover all cases")
+                .help("add " + std::string(missing.size() == 1 ? "an arm" : "arms") + " for " +
+                      nameList(missing) + ", or a '_' arm for the rest");
+        }
         if (isInt && !hasWildcard)
-            error(stmtSpan, "match on integers requires a '_' arm");
+            error(DiagCode::MatchNotExhaustive, s.scrutinee.span,
+                  "match on integers requires a '_' arm")
+                .help("add '_ -> { ... }' for every other value");
     }
 
     // -----------------------------------------------------------------------
@@ -1178,8 +1411,9 @@ private:
                     if (t->isError())
                         return t;
                     if (t->kind != Type::Kind::Pointer) {
-                        error(expr.span,
-                              "cannot dereference a value of type '" + typeToString(t) + "'");
+                        error(DiagCode::UnsupportedOperation, expr.span,
+                              "cannot dereference a value of type '" + typeToString(t) + "'")
+                            .help("only pointers ('^T') can be dereferenced");
                         return ctx_.errorType();
                     }
                     return t->element;
@@ -1203,8 +1437,9 @@ private:
     const Type* checkIntLit(const ast::IntLitExpr& e, Span span, const Type* expected) {
         if (expected && isInteger(expected)) {
             if (!intLitFits(e.value, expected->prim)) {
-                error(span, "integer literal does not fit in type '" + typeToString(expected) +
-                                "'");
+                error(DiagCode::LiteralOutOfRange, span,
+                      "integer literal does not fit in type '" + typeToString(expected) + "'")
+                    .help(rangeHelp(expected));
                 return expected;
             }
             return expected;
@@ -1223,20 +1458,24 @@ private:
                            const Type* expected) {
         Symbol* sym = lookup(e.name);
         if (!sym) {
-            error(expr.span,
+            error(DiagCode::UndeclaredName, expr.span,
                   withSuggestion("undeclared identifier '" + e.name + "'",
-                                 suggestFor(e.name, [](const Symbol& candidate) {
-                                     return candidate.kind != Symbol::Kind::TypeName;
-                                 })));
+                                 suggestFor(e.name,
+                                            [](const Symbol& candidate) {
+                                                return candidate.kind != Symbol::Kind::TypeName;
+                                            })))
+                .help(undeclaredHelp(e.name, expr));
             return ctx_.errorType();
         }
         r_.identRefs[&expr] = sym;
         if (sym->kind == Symbol::Kind::TypeName) {
-            error(expr.span, "type '" + e.name + "' cannot be used as a value");
+            error(DiagCode::WrongKindOfName, expr.span,
+                  "type '" + e.name + "' cannot be used as a value");
             return ctx_.errorType();
         }
         if (sym->kind == Symbol::Kind::Module) {
-            error(expr.span, "module '" + e.name + "' cannot be used as a value");
+            error(DiagCode::WrongKindOfName, expr.span,
+                  "module '" + e.name + "' cannot be used as a value");
             return ctx_.errorType();
         }
         if (sym->kind == Symbol::Kind::Const) {
@@ -1257,8 +1496,10 @@ private:
             if (const auto* lit = std::get_if<ast::IntLitExpr>(&e.operand->node)) {
                 if (expected && isSignedInteger(expected)) {
                     if (!negIntLitFits(lit->value, expected->prim))
-                        error(span, "integer literal does not fit in type '" +
-                                        typeToString(expected) + "'");
+                        error(DiagCode::LiteralOutOfRange, span,
+                              "integer literal does not fit in type '" + typeToString(expected) +
+                                  "'")
+                            .help(rangeHelp(expected));
                     annotate(*e.operand, expected);
                     return expected;
                 }
@@ -1267,7 +1508,11 @@ private:
             if (t->isError())
                 return t;
             if (!isSignedInteger(t) && !isFloat(t)) {
-                error(span, "cannot negate a value of type '" + typeToString(t) + "'");
+                error(DiagCode::OperandTypes, span,
+                      "cannot negate a value of type '" + typeToString(t) + "'")
+                    .help(isInteger(t) ? "'" + typeToString(t) +
+                                             "' is unsigned; use a signed type such as 'i32'"
+                                       : "");
                 return ctx_.errorType();
             }
             return t;
@@ -1277,7 +1522,8 @@ private:
             if (t->isError())
                 return t;
             if (!isBool(t)) {
-                error(span, "operator '!' requires 'bool', found '" + typeToString(t) + "'");
+                error(DiagCode::OperandTypes, span,
+                      "operator '!' requires 'bool', found '" + typeToString(t) + "'");
                 return ctx_.errorType();
             }
             return t;
@@ -1287,7 +1533,8 @@ private:
             if (t->isError())
                 return t;
             if (!isInteger(t)) {
-                error(span, "operator '~' requires an integer, found '" + typeToString(t) + "'");
+                error(DiagCode::OperandTypes, span,
+                      "operator '~' requires an integer, found '" + typeToString(t) + "'");
                 return ctx_.errorType();
             }
             return t;
@@ -1297,7 +1544,7 @@ private:
             if (t->isError())
                 return t;
             if (lvalueError(*e.operand)) {
-                error(span, "cannot take the address of this expression");
+                error(DiagCode::NotAssignable, span, "cannot take the address of this expression");
                 return ctx_.errorType();
             }
             return ctx_.pointerTo(t);
@@ -1349,15 +1596,19 @@ private:
         case B::Div:
             if (isNumeric(lt) && lt == rt)
                 return lt;
-            error(e.opSpan, "operator '" + binOpSpelling(e.op) +
-                                "' requires matching numeric operands, found '" +
-                                typeToString(lt) + "' and '" + typeToString(rt) + "'");
+            error(DiagCode::OperandTypes, e.opSpan,
+                  "operator '" + binOpSpelling(e.op) +
+                      "' requires matching numeric operands, found '" + typeToString(lt) +
+                      "' and '" + typeToString(rt) + "'")
+                .help(operandHelp(lt, rt, *e.lhs, *e.rhs));
             return ctx_.errorType();
         case B::Rem:
             if (isInteger(lt) && lt == rt)
                 return lt;
-            error(e.opSpan, "operator '%' requires matching integer operands, found '" +
-                                typeToString(lt) + "' and '" + typeToString(rt) + "'");
+            error(DiagCode::OperandTypes, e.opSpan,
+                  "operator '%' requires matching integer operands, found '" + typeToString(lt) +
+                      "' and '" + typeToString(rt) + "'")
+                .help(isInteger(lt) && isInteger(rt) ? operandHelp(lt, rt, *e.lhs, *e.rhs) : "");
             return ctx_.errorType();
         case B::Eq:
         case B::Ne:
@@ -1366,44 +1617,51 @@ private:
         case B::Gt:
         case B::Ge: {
             if (lt != rt) {
-                error(e.opSpan, "comparison requires matching operand types, found '" +
-                                    typeToString(lt) + "' and '" + typeToString(rt) + "'");
+                error(DiagCode::OperandTypes, e.opSpan,
+                      "comparison requires matching operand types, found '" + typeToString(lt) +
+                          "' and '" + typeToString(rt) + "'")
+                    .help(operandHelp(lt, rt, *e.lhs, *e.rhs));
                 return ctx_.errorType();
             }
             bool eqOnly = e.op == B::Eq || e.op == B::Ne;
             if (isNumeric(lt) || lt->kind == Type::Kind::Pointer ||
                 (eqOnly && isBool(lt)))
                 return ctx_.boolType();
-            error(e.opSpan, eqOnly ? "values of type '" + typeToString(lt) +
-                                         "' cannot be compared"
-                                   : "values of type '" + typeToString(lt) +
-                                         "' cannot be ordered");
+            error(DiagCode::OperandTypes, e.opSpan,
+                  eqOnly ? "values of type '" + typeToString(lt) + "' cannot be compared"
+                         : "values of type '" + typeToString(lt) + "' cannot be ordered")
+                .help(lt->kind == Type::Kind::Choice ? "use 'match' to look inside a choice"
+                      : lt == ctx_.sliceOf(ctx_.prim(PrimKind::U8))
+                          ? "compare text with 'eq' from std.str"
+                          : "");
             return ctx_.errorType();
         }
         case B::LogAnd:
         case B::LogOr:
             if (isBool(lt) && isBool(rt))
                 return ctx_.boolType();
-            error(e.opSpan, "operator '" + binOpSpelling(e.op) +
-                                "' requires 'bool' operands, found '" + typeToString(lt) +
-                                "' and '" + typeToString(rt) + "'");
+            error(DiagCode::OperandTypes, e.opSpan,
+                  "operator '" + binOpSpelling(e.op) + "' requires 'bool' operands, found '" +
+                      typeToString(lt) + "' and '" + typeToString(rt) + "'");
             return ctx_.errorType();
         case B::BitAnd:
         case B::BitOr:
         case B::BitXor:
             if (isInteger(lt) && lt == rt)
                 return lt;
-            error(e.opSpan, "operator '" + binOpSpelling(e.op) +
-                                "' requires matching integer operands, found '" +
-                                typeToString(lt) + "' and '" + typeToString(rt) + "'");
+            error(DiagCode::OperandTypes, e.opSpan,
+                  "operator '" + binOpSpelling(e.op) +
+                      "' requires matching integer operands, found '" + typeToString(lt) +
+                      "' and '" + typeToString(rt) + "'")
+                .help(isInteger(lt) && isInteger(rt) ? operandHelp(lt, rt, *e.lhs, *e.rhs) : "");
             return ctx_.errorType();
         case B::Shl:
         case B::Shr:
             if (isInteger(lt) && isInteger(rt))
                 return lt;
-            error(e.opSpan, "operator '" + binOpSpelling(e.op) +
-                                "' requires integer operands, found '" + typeToString(lt) +
-                                "' and '" + typeToString(rt) + "'");
+            error(DiagCode::OperandTypes, e.opSpan,
+                  "operator '" + binOpSpelling(e.op) + "' requires integer operands, found '" +
+                      typeToString(lt) + "' and '" + typeToString(rt) + "'");
             return ctx_.errorType();
         }
         return ctx_.errorType();
@@ -1480,6 +1738,13 @@ private:
         return it == moduleScopes_[moduleIndex].end() ? nullptr : it->second;
     }
 
+    static std::vector<std::string> caseNamesOf(const Type& choice) {
+        std::vector<std::string> names;
+        for (const Type::Case& candidate : choice.cases)
+            names.push_back(candidate.name);
+        return names;
+    }
+
     std::optional<CaseRef> caseConstructorOf(const ast::Expr& calleeOrField) {
         const auto* field = std::get_if<ast::FieldExpr>(&calleeOrField.node);
         if (!field)
@@ -1489,8 +1754,10 @@ private:
             return std::nullopt;
         const Type::Case* c = sym->type->findCase(field->field);
         if (!c) {
-            error(field->fieldSpan,
-                  "'" + field->field + "' is not a case of '" + sym->type->name + "'");
+            error(
+                DiagCode::UnknownMember, field->fieldSpan,
+                withSuggestion("'" + field->field + "' is not a case of '" + sym->type->name + "'",
+                               closestName(field->field, caseNamesOf(*sym->type))));
             return CaseRef{sym->type, nullptr, 0};
         }
         auto index = static_cast<uint32_t>(c - sym->type->cases.data());
@@ -1505,12 +1772,14 @@ private:
                 return annotate(*e.callee, ctx_.errorType()), ctx_.errorType();
             }
             if (ref->c->fields.empty()) {
-                error(span, "case '" + ref->c->name + "' has no payload; write '" +
-                                ref->choice->name + "." + ref->c->name + "'");
+                error(DiagCode::ArgumentCount, span,
+                      "case '" + ref->c->name + "' has no payload; write '" + ref->choice->name +
+                          "." + ref->c->name + "'");
             } else if (e.args.size() != ref->c->fields.size()) {
-                error(span, "case '" + ref->c->name + "' expects " +
-                                std::to_string(ref->c->fields.size()) + " argument(s), " +
-                                std::to_string(e.args.size()) + " given");
+                error(DiagCode::ArgumentCount, span,
+                      "case '" + ref->c->name + "' expects " +
+                          std::to_string(ref->c->fields.size()) + " argument(s), " +
+                          std::to_string(e.args.size()) + " given");
             }
             std::vector<const Type*> paramTypes;
             for (const Type::Field& field : ref->c->fields)
@@ -1520,9 +1789,9 @@ private:
                 const Type* want = i < ref->c->fields.size() ? ref->c->fields[i].type : nullptr;
                 const Type* got = check(e.args[i], want);
                 if (want)
-                    requireMatch(want, got, e.args[i].span,
-                                 "argument " + std::to_string(i + 1) + " to '" +
-                                     ref->choice->name + "." + ref->c->name + "'");
+                    requireMatch(want, got, e.args[i],
+                                 "argument " + std::to_string(i + 1) + " to '" + ref->choice->name +
+                                     "." + ref->c->name + "'");
             }
             return ref->choice;
         }
@@ -1534,7 +1803,8 @@ private:
             return ctx_.errorType();
         }
         if (callee->kind != Type::Kind::Fn) {
-            error(span, "cannot call a value of type '" + typeToString(callee) + "'");
+            error(DiagCode::UnsupportedOperation, span,
+                  "cannot call a value of type '" + typeToString(callee) + "'");
             for (const ast::Expr& arg : e.args)
                 check(arg, nullptr);
             return ctx_.errorType();
@@ -1543,20 +1813,20 @@ private:
         if (const auto* ident = std::get_if<ast::IdentExpr>(&e.callee->node))
             fnName = ident->name;
 
+        // The callee's own declaration explains where the expectation came from,
+        // which is usually the thing the reader wants to see next.
+        const ast::FnDecl* calleeDecl = nullptr;
+        if (auto resolved = r_.identRefs.find(e.callee.get()); resolved != r_.identRefs.end())
+            calleeDecl = resolved->second->fnDecl;
+
         if (e.args.size() != callee->fnParams.size()) {
             std::string head = fnName.empty() ? "function takes "
                                               : "function '" + fnName + "' takes ";
-            error(span, head + std::to_string(callee->fnParams.size()) + " argument(s), " +
-                            std::to_string(e.args.size()) + " given");
-        }
-        // The parameter's own declaration explains where the expectation came
-        // from, which is usually the thing the reader wants to see next.
-        const ast::FnDecl* calleeDecl = nullptr;
-        if (const auto* ident = std::get_if<ast::IdentExpr>(&e.callee->node)) {
-            (void)ident;
-            auto resolved = r_.identRefs.find(e.callee.get());
-            if (resolved != r_.identRefs.end())
-                calleeDecl = resolved->second->fnDecl;
+            auto diag = error(DiagCode::ArgumentCount, span,
+                              head + std::to_string(callee->fnParams.size()) + " argument(s), " +
+                                  std::to_string(e.args.size()) + " given");
+            if (calleeDecl)
+                diag.note(calleeDecl->nameSpan, "'" + calleeDecl->name + "' is declared here");
         }
 
         for (size_t i = 0; i < e.args.size(); ++i) {
@@ -1566,7 +1836,7 @@ private:
             if (want) {
                 std::string what = "argument " + std::to_string(i + 1) +
                                    (fnName.empty() ? "" : " to '" + fnName + "'");
-                if (auto diag = requireMatch(want, got, e.args[i].span, what)) {
+                if (auto diag = requireMatch(want, got, e.args[i], what)) {
                     if (calleeDecl && i < calleeDecl->params.size())
                         diag->note(calleeDecl->params[i].nameSpan, "parameter declared here");
                 }
@@ -1579,13 +1849,15 @@ private:
         const Type* base = check(*e.base, nullptr);
         const Type* idx = check(*e.index, ctx_.prim(PrimKind::Usize));
         if (!idx->isError() && !isInteger(idx))
-            error(e.index->span, "index must be an integer, found '" + typeToString(idx) + "'");
+            error(DiagCode::TypeMismatch, e.index->span,
+                  "index must be an integer, found '" + typeToString(idx) + "'");
         if (base->isError())
             return base;
         if (base->kind == Type::Kind::Array || base->kind == Type::Kind::Slice ||
             base->kind == Type::Kind::Pointer)
             return base->element;
-        error(e.base->span, "cannot index a value of type '" + typeToString(base) + "'");
+        error(DiagCode::UnsupportedOperation, e.base->span,
+              "cannot index a value of type '" + typeToString(base) + "'");
         return ctx_.errorType();
     }
 
@@ -1595,9 +1867,11 @@ private:
             if (!ref->c)
                 return ctx_.errorType();
             if (!ref->c->fields.empty()) {
-                error(e.fieldSpan, "case '" + ref->c->name + "' takes a payload; construct it "
-                                   "with '" +
-                                       ref->choice->name + "." + ref->c->name + "(...)'");
+                error(DiagCode::ArgumentCount, e.fieldSpan,
+                      "case '" + ref->c->name +
+                          "' takes a payload; construct it "
+                          "with '" +
+                          ref->choice->name + "." + ref->c->name + "(...)'");
                 return ctx_.errorType();
             }
             return ref->choice;
@@ -1611,14 +1885,17 @@ private:
                 annotate(*e.base, ctx_.errorType());
                 Symbol* member = moduleMember(moduleSym->moduleIndex, e.field);
                 if (!member) {
-                    error(e.fieldSpan, "module '" + baseIdent->name + "' has no member '" +
-                                           e.field + "'");
+                    error(DiagCode::UnknownMember, e.fieldSpan,
+                          withSuggestion(
+                              "module '" + baseIdent->name + "' has no member '" + e.field + "'",
+                              closestName(e.field, memberNames(moduleSym->moduleIndex, false))));
                     return ctx_.errorType();
                 }
                 r_.identRefs[&expr] = member;
                 if (member->kind == Symbol::Kind::TypeName) {
-                    error(e.fieldSpan, "type '" + baseIdent->name + "." + e.field +
-                                           "' cannot be used as a value");
+                    error(DiagCode::WrongKindOfName, e.fieldSpan,
+                          "type '" + baseIdent->name + "." + e.field +
+                              "' cannot be used as a value");
                     return ctx_.errorType();
                 }
                 // A module-qualified constant is still a constant, so it
@@ -1636,7 +1913,9 @@ private:
             }
         }
 
+        const ast::Expr* outer = std::exchange(memberBase_, e.base.get());
         const Type* base = check(*e.base, nullptr);
+        memberBase_ = outer;
         if (base->isError())
             return base;
         if (base->kind == Type::Kind::Slice) {
@@ -1646,12 +1925,16 @@ private:
                 return ctx_.pointerTo(base->element);
             if (e.field == "len")
                 return ctx_.prim(PrimKind::Usize);
-            error(e.fieldSpan, "type '" + typeToString(base) + "' has only '.ptr' and '.len'");
+            error(DiagCode::UnknownMember, e.fieldSpan,
+                  "type '" + typeToString(base) + "' has only '.ptr' and '.len'");
             return ctx_.errorType();
         }
         if (base->kind != Type::Kind::Struct) {
-            error(e.fieldSpan,
-                  "member access requires a struct, found '" + typeToString(base) + "'");
+            error(DiagCode::UnsupportedOperation, e.fieldSpan,
+                  "member access requires a struct, found '" + typeToString(base) + "'")
+                .help(base->kind == Type::Kind::Pointer ? "dereference the pointer first: '" +
+                                                              quoted(*e.base) + "^." + e.field + "'"
+                                                        : "");
             return ctx_.errorType();
         }
         const Type::Field* field = base->findField(e.field);
@@ -1660,7 +1943,7 @@ private:
             for (const Type::Field& candidate : base->fields)
                 fieldNames.push_back(candidate.name);
             auto diag =
-                error(e.fieldSpan,
+                error(DiagCode::UnknownMember, e.fieldSpan,
                       withSuggestion("type '" + base->name + "' has no field '" + e.field + "'",
                                      closestName(e.field, fieldNames)));
             if (base->structDecl)
@@ -1677,8 +1960,12 @@ private:
             return ctx_.errorType();
         if (castOK(target, from))
             return target;
-        error(span, "invalid cast from '" + typeToString(from) + "' to '" +
-                        typeToString(target) + "'");
+        error(DiagCode::InvalidCast, span,
+              "invalid cast from '" + typeToString(from) + "' to '" + typeToString(target) + "'")
+            .help(target->kind == Type::Kind::Pointer && isInteger(from)
+                      ? "go through usize: 'cast(" + typeToString(target) + ", cast(usize, " +
+                            quoted(*e.value) + "))'"
+                      : "");
         return ctx_.errorType();
     }
 
@@ -1703,13 +1990,16 @@ private:
     const Type* checkStructLit(const ast::StructLitExpr& e, Span span) {
         Symbol* sym = lookup(e.typeName);
         if (!sym) {
-            error(e.typeSpan, "unknown type '" + e.typeName + "'");
+            error(DiagCode::UnknownType, e.typeSpan,
+                  withSuggestion("unknown type '" + e.typeName + "'",
+                                 unknownTypeSuggestion(e.typeName)));
             for (const ast::StructLitField& f : e.fields)
                 check(*f.value, nullptr);
             return ctx_.errorType();
         }
         if (sym->kind != Symbol::Kind::TypeName || sym->type->kind != Type::Kind::Struct) {
-            error(e.typeSpan, "'" + e.typeName + "' is not a struct type");
+            error(DiagCode::WrongKindOfName, e.typeSpan,
+                  "'" + e.typeName + "' is not a struct type");
             for (const ast::StructLitField& f : e.fields)
                 check(*f.value, nullptr);
             return ctx_.errorType();
@@ -1718,13 +2008,14 @@ private:
         std::unordered_set<std::string> seen;
         for (const ast::StructLitField& f : e.fields) {
             if (!seen.insert(f.name).second)
-                error(f.nameSpan, "duplicate field '" + f.name + "' in struct literal");
+                error(DiagCode::Redeclaration, f.nameSpan,
+                      "duplicate field '" + f.name + "' in struct literal");
             const Type::Field* field = type->findField(f.name);
             if (!field) {
                 std::vector<std::string> fieldNames;
                 for (const Type::Field& candidate : type->fields)
                     fieldNames.push_back(candidate.name);
-                error(f.nameSpan,
+                error(DiagCode::UnknownMember, f.nameSpan,
                       withSuggestion("unknown field '" + f.name + "' in struct literal of '" +
                                          type->name + "'",
                                      closestName(f.name, fieldNames)));
@@ -1732,7 +2023,7 @@ private:
                 continue;
             }
             const Type* got = check(*f.value, field->type);
-            requireMatch(field->type, got, f.value->span, "field '" + f.name + "'");
+            requireMatch(field->type, got, *f.value, "field '" + f.name + "'");
         }
         (void)span;
         return type; // unmentioned fields are zero-initialized (D-0007)
@@ -1746,9 +2037,8 @@ Sema::Sema(const SourceManager& sm, DiagnosticEngine& diags) : sm_(sm), diags_(d
 SemaResult Sema::analyze(const ast::SourceFile& file) { return analyzeProgram({&file}); }
 
 SemaResult Sema::analyzeProgram(const std::vector<const ast::SourceFile*>& files) {
-    (void)sm_;
     SemaResult result;
-    Checker checker(diags_, result);
+    Checker checker(sm_, diags_, result);
     checker.run(files);
     return result;
 }

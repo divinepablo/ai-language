@@ -44,6 +44,7 @@ private:
     void lexEscape(std::string& out);
 
     void skipLineComment();
+    void handleForeignComment(); // reports and skips '// ...' and '/* ... */'
     void handleInvalidCharacter();
     static bool canEndStatement(TokenKind kind);
 

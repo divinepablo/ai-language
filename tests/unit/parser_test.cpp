@@ -394,3 +394,104 @@ TEST_CASE("missing type after colon", "[parser]") {
     REQUIRE(p.diags.errorCount() == 1);
     REQUIRE(p.diags.diagnostics()[0].message == "expected a type, found '='");
 }
+
+// ---------------------------------------------------------------------------
+// One mistake, one targeted error
+// ---------------------------------------------------------------------------
+
+namespace {
+
+/// "E0106 3:6 <message> | <help>" for a file with exactly one error; otherwise
+/// a dump of all of them, so a failing comparison shows the cascade.
+std::string soleError(const std::string& src) {
+    Parsed p(src);
+    if (p.diags.errorCount() != 1)
+        return p.diags.renderAll();
+    const Diagnostic& d = p.diags.diagnostics()[0];
+    LineCol pos = p.sm.lineCol(d.span.file, d.span.begin);
+    return codeName(*d.code) + " " + std::to_string(pos.line) + ":" + std::to_string(pos.col) +
+           " " + d.message + (d.helps.empty() ? "" : " | " + d.helps[0]);
+}
+
+std::string soleStmtError(const std::string& body) {
+    return soleError("module t\nmain :: fn() {\n" + body + "\n}\nafter :: fn() {\n}\n");
+}
+
+} // namespace
+
+TEST_CASE("a missing brace is blamed on the block that lacks it", "[parser]") {
+    // The function's own '}' closes the while; indentation gives it away.
+    REQUIRE(soleError("module t\n"
+                      "f :: fn() {\n"
+                      "    while x {\n"
+                      "        y()\n"
+                      "}\n"
+                      "\n"
+                      "g :: fn() {\n"
+                      "}\n") == "E0101 3:13 unclosed block; expected a matching '}'");
+    // No '}' at all before the next declaration.
+    REQUIRE(soleError("module t\nf :: fn() {\n    y()\n\ng :: fn() {\n}\n") ==
+            "E0101 2:11 unclosed block; expected a matching '}'");
+    REQUIRE(soleError("module t\nP :: struct {\n    x: i32\n\ng :: fn() {\n}\n") ==
+            "E0101 2:13 unclosed struct; expected a matching '}'");
+    REQUIRE(soleError("module t\nC :: choice {\n    A\n\ng :: fn() {\n}\n") ==
+            "E0101 2:13 unclosed choice; expected a matching '}'");
+    // Unindented code is legal, so a mismatch alone is not an error.
+    REQUIRE_FALSE(Parsed("module t\nf :: fn() {\n    if x {\n}\n}\n").diags.hadError());
+}
+
+TEST_CASE("syntax from other languages gets the Anvil spelling", "[parser]") {
+    REQUIRE(soleStmtError("x++") == "E0106 3:2 Anvil has no '++' operator | write 'x += 1'");
+    REQUIRE(soleStmtError("x--") == "E0106 3:2 Anvil has no '--' operator | write 'x -= 1'");
+    REQUIRE(soleStmtError("x--\ny := 1") ==
+            "E0106 3:2 Anvil has no '--' operator | write 'x -= 1'");
+    REQUIRE(soleStmtError("x := a and b") == "E0106 3:8 'and' is not an Anvil operator | use '&&'");
+    REQUIRE(soleStmtError("x := *p") ==
+            "E0106 3:6 dereference is written after the pointer, not before | write 'p^'");
+    REQUIRE(soleStmtError("x := p->y") ==
+            "E0106 3:7 Anvil has no '->' member access | dereference, then use '.': 'p^.y'");
+    REQUIRE(soleStmtError("x: *i32") ==
+            "E0106 3:4 pointer types are written with '^' | write '^i32'");
+    REQUIRE(soleStmtError("x: i32*") ==
+            "E0106 3:4 '^' comes before the type in a pointer type | write '^i32'");
+    REQUIRE(soleStmtError("x: i32[4]") ==
+            "E0106 3:4 the size comes before the element type in an array type | write '[4]i32'");
+    REQUIRE(soleStmtError("if x = 1 {\n}") ==
+            "E0106 3:6 expected '{', found '=' | '=' assigns; use '==' to compare");
+    REQUIRE(soleStmtError("if (x = 1) {\n}") ==
+            "E0106 3:7 expected ')', found '=' | '=' assigns; use '==' to compare");
+    REQUIRE(soleStmtError("for (int i = 0; i < n; i++) {\n}") ==
+            "E0106 3:5 'for' takes a range, without parentheses | write 'for i in 0..n { ... }', "
+            "or use 'while' for other loops");
+    REQUIRE(soleStmtError("if x {\n} elif y {\n}") ==
+            "E0106 4:3 'elif' is not an Anvil keyword | write 'else if'");
+}
+
+TEST_CASE("declarations written type-first or with a keyword", "[parser]") {
+    REQUIRE(soleStmtError("let x = 1") ==
+            "E0103 3:1 variables are declared without 'let' | write 'x := ...'");
+    REQUIRE(soleStmtError("int x = 1") ==
+            "E0103 3:1 the name comes before the type in a declaration | write 'x: int'");
+    REQUIRE(soleStmtError("i32 x") ==
+            "E0103 3:1 the name comes before the type in a declaration | write 'x: i32'");
+    REQUIRE(soleError("module t\nfn main() {\n    x := 1\n    return\n}\n") ==
+            "E0103 2:1 declarations are name-first in Anvil: 'name :: fn ...' | "
+            "write 'main :: fn ...'");
+    REQUIRE(soleStmtError("g :: fn() {\n}") ==
+            "E0105 3:1 functions and types can only be declared at the top level | "
+            "move 'g' out of this function");
+}
+
+TEST_CASE("braces on their own line", "[parser]") {
+    REQUIRE(soleError("module t\nmain :: fn() -> i32\n{\n    return 0\n}\n") ==
+            "E0102 3:1 '{' must sit on the same line as what it opens | "
+            "move it to the end of the line above");
+    REQUIRE(soleStmtError("if x {\n}\nelse {\n}") ==
+            "E0102 5:1 'else' must sit on the same line as the preceding '}' | "
+            "write '} else {' on one line");
+}
+
+TEST_CASE("look-alikes of foreign syntax stay valid", "[parser]") {
+    REQUIRE(stmtSexpr("x := a --b") == "(var x _ (bin sub (ident a) (un neg (ident b))))");
+    REQUIRE_FALSE(Parsed("module t\nmain :: fn() {\nx := a--\nb\n}\n").diags.hadError());
+}

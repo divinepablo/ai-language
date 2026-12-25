@@ -65,6 +65,15 @@ if(Python3_Interpreter_FOUND)
                      "${CMAKE_SOURCE_DIR}/tools/check_layering.py"
                      "${CMAKE_SOURCE_DIR}")
 
+    # Error codes: each explanation's examples must behave as described, and
+    # DIAGNOSTICS.md must list exactly the codes the compiler has.
+    add_test(NAME driver.explain
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/explain_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --registry "${CMAKE_SOURCE_DIR}/DIAGNOSTICS.md"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/explain")
+
     # Phase 7: the self-hosted front end must agree with the C++ one - same
     # tokens, ASTs, types and MIR - on every source in the tree.
     add_test(NAME bootstrap.stage1_diff

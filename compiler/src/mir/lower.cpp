@@ -1202,7 +1202,8 @@ private:
                     return elementPtr;
                 },
                 [&](const auto&) -> ValueId {
-                    diags_.error(expr.span, "this expression is not addressable");
+                    diags_.error(DiagCode::NotAssignable, expr.span,
+                                 "this expression is not addressable");
                     return constInt(types().prim(sema::PrimKind::Usize), 0, expr.span);
                 },
             },

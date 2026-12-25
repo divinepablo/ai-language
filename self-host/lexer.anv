@@ -109,11 +109,14 @@ error :: fn(lx: ^Lexer, id: u32, begin: usize, end: usize) {
     diag.error(lx^.diags, id, lx^.file, begin, end)
 }
 
-number_error :: fn(lx: ^Lexer, id: u32, begin: usize, end: usize) {
-    if !lx^.number_reported {
-        error(lx, id, begin, end)
-        lx^.number_reported = true
+# Gives whether this was the literal's first problem, and so was reported.
+number_error :: fn(lx: ^Lexer, id: u32, begin: usize, end: usize) -> bool {
+    if lx^.number_reported {
+        return false
     }
+    error(lx, id, begin, end)
+    lx^.number_reported = true
+    return true
 }
 
 at_end :: fn(lx: ^Lexer) -> bool {
@@ -392,6 +395,7 @@ finish_number :: fn(lx: ^Lexer, begin: usize, value: u64, overflow: bool, is_flo
             } else {
                 diag.arg_window(lx^.diags, lx^.src, junk, lx^.pos - junk)
                 number_error(lx, messages.M_NUMBER_SUFFIX, junk, lx^.pos)
+                diag.help(lx^.diags, messages.M_H_SUFFIX)
             }
         }
     }
@@ -405,7 +409,9 @@ finish_number :: fn(lx: ^Lexer, begin: usize, value: u64, overflow: bool, is_flo
     if overflow {
         t.int_value = cast(u64, 18446744073709551615)
         if !is_float {
-            number_error(lx, messages.M_INT_TOO_LARGE, begin, lx^.pos)
+            if number_error(lx, messages.M_INT_TOO_LARGE, begin, lx^.pos) {
+                diag.help(lx^.diags, messages.M_H_LARGEST)
+            }
         }
     } else {
         t.int_value = value
@@ -437,12 +443,14 @@ lex_escape :: fn(lx: ^Lexer) {
         lo := digit_value(peek(lx, cast(usize, 1)))
         if hi < 0 || hi >= 16 || lo < 0 || lo >= 16 {
             error(lx, messages.M_HEX_ESCAPE, begin, lx^.pos)
+            diag.help(lx^.diags, messages.M_H_HEX_ESCAPE)
             return
         }
         advance(lx); advance(lx); push_text(lx, cast(u8, hi * 16 + lo)); return
     }
     diag.arg_byte(lx^.diags, e)
     error(lx, messages.M_BAD_ESCAPE, begin, lx^.pos)
+    diag.help(lx^.diags, messages.M_H_BACKSLASH)
     push_text(lx, e)    # best effort, as in Stage 0
 }
 
@@ -453,6 +461,7 @@ lex_string :: fn(lx: ^Lexer) {
     while true {
         if at_end(lx) || peek(lx, cast(usize, 0)) == 10 {
             error(lx, messages.M_STR_UNTERMINATED, begin, lx^.pos)
+            diag.help(lx^.diags, messages.M_H_CLOSE_STRING)
             break
         }
         if peek(lx, cast(usize, 0)) == 34 {
@@ -501,6 +510,9 @@ lex_char :: fn(lx: ^Lexer) {
     if !terminated { problem = messages.M_CHAR_UNTERMINATED }
     if problem != 0 {
         error(lx, problem, begin, lx^.pos)
+        if problem == messages.M_CHAR_TOO_LONG {
+            diag.help(lx^.diags, messages.M_H_DOUBLE_QUOTES)
+        }
     }
 
     t := make_token(token.K_CHAR_LIT, begin, lx^.pos)
@@ -644,6 +656,35 @@ skip_invalid :: fn(lx: ^Lexer) {
     }
 }
 
+skip_line :: fn(lx: ^Lexer) {
+    while !at_end(lx) && peek(lx, cast(usize, 0)) != 10 {
+        advance(lx)
+    }
+}
+
+# `//` and `/* */` cannot occur in a valid program, as nothing starts with '/' or
+# '*'. They are reported, then skipped like the comments they were meant to be.
+skip_foreign_comment :: fn(lx: ^Lexer) {
+    begin := lx^.pos
+    block := peek(lx, cast(usize, 1)) == '*'
+    advance(lx); advance(lx)
+    diag.arg_window(lx^.diags, lx^.src, begin, cast(usize, 2))
+    error(lx, messages.M_FOREIGN_COMMENT, begin, lx^.pos)
+    if !block {
+        diag.help(lx^.diags, messages.M_H_COMMENT)
+        skip_line(lx)
+        return
+    }
+    diag.help(lx^.diags, messages.M_H_BLOCK_COMMENT)
+    while !at_end(lx) {
+        if peek(lx, cast(usize, 0)) == '*' && peek(lx, cast(usize, 1)) == '/' {
+            advance(lx); advance(lx)
+            return
+        }
+        advance(lx)
+    }
+}
+
 # Lexes the whole source, ending with exactly one Eof token.
 run :: fn(lx: ^Lexer) {
     while true {
@@ -670,10 +711,15 @@ run :: fn(lx: ^Lexer) {
             continue
         }
         if c == 35 {                            # '#' comment to end of line
-            while !at_end(lx) && peek(lx, cast(usize, 0)) != 10 {
-                advance(lx)
-            }
+            skip_line(lx)
             continue
+        }
+        if c == '/' {
+            next := peek(lx, cast(usize, 1))
+            if next == '/' || next == '*' {
+                skip_foreign_comment(lx)
+                continue
+            }
         }
 
         if is_ident_start(c) {

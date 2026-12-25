@@ -4,9 +4,8 @@ module suggest
 # with Stage 0's limits (editDistance, suggestionLimit and closestName in
 # compiler/src/sema/sema.cpp).
 #
-# When two candidates are equally close the first one offered wins. For fields
-# and cases that is declaration order in both stages; for names in scope Stage 0
-# walks a hash map, so on an exact tie the two may pick differently.
+# When two candidates are equally close the smaller name wins, so the answer does
+# not depend on the order they are offered in.
 
 use std.mem
 
@@ -32,10 +31,50 @@ search_for :: fn(typed: str) -> Search {
 
 consider :: fn(s: ^Search, candidate: str) {
     d := edit_distance(s^.typed, candidate, s^.limit)
-    if d < s^.distance {
+    if d < s^.distance || (d == s^.distance && less(candidate, s^.best)) {
         s^.distance = d
         s^.best = candidate
     }
+}
+
+less :: fn(a: str, b: str) -> bool {
+    i := cast(usize, 0)
+    while i < a.len && i < b.len {
+        if a[i] != b[i] {
+            return a[i] < b[i]
+        }
+        i += 1
+    }
+    return a.len < b.len
+}
+
+same :: fn(a: str, b: str) -> bool {
+    return !less(a, b) && !less(b, a)
+}
+
+# What Anvil calls a type that other languages name `name`, or an empty string.
+builtin_type_for :: fn(name: str) -> str {
+    if same(name, "int") { return "i32" }
+    if same(name, "long") { return "i64" }
+    if same(name, "short") { return "i16" }
+    if same(name, "char") { return "u8" }
+    if same(name, "byte") { return "u8" }
+    if same(name, "uint") { return "u32" }
+    if same(name, "float") { return "f32" }
+    if same(name, "double") { return "f64" }
+    if same(name, "string") { return "str" }
+    if same(name, "String") { return "str" }
+    if same(name, "boolean") { return "bool" }
+    if same(name, "size_t") { return "usize" }
+    if same(name, "int8_t") { return "i8" }
+    if same(name, "int16_t") { return "i16" }
+    if same(name, "int32_t") { return "i32" }
+    if same(name, "int64_t") { return "i64" }
+    if same(name, "uint8_t") { return "u8" }
+    if same(name, "uint16_t") { return "u16" }
+    if same(name, "uint32_t") { return "u32" }
+    if same(name, "uint64_t") { return "u64" }
+    return ""
 }
 
 min :: fn(a: usize, b: usize) -> usize {

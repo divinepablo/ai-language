@@ -32,6 +32,7 @@ $ echo $?
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
 | [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
+| [DIAGNOSTICS.md](DIAGNOSTICS.md)                    | Every error code, and the rules for writing error messages     |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |
 | [DECISIONS.md](DECISIONS.md)                         | Design decisions and the reasoning behind them                 |
 | [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md)      | The project charter and phase plan                             |
@@ -125,6 +126,8 @@ whatever `ANVIL_CC` points at) — see D-0015. The other `--emit` modes need no 
 
 ```
 anvilc [options] <input.anv>
+anvilc explain [<code>]                explain an error code, or list them all
+
   -o <path>            write output to <path>
   --emit=<kind>        ast | mir | llvm-ir | asm | obj | exe   (default: exe)
   --check              parse and type-check only; no code generation

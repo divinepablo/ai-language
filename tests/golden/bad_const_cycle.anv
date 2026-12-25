@@ -3,8 +3,10 @@ module bad_const_cycle
 # Negative test: a constant whose value depends on itself has none. One error
 # per cycle, and none for the constants that merely use it (D-0041).
 #
-# expect-compile-error: bad_const_cycle.anv:12:1: error: constant 'SELF' is defined in terms of itself
-# expect-compile-error: bad_const_cycle.anv:13:1: error: constant 'A' is defined in terms of itself
+# expect-compile-error: error[E0313]: constant 'SELF' is defined in terms of itself
+# expect-compile-error: bad_const_cycle.anv:14:1
+# expect-compile-error: error[E0313]: constant 'A' is defined in terms of itself
+# expect-compile-error: bad_const_cycle.anv:15:1
 # expect-compile-error: 2 errors generated.
 
 USER :: A + 1

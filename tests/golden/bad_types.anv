@@ -1,9 +1,9 @@
 module bad_types
-
 # Negative test: the driver must reject this and say why, precisely.
-#
-# expect-compile-error: bad_types.anv:11:14: error: operator '+' requires matching numeric operands, found 'i32' and 'i64'
-# expect-compile-error: bad_types.anv:15:12: error: undeclared identifier 'missing'
+# expect-compile-error: error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+# expect-compile-error: bad_types.anv:11:14
+# expect-compile-error: error[E0200]: undeclared identifier 'missing'
+# expect-compile-error: bad_types.anv:15:12
 
 mix :: fn() -> i32 {
     a: i32 = 1
