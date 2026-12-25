@@ -1,0 +1,13 @@
+module corpus . dotted_names
+
+# Dots with something on either side of them. The name is what is left without it.
+
+use std . io
+use parts. # a comment
+    spaced
+use std .str
+
+main :: fn() -> i32 {
+    io.print("dots\n")
+    return spaced.three() + spaced . four
+}

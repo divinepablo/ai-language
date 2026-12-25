@@ -282,6 +282,17 @@ read_source :: fn(path: ^u8) -> io.ReadResult {
     }
 }
 
+# The same bytes with as much room again behind them, for the parser to put the
+# dotted names that the source does not have in one piece.
+with_room :: fn(s: str) -> str {
+    out: str
+    out.ptr = mem.alloc_zeroed(s.len * 2 + 1)
+    out.len = s.len
+    mem.copy(out.ptr, s.ptr, s.len)
+    mem.free(s.ptr)
+    return out
+}
+
 own_tail :: fn(s: str, skip: usize) -> str {
     tail: str
     tail.ptr = s.ptr + skip
@@ -301,7 +312,8 @@ load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
                 key_len: usize) -> usize {
     owned_path := own(path)
     match read_source(owned_path.ptr) {
-        Ok(data) -> {
+        Ok(contents) -> {
+            data := with_room(contents)
             s: Source
             s.bytes = data
             s.path = owned_path
