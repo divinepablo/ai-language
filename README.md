@@ -41,6 +41,9 @@ $ anvil test && anvil fmt
 | **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
 | [docs/TOUR.md](docs/TOUR.md)                        | A tour of the language in eleven small programs                |
 | [docs/COMING_FROM_C.md](docs/COMING_FROM_C.md)      | C on the left, Anvil on the right                              |
+| [playground/](playground/README.md)                | Try Anvil in the browser; runs on your machine                 |
+| [docs/PACKAGES.md](docs/PACKAGES.md)                | Using and publishing packages                                  |
+| [CHANGELOG.md](CHANGELOG.md), [docs/VERSIONING.md](docs/VERSIONING.md) | What changed, and what version numbers promise |
 | [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
 | [DIAGNOSTICS.md](DIAGNOSTICS.md)                    | Every error code, and the rules for writing error messages     |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |

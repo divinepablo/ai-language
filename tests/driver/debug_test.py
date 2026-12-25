@@ -137,8 +137,9 @@ def test_panics(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
     check(len(lines) == 4 and lines[2].endswith("(%s:7:12) and 299 more times" % deep),
           f"recursion: {lines}")
 
-    wasm = run(anvilc, str(source), "--checks", "--target=wasm32-unknown-unknown")
-    check(wasm.returncode == 2 and "--checks needs a C library" in wasm.stderr, wasm.stderr)
+    # For wasm, whoever runs the module supplies what std.panic needs (tool.playground).
+    compile_to(anvilc, source, work / "panic.o", "--checks", "--emit=obj",
+               "--target=wasm32-unknown-unknown")
 
 
 def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:

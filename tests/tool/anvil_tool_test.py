@@ -89,6 +89,50 @@ def test_dependencies(anvil: str, work: pathlib.Path) -> None:
     app("run", code=1, has="dependency 'shapes' has no anvil.toml")
 
 
+def test_git_dependencies(anvil: str, work: pathlib.Path) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                               "-C", str(work / "shapes"), *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def release(side: int, *tag: str) -> None:
+        write(work / "shapes/src/shapes.anv", f"module shapes\n\nSIDE :: {side}\n")
+        git("add", ".")
+        git("commit", "-q", "-m", f"side {side}")
+        for name in tag:
+            git("tag", name)
+
+    def depend(rev: str, extra: str = "") -> None:
+        write(work / "app/anvil.toml", '[package]\nname = "app"\n\n[dependencies]\n'
+              f'shapes = {{ git = "{(work / "shapes").as_posix()}", rev = "{rev}" }}\n{extra}')
+
+    write(work / "shapes/anvil.toml", '[package]\nname = "shapes"\n')
+    git("init", "-q", "-b", "main")
+    release(3, "v1.0.0")
+    release(4)
+    release(5, "release/2")
+    write(work / "app/src/main.anv",
+          "module main\n\nuse shapes\n\nmain :: fn() -> i32 {\n    return shapes.SIDE\n}\n")
+    app = Session(anvil, work / "app")
+    depend("v1.0.0")
+    app("run", code=3, has="Fetching shapes v1.0.0")
+    assert "Fetching" not in app("run", code=3), "a fetched package is not fetched again"
+    depend(git("rev-parse", "HEAD~1"))
+    app("run", code=4)
+    depend("release/2")
+    app("run", code=5)
+    for bad, message in (("main", "no tag or commit 'main'"), ("v9", "no tag or commit 'v9'"),
+                         ("--upload-pack=x", "must be a tag or a commit"),
+                         ("../../x", "must be a tag or a commit")):
+        depend(bad)
+        app("run", code=1, has=message)
+    write(work / "other/anvil.toml", (work / "app/anvil.toml").read_text())
+    depend("v1.0.0", 'other = { path = "../other" }\n')
+    write(work / "other/anvil.toml", '[package]\nname = "other"\n\n[dependencies]\n'
+          'shapes = { git = "x", rev = "v2" }\n')
+    app("run", code=1, has="is needed at 'v2' here and at 'v1.0.0' elsewhere")
+
+
 def test_testing(anvil: str, work: pathlib.Path) -> None:
     root = work / "checks"
     write(root / "anvil.toml", '[package]\nname = "checks"\n')
@@ -232,7 +276,7 @@ def main() -> int:
     os.environ.pop("ANVIL_PATH", None)
     work = pathlib.Path(args.workdir).resolve()
     shutil.rmtree(work, ignore_errors=True)
-    for test in (test_projects, test_dependencies, test_testing, test_fmt, test_doc, test_watch):
+    for test in (test_projects, test_dependencies, test_git_dependencies, test_testing, test_fmt, test_doc, test_watch):
         directory = work / test.__name__
         directory.mkdir(parents=True)
         test(args.anvil, directory)

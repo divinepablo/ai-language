@@ -1,11 +1,16 @@
 #include "manifest.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string_view>
 
 namespace anvil::tool {
+
+namespace fs = std::filesystem;
 
 namespace {
 
@@ -72,29 +77,76 @@ bool isPackageName(const std::string& name) {
     return true;
 }
 
-bool collectDependencies(const Manifest& manifest, std::set<std::filesystem::path>& seen,
-                         std::vector<std::filesystem::path>& out, std::string& error) {
-    for (const Dependency& dep : manifest.dependencies) {
-        auto path = dep.spec.find("path");
+/// Walks the dependencies of the project in `project` and of everything it needs.
+class DependencyWalk {
+  public:
+    DependencyWalk(const Manifest& project, std::vector<fs::path>& out, std::string& error,
+                   const Fetch& fetch)
+        : packages_(project.root / "build" / "packages"), out_(out), error_(error), fetch_(fetch) {
         std::error_code ec;
-        std::filesystem::path root =
-            std::filesystem::weakly_canonical(manifest.root / path->second, ec);
-        if (!seen.insert(root).second)
-            continue;
-        std::filesystem::path file = root / "anvil.toml";
-        if (!std::filesystem::exists(file, ec)) {
-            error = (manifest.root / "anvil.toml").string() + ":" + std::to_string(dep.line) +
-                    ": dependency '" + dep.name + "' has no anvil.toml in " + root.string();
-            return false;
-        }
-        auto loaded = loadManifest(file, error);
-        if (!loaded)
-            return false;
-        out.push_back(loaded->sourceDir());
-        if (!collectDependencies(*loaded, seen, out, error))
-            return false;
+        seen_.insert(fs::weakly_canonical(project.root, ec));
     }
-    return true;
+
+    bool visit(const Manifest& manifest) {
+        for (const Dependency& dep : manifest.dependencies) {
+            auto fail = [&](const std::string& message) {
+                error_ = (manifest.root / "anvil.toml").string() + ":" + std::to_string(dep.line) +
+                         ": dependency '" + dep.name + "' " + message;
+                return false;
+            };
+            std::error_code ec;
+            fs::path root;
+            if (auto path = dep.spec.find("path"); path != dep.spec.end()) {
+                root = manifest.root / path->second;
+            } else {
+                // One version of each package: modules have no version in their names.
+                const std::string& rev = dep.spec.at("rev");
+                auto [chosen, first] = revisions_.emplace(dep.name, rev);
+                if (!first && chosen->second != rev)
+                    return fail("is needed at '" + rev + "' here and at '" + chosen->second +
+                                "' elsewhere; change one of them");
+                std::string directory = dep.name + "-" + rev;
+                std::replace(directory.begin(), directory.end(), '/', '_');
+                root = packages_ / directory;
+                if (!fs::exists(root, ec)) {
+                    if (!fetch_)
+                        return fail("has not been fetched; run 'anvil check'");
+                    std::string problem;
+                    if (!fetch_(dep, root, problem))
+                        return fail(problem);
+                }
+            }
+            root = fs::weakly_canonical(root, ec);
+            if (!seen_.insert(root).second)
+                continue;
+            if (!fs::exists(root / "anvil.toml", ec))
+                return fail("has no anvil.toml in " + root.string());
+            auto loaded = loadManifest(root / "anvil.toml", error_);
+            if (!loaded)
+                return false;
+            out_.push_back(loaded->sourceDir());
+            if (!visit(*loaded))
+                return false;
+        }
+        return true;
+    }
+
+  private:
+    fs::path packages_;
+    std::vector<fs::path>& out_;
+    std::string& error_;
+    const Fetch& fetch_;
+    std::set<fs::path> seen_;
+    std::map<std::string, std::string> revisions_; // of Git dependencies, by name
+};
+
+/// A tag or commit name that is safe in a path and on git's command line.
+bool isRevision(const std::string& rev) {
+    if (rev.empty() || rev[0] == '-' || rev[0] == '.' || rev.find("..") != std::string::npos)
+        return false;
+    return std::all_of(rev.begin(), rev.end(), [](unsigned char c) {
+        return std::isalnum(c) || c == '.' || c == '_' || c == '-' || c == '/' || c == '+';
+    });
 }
 
 } // namespace
@@ -166,8 +218,16 @@ std::optional<Manifest> parseManifest(const std::string& text, std::string& erro
         }
         if (!reader.atEnd())
             return fail("unexpected text after '}'");
-        if (dep.spec.size() != 1 || !dep.spec.count("path"))
-            return fail("dependency '" + key + "' needs exactly one key, 'path'");
+        bool isPath = dep.spec.size() == 1 && dep.spec.count("path");
+        bool isGit = dep.spec.size() == 2 && dep.spec.count("git") && dep.spec.count("rev");
+        if (!isPath && !isGit)
+            return fail("dependency '" + key + "' needs either 'path', or 'git' and 'rev'");
+        if (!isPackageName(key))
+            return fail("'" + key + "' is not a package name");
+        if (isGit && (dep.spec["git"].empty() || dep.spec["git"][0] == '-'))
+            return fail("'git' must be the address of a repository");
+        if (isGit && !isRevision(dep.spec["rev"]))
+            return fail("'rev' must be a tag or a commit, not '" + dep.spec["rev"] + "'");
         manifest.dependencies.push_back(std::move(dep));
     }
 
@@ -212,10 +272,8 @@ std::optional<Manifest> loadManifest(const std::filesystem::path& file, std::str
 }
 
 bool dependencyDirs(const Manifest& manifest, std::vector<std::filesystem::path>& out,
-                    std::string& error) {
-    std::error_code ec;
-    std::set<std::filesystem::path> seen{std::filesystem::weakly_canonical(manifest.root, ec)};
-    return collectDependencies(manifest, seen, out, error);
+                    std::string& error, const Fetch& fetch) {
+    return DependencyWalk(manifest, out, error, fetch).visit(manifest);
 }
 
 } // namespace anvil::tool
