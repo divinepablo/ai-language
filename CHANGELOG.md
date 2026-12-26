@@ -14,11 +14,6 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
   the parts of `std.panic` that the compiler calls are private. Use `alloc`, `copy`,
   `alloc_zeroed` and `failed`, or declare the C function yourself.
 
-### Changed
-
-- New language features will only be added to `anvilc1`, which `anvil` and the editor
-  already use. `anvilc` keeps compiling the language as it is now.
-
 ### Added
 
 - A website with all of the documentation, a page for every error code, and examples that run
@@ -28,6 +23,8 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ### Changed
 
+- New language features will only be added to `anvilc1`, which `anvil` and the editor
+  already use. `anvilc` keeps compiling the language as it is now.
 - `anvil doc`, completion and suggestions leave out private names of other modules.
 
 ### Fixed
