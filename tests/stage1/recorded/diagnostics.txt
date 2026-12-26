@@ -1,0 +1,4663 @@
+=== lexer
+error[E0005]: '_' in a numeric literal must sit between digits
+  --> main.anv:3:11
+   |
+ 3 |     a := 1__0
+   |           ^
+
+error[E0005]: expected digits after '0x'
+  --> main.anv:4:10
+   |
+ 4 |     b := 0x
+   |          ^~
+
+error[E0005]: exponent requires at least one digit
+  --> main.anv:5:10
+   |
+ 5 |     c := 1.5e
+   |          ^~~~
+
+error[E0005]: invalid digit '2' in numeric literal
+  --> main.anv:6:13
+   |
+ 6 |     d := 0b12
+   |             ^
+
+error[E0005]: numeric literals take no suffix (found 'px')
+  --> main.anv:7:12
+   |
+ 7 |     e := 10px
+   |            ^~
+   = help: give the variable a type instead, as in 'x: i64 = 10'
+
+error[E0006]: integer literal too large for u64
+  --> main.anv:8:10
+   |
+ 8 |     g := 99999999999999999999999
+   |          ^~~~~~~~~~~~~~~~~~~~~~~
+   = help: the largest value is 18446744073709551615
+
+error[E0004]: \x escape requires two hex digits
+  --> main.anv:9:11
+   |
+ 9 |     h := "\x9z\q"
+   |           ^~
+   = help: pad with a zero, as in '\x0A'
+
+error[E0004]: unknown escape sequence '\q'
+  --> main.anv:9:15
+   |
+ 9 |     h := "\x9z\q"
+   |               ^~
+   = help: to write a backslash itself, double it: '\\'
+
+error[E0002]: unterminated string literal
+   --> main.anv:10:10
+    |
+ 10 |     i := "open
+    |          ^~~~~
+    = help: close it with '"' on the same line; a line break is written '\n'
+
+error[E0003]: character literal contains more than one character
+   --> main.anv:11:10
+    |
+ 11 |     j := 'ab'
+    |          ^~~~
+    = help: text goes in double quotes: "..."
+
+error[E0003]: empty character literal
+   --> main.anv:12:10
+    |
+ 12 |     k := ''
+    |          ^~
+
+error[E0003]: character literal must be a single ASCII character or escape
+   --> main.anv:13:10
+    |
+ 13 |     l := 'é'
+    |          ^~~
+
+error[E0003]: character literal must be a single ASCII character or escape
+   --> main.anv:14:10
+    |
+ 14 |     m := '\xFF'
+    |          ^~~~~~
+
+error[E0003]: unterminated character literal
+   --> main.anv:15:10
+    |
+ 15 |     n := 'x
+    |          ^~
+
+error[E0001]: unexpected character '$'
+   --> main.anv:16:10
+    |
+ 16 |     o := $
+    |          ^
+
+error[E0001]: invalid character in source
+   --> main.anv:17:10
+    |
+ 17 |     p := é
+    |          ^
+
+error[E0005]: '_' in a numeric literal must sit between digits
+   --> main.anv:18:11
+    |
+ 18 |     q := 1_
+    |           ^
+
+error[E0005]: '_' in a numeric literal must sit between digits
+   --> main.anv:19:13
+    |
+ 19 |     r := 5.0_e3
+    |             ^
+
+error[E0005]: expected digits after '0o'
+   --> main.anv:20:10
+    |
+ 20 |     s := 0o8
+    |          ^~
+
+error[E0100]: expected end of statement, found ':='
+   --> main.anv:17:7
+    |
+ 17 |     p := é
+    |       ^~
+
+20 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0005'.
+=== control_byte
+error[E0001]: unexpected character '`'
+  --> main.anv:3:7
+   |
+ 3 | 	a := `
+   | 	     ^
+
+error[E0100]: expected expression, found '}'
+  --> main.anv:4:1
+   |
+ 4 | }
+   | ^
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0001'.
+=== no_module
+error[E0104]: expected 'module' declaration at start of file
+  --> main.anv:1:1
+   |
+ 1 | f :: fn() { }
+   | ^
+   = help: add a first line such as 'module main'
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0104'.
+=== module_name
+error[E0100]: expected module name, found integer literal
+  --> main.anv:1:8
+   |
+ 1 | module 5
+   |        ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== module_dotted
+error[E0100]: expected name after '.', found integer literal
+  --> main.anv:1:10
+   |
+ 1 | module a.5
+   |          ^
+
+error[E0100]: expected module path after 'use', found 'use'
+  --> main.anv:3:1
+   |
+ 3 | use std.
+   | ^~~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== top_level
+error[E0100]: unexpected '}' at top level
+  --> main.anv:2:1
+   |
+ 2 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+error[E0105]: expected declaration; top-level statements are not allowed
+  --> main.anv:3:1
+   |
+ 3 | x = 5
+   | ^
+   = help: functions are declared 'name :: fn() { ... }' and variables 'name := value'; statements go inside a function
+
+error[E0103]: declarations are name-first in Anvil: 'name :: fn ...'
+  --> main.anv:4:1
+   |
+ 4 | fn f() { }
+   | ^~
+   = help: write 'f :: fn ...'
+
+error[E0103]: declarations are name-first in Anvil: 'name :: struct ...'
+  --> main.anv:5:1
+   |
+ 5 | struct S { }
+   | ^~~~~~
+   = help: write 'S :: struct ...'
+
+error[E0103]: declarations are name-first in Anvil: 'name :: choice ...'
+  --> main.anv:6:1
+   |
+ 6 | choice C { }
+   | ^~~~~~
+   = help: write 'C :: choice ...'
+
+error[E0103]: declarations are name-first in Anvil: 'name :: extern ...'
+  --> main.anv:7:1
+   |
+ 7 | extern fn g()
+   | ^~~~~~
+
+error[E0104]: duplicate 'module' declaration
+  --> main.anv:8:1
+   |
+ 8 | module again
+   | ^~~~~~
+   = help: a file is one module; remove this line
+
+error[E0100]: expected declaration, found integer literal
+  --> main.anv:9:1
+   |
+ 9 | 5
+   | ^
+
+error[E0105]: use declarations must appear before other declarations
+   --> main.anv:11:1
+    |
+ 11 | use std.io
+    | ^~~
+    = help: move this line up, below the 'module' line
+
+error[E0105]: use declarations must appear before other declarations
+   --> main.anv:12:1
+    |
+ 12 | use std.nothing
+    | ^~~
+    = help: move this line up, below the 'module' line
+
+error[E0100]: expected 'fn' after 'extern', found 'struct'
+   --> main.anv:13:13
+    |
+ 13 | g :: extern struct
+    |             ^~~~~~
+
+error[E0500]: cannot find module 'std.nothing' (looked for std/nothing.anv next to the importing file, in ANVIL_PATH, and in the stdlib)
+   --> main.anv:12:1
+    |
+ 12 | use std.nothing
+    | ^~~~~~~~~~~~~~~
+
+12 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== functions
+error[E0100]: expected '(' after 'fn', found identifier
+  --> main.anv:2:9
+   |
+ 2 | a :: fn x
+   |         ^
+
+error[E0100]: expected parameter name, found integer literal
+  --> main.anv:3:9
+   |
+ 3 | b :: fn(5: i32) { }
+   |         ^
+
+error[E0100]: expected ':' after parameter name, found 'i32'
+  --> main.anv:4:11
+   |
+ 4 | c :: fn(x i32) { }
+   |           ^~~
+
+error[E0100]: expected a type, found ')'
+  --> main.anv:5:12
+   |
+ 5 | d :: fn(x: ) { }
+   |            ^
+
+error[E0100]: expected ')' after parameters, found '{'
+  --> main.anv:6:16
+   |
+ 6 | e :: fn(x: i32 { }
+   |                ^
+
+error[E0100]: expected a type, found '{'
+  --> main.anv:7:14
+   |
+ 7 | f :: fn() -> { }
+   |              ^
+
+error[E0100]: expected '{', found integer literal
+  --> main.anv:8:11
+   |
+ 8 | g :: fn() 5
+   |           ^
+
+error[E0100]: expected ':' after parameter name, found ')'
+  --> main.anv:9:18
+   |
+ 9 | h :: fn(x: i32, y) -> i32 { return x }
+   |                  ^
+
+8 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== types_bodies
+error[E0100]: expected '{' after 'struct', found identifier
+  --> main.anv:2:13
+   |
+ 2 | A :: struct x
+   |             ^
+
+error[E0100]: expected field name, found integer literal
+  --> main.anv:3:15
+   |
+ 3 | B :: struct { 5: i32, x i32, y: , z: i32 w: i32 }
+   |               ^
+
+error[E0100]: expected ':' after field name, found 'i32'
+  --> main.anv:3:25
+   |
+ 3 | B :: struct { 5: i32, x i32, y: , z: i32 w: i32 }
+   |                         ^~~
+
+error[E0100]: expected a type, found ','
+  --> main.anv:3:33
+   |
+ 3 | B :: struct { 5: i32, x i32, y: , z: i32 w: i32 }
+   |                                 ^
+
+error[E0100]: expected ',' or end of line after field, found identifier
+  --> main.anv:3:42
+   |
+ 3 | B :: struct { 5: i32, x i32, y: , z: i32 w: i32 }
+   |                                          ^
+
+error[E0100]: expected '{' after 'choice', found identifier
+  --> main.anv:4:13
+   |
+ 4 | C :: choice x
+   |             ^
+
+error[E0100]: expected case name, found integer literal
+  --> main.anv:5:15
+   |
+ 5 | D :: choice { 5, A(x), B(x: i32 C(5: i32), E F }
+   |               ^
+
+error[E0100]: expected ':' after field name, found ')'
+  --> main.anv:5:21
+   |
+ 5 | D :: choice { 5, A(x), B(x: i32 C(5: i32), E F }
+   |                     ^
+
+error[E0100]: expected ',' or end of line after field, found identifier
+  --> main.anv:5:33
+   |
+ 5 | D :: choice { 5, A(x), B(x: i32 C(5: i32), E F }
+   |                                 ^
+
+error[E0100]: expected ',' or end of line after case, found identifier
+  --> main.anv:5:46
+   |
+ 5 | D :: choice { 5, A(x), B(x: i32 C(5: i32), E F }
+   |                                              ^
+
+error[E0100]: expected ')' after case payload, found end of file
+  --> main.anv:7:1
+   |
+ 7 | 
+   | ^
+
+error[E0101]: unclosed choice; expected a matching '}'
+  --> main.anv:6:13
+   |
+ 6 | E :: choice { A(x: i32
+   |             ^
+
+12 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== struct_eof
+error[E0101]: unclosed struct; expected a matching '}'
+  --> main.anv:2:13
+   |
+ 2 | A :: struct {
+   |             ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== statements
+error[E0102]: 'else' must sit on the same line as the preceding '}'
+  --> main.anv:3:5
+   |
+ 3 |     else { }
+   |     ^~~~
+   = help: write '} else {' on one line
+
+error[E0105]: constant declarations ('name :: value') are only allowed at the top level
+  --> main.anv:4:5
+   |
+ 4 |     A :: 5
+   |     ^
+   = help: use 'A := ...' here, or move it out of the function
+
+error[E0100]: expected loop variable, found integer literal
+  --> main.anv:5:9
+   |
+ 5 |     for 5 in 0..1 { }
+   |         ^
+
+error[E0100]: expected 'in', found identifier
+  --> main.anv:6:11
+   |
+ 6 |     for i of 0..1 { }
+   |           ^~
+
+error[E0100]: expected declaration, found 'for'
+  --> main.anv:7:5
+   |
+ 7 |     for i in 0 { }
+   |     ^~~
+
+error[E0100]: expected declaration, found 'for'
+  --> main.anv:8:5
+   |
+ 8 |     for i in 0..1 x
+   |     ^~~
+
+error[E0100]: expected declaration, found 'while'
+  --> main.anv:9:5
+   |
+ 9 |     while true x
+   |     ^~~~~
+
+error[E0100]: expected declaration, found 'if'
+   --> main.anv:10:5
+    |
+ 10 |     if true x
+    |     ^~
+
+error[E0100]: expected declaration, found 'if'
+   --> main.anv:11:5
+    |
+ 11 |     if true { } else x
+    |     ^~
+
+error[E0100]: expected declaration, found 'else'
+   --> main.anv:11:17
+    |
+ 11 |     if true { } else x
+    |                 ^~~~
+
+error[E0100]: expected declaration, found 'if'
+   --> main.anv:12:5
+    |
+ 12 |     if true { }
+    |     ^~
+
+error[E0100]: expected declaration, found 'else'
+   --> main.anv:13:5
+    |
+ 13 |     else { }
+    |     ^~~~
+
+error[E0100]: expected declaration, found 'match'
+   --> main.anv:14:5
+    |
+ 14 |     match 1 x
+    |     ^~~~~
+
+error[E0100]: expected declaration, found 'match'
+   --> main.anv:15:5
+    |
+ 15 |     match 1 {
+    |     ^~~~~
+
+error[E0100]: expected a type, found '='
+   --> main.anv:23:8
+    |
+ 23 |     x: = 5
+    |        ^
+
+error[E0105]: expected declaration; top-level statements are not allowed
+   --> main.anv:24:5
+    |
+ 24 |     a b
+    |     ^
+    = help: functions are declared 'name :: fn() { ... }' and variables 'name := value'; statements go inside a function
+
+error[E0100]: expected declaration, found 'return'
+   --> main.anv:25:5
+    |
+ 25 |     return return
+    |     ^~~~~~
+
+error[E0100]: expected declaration, found 'break'
+   --> main.anv:26:5
+    |
+ 26 |     break 5
+    |     ^~~~~
+
+error[E0100]: unexpected '}' at top level
+   --> main.anv:27:1
+    |
+ 27 | }
+    | ^
+    = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+19 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0102'.
+=== unclosed
+error[E0101]: unclosed block; expected a matching '}'
+  --> main.anv:3:13
+   |
+ 3 |     if true {
+   |             ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== unclosed_match
+error[E0101]: unclosed match; expected a matching '}'
+  --> main.anv:3:13
+   |
+ 3 |     match 1 {
+   |             ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== expressions
+error[E0100]: expected ')' after arguments, found end of statement
+  --> main.anv:4:13
+   |
+ 4 |     a := f(1
+   |             ^
+
+error[E0100]: expected ']' after index, found end of statement
+  --> main.anv:5:13
+   |
+ 5 |     b := a[1
+   |             ^
+
+error[E0100]: expected field name after '.', found integer literal
+  --> main.anv:6:12
+   |
+ 6 |     c := a.5
+   |            ^
+
+error[E0100]: expected field name, found integer literal
+  --> main.anv:7:13
+   |
+ 7 |     d := S{ 5: 1 }
+   |             ^
+
+error[E0100]: expected ':' after field name, found integer literal
+  --> main.anv:8:15
+   |
+ 8 |     e := S{ x 1 }
+   |               ^
+
+error[E0100]: expected ',' or end of line after field value, found identifier
+  --> main.anv:9:18
+   |
+ 9 |     g := S{ x: 1 y: 2 }
+   |                  ^
+
+error[E0100]: expected ')', found end of statement
+   --> main.anv:10:12
+    |
+ 10 |     h := (1
+    |            ^
+
+error[E0100]: expected '(' after 'cast', found integer literal
+   --> main.anv:11:15
+    |
+ 11 |     i := cast 5
+    |               ^
+
+error[E0100]: expected a type, found integer literal
+   --> main.anv:12:15
+    |
+ 12 |     j := cast(5, 1)
+    |               ^
+
+error[E0100]: expected end of statement, found ','
+   --> main.anv:12:16
+    |
+ 12 |     j := cast(5, 1)
+    |                ^
+
+error[E0100]: expected ',' between cast type and value, found integer literal
+   --> main.anv:13:19
+    |
+ 13 |     k := cast(i32 1)
+    |                   ^
+
+error[E0100]: expected end of statement, found ')'
+   --> main.anv:13:20
+    |
+ 13 |     k := cast(i32 1)
+    |                    ^
+
+error[E0100]: expected ')' at end of cast, found end of statement
+   --> main.anv:14:21
+    |
+ 14 |     l := cast(i32, 1
+    |                     ^
+
+error[E0100]: expected '(' after 'sizeof', found 'i32'
+   --> main.anv:15:17
+    |
+ 15 |     m := sizeof i32
+    |                 ^~~
+
+error[E0100]: expected a type, found integer literal
+   --> main.anv:16:17
+    |
+ 16 |     n := sizeof(5)
+    |                 ^
+
+error[E0100]: expected end of statement, found ')'
+   --> main.anv:16:18
+    |
+ 16 |     n := sizeof(5)
+    |                  ^
+
+error[E0100]: expected ')' at end of sizeof, found end of statement
+   --> main.anv:17:20
+    |
+ 17 |     o := sizeof(i32
+    |                    ^
+
+error[E0100]: expected expression, found '+'
+   --> main.anv:18:10
+    |
+ 18 |     p := +
+    |          ^
+
+error[E0100]: expected end of statement, found identifier
+   --> main.anv:19:5
+    |
+ 19 |     q := 1 +
+    |     ^
+
+19 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== type_syntax
+error[E0100]: expected type name after '.', found integer literal
+  --> main.anv:2:8
+   |
+ 2 | a: std.5
+   |        ^
+
+error[E0100]: expected ']' after array size, found end of statement
+  --> main.anv:3:6
+   |
+ 3 | b: [4
+   |      ^
+
+error[E0100]: expected a type, found end of statement
+  --> main.anv:4:7
+   |
+ 4 | c: [4]
+   |       ^
+
+error[E0100]: expected ']' after array size, found 'i32'
+  --> main.anv:5:7
+   |
+ 5 | d: [4 i32
+   |       ^~~
+
+error[E0100]: expected '(' in function type, found 'i32'
+  --> main.anv:6:7
+   |
+ 6 | e: fn i32
+   |       ^~~
+
+error[E0100]: expected ')' in function type, found end of statement
+  --> main.anv:7:10
+   |
+ 7 | g: fn(i32
+   |          ^
+
+error[E0100]: expected a type, found integer literal
+  --> main.anv:8:7
+   |
+ 8 | h: fn(5)
+   |       ^
+
+error[E0100]: expected a type, found end of statement
+  --> main.anv:9:5
+   |
+ 9 | i: ^
+   |     ^
+
+error[E0100]: expected a type, found end of statement
+   --> main.anv:10:6
+    |
+ 10 | j: []
+    |      ^
+
+error[E0100]: expected a type, found end of file
+   --> main.anv:12:1
+    |
+ 12 | 
+    | ^
+
+10 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== modules
+error[E0500]: cannot find module 'missing.thing' (looked for missing/thing.anv next to the importing file, in ANVIL_PATH, and in the stdlib)
+  --> main.anv:2:1
+   |
+ 2 | use missing.thing
+   | ^~~~~~~~~~~~~~~~~
+
+error[E0501]: cyclic import of module 'loop_a'
+  --> loop_b.anv:2:1
+   |
+ 2 | use loop_a
+   | ^~~~~~~~~~
+
+error[E0100]: expected name after '.', found 'else'
+  --> other/name.anv:1:18
+   |
+ 1 | module something.else
+   |                  ^~~~
+
+error[E0502]: file 'other/name.anv' declares module '', expected 'other.name'
+  --> main.anv:4:1
+   |
+ 4 | use other.name
+   | ^~~~~~~~~~~~~~
+
+error[E0100]: expected parameter name, found '{'
+  --> badsyntax.anv:2:10
+   |
+ 2 | f :: fn( { }
+   |          ^
+
+5 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0500'.
+=== redeclared_across
+error[E0202]: redeclaration of 'f'
+  --> main.anv:5:1
+   |
+ 5 | f :: fn() { }
+   | ^
+note: previous declaration of 'f' here
+  --> main.anv:4:1
+   |
+ 4 | f :: fn() { }
+   | ^
+
+error[E0202]: redeclaration of 'S'
+  --> main.anv:7:1
+   |
+ 7 | S :: struct { b: i32 }
+   | ^
+note: previous declaration of 'S' here
+  --> main.anv:6:1
+   |
+ 6 | S :: struct { a: i32 }
+   | ^
+
+error[E0202]: redeclaration of 'x'
+  --> lib.anv:3:1
+   |
+ 3 | x :: 2
+   | ^
+note: previous declaration of 'x' here
+  --> lib.anv:2:1
+   |
+ 2 | x :: 1
+   | ^
+
+error[E0202]: redeclaration of 'lib'
+  --> main.anv:2:1
+   |
+ 2 | use lib
+   | ^~~~~~~
+note: previous declaration of 'lib' here
+  --> main.anv:3:1
+   |
+ 3 | lib :: 5
+   | ^~~
+
+error[E0203]: type 'S' has no field 'a'
+  --> main.anv:8:33
+   |
+ 8 | g :: fn(s: S) -> i32 { return s.a }
+   |                                 ^
+note: 'S' declared here
+  --> main.anv:7:1
+   |
+ 7 | S :: struct { b: i32 }
+   | ^
+
+5 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== type_definitions
+error[E0202]: duplicate field 'x' in struct 'A'
+  --> main.anv:2:23
+   |
+ 2 | A :: struct { x: i32, x: i64, y: Missing }
+   |                       ^
+note: first declared here
+  --> main.anv:2:15
+   |
+ 2 | A :: struct { x: i32, x: i64, y: Missing }
+   |               ^
+
+error[E0201]: unknown type 'Missing'
+  --> main.anv:2:34
+   |
+ 2 | A :: struct { x: i32, x: i64, y: Missing }
+   |                                  ^~~~~~~
+
+error[E0202]: duplicate case 'A' in choice 'D'
+  --> main.anv:5:18
+   |
+ 5 | D :: choice { A, A, P(x: i32, x: i32) }
+   |                  ^
+
+error[E0202]: duplicate field 'x' in case 'P'
+  --> main.anv:5:31
+   |
+ 5 | D :: choice { A, A, P(x: i32, x: i32) }
+   |                               ^
+
+error[E0308]: struct 'B' contains itself by value
+  --> main.anv:3:1
+   |
+ 3 | B :: struct { a: C }
+   | ^
+
+error[E0308]: struct 'F' contains itself by value
+  --> main.anv:7:1
+   |
+ 7 | F :: struct { e: G }
+   | ^
+
+error[E0308]: choice 'E' contains itself by value
+  --> main.anv:6:1
+   |
+ 6 | E :: choice { R(e: E), N }
+   | ^
+
+7 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== signatures
+error[E0202]: duplicate parameter 'a'
+  --> main.anv:3:17
+   |
+ 3 | f :: fn(a: i32, a: i32) { }
+   |                 ^
+note: first declared here
+  --> main.anv:3:9
+   |
+ 3 | f :: fn(a: i32, a: i32) { }
+   |         ^
+
+error[E0309]: extern functions cannot take 'S' by value; pass a pointer instead
+  --> main.anv:4:16
+   |
+ 4 | g :: extern fn(s: S, t: str) -> S
+   |                ^
+
+error[E0309]: extern functions cannot take '[]u8' by value; pass a pointer instead
+  --> main.anv:4:22
+   |
+ 4 | g :: extern fn(s: S, t: str) -> S
+   |                      ^
+
+error[E0309]: extern functions cannot return 'S' by value
+  --> main.anv:4:1
+   |
+ 4 | g :: extern fn(s: S, t: str) -> S
+   | ^
+
+error[E0201]: unknown type 'Strukt'; did you mean 'S1truct'?
+  --> main.anv:5:12
+   |
+ 5 | h :: fn(a: Strukt, b: h, c: nomod.T, d: f.T) { }
+   |            ^~~~~~
+
+error[E0204]: 'h' is not a type
+  --> main.anv:5:23
+   |
+ 5 | h :: fn(a: Strukt, b: h, c: nomod.T, d: f.T) { }
+   |                       ^
+
+error[E0200]: 'nomod' is not an imported module
+  --> main.anv:5:29
+   |
+ 5 | h :: fn(a: Strukt, b: h, c: nomod.T, d: f.T) { }
+   |                             ^~~~~~~
+   = help: import it at the top of the file with 'use'
+
+error[E0200]: 'f' is not an imported module
+  --> main.anv:5:41
+   |
+ 5 | h :: fn(a: Strukt, b: h, c: nomod.T, d: f.T) { }
+   |                                         ^~~
+   = help: import it at the top of the file with 'use'
+
+error[E0201]: unknown type 'Struct'; did you mean 'S1truct'?
+  --> main.anv:7:12
+   |
+ 7 | i :: fn(a: Struct) { }
+   |            ^~~~~~
+
+9 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== module_types
+error[E0203]: module 'lib' has no type 'Q'
+  --> main.anv:4:4
+   |
+ 4 | b: lib.Q
+   |    ^~~~~
+
+error[E0203]: module 'lib' has no type 'f'
+  --> main.anv:5:4
+   |
+ 5 | c: lib.f
+   |    ^~~~~
+
+error[E0204]: 'lib' is not a type
+  --> main.anv:6:4
+   |
+ 6 | d: lib
+   |    ^~~
+
+error[E0200]: 'main' is not an imported module
+  --> main.anv:7:4
+   |
+ 7 | e: main.T
+   |    ^~~~~~
+   = help: import it at the top of the file with 'use'
+
+4 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0203'.
+=== constants
+error[E0312]: constant initializer must be a constant expression
+  --> main.anv:4:6
+   |
+ 4 | A :: f()
+   |      ^~~
+
+error[E0312]: constant initializer must be a constant expression
+  --> main.anv:5:6
+   |
+ 5 | B :: "text"
+   |      ^~~~~~
+
+error[E0312]: constant initializer must be a constant expression
+  --> main.anv:6:6
+   |
+ 6 | C :: 1 / 0
+   |      ^~~~~
+
+error[E0312]: global initializer must be a constant expression
+  --> main.anv:7:6
+   |
+ 7 | g := f()
+   |      ^~~
+
+error[E0310]: cannot infer a type from an expression that returns nothing
+  --> main.anv:8:6
+   |
+ 8 | h := v()
+   |      ^~~
+
+error[E0312]: global initializer must be a constant expression
+  --> main.anv:8:6
+   |
+ 8 | h := v()
+   |      ^~~
+
+error[E0300]: initializer: expected 'i32', found 'f64'
+  --> main.anv:9:10
+   |
+ 9 | i: i32 = 2.5
+   |          ^~~
+   = help: convert it explicitly: 'cast(i32, 2.5)'
+
+error[E0302]: integer literal does not fit in type 'u8'
+   --> main.anv:10:9
+    |
+ 10 | j: u8 = 300
+    |         ^~~
+    = help: 'u8' holds 0 to 255
+
+error[E0311]: array size must be positive
+   --> main.anv:11:5
+    |
+ 11 | k: [0]i32
+    |     ^
+
+error[E0311]: array size must be a constant expression
+   --> main.anv:12:5
+    |
+ 12 | l: [f]i32
+    |     ^
+
+error[E0311]: array size must be positive
+   --> main.anv:13:5
+    |
+ 13 | m: [999999999999999]i32
+    |     ^~~~~~~~~~~~~~~
+
+error[E0300]: initializer: expected 'i32', found 'bool'
+   --> main.anv:14:10
+    |
+ 14 | n: i32 = true
+    |          ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0312]: global initializer must be a constant expression
+   --> main.anv:15:6
+    |
+ 15 | o := later
+    |      ^~~~~
+
+error[E0300]: initializer: expected 'i32', found 'u8'
+   --> main.anv:18:10
+    |
+ 18 | q: i32 = p
+    |          ^
+    = help: convert it explicitly: 'cast(i32, p)'
+
+error[E0312]: global initializer must be a constant expression
+   --> main.anv:18:10
+    |
+ 18 | q: i32 = p
+    |          ^
+
+15 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0312'.
+=== returns
+error[E0400]: function 'a' must return a value on all paths
+  --> main.anv:2:1
+   |
+ 2 | a :: fn() -> i32 { }
+   | ^
+   = help: add a 'return' after the last statement
+
+error[E0400]: function 'b' must return a value on all paths
+  --> main.anv:3:1
+   |
+ 3 | b :: fn(x: i32) -> i32 {
+   | ^
+   = help: add a 'return' after the last statement
+
+error[E0400]: function 'c' must return a value on all paths
+  --> main.anv:6:1
+   |
+ 6 | c :: fn(x: i32) -> i32 {
+   | ^
+   = help: add a 'return' after the last statement
+
+error[E0400]: function 'd' must return a value on all paths
+  --> main.anv:9:1
+   |
+ 9 | d :: fn(x: i32) -> i32 {
+   | ^
+   = help: add a 'return' after the last statement
+
+error[E0400]: function 'e' must return a value on all paths
+   --> main.anv:15:1
+    |
+ 15 | e :: fn(x: i32) -> i32 {
+    | ^
+    = help: add a 'return' after the last statement
+
+error[E0401]: return without a value in a function returning 'i32'
+   --> main.anv:18:20
+    |
+ 18 | f :: fn() -> i32 { return }
+    |                    ^~~~~~
+
+error[E0401]: this function does not return a value
+   --> main.anv:19:13
+    |
+ 19 | g :: fn() { return 5 }
+    |             ^~~~~~~~
+    = help: to return one, declare its type: 'g :: fn(...) -> T'
+
+error[E0300]: return value: expected 'i32', found 'bool'
+   --> main.anv:20:27
+    |
+ 20 | h :: fn() -> i32 { return true }
+    |                           ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+note: return type declared here
+   --> main.anv:20:14
+    |
+ 20 | h :: fn() -> i32 { return true }
+    |              ^~~
+
+8 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0400'.
+=== statements_typed
+error[E0402]: break outside of a loop
+  --> main.anv:6:5
+   |
+ 6 |     break
+   |     ^~~~~
+
+error[E0402]: continue outside of a loop
+  --> main.anv:7:5
+   |
+ 7 |     continue
+   |     ^~~~~~~~
+
+error[E0303]: condition must be 'bool', found 'i32'
+  --> main.anv:8:8
+   |
+ 8 |     if 5 { }
+   |        ^
+   = help: compare it with something: '5 != 0'
+
+error[E0303]: condition must be 'bool', found 'i32'
+  --> main.anv:9:11
+   |
+ 9 |     while p { }
+   |           ^
+   = help: compare it with something: 'p != 0'
+
+error[E0301]: for-range bounds must be integers of the same type
+   --> main.anv:10:14
+    |
+ 10 |     for i in 0..true { }
+    |              ^~~~~~~
+
+error[E0301]: for-range bounds must be integers of the same type
+   --> main.anv:11:14
+    |
+ 11 |     for i in 1.5..2.5 { }
+    |              ^~~~~~~~
+
+error[E0301]: for-range bounds must be integers of the same type
+   --> main.anv:12:14
+    |
+ 12 |     for i in p..cast(i64, 9) { }
+    |              ^~~~~~~~~~~~~~~
+
+error[E0202]: redeclaration of 'p'
+   --> main.anv:13:5
+    |
+ 13 |     p := 1
+    |     ^
+note: previous declaration of 'p' here
+   --> main.anv:5:9
+    |
+  5 | f :: fn(p: i32) -> i32 {
+    |         ^
+
+error[E0202]: redeclaration of 'x'
+   --> main.anv:15:5
+    |
+ 15 |     x := 2.5
+    |     ^
+    = help: to change the existing variable, use '=' instead of ':='
+note: previous declaration of 'x' here
+   --> main.anv:14:5
+    |
+ 14 |     x := 1
+    |     ^
+
+error[E0300]: initializer: expected 'i32', found 'f64'
+   --> main.anv:16:14
+    |
+ 16 |     y: i32 = x
+    |              ^
+    = help: convert it explicitly: 'cast(i32, x)'
+
+error[E0307]: cannot assign to constant 'K'
+   --> main.anv:17:5
+    |
+ 17 |     K = 6
+    |     ^
+    = help: '::' declares a constant; for a value that changes, declare a variable with ':='
+
+error[E0307]: cannot assign to a function
+   --> main.anv:18:5
+    |
+ 18 |     f = f
+    |     ^
+
+error[E0307]: left side of assignment is not assignable
+   --> main.anv:19:5
+    |
+ 19 |     5 = 6
+    |     ^
+
+error[E0204]: type 'S' cannot be used as a value
+   --> main.anv:20:5
+    |
+ 20 |     S = 1
+    |     ^
+
+error[E0307]: left side of assignment is not assignable
+   --> main.anv:21:5
+    |
+ 21 |     f(1) = 2
+    |     ^~~~
+
+error[E0300]: assignment: expected '[3]i32', found 'i32'
+   --> main.anv:23:9
+    |
+ 23 |     a = 5
+    |         ^
+
+error[E0300]: assignment: expected 'i32', found 'bool'
+   --> main.anv:24:12
+    |
+ 24 |     a[0] = true
+    |            ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0305]: cannot index a value of type 'i32'
+   --> main.anv:25:5
+    |
+ 25 |     K[0] = 1
+    |     ^
+
+error[E0305]: cannot index a value of type 'i32'
+   --> main.anv:26:5
+    |
+ 26 |     a[0][1] = 2
+    |     ^~~~
+
+error[E0301]: operator '+=' requires matching numeric operands, found 'i32' and 'f64'
+   --> main.anv:28:7
+    |
+ 28 |     p += 1.5
+    |       ^~
+    = help: convert it explicitly: 'cast(i32, 1.5)'
+
+error[E0301]: operator '*=' requires matching numeric operands, found 'i32' and 'bool'
+   --> main.anv:29:7
+    |
+ 29 |     p *= true
+    |       ^~
+
+error[E0301]: operator '%=' requires matching integer operands, found 'i32' and 'f64'
+   --> main.anv:30:7
+    |
+ 30 |     p %= 2.5
+    |       ^~
+
+error[E0301]: operator '&=' requires matching integer operands, found 'i32' and 'bool'
+   --> main.anv:31:7
+    |
+ 31 |     p &= true
+    |       ^~
+
+error[E0301]: operator '<<=' requires integer operands, found 'i32' and 'f64'
+   --> main.anv:32:7
+    |
+ 32 |     p <<= 1.5
+    |       ^~~
+
+error[E0301]: operator '+=' requires matching numeric operands, found 'S' and 'S'
+   --> main.anv:34:7
+    |
+ 34 |     s += s
+    |       ^~
+
+error[E0300]: assignment: expected 'i32', found 'bool'
+   --> main.anv:36:11
+    |
+ 36 |     s.x = false
+    |           ^~~~~
+    = help: convert it explicitly: 'cast(i32, false)'
+
+error[E0300]: initializer: expected 'i32', found 'void'
+   --> main.anv:37:14
+    |
+ 37 |     z: i32 = g()
+    |              ^~~
+
+error[E0310]: cannot infer a type from an expression that returns nothing
+   --> main.anv:38:10
+    |
+ 38 |     w := g()
+    |          ^~~
+
+28 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0402'.
+=== matches
+error[E0304]: case 'Circle' has 1 payload field(s), but the pattern binds 2
+  --> main.anv:5:9
+   |
+ 5 |         Circle(a, b2) -> { }
+   |         ^~~~~~~~~~~~~
+
+error[E0404]: duplicate match arm for case 'Circle'
+  --> main.anv:6:9
+   |
+ 6 |         Circle(a) -> { a := 5 }
+   |         ^~~~~~~~~
+
+error[E0202]: redeclaration of 'a'
+  --> main.anv:6:24
+   |
+ 6 |         Circle(a) -> { a := 5 }
+   |                        ^
+   = help: to change the existing variable, use '=' instead of ':='
+note: previous declaration of 'a' here
+  --> main.anv:6:9
+   |
+ 6 |         Circle(a) -> { a := 5 }
+   |         ^~~~~~~~~
+
+error[E0203]: 'Circel' is not a case of 'Shape'; did you mean 'Circle'?
+  --> main.anv:7:9
+   |
+ 7 |         Circel(a) -> { }
+   |         ^~~~~~~~~
+
+error[E0404]: pattern does not match the scrutinee type
+  --> main.anv:8:9
+   |
+ 8 |         1 -> { }
+   |         ^
+
+error[E0202]: redeclaration of 'a'
+  --> main.anv:9:9
+   |
+ 9 |         Square(a, a) -> { }
+   |         ^~~~~~~~~~~~
+   = help: to change the existing variable, use '=' instead of ':='
+note: previous declaration of 'a' here
+  --> main.anv:9:9
+   |
+ 9 |         Square(a, a) -> { }
+   |         ^~~~~~~~~~~~
+
+error[E0403]: match on 'Shape' does not cover all cases
+  --> main.anv:4:11
+   |
+ 4 |     match s {
+   |           ^
+   = help: add an arm for 'Empty', or a '_' arm for the rest
+
+error[E0404]: duplicate match arm for value 1
+   --> main.anv:13:9
+    |
+ 13 |         1 -> { }
+    |         ^
+
+error[E0302]: integer literal does not fit in type 'u8'
+   --> main.anv:14:9
+    |
+ 14 |         300 -> { }
+    |         ^~~
+    = help: 'u8' holds 0 to 255
+
+error[E0404]: pattern does not match the scrutinee type
+   --> main.anv:15:9
+    |
+ 15 |         Circle(r) -> { }
+    |         ^~~~~~~~~
+
+error[E0403]: match on integers requires a '_' arm
+   --> main.anv:11:11
+    |
+ 11 |     match n {
+    |           ^
+    = help: add '_ -> { ... }' for every other value
+
+error[E0404]: match requires an integer or choice value, found 'bool'
+   --> main.anv:17:11
+    |
+ 17 |     match b {
+    |           ^
+
+error[E0200]: undeclared identifier 'undefined'
+   --> main.anv:21:11
+    |
+ 21 |     match undefined {
+    |           ^~~~~~~~~
+
+error[E0403]: match on 'Shape' does not cover all cases
+   --> main.anv:25:11
+    |
+ 25 |     match s { Empty -> { } }
+    |           ^
+    = help: add arms for 'Circle' and 'Square', or a '_' arm for the rest
+
+14 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0304'.
+=== operators
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+  --> main.anv:4:13
+   |
+ 4 |     x1 := a + b
+   |             ^
+   = help: convert one side, for example 'cast(i64, a)'
+
+error[E0301]: operator '-' requires matching numeric operands, found 'i32' and 'bool'
+  --> main.anv:5:13
+   |
+ 5 |     x2 := a - c
+   |             ^
+
+error[E0301]: operator '*' requires matching numeric operands, found 'i32' and 'f64'
+  --> main.anv:6:13
+   |
+ 6 |     x3 := a * d
+   |             ^
+   = help: convert one side, for example 'cast(f64, a)'
+
+error[E0301]: operator '/' requires matching numeric operands, found 'bool' and 'bool'
+  --> main.anv:7:13
+   |
+ 7 |     x4 := c / c
+   |             ^
+
+error[E0301]: operator '%' requires matching integer operands, found 'f64' and 'f64'
+  --> main.anv:8:13
+   |
+ 8 |     x5 := d % d
+   |             ^
+
+error[E0301]: comparison requires matching operand types, found 'i32' and 'i64'
+  --> main.anv:9:13
+   |
+ 9 |     x6 := a == b
+   |             ^~
+   = help: convert one side, for example 'cast(i64, a)'
+
+error[E0301]: values of type 'S' cannot be compared
+   --> main.anv:10:13
+    |
+ 10 |     x7 := s == s
+    |             ^~
+
+error[E0301]: values of type 'S' cannot be ordered
+   --> main.anv:11:13
+    |
+ 11 |     x8 := s < s
+    |             ^
+
+error[E0301]: values of type 'bool' cannot be ordered
+   --> main.anv:12:13
+    |
+ 12 |     x9 := c < c
+    |             ^
+
+error[E0301]: operator '&&' requires 'bool' operands, found 'i32' and 'bool'
+   --> main.anv:13:13
+    |
+ 13 |     y1 := a && c
+    |             ^~
+
+error[E0301]: operator '||' requires 'bool' operands, found 'bool' and 'i32'
+   --> main.anv:14:13
+    |
+ 14 |     y2 := c || a
+    |             ^~
+
+error[E0301]: operator '&' requires matching integer operands, found 'i32' and 'i64'
+   --> main.anv:15:13
+    |
+ 15 |     y3 := a & b
+    |             ^
+    = help: convert one side, for example 'cast(i64, a)'
+
+error[E0301]: operator '|' requires matching integer operands, found 'i32' and 'bool'
+   --> main.anv:16:13
+    |
+ 16 |     y4 := a | c
+    |             ^
+
+error[E0301]: operator '~' requires matching integer operands, found 'f64' and 'f64'
+   --> main.anv:17:13
+    |
+ 17 |     y5 := d ~ d
+    |             ^
+
+error[E0301]: operator '<<' requires integer operands, found 'i32' and 'f64'
+   --> main.anv:18:13
+    |
+ 18 |     y6 := a << d
+    |             ^~
+
+error[E0301]: operator '>>' requires integer operands, found 'bool' and 'i32'
+   --> main.anv:19:13
+    |
+ 19 |     y7 := c >> a
+    |             ^~
+
+error[E0301]: cannot negate a value of type 'u32'
+   --> main.anv:20:11
+    |
+ 20 |     y8 := -u
+    |           ^~
+    = help: 'u32' is unsigned; use a signed type such as 'i32'
+
+error[E0301]: cannot negate a value of type 'bool'
+   --> main.anv:21:11
+    |
+ 21 |     y9 := -c
+    |           ^~
+
+error[E0301]: operator '!' requires 'bool', found 'i32'
+   --> main.anv:22:11
+    |
+ 22 |     z1 := !a
+    |           ^~
+
+error[E0301]: operator '~' requires an integer, found 'f64'
+   --> main.anv:23:11
+    |
+ 23 |     z2 := ~d
+    |           ^~
+
+error[E0307]: cannot take the address of this expression
+   --> main.anv:24:11
+    |
+ 24 |     z3 := &5
+    |           ^~
+
+error[E0307]: cannot take the address of this expression
+   --> main.anv:25:11
+    |
+ 25 |     z4 := &(a + 1)
+    |           ^~~~~~~
+
+error[E0305]: cannot dereference a value of type 'i32'
+   --> main.anv:26:11
+    |
+ 26 |     z5 := a^
+    |           ^~
+    = help: only pointers ('^T') can be dereferenced
+
+error[E0301]: operator '+' requires matching numeric operands, found '^i32' and '^i32'
+   --> main.anv:27:13
+    |
+ 27 |     z6 := p + p
+    |             ^
+
+error[E0302]: integer literal does not fit in type 'i8'
+   --> main.anv:28:14
+    |
+ 28 |     z7: i8 = 128
+    |              ^~~
+    = help: 'i8' holds -128 to 127
+
+error[E0302]: integer literal does not fit in type 'i8'
+   --> main.anv:29:14
+    |
+ 29 |     z8: i8 = -129
+    |              ^~~~
+    = help: 'i8' holds -128 to 127
+
+error[E0301]: cannot negate a value of type 'u8'
+   --> main.anv:30:14
+    |
+ 30 |     z9: u8 = -1
+    |              ^~
+    = help: 'u8' is unsigned; use a signed type such as 'i32'
+
+error[E0306]: invalid cast from 'i32' to 'S'
+   --> main.anv:32:11
+    |
+ 32 |     w2 := cast(S, a)
+    |           ^~~~~~~~~~
+
+error[E0306]: invalid cast from 'S' to 'i32'
+   --> main.anv:33:11
+    |
+ 33 |     w3 := cast(i32, s)
+    |           ^~~~~~~~~~~~
+
+error[E0306]: invalid cast from 'i32' to '^i32'
+   --> main.anv:34:11
+    |
+ 34 |     w4 := cast(^i32, a)
+    |           ^~~~~~~~~~~~~
+    = help: go through usize: 'cast(^i32, cast(usize, a))'
+
+error[E0201]: unknown type 'Nope'
+   --> main.anv:35:16
+    |
+ 35 |     w5 := cast(Nope, a)
+    |                ^~~~
+
+error[E0307]: cannot take the address of this expression
+   --> main.anv:36:11
+    |
+ 36 |     w6 := &f
+    |           ^~
+
+error[E0201]: unknown type 'Nope'
+   --> main.anv:37:18
+    |
+ 37 |     w7 := sizeof(Nope)
+    |                  ^~~~
+
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'S'
+   --> main.anv:38:13
+    |
+ 38 |     w8 := 1 + s
+    |             ^
+
+34 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0301'.
+=== calls
+error[E0304]: function 'f' takes 2 argument(s), 1 given
+  --> main.anv:6:5
+   |
+ 6 |     f(1)
+   |     ^~~~
+note: 'f' is declared here
+  --> main.anv:4:1
+   |
+ 4 | f :: fn(count: i32, flag: bool) -> i32 { return count }
+   | ^
+
+error[E0304]: function 'f' takes 2 argument(s), 3 given
+  --> main.anv:7:5
+   |
+ 7 |     f(1, true, 3)
+   |     ^~~~~~~~~~~~~
+note: 'f' is declared here
+  --> main.anv:4:1
+   |
+ 4 | f :: fn(count: i32, flag: bool) -> i32 { return count }
+   | ^
+
+error[E0300]: argument 1 to 'f': expected 'i32', found 'bool'
+  --> main.anv:8:7
+   |
+ 8 |     f(true, 1)
+   |       ^~~~
+   = help: convert it explicitly: 'cast(i32, true)'
+note: parameter declared here
+  --> main.anv:4:9
+   |
+ 4 | f :: fn(count: i32, flag: bool) -> i32 { return count }
+   |         ^~~~~
+
+error[E0300]: argument 2 to 'f': expected 'bool', found 'i32'
+  --> main.anv:8:13
+   |
+ 8 |     f(true, 1)
+   |             ^
+   = help: compare it with something: '1 != 0'
+note: parameter declared here
+  --> main.anv:4:21
+   |
+ 4 | f :: fn(count: i32, flag: bool) -> i32 { return count }
+   |                     ^~~~
+
+error[E0300]: argument 1 to 'f': expected 'i32', found '[]u8'
+  --> main.anv:9:7
+   |
+ 9 |     f("x", undeclared)
+   |       ^~~
+note: parameter declared here
+  --> main.anv:4:9
+   |
+ 4 | f :: fn(count: i32, flag: bool) -> i32 { return count }
+   |         ^~~~~
+
+error[E0200]: undeclared identifier 'undeclared'
+  --> main.anv:9:12
+   |
+ 9 |     f("x", undeclared)
+   |            ^~~~~~~~~~
+
+error[E0300]: argument 1: expected 'i32', found 'bool'
+   --> main.anv:10:10
+    |
+ 10 |     s.cb(true)
+    |          ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0304]: function takes 1 argument(s), 0 given
+   --> main.anv:11:5
+    |
+ 11 |     s.cb()
+    |     ^~~~~~
+
+error[E0305]: cannot call a value of type 'i32'
+   --> main.anv:12:5
+    |
+ 12 |     5(1, nope)
+    |     ^~~~~~~~~~
+
+error[E0200]: undeclared identifier 'nope'
+   --> main.anv:12:10
+    |
+ 12 |     5(1, nope)
+    |          ^~~~
+
+error[E0200]: undeclared identifier 'missing'
+   --> main.anv:13:5
+    |
+ 13 |     missing(1, nope)
+    |     ^~~~~~~
+
+error[E0200]: undeclared identifier 'nope'
+   --> main.anv:13:16
+    |
+ 13 |     missing(1, nope)
+    |                ^~~~
+
+error[E0304]: case 'Circle' takes a payload; construct it with 'Shape.Circle(...)'
+   --> main.anv:14:16
+    |
+ 14 |     x := Shape.Circle
+    |                ^~~~~~
+
+error[E0304]: case 'Empty' has no payload; write 'Shape.Empty'
+   --> main.anv:15:10
+    |
+ 15 |     y := Shape.Empty()
+    |          ^~~~~~~~~~~~~
+
+error[E0300]: argument 1 to 'Shape.Circle': expected 'i32', found 'bool'
+   --> main.anv:16:23
+    |
+ 16 |     z := Shape.Circle(true)
+    |                       ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0304]: case 'Circle' expects 1 argument(s), 0 given
+   --> main.anv:17:10
+    |
+ 17 |     w := Shape.Circle()
+    |          ^~~~~~~~~~~~~~
+
+error[E0304]: case 'Circle' expects 1 argument(s), 2 given
+   --> main.anv:18:10
+    |
+ 18 |     v := Shape.Circle(1, 2)
+    |          ^~~~~~~~~~~~~~~~~~
+
+error[E0203]: 'Triangle' is not a case of 'Shape'
+   --> main.anv:19:16
+    |
+ 19 |     u := Shape.Triangle
+    |                ^~~~~~~~
+
+error[E0203]: 'Triangle' is not a case of 'Shape'
+   --> main.anv:20:16
+    |
+ 20 |     t := Shape.Triangle(nope)
+    |                ^~~~~~~~
+
+error[E0200]: undeclared identifier 'nope'
+   --> main.anv:20:25
+    |
+ 20 |     t := Shape.Triangle(nope)
+    |                         ^~~~
+
+error[E0304]: case 'Empty' has no payload; write 'Shape.Empty'
+   --> main.anv:21:10
+    |
+ 21 |     r := Shape.Empty(1, nope)
+    |          ^~~~~~~~~~~~~~~~~~~~
+
+error[E0200]: undeclared identifier 'nope'
+   --> main.anv:21:25
+    |
+ 21 |     r := Shape.Empty(1, nope)
+    |                         ^~~~
+
+error[E0204]: type 'Shape' cannot be used as a value
+   --> main.anv:22:10
+    |
+ 22 |     q := Shape
+    |          ^~~~~
+
+error[E0300]: index must be an integer, found 'bool'
+   --> main.anv:23:7
+    |
+ 23 |     a[true]
+    |       ^~~~
+
+error[E0300]: index must be an integer, found 'f64'
+   --> main.anv:24:7
+    |
+ 24 |     a[1.5]
+    |       ^~~
+
+error[E0305]: cannot index a value of type 'S'
+   --> main.anv:25:5
+    |
+ 25 |     s[0]
+    |     ^
+
+error[E0305]: cannot index a value of type 'i32'
+   --> main.anv:26:5
+    |
+ 26 |     5[0]
+    |     ^
+
+27 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0304'.
+=== members
+error[E0203]: type 'Point' has no field 'widht'; did you mean 'width'?
+  --> main.anv:5:12
+   |
+ 5 |     a := p.widht
+   |            ^~~~~
+note: 'Point' declared here
+  --> main.anv:3:1
+   |
+ 3 | Point :: struct { width: i32, height: i32 }
+   | ^~~~~
+
+error[E0203]: type 'Point' has no field 'zzz'
+  --> main.anv:6:12
+   |
+ 6 |     b := p.zzz
+   |            ^~~
+note: 'Point' declared here
+  --> main.anv:3:1
+   |
+ 3 | Point :: struct { width: i32, height: i32 }
+   | ^~~~~
+
+error[E0203]: type '[]u8' has only '.ptr' and '.len'
+  --> main.anv:7:12
+   |
+ 7 |     c := s.length
+   |            ^~~~~~
+
+error[E0305]: member access requires a struct, found '^Point'
+  --> main.anv:8:12
+   |
+ 8 |     d := q.width
+   |            ^~~~~
+   = help: dereference the pointer first: 'q^.width'
+
+error[E0305]: member access requires a struct, found 'i32'
+  --> main.anv:9:12
+   |
+ 9 |     e := 5.x
+   |            ^
+
+error[E0305]: member access requires a struct, found 'i32'
+   --> main.anv:10:14
+    |
+ 10 |     g := (5).x
+    |              ^
+
+error[E0203]: module 'lib' has no member 'nothing'
+   --> main.anv:11:14
+    |
+ 11 |     h := lib.nothing
+    |              ^~~~~~~
+
+error[E0204]: type 'lib.T' cannot be used as a value
+   --> main.anv:12:14
+    |
+ 12 |     i := lib.T
+    |              ^
+
+error[E0204]: module 'lib' cannot be used as a value
+   --> main.anv:13:10
+    |
+ 13 |     j := lib
+    |          ^~~
+
+error[E0304]: case 'Two' takes a payload; construct it with 'C.Two(...)'
+   --> main.anv:14:16
+    |
+ 14 |     k := lib.C.Two
+    |                ^~~
+
+error[E0203]: 'Three' is not a case of 'C'
+   --> main.anv:15:16
+    |
+ 15 |     l := lib.C.Three
+    |                ^~~~~
+
+error[E0300]: argument 1: expected 'i32', found 'bool'
+   --> main.anv:16:16
+    |
+ 16 |     m := lib.f(true)
+    |                ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+note: parameter declared here
+   --> lib.anv:6:9
+    |
+  6 | f :: fn(a: i32) { }
+    |         ^
+
+error[E0310]: cannot infer a type from an expression that returns nothing
+   --> main.anv:16:10
+    |
+ 16 |     m := lib.f(true)
+    |          ^~~~~~~~~~~
+
+error[E0202]: duplicate field 'width' in struct literal
+   --> main.anv:17:27
+    |
+ 17 |     n := Point{ width: 1, width: 2 }
+    |                           ^~~~~
+
+error[E0203]: unknown field 'widht' in struct literal of 'Point'; did you mean 'width'?
+   --> main.anv:18:17
+    |
+ 18 |     o := Point{ widht: 1, height: true }
+    |                 ^~~~~
+
+error[E0300]: field 'height': expected 'i32', found 'bool'
+   --> main.anv:18:35
+    |
+ 18 |     o := Point{ widht: 1, height: true }
+    |                                   ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0201]: unknown type 'Pont'; did you mean 'Point'?
+   --> main.anv:19:10
+    |
+ 19 |     r := Pont{ x: nope }
+    |          ^~~~
+
+error[E0200]: undeclared identifier 'nope'
+   --> main.anv:19:19
+    |
+ 19 |     r := Pont{ x: nope }
+    |                   ^~~~
+
+error[E0204]: 'f' is not a struct type
+   --> main.anv:20:10
+    |
+ 20 |     t := f{ x: nope }
+    |          ^
+
+error[E0200]: undeclared identifier 'nope'
+   --> main.anv:20:16
+    |
+ 20 |     t := f{ x: nope }
+    |                ^~~~
+
+error[E0305]: member access requires a struct, found 'i32'
+   --> main.anv:21:20
+    |
+ 21 |     u := lib.LIMIT.x
+    |                    ^
+
+error[E0307]: cannot assign to constant 'LIMIT'
+   --> main.anv:22:5
+    |
+ 22 |     lib.LIMIT = 5
+    |     ^~~~~~~~~
+    = help: '::' declares a constant; for a value that changes, declare a variable with ':='
+
+error[E0300]: assignment: expected 'i32', found 'bool'
+   --> main.anv:23:19
+    |
+ 23 |     lib.counter = true
+    |                   ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0307]: cannot assign to a function
+   --> main.anv:24:5
+    |
+ 24 |     lib.f = f
+    |     ^~~~~
+
+error[E0300]: assignment: expected 'fn(i32)', found 'fn(Point, []u8, ^Point)'
+   --> main.anv:24:13
+    |
+ 24 |     lib.f = f
+    |             ^
+
+error[E0204]: type 'lib.T' cannot be used as a value
+   --> main.anv:25:9
+    |
+ 25 |     lib.T = 1
+    |         ^
+
+error[E0307]: cannot take the address of this expression
+   --> main.anv:26:10
+    |
+ 26 |     v := &lib.LIMIT
+    |          ^~~~~~~~~~
+
+27 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0203'.
+=== suggestions
+error[E0200]: undeclared identifier 'vlaue'; did you mean 'value'?
+  --> main.anv:6:5
+   |
+ 6 |     vlaue
+   |     ^~~~~
+
+error[E0200]: undeclared identifier 'countr'; did you mean 'counter'?
+  --> main.anv:7:5
+   |
+ 7 |     countr
+   |     ^~~~~~
+
+error[E0200]: undeclared identifier 'countre'; did you mean 'counter'?
+  --> main.anv:8:5
+   |
+ 8 |     countre = 1
+   |     ^~~~~~~
+   = help: to declare a new variable, use ':=' instead of '='
+
+error[E0201]: unknown type 'Matrx'; did you mean 'Matrix'?
+  --> main.anv:9:5
+   |
+ 9 |     Matrx{ a: 1 }
+   |     ^~~~~
+
+error[E0201]: unknown type 'Matirx'; did you mean 'Matrix'?
+   --> main.anv:10:8
+    |
+ 10 |     m: Matirx
+    |        ^~~~~~
+
+error[E0200]: undeclared identifier 'abcdefghijxy'; did you mean 'abcdefghijkl'?
+   --> main.anv:11:5
+    |
+ 11 |     abcdefghijxy
+    |     ^~~~~~~~~~~~
+
+error[E0200]: undeclared identifier 'abcdefghxxxx'
+   --> main.anv:12:5
+    |
+ 12 |     abcdefghxxxx
+    |     ^~~~~~~~~~~~
+
+error[E0200]: undeclared identifier 'ab'
+   --> main.anv:13:5
+    |
+ 13 |     ab
+    |     ^~
+
+error[E0200]: undeclared identifier 'val'
+   --> main.anv:14:5
+    |
+ 14 |     val
+    |     ^~~
+
+error[E0200]: undeclared identifier 'valu'; did you mean 'value'?
+   --> main.anv:15:5
+    |
+ 15 |     valu
+    |     ^~~~
+
+error[E0201]: unknown type 'st'
+   --> main.anv:16:11
+    |
+ 16 |     strr: st
+    |           ^~
+
+error[E0204]: type 'str' cannot be used as a value
+   --> main.anv:17:5
+    |
+ 17 |     str
+    |     ^~~
+
+12 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0200'.
+=== windows_lines
+error[E0200]: undeclared identifier 'missing'
+  --> main.anv:3:11
+   |
+ 3 | 		return  missing
+   | 		        ^~~~~~~
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0200'.
+=== local_const
+error[E0105]: constant declarations ('name :: value') are only allowed at the top level
+  --> main.anv:4:5
+   |
+ 4 |     A :: 5
+   |     ^
+   = help: use 'A := ...' here, or move it out of the function
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0105'.
+=== loop_var
+error[E0100]: expected loop variable, found integer literal
+  --> main.anv:4:9
+   |
+ 4 |     for 5 in 0..1 { }
+   |         ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== loop_in
+error[E0100]: expected 'in', found identifier
+  --> main.anv:4:11
+   |
+ 4 |     for i of 0..1 { }
+   |           ^~
+
+error[E0100]: unexpected '}' at top level
+  --> main.anv:5:1
+   |
+ 5 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== loop_range
+error[E0100]: expected '..' in for range, found '{'
+  --> main.anv:4:16
+   |
+ 4 |     for i in 0 { }
+   |                ^
+
+error[E0100]: unexpected '}' at top level
+  --> main.anv:5:1
+   |
+ 5 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== match_brace
+error[E0100]: expected '{', found identifier
+  --> main.anv:4:13
+   |
+ 4 |     match 1 x
+   |             ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== match_arrow
+error[E0100]: expected '->' after pattern, found '{'
+  --> main.anv:4:17
+   |
+ 4 |     match 1 { 1 { } }
+   |                 ^
+
+error[E0100]: unexpected '}' at top level
+  --> main.anv:5:1
+   |
+ 5 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== match_binder
+error[E0100]: expected binder name, found integer literal
+  --> main.anv:4:17
+   |
+ 4 |     match 1 { A(5) -> { } }
+   |                 ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== match_binders_end
+error[E0100]: expected ')' after binders, found '->'
+  --> main.anv:4:19
+   |
+ 4 |     match 1 { A(x -> { } }
+   |                   ^~
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== literal_end
+error[E0100]: expected ',' or end of line after field value, found identifier
+  --> main.anv:4:18
+   |
+ 4 |     a := S{ x: 1 y: 2 }
+   |                  ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== literal_end_eof
+error[E0101]: unclosed struct literal; expected a matching '}'
+  --> main.anv:4:11
+   |
+ 4 |     a := S{ x: 1
+   |           ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== const_cycles
+error[E0313]: constant 'SELF' is defined in terms of itself
+  --> main.anv:3:1
+   |
+ 3 | SELF :: SELF
+   | ^~~~
+
+error[E0313]: constant 'A' is defined in terms of itself
+  --> main.anv:4:1
+   |
+ 4 | A :: B + 1
+   | ^
+
+error[E0313]: constant 'X' is defined in terms of itself
+  --> lib.anv:3:1
+   |
+ 3 | X :: Y
+   | ^
+
+3 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0313'.
+=== const_cycle_in_type
+error[E0313]: constant 'N' is defined in terms of itself
+  --> main.anv:3:1
+   |
+ 3 | N :: M
+   | ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0313'.
+=== const_dependencies
+error[E0312]: constant initializer must be a constant expression
+  --> main.anv:3:8
+   |
+ 3 | BAD :: f()
+   |        ^~~
+
+error[E0312]: constant initializer must be a constant expression
+  --> main.anv:7:10
+   |
+ 7 | EARLY :: LATER + 1
+   |          ^~~~~~~~~
+
+error[E0312]: constant initializer must be a constant expression
+  --> main.anv:9:6
+   |
+ 9 | P :: lib.nothing
+   |      ^~~~~~~~~~~
+
+error[E0312]: constant initializer must be a constant expression
+   --> main.anv:10:6
+    |
+ 10 | Q :: lib.f
+    |      ^~~~~
+
+error[E0312]: constant initializer must be a constant expression
+   --> main.anv:11:6
+    |
+ 11 | R :: lib.F + 1
+    |      ^~~~~~~~~
+
+error[E0312]: constant initializer must be a constant expression
+   --> main.anv:12:6
+    |
+ 12 | T :: nolib.x
+    |      ^~~~~~~
+
+error[E0312]: constant initializer must be a constant expression
+   --> main.anv:13:6
+    |
+ 13 | V :: lib.T
+    |      ^~~~~
+
+error[E0311]: array size must be a constant expression
+   --> main.anv:14:9
+    |
+ 14 | size2: [lib.F]i32
+    |         ^~~~~
+
+error[E0300]: initializer: expected 'u8', found 'i32'
+   --> main.anv:15:13
+    |
+ 15 | small: u8 = BIG
+    |             ^~~
+    = help: convert it explicitly: 'cast(u8, BIG)'
+
+9 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0312'.
+=== const_redeclared
+error[E0202]: redeclaration of 'Y'
+  --> main.anv:4:1
+   |
+ 4 | Y :: X
+   | ^
+note: previous declaration of 'Y' here
+  --> main.anv:3:1
+   |
+ 3 | Y :: 1
+   | ^
+
+error[E0202]: redeclaration of 'X'
+  --> main.anv:5:1
+   |
+ 5 | X :: 0
+   | ^
+note: previous declaration of 'X' here
+  --> main.anv:2:1
+   |
+ 2 | X :: Y
+   | ^
+
+error[E0202]: redeclaration of 'f'
+  --> main.anv:7:1
+   |
+ 7 | f :: 0
+   | ^
+note: previous declaration of 'f' here
+  --> main.anv:6:1
+   |
+ 6 | f :: fn() { }
+   | ^
+
+3 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== foreign_comments
+error[E0007]: '//' does not start a comment
+  --> main.anv:2:1
+   |
+ 2 | // a line
+   | ^~
+   = help: comments start with '#'
+
+error[E0007]: '/*' does not start a comment
+  --> main.anv:4:5
+   |
+ 4 |     /* one line */ a := 1 // after code
+   |     ^~
+   = help: comments start with '#'; there are no block comments, so put a '#' on every line
+
+error[E0007]: '//' does not start a comment
+  --> main.anv:4:27
+   |
+ 4 |     /* one line */ a := 1 // after code
+   |                           ^~
+   = help: comments start with '#'
+
+error[E0007]: '/*' does not start a comment
+  --> main.anv:6:5
+   |
+ 6 |     /* several
+   |     ^~
+   = help: comments start with '#'; there are no block comments, so put a '#' on every line
+
+error[E0007]: '/*' does not start a comment
+   --> main.anv:10:1
+    |
+ 10 | /* never closed
+    | ^~
+    = help: comments start with '#'; there are no block comments, so put a '#' on every line
+
+error[E0100]: expected expression, found '/'
+  --> main.anv:5:14
+   |
+ 5 |     b := a / / 2
+   |              ^
+
+error[E0100]: expected end of statement, found integer literal
+  --> main.anv:5:16
+   |
+ 5 |     b := a / / 2
+   |                ^
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:8:5
+   |
+ 8 |     let c = 1
+   |     ^~~
+   = help: write 'c := ...'
+
+8 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0007'.
+=== foreign_statements
+error[E0103]: variables are declared without 'let'
+  --> main.anv:3:5
+   |
+ 3 |     let a = 1
+   |     ^~~
+   = help: write 'a := ...'
+
+error[E0103]: variables are declared without 'var'
+  --> main.anv:4:5
+   |
+ 4 |     var b = 1
+   |     ^~~
+   = help: write 'b := ...'
+
+error[E0103]: variables are declared without 'const'
+  --> main.anv:5:5
+   |
+ 5 |     const c = 1
+   |     ^~~~~
+   = help: write 'c := ...'
+
+error[E0103]: variables are declared without 'auto'
+  --> main.anv:6:5
+   |
+ 6 |     auto d = 1
+   |     ^~~~
+   = help: write 'd := ...'
+
+error[E0103]: variables are declared without 'mut'
+  --> main.anv:7:5
+   |
+ 7 |     mut e = 1
+   |     ^~~
+   = help: write 'e := ...'
+
+error[E0103]: the name comes before the type in a declaration
+  --> main.anv:8:5
+   |
+ 8 |     i32 g = 1
+   |     ^~~
+   = help: write 'g: i32'
+
+error[E0103]: the name comes before the type in a declaration
+  --> main.anv:9:5
+   |
+ 9 |     Shape h
+   |     ^~~~~
+   = help: write 'h: Shape'
+
+error[E0106]: 'elif' is not an Anvil keyword
+   --> main.anv:10:19
+    |
+ 10 |     if x == 1 { } elif x == 2 { }
+    |                   ^~~~
+    = help: write 'else if'
+
+error[E0106]: 'elif' is not an Anvil keyword
+   --> main.anv:11:5
+    |
+ 11 |     elif x == 2 {
+    |     ^~~~
+    = help: write 'else if'
+
+error[E0103]: variables are declared without 'let'
+   --> main.anv:12:9
+    |
+ 12 |         let nested = 1
+    |         ^~~
+    = help: write 'nested := ...'
+
+error[E0106]: 'elsif' is not an Anvil keyword
+   --> main.anv:14:5
+    |
+ 14 |     elsif x { }
+    |     ^~~~~
+    = help: write 'else if'
+
+error[E0106]: 'elseif' is not an Anvil keyword
+   --> main.anv:15:5
+    |
+ 15 |     elseif x
+    |     ^~~~~~
+    = help: write 'else if'
+
+error[E0100]: expected end of statement, found identifier
+   --> main.anv:16:9
+    |
+ 16 |     not x
+    |         ^
+
+error[E0100]: expected end of statement, found identifier
+   --> main.anv:17:9
+    |
+ 17 |     and x
+    |         ^
+
+error[E0103]: the name comes before the type in a declaration
+   --> main.anv:18:5
+    |
+ 18 |     x and x
+    |     ^
+    = help: write 'and: x'
+
+error[E0103]: the name comes before the type in a declaration
+   --> main.anv:19:5
+    |
+ 19 |     x or x and x
+    |     ^
+    = help: write 'or: x'
+
+error[E0106]: 'and' is not an Anvil operator
+   --> main.anv:22:10
+    |
+ 22 |     if x and x { }
+    |          ^~~
+    = help: use '&&'
+
+error[E0106]: 'for' takes a range, without parentheses
+   --> main.anv:23:9
+    |
+ 23 |     for (i := 0; i < 5; i += 1) {
+    |         ^
+    = help: write 'for i in 0..n { ... }', or use 'while' for other loops
+
+error[E0103]: variables are declared without 'let'
+   --> main.anv:24:9
+    |
+ 24 |         let inner = 1
+    |         ^~~
+    = help: write 'inner := ...'
+
+error[E0100]: expected loop variable, found integer literal
+   --> main.anv:26:9
+    |
+ 26 |     for 5
+    |         ^
+
+20 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0103'.
+=== foreign_switch
+error[E0106]: 'switch' is not an Anvil keyword
+  --> main.anv:3:5
+   |
+ 3 |     switch x {
+   |     ^~~~~~
+   = help: use 'match value { pattern -> { ... } }'
+
+error[E0100]: expected end of statement, found '->'
+  --> main.anv:4:11
+   |
+ 4 |         1 -> { }
+   |           ^~
+
+error[E0105]: expected declaration; top-level statements are not allowed
+  --> main.anv:6:5
+   |
+ 6 |     switch x { }
+   |     ^~~~~~
+   = help: functions are declared 'name :: fn() { ... }' and variables 'name := value'; statements go inside a function
+
+error[E0100]: unexpected '}' at top level
+  --> main.anv:7:1
+   |
+ 7 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+4 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0106'.
+=== match_pattern
+error[E0100]: expected pattern, found string literal
+  --> main.anv:4:9
+   |
+ 4 |         "a" -> { }
+   |         ^~~
+   = help: a pattern is a number, a case such as 'Circle(r)', or '_'
+
+error[E0100]: expected end of statement, found '->'
+  --> main.anv:5:11
+   |
+ 5 |         _ -> { }
+   |           ^~
+
+error[E0100]: unexpected '}' at top level
+  --> main.anv:6:5
+   |
+ 6 |     }
+   |     ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+error[E0100]: unexpected '}' at top level
+  --> main.anv:7:1
+   |
+ 7 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+4 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== foreign_expressions
+error[E0106]: Anvil has no '++' operator
+  --> main.anv:3:6
+   |
+ 3 |     x++
+   |      ^~
+   = help: write 'x += 1'
+
+error[E0100]: expected expression, found '+'
+  --> main.anv:5:5
+   |
+ 5 |     ++x
+   |     ^
+
+error[E0106]: Anvil has no '++' operator
+  --> main.anv:6:10
+   |
+ 6 |     x + x++
+   |          ^~
+   = help: write 'x + x += 1'
+
+error[E0106]: Anvil has no '++' operator
+  --> main.anv:7:7
+   |
+ 7 |     p^++
+   |       ^~
+   = help: write 'p^ += 1'
+
+error[E0106]: Anvil has no '++' operator
+  --> main.anv:8:8
+   |
+ 8 |     g(x++)
+   |        ^~
+   = help: write 'x += 1'
+
+error[E0106]: Anvil has no '--' operator
+   --> main.anv:10:6
+    |
+ 10 |     x--
+    |      ^~
+    = help: write 'x -= 1'
+
+error[E0106]: Anvil has no '--' operator
+   --> main.anv:12:6
+    |
+ 12 |     x--
+    |      ^~
+    = help: write 'x -= 1'
+
+error[E0106]: Anvil has no '--' operator
+   --> main.anv:14:6
+    |
+ 14 |     x--
+    |      ^~
+    = help: write 'x -= 1'
+
+error[E0106]: Anvil has no '--' operator
+   --> main.anv:18:6
+    |
+ 18 |     x--
+    |      ^~
+    = help: write 'x -= 1'
+
+error[E0106]: dereference is written after the pointer, not before
+   --> main.anv:20:5
+    |
+ 20 |     *p = 5
+    |     ^
+    = help: write 'p^'
+
+error[E0106]: dereference is written after the pointer, not before
+   --> main.anv:21:10
+    |
+ 21 |     b := *(p)
+    |          ^
+    = help: write 'p^'
+
+error[E0106]: dereference is written after the pointer, not before
+   --> main.anv:22:14
+    |
+ 22 |     c := x * *p
+    |              ^
+    = help: write 'p^'
+
+error[E0106]: Anvil has no '->' member access
+   --> main.anv:23:6
+    |
+ 23 |     s->field = 1
+    |      ^~
+    = help: dereference, then use '.': 's^.field'
+
+error[E0106]: Anvil has no '->' member access
+   --> main.anv:24:7
+    |
+ 24 |     s^->a->b = 2
+    |       ^~
+    = help: dereference, then use '.': 's^^.a'
+
+error[E0106]: Anvil has no '->' member access
+   --> main.anv:24:10
+    |
+ 24 |     s^->a->b = 2
+    |          ^~
+    = help: dereference, then use '.': 's^->a^.b'
+
+error[E0100]: expected end of statement, found '->'
+   --> main.anv:25:6
+    |
+ 25 |     s->5
+    |      ^~
+
+error[E0106]: Anvil has no '->' member access
+   --> main.anv:26:12
+    |
+ 26 |     (x + 1)->z
+    |            ^~
+    = help: dereference, then use '.': 'x + 1^.z'
+
+error[E0100]: expected expression, found '{'
+   --> main.anv:27:12
+    |
+ 27 |     if x-- { }
+    |            ^
+
+error[E0100]: expected '{', found '}'
+   --> main.anv:27:14
+    |
+ 27 |     if x-- { }
+    |              ^
+
+error[E0100]: expected declaration, found 'if'
+   --> main.anv:28:5
+    |
+ 28 |     if x++ { }
+    |     ^~
+
+error[E0100]: expected declaration, found '{'
+   --> main.anv:29:5
+    |
+ 29 |     { x++ }
+    |     ^
+
+error[E0105]: expected declaration; top-level statements are not allowed
+   --> main.anv:30:5
+    |
+ 30 |     x++ }
+    |     ^
+    = help: functions are declared 'name :: fn() { ... }' and variables 'name := value'; statements go inside a function
+
+error[E0100]: unexpected '}' at top level
+   --> main.anv:30:9
+    |
+ 30 |     x++ }
+    |         ^
+    = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+23 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0106'.
+=== foreign_types
+error[E0106]: '^' comes before the type in a pointer type
+  --> main.anv:2:4
+   |
+ 2 | a: i32*
+   |    ^~~~
+   = help: write '^i32'
+
+error[E0100]: expected end of statement, found identifier
+  --> main.anv:3:1
+   |
+ 3 | b: *i32
+   | ^
+
+error[E0106]: pointer types are written with '^'
+  --> main.anv:4:4
+   |
+ 4 | c: &i32
+   |    ^
+   = help: write '^i32'
+
+error[E0106]: the size comes before the element type in an array type
+  --> main.anv:5:4
+   |
+ 5 | d: i32[4]
+   |    ^~~~~~
+   = help: write '[4]i32'
+
+error[E0106]: the size comes before the element type in an array type
+  --> main.anv:6:4
+   |
+ 6 | e: lib.T[4][2]
+   |    ^~~~~~~~
+   = help: write '[4]lib.T'
+
+error[E0106]: the size comes before the element type in an array type
+  --> main.anv:6:4
+   |
+ 6 | e: lib.T[4][2]
+   |    ^~~~~~~~~~~
+   = help: write '[2]lib.T[4]'
+
+error[E0106]: pointer types are written with '^'
+  --> main.anv:7:4
+   |
+ 7 | g: *&i32
+   |    ^
+   = help: write '^&'
+
+error[E0106]: pointer types are written with '^'
+  --> main.anv:7:5
+   |
+ 7 | g: *&i32
+   |     ^
+   = help: write '^i32'
+
+error[E0106]: '^' comes before the type in a pointer type
+  --> main.anv:8:5
+   |
+ 8 | h: ^i32**
+   |     ^~~~
+   = help: write '^i32'
+
+error[E0106]: '^' comes before the type in a pointer type
+  --> main.anv:8:5
+   |
+ 8 | h: ^i32**
+   |     ^~~~~
+   = help: write '^i32*'
+
+error[E0100]: expected end of statement, found identifier
+  --> main.anv:9:1
+   |
+ 9 | i: i32[
+   | ^
+
+error[E0100]: unexpected '}' at top level
+   --> main.anv:11:48
+    |
+ 11 | f :: fn(x: i32*, y: *i32, z: i32[4]) -> i32* { }
+    |                                                ^
+    = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+error[E0106]: the size comes before the element type in an array type
+   --> main.anv:12:18
+    |
+ 12 | S :: struct { x: i32[3], y: *S }
+    |                  ^~~~~~
+    = help: write '[3]i32'
+
+error[E0106]: pointer types are written with '^'
+   --> main.anv:12:29
+    |
+ 12 | S :: struct { x: i32[3], y: *S }
+    |                             ^
+    = help: write '^S'
+
+error[E0106]: '^' comes before the type in a pointer type
+   --> main.anv:13:11
+    |
+ 13 | k := cast(i32*, 5)
+    |           ^~~~
+    = help: write '^i32'
+
+error[E0106]: pointer types are written with '^'
+   --> main.anv:14:7
+    |
+ 14 | l: fn(*i32) -> i32[]
+    |       ^
+    = help: write '^i32'
+
+error[E0106]: the size comes before the element type in an array type
+   --> main.anv:14:16
+    |
+ 14 | l: fn(*i32) -> i32[]
+    |                ^~~~~
+    = help: write '[]i32'
+
+error[E0106]: pointer types are written with '^'
+   --> main.anv:15:4
+    |
+ 15 | m: *
+    |    ^
+    = help: write '^'
+
+error[E0100]: expected a type, found end of file
+   --> main.anv:16:1
+    |
+ 16 | 
+    | ^
+
+19 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0106'.
+=== brace_placement
+error[E0102]: '{' must sit on the same line as what it opens
+  --> main.anv:3:1
+   |
+ 3 | {
+   | ^
+   = help: move it to the end of the line above
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:4:5
+   |
+ 4 |     let a = 1
+   |     ^~~
+   = help: write 'a := ...'
+
+error[E0102]: '{' must sit on the same line as what it opens
+  --> main.anv:8:5
+   |
+ 8 |     {
+   |     ^
+   = help: move it to the end of the line above
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:9:9
+   |
+ 9 |         let b = 1
+   |         ^~~
+   = help: write 'b := ...'
+
+error[E0102]: 'else' must sit on the same line as the preceding '}'
+   --> main.anv:11:5
+    |
+ 11 |     else {
+    |     ^~~~
+    = help: write '} else {' on one line
+
+error[E0103]: variables are declared without 'let'
+   --> main.anv:12:9
+    |
+ 12 |         let c = 1
+    |         ^~~
+    = help: write 'c := ...'
+
+error[E0102]: 'else' must sit on the same line as the preceding '}'
+   --> main.anv:15:5
+    |
+ 15 |     else if false {
+    |     ^~~~
+    = help: write '} else {' on one line
+
+error[E0103]: variables are declared without 'let'
+   --> main.anv:16:9
+    |
+ 16 |         let d = 1
+    |         ^~~
+    = help: write 'd := ...'
+
+error[E0102]: '{' must sit on the same line as what it opens
+   --> main.anv:19:5
+    |
+ 19 |     {
+    |     ^
+    = help: move it to the end of the line above
+
+error[E0103]: variables are declared without 'let'
+   --> main.anv:20:16
+    |
+ 20 |         _ -> { let e = 1 }
+    |                ^~~
+    = help: write 'e := ...'
+
+error[E0102]: '{' must sit on the same line as what it opens
+   --> main.anv:24:5
+    |
+ 24 |     { }
+    |     ^
+    = help: move it to the end of the line above
+
+11 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0102'.
+=== equals_for_comparison
+error[E0106]: expected '{', found '='
+  --> main.anv:3:10
+   |
+ 3 |     if x = 5 {
+   |          ^
+   = help: '=' assigns; use '==' to compare
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:4:9
+   |
+ 4 |         let a = 1
+   |         ^~~
+   = help: write 'a := ...'
+
+error[E0106]: expected '{', found '='
+  --> main.anv:6:13
+   |
+ 6 |     while x = 5 { let b = 1 }
+   |             ^
+   = help: '=' assigns; use '==' to compare
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:6:19
+   |
+ 6 |     while x = 5 { let b = 1 }
+   |                   ^~~
+   = help: write 'b := ...'
+
+error[E0106]: expected '{', found '='
+  --> main.anv:7:13
+   |
+ 7 |     match x = 5 { _ -> { } }
+   |             ^
+   = help: '=' assigns; use '==' to compare
+
+error[E0106]: expected ')', found '='
+  --> main.anv:8:13
+   |
+ 8 |     c := (x = 5)
+   |             ^
+   = help: '=' assigns; use '==' to compare
+
+error[E0106]: expected ')' after arguments, found '='
+  --> main.anv:9:14
+   |
+ 9 |     d := f(x = 5)
+   |              ^
+   = help: '=' assigns; use '==' to compare
+
+error[E0106]: expected ')' at end of cast, found '='
+   --> main.anv:10:22
+    |
+ 10 |     e := cast(i32, x = 5)
+    |                      ^
+    = help: '=' assigns; use '==' to compare
+
+error[E0106]: expected '{', found '='
+   --> main.anv:11:19
+    |
+ 11 |     for i in 0..x = 5 { }
+    |                   ^
+    = help: '=' assigns; use '==' to compare
+
+9 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0106'.
+=== local_declarations
+error[E0105]: functions and types can only be declared at the top level
+  --> main.anv:3:5
+   |
+ 3 |     g :: fn() { let a = 1 }
+   |     ^
+   = help: move 'g' out of this function
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:3:17
+   |
+ 3 |     g :: fn() { let a = 1 }
+   |                 ^~~
+   = help: write 'a := ...'
+
+error[E0105]: functions and types can only be declared at the top level
+  --> main.anv:4:5
+   |
+ 4 |     S :: struct { x i32 }
+   |     ^
+   = help: move 'S' out of this function
+
+error[E0100]: expected ':' after field name, found 'i32'
+  --> main.anv:4:21
+   |
+ 4 |     S :: struct { x i32 }
+   |                     ^~~
+
+error[E0105]: functions and types can only be declared at the top level
+  --> main.anv:5:5
+   |
+ 5 |     C :: choice { A, B 5 }
+   |     ^
+   = help: move 'C' out of this function
+
+error[E0100]: expected ',' or end of line after case, found integer literal
+  --> main.anv:5:24
+   |
+ 5 |     C :: choice { A, B 5 }
+   |                        ^
+
+error[E0105]: functions and types can only be declared at the top level
+  --> main.anv:6:5
+   |
+ 6 |     E :: extern fn()
+   |     ^
+   = help: move 'E' out of this function
+
+error[E0105]: constant declarations ('name :: value') are only allowed at the top level
+  --> main.anv:7:5
+   |
+ 7 |     K :: 5
+   |     ^
+   = help: use 'K := ...' here, or move it out of the function
+
+8 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0105'.
+=== name_first
+error[E0103]: declarations are name-first in Anvil: 'name :: fn ...'
+  --> main.anv:2:1
+   |
+ 2 | fn first(x: i32) {
+   | ^~
+   = help: write 'first :: fn ...'
+
+error[E0103]: declarations are name-first in Anvil: 'name :: struct ...'
+  --> main.anv:5:1
+   |
+ 5 | struct S { x: i32 }
+   | ^~~~~~
+   = help: write 'S :: struct ...'
+
+error[E0103]: declarations are name-first in Anvil: 'name :: choice ...'
+  --> main.anv:6:1
+   |
+ 6 | choice C { A }
+   | ^~~~~~
+   = help: write 'C :: choice ...'
+
+error[E0103]: declarations are name-first in Anvil: 'name :: extern ...'
+  --> main.anv:7:1
+   |
+ 7 | extern fn puts()
+   | ^~~~~~
+
+error[E0103]: declarations are name-first in Anvil: 'name :: fn ...'
+  --> main.anv:8:1
+   |
+ 8 | fn () { }
+   | ^~
+
+error[E0100]: expected declaration, found 'return'
+  --> main.anv:9:1
+   |
+ 9 | return 5
+   | ^~~~~~
+
+error[E0100]: expected declaration, found 'if'
+   --> main.anv:10:1
+    |
+ 10 | if true { x := 1 }
+    | ^~
+
+7 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0103'.
+=== missing_brace
+error[E0101]: unclosed block; expected a matching '}'
+  --> main.anv:3:13
+   |
+ 3 |     if true {
+   |             ^
+note: this '}' closes it, but is indented to close an outer block
+  --> main.anv:5:1
+   |
+ 5 | }
+   | ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== missing_brace_last
+error[E0101]: unclosed block; expected a matching '}'
+   --> main.anv:8:13
+    |
+  8 |     match 1 {
+    |             ^
+note: this '}' closes it, but is indented to close an outer block
+   --> main.anv:10:1
+    |
+ 10 | }
+    | ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== missing_brace_struct
+error[E0101]: unclosed struct; expected a matching '}'
+  --> main.anv:2:13
+   |
+ 2 | S :: struct {
+   |             ^
+note: the next declaration starts here, before any '}'
+  --> main.anv:4:1
+   |
+ 4 | T :: struct { y: i32 }
+   | ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== missing_brace_choice
+error[E0100]: expected ':' after field name, found end of statement
+  --> main.anv:4:6
+   |
+ 4 |     B
+   |      ^
+
+error[E0100]: expected ')' after case payload, found identifier
+  --> main.anv:5:1
+   |
+ 5 | f :: fn() { }
+   | ^
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== missing_brace_match
+error[E0101]: unclosed match; expected a matching '}'
+  --> main.anv:3:13
+   |
+ 3 |     match 1 {
+   |             ^
+note: the next declaration starts here, before any '}'
+  --> main.anv:5:1
+   |
+ 5 | g :: fn() { }
+   | ^
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== missing_brace_literal
+error[E0101]: unclosed struct literal; expected a matching '}'
+  --> main.anv:4:11
+   |
+ 4 |     a := S{
+   |           ^
+note: the next declaration starts here, before any '}'
+  --> main.anv:6:1
+   |
+ 6 | g :: extern fn()
+   | ^
+
+error[E0101]: unclosed block; expected a matching '}'
+  --> main.anv:3:11
+   |
+ 3 | f :: fn() {
+   |           ^
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0101'.
+=== missing_brace_tabs
+error[E0105]: constant declarations ('name :: value') are only allowed at the top level
+  --> main.anv:8:1
+   |
+ 8 | K :: 5
+   | ^
+   = help: use 'K := ...' here, or move it out of the function
+
+error[E0101]: unclosed block; expected a matching '}'
+  --> main.anv:4:13
+   |
+ 4 | 	  if false {
+   | 	           ^
+note: this '}' closes it, but is indented to close an outer block
+  --> main.anv:6:3
+   |
+ 6 |  	}
+   |  	^
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0105'.
+=== extra_brace
+error[E0100]: unexpected '}' at top level
+  --> main.anv:4:1
+   |
+ 4 | }
+   | ^
+   = help: it has no matching '{'; remove it, or check the block above for an extra '}'
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:5:13
+   |
+ 5 | g :: fn() { let a = 1 }
+   |             ^~~
+   = help: write 'a := ...'
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== open_paren
+error[E0100]: expected ')' after arguments, found end of statement
+  --> main.anv:4:8
+   |
+ 4 |       2
+   |        ^
+note: to match this '('
+  --> main.anv:3:6
+   |
+ 3 |     f(1,
+   |      ^
+
+error[E0100]: expected ')', found integer literal
+  --> main.anv:6:13
+   |
+ 6 |           2 3
+   |             ^
+note: to match this '('
+  --> main.anv:5:10
+   |
+ 5 |     x := (1 +
+   |          ^
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== recovery
+error[E0100]: expected ':' after parameter name, found 'i32'
+  --> main.anv:2:11
+   |
+ 2 | a :: fn(x i32) {
+   |           ^~~
+
+error[E0103]: variables are declared without 'let'
+  --> main.anv:3:5
+   |
+ 3 |     let not_reported = 1
+   |     ^~~
+   = help: write 'not_reported := ...'
+
+error[E0100]: expected parameter name, found '{'
+  --> main.anv:5:10
+   |
+ 5 | b :: fn( {
+   |          ^
+
+error[E0100]: expected a type, found integer literal
+  --> main.anv:7:14
+   |
+ 7 | c :: fn() -> 5 {
+   |              ^
+
+error[E0100]: expected '{' after 'struct', found identifier
+   --> main.anv:10:13
+    |
+ 10 | d :: struct x {
+    |             ^
+
+error[E0103]: variables are declared without 'let'
+   --> main.anv:12:13
+    |
+ 12 | e :: fn() { let reported = 1 }
+    |             ^~~
+    = help: write 'reported := ...'
+
+6 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== wide_line_numbers
+error[E0202]: redeclaration of 'f'
+   --> main.anv:12:1
+    |
+ 12 | f :: fn() { b(1, 2) }
+    | ^
+note: previous declaration of 'f' here
+   --> main.anv:11:1
+    |
+ 11 | f :: fn() { b(true) }
+    | ^
+
+error[E0300]: argument 1 to 'b': expected 'i32', found 'bool'
+   --> main.anv:11:15
+    |
+ 11 | f :: fn() { b(true) }
+    |               ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+note: parameter declared here
+   --> main.anv:3:9
+    |
+  3 | b :: fn(x: i32) { }
+    |         ^
+
+error[E0304]: function 'b' takes 1 argument(s), 2 given
+   --> main.anv:12:13
+    |
+ 12 | f :: fn() { b(1, 2) }
+    |             ^~~~~~~
+note: 'b' is declared here
+   --> main.anv:3:1
+    |
+  3 | b :: fn(x: i32) { }
+    | ^
+
+3 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== not_ascii
+error[E0301]: operator '+' requires matching numeric operands, found '[]u8' and 'i32'
+  --> main.anv:3:36
+   |
+ 3 | 	s := "héllo 世界"; t := "éé" + 1
+   | 	                           ^
+
+error[E0301]: operator '*' requires matching numeric operands, found '[]u8' and 'i32'
+  --> main.anv:4:7
+   |
+ 4 | 	"é" * 5
+   | 	    ^
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0301'.
+=== conversions
+error[E0300]: return value: expected 'bool', found 'i64'
+  --> main.anv:4:55
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                                                       ^
+   = help: compare it with something: 'i != 0'
+note: return type declared here
+  --> main.anv:4:41
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                                         ^~~~
+
+error[E0400]: function 'h' must return a value on all paths
+  --> main.anv:5:1
+   |
+ 5 | h :: fn() -> S { }
+   | ^
+   = help: add a 'return' after the last statement
+
+error[E0300]: argument 1 to 'g': expected '^u8', found '[]u8'
+  --> main.anv:7:7
+   |
+ 7 |     g(t, a, q, s)
+   |       ^
+   = help: a 'str' is not NUL-terminated; use 'to_cstr' from std.str for a C string, or '.ptr' for the bytes alone
+note: parameter declared here
+  --> main.anv:4:9
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |         ^
+
+error[E0300]: argument 2 to 'g': expected 'i64', found 'i32'
+  --> main.anv:7:10
+   |
+ 7 |     g(t, a, q, s)
+   |          ^
+   = help: convert it explicitly: 'cast(i64, a)'
+note: parameter declared here
+  --> main.anv:4:17
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                 ^
+
+error[E0300]: argument 3 to 'g': expected 'S', found '^S'
+  --> main.anv:7:13
+   |
+ 7 |     g(t, a, q, s)
+   |             ^
+   = help: dereference it: 'q^'
+note: parameter declared here
+  --> main.anv:4:25
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                         ^
+
+error[E0300]: argument 4 to 'g': expected '^S', found 'S'
+  --> main.anv:7:16
+   |
+ 7 |     g(t, a, q, s)
+   |                ^
+   = help: take its address: '&s'
+note: parameter declared here
+  --> main.anv:4:31
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                               ^
+
+error[E0300]: argument 1 to 'g': expected '^u8', found '[]u8'
+  --> main.anv:8:7
+   |
+ 8 |     g(t, c, h(), h())
+   |       ^
+   = help: a 'str' is not NUL-terminated; use 'to_cstr' from std.str for a C string, or '.ptr' for the bytes alone
+note: parameter declared here
+  --> main.anv:4:9
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |         ^
+
+error[E0300]: argument 2 to 'g': expected 'i64', found 'bool'
+  --> main.anv:8:10
+   |
+ 8 |     g(t, c, h(), h())
+   |          ^
+   = help: convert it explicitly: 'cast(i64, c)'
+note: parameter declared here
+  --> main.anv:4:17
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                 ^
+
+error[E0300]: argument 4 to 'g': expected '^S', found 'S'
+  --> main.anv:8:18
+   |
+ 8 |     g(t, c, h(), h())
+   |                  ^~~
+note: parameter declared here
+  --> main.anv:4:31
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                               ^
+
+error[E0300]: argument 1 to 'g': expected '^u8', found 'i32'
+  --> main.anv:9:7
+   |
+ 9 |     g(a, d, q^, &s)
+   |       ^
+note: parameter declared here
+  --> main.anv:4:9
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |         ^
+
+error[E0300]: argument 2 to 'g': expected 'i64', found 'f64'
+  --> main.anv:9:10
+   |
+ 9 |     g(a, d, q^, &s)
+   |          ^
+   = help: convert it explicitly: 'cast(i64, d)'
+note: parameter declared here
+  --> main.anv:4:17
+   |
+ 4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+   |                 ^
+
+error[E0300]: argument 1 to 'g': expected '^u8', found 'u8'
+   --> main.anv:10:7
+    |
+ 10 |     g(u, 1, s, S{ x: b })
+    |       ^
+    = help: take its address: '&u'
+note: parameter declared here
+   --> main.anv:4:9
+    |
+  4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+    |         ^
+
+error[E0300]: field 'x': expected 'i32', found 'i64'
+   --> main.anv:10:22
+    |
+ 10 |     g(u, 1, s, S{ x: b })
+    |                      ^
+    = help: convert it explicitly: 'cast(i32, b)'
+
+error[E0300]: argument 4 to 'g': expected '^S', found 'S'
+   --> main.anv:10:16
+    |
+ 10 |     g(u, 1, s, S{ x: b })
+    |                ^~~~~~~~~
+note: parameter declared here
+   --> main.anv:4:31
+    |
+  4 | g :: fn(p: ^u8, i: i64, s: S, q: ^S) -> bool { return i }
+    |                               ^
+
+error[E0300]: initializer: expected 'u8', found 'i32'
+   --> main.anv:11:13
+    |
+ 11 |     e: u8 = a
+    |             ^
+    = help: convert it explicitly: 'cast(u8, a)'
+
+error[E0303]: condition must be 'bool', found 'i32'
+   --> main.anv:12:8
+    |
+ 12 |     if a { }
+    |        ^
+    = help: compare it with something: 'a != 0'
+
+error[E0303]: condition must be 'bool', found 'i32'
+   --> main.anv:13:11
+    |
+ 13 |     while a + 1 { }
+    |           ^~~~~
+    = help: compare it with something: 'a + 1 != 0'
+
+error[E0303]: condition must be 'bool', found '^S'
+   --> main.anv:14:8
+    |
+ 14 |     if q { }
+    |        ^
+
+error[E0300]: assignment: expected 'i32', found 'i64'
+   --> main.anv:15:9
+    |
+ 15 |     a = b
+    |         ^
+    = help: convert it explicitly: 'cast(i32, b)'
+
+error[E0301]: operator '+=' requires matching numeric operands, found 'i32' and 'i64'
+   --> main.anv:16:7
+    |
+ 16 |     a += b
+    |       ^~
+    = help: convert it explicitly: 'cast(i32, b)'
+
+error[E0301]: operator '-=' requires matching numeric operands, found 'i32' and 'f64'
+   --> main.anv:17:7
+    |
+ 17 |     a -= d
+    |       ^~
+    = help: convert it explicitly: 'cast(i32, d)'
+
+error[E0301]: operator '*=' requires matching numeric operands, found 'i32' and 'u8'
+   --> main.anv:18:7
+    |
+ 18 |     a *= u
+    |       ^~
+    = help: convert it explicitly: 'cast(i32, u)'
+
+error[E0301]: operator '%=' requires matching integer operands, found 'i32' and 'i64'
+   --> main.anv:19:7
+    |
+ 19 |     a %= b
+    |       ^~
+    = help: convert it explicitly: 'cast(i32, b)'
+
+error[E0301]: operator '&=' requires matching integer operands, found 'i32' and 'bool'
+   --> main.anv:20:7
+    |
+ 20 |     a &= c
+    |       ^~
+
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+   --> main.anv:22:13
+    |
+ 22 |     x1 := a + b
+    |             ^
+    = help: convert one side, for example 'cast(i64, a)'
+
+error[E0301]: operator '+' requires matching numeric operands, found 'i64' and 'i32'
+   --> main.anv:23:13
+    |
+ 23 |     x2 := b + a
+    |             ^
+    = help: convert one side, for example 'cast(i64, a)'
+
+error[E0301]: operator '*' requires matching numeric operands, found 'u8' and 'f64'
+   --> main.anv:24:13
+    |
+ 24 |     x3 := u * d
+    |             ^
+    = help: convert one side, for example 'cast(f64, u)'
+
+error[E0301]: operator '/' requires matching numeric operands, found 'f64' and 'i32'
+   --> main.anv:25:13
+    |
+ 25 |     x4 := d / a
+    |             ^
+    = help: convert one side, for example 'cast(f64, a)'
+
+error[E0301]: operator '%' requires matching integer operands, found 'i32' and 'i64'
+   --> main.anv:26:13
+    |
+ 26 |     x5 := a % b
+    |             ^
+    = help: convert one side, for example 'cast(i64, a)'
+
+error[E0301]: operator '&' requires matching integer operands, found 'i32' and 'u64'
+   --> main.anv:27:13
+    |
+ 27 |     x6 := a & v
+    |             ^
+    = help: convert one side, for example 'cast(u64, a)'
+
+error[E0301]: comparison requires matching operand types, found 'u8' and 'u64'
+   --> main.anv:28:13
+    |
+ 28 |     x7 := u == v
+    |             ^~
+    = help: convert one side, for example 'cast(u64, u)'
+
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+   --> main.anv:29:55
+    |
+ 29 |     x8 := (a + a + a + a + a + a + a + a + a + a + a) + b
+    |                                                       ^
+    = help: convert one side, for example 'cast(i64, ...)'
+
+error[E0300]: initializer: expected 'i64', found 'i32'
+   --> main.anv:30:15
+    |
+ 30 |     x9: i64 = a +
+    |               ^~~
+    = help: convert it explicitly: 'cast(i64, ...)'
+
+error[E0300]: argument 1 to 'C.P': expected 'u8', found 'i32'
+   --> main.anv:32:15
+    |
+ 32 |     y1 := C.P(a)
+    |               ^
+    = help: convert it explicitly: 'cast(u8, a)'
+
+error[E0300]: field 'x': expected 'i32', found 'i64'
+   --> main.anv:33:17
+    |
+ 33 |     y2 := S{ x: b, y: a }
+    |                 ^
+    = help: convert it explicitly: 'cast(i32, b)'
+
+error[E0300]: field 'y': expected 'f64', found 'i32'
+   --> main.anv:33:23
+    |
+ 33 |     y2 := S{ x: b, y: a }
+    |                       ^
+    = help: convert it explicitly: 'cast(f64, a)'
+
+error[E0301]: values of type '[]u8' cannot be compared
+   --> main.anv:34:13
+    |
+ 34 |     y3 := t == t
+    |             ^~
+    = help: compare text with 'eq' from std.str
+
+error[E0301]: values of type 'C' cannot be compared
+   --> main.anv:35:18
+    |
+ 35 |     y4 := C.P(1) == C.P(1)
+    |                  ^~
+    = help: use 'match' to look inside a choice
+
+error[E0301]: values of type '[]u8' cannot be ordered
+   --> main.anv:36:13
+    |
+ 36 |     y5 := t < t
+    |             ^
+    = help: compare text with 'eq' from std.str
+
+error[E0306]: invalid cast from 'i32' to '^i32'
+   --> main.anv:37:11
+    |
+ 37 |     y6 := cast(^i32, a)
+    |           ^~~~~~~~~~~~~
+    = help: go through usize: 'cast(^i32, cast(usize, a))'
+
+error[E0306]: invalid cast from 'i32' to '^i32'
+   --> main.anv:38:11
+    |
+ 38 |     y7 := cast(^i32, a + 1)
+    |           ^~~~~~~~~~~~~~~~~
+    = help: go through usize: 'cast(^i32, cast(usize, a + 1))'
+
+error[E0300]: initializer: expected '^i32', found 'i32'
+   --> main.anv:39:16
+    |
+ 39 |     y8: ^i32 = a + 1
+    |                ^~~~~
+
+error[E0300]: initializer: expected '^S', found 'S'
+   --> main.anv:40:14
+    |
+ 40 |     y9: ^S = h()
+    |              ^~~
+
+error[E0300]: initializer: expected 'S', found '^S'
+   --> main.anv:41:13
+    |
+ 41 |     z1: S = q
+    |             ^
+    = help: dereference it: 'q^'
+
+error[E0300]: initializer: expected '^i32', found 'i32'
+   --> main.anv:42:16
+    |
+ 42 |     z2: ^i32 = 5
+    |                ^
+
+error[E0305]: member access requires a struct, found '^S'
+   --> main.anv:43:13
+    |
+ 43 |     z3 := q.x
+    |             ^
+    = help: dereference the pointer first: 'q^.x'
+
+error[E0305]: member access requires a struct, found '^S'
+   --> main.anv:44:14
+    |
+ 44 |     z4 := &q.x
+    |              ^
+    = help: dereference the pointer first: 'q^.x'
+
+error[E0300]: initializer: expected '^i32', found 'i32'
+   --> main.anv:45:16
+    |
+ 45 |     z5: ^i32 = a
+    |                ^
+    = help: take its address: '&a'
+
+error[E0300]: initializer: expected '^i32', found 'i32'
+   --> main.anv:46:16
+    |
+ 46 |     z6: ^i32 = K
+    |                ^
+
+error[E0300]: initializer: expected 'i32', found '^i32'
+   --> main.anv:47:15
+    |
+ 47 |     z7: i32 = &a
+    |               ^~
+
+error[E0300]: initializer: expected '^i32', found 'i32'
+   --> main.anv:48:16
+    |
+ 48 |     z8: ^i32 = q^.x
+    |                ^~~~
+    = help: take its address: '&q^.x'
+
+error[E0300]: return value: expected 'i32', found '^S'
+   --> main.anv:49:12
+    |
+ 49 |     return q
+    |            ^
+note: return type declared here
+   --> main.anv:6:81
+    |
+  6 | f :: fn(a: i32, b: i64, c: bool, d: f64, s: S, q: ^S, t: str, u: u8, v: u64) -> i32 {
+    |                                                                                 ^~~
+
+52 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0300'.
+=== ranges
+error[E0302]: integer literal does not fit in type 'i8'
+  --> main.anv:3:13
+   |
+ 3 |     a: i8 = 128
+   |             ^~~
+   = help: 'i8' holds -128 to 127
+
+error[E0302]: integer literal does not fit in type 'i16'
+  --> main.anv:4:14
+   |
+ 4 |     b: i16 = 32768
+   |              ^~~~~
+   = help: 'i16' holds -32768 to 32767
+
+error[E0302]: integer literal does not fit in type 'i32'
+  --> main.anv:5:14
+   |
+ 5 |     c: i32 = 2147483648
+   |              ^~~~~~~~~~
+   = help: 'i32' holds -2147483648 to 2147483647
+
+error[E0302]: integer literal does not fit in type 'i64'
+  --> main.anv:6:14
+   |
+ 6 |     d: i64 = 9223372036854775808
+   |              ^~~~~~~~~~~~~~~~~~~
+   = help: 'i64' holds -9223372036854775808 to 9223372036854775807
+
+error[E0302]: integer literal does not fit in type 'u8'
+  --> main.anv:7:13
+   |
+ 7 |     e: u8 = 256
+   |             ^~~
+   = help: 'u8' holds 0 to 255
+
+error[E0302]: integer literal does not fit in type 'u16'
+  --> main.anv:8:14
+   |
+ 8 |     g: u16 = 65536
+   |              ^~~~~
+   = help: 'u16' holds 0 to 65535
+
+error[E0302]: integer literal does not fit in type 'u32'
+  --> main.anv:9:14
+   |
+ 9 |     h: u32 = 4294967296
+   |              ^~~~~~~~~~
+   = help: 'u32' holds 0 to 4294967295
+
+error[E0302]: integer literal does not fit in type 'i8'
+   --> main.anv:10:13
+    |
+ 10 |     i: i8 = -129
+    |             ^~~~
+    = help: 'i8' holds -128 to 127
+
+error[E0302]: integer literal does not fit in type 'isize'
+   --> main.anv:11:16
+    |
+ 11 |     j: isize = 9223372036854775808
+    |                ^~~~~~~~~~~~~~~~~~~
+
+9 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0302'.
+=== undeclared_help
+error[E0202]: duplicate parameter 'x'
+   --> main.anv:31:18
+    |
+ 31 | f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
+    |                  ^
+note: first declared here
+   --> main.anv:31:10
+    |
+ 31 | f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
+    |          ^
+
+error[E0200]: undeclared identifier 'null'
+  --> main.anv:5:10
+   |
+ 5 |     a := null
+   |          ^~~~
+   = help: there is no null literal; write 'cast(^T, cast(usize, 0))'
+
+error[E0200]: undeclared identifier 'nil'
+  --> main.anv:6:10
+   |
+ 6 |     b := nil
+   |          ^~~
+   = help: there is no null literal; write 'cast(^T, cast(usize, 0))'
+
+error[E0200]: undeclared identifier 'NULL'
+  --> main.anv:7:10
+   |
+ 7 |     c := NULL
+   |          ^~~~
+   = help: there is no null literal; write 'cast(^T, cast(usize, 0))'
+
+error[E0200]: undeclared identifier 'nullptr'
+  --> main.anv:8:10
+   |
+ 8 |     d := nullptr
+   |          ^~~~~~~
+   = help: there is no null literal; write 'cast(^T, cast(usize, 0))'
+
+error[E0200]: undeclared identifier 'print'
+  --> main.anv:9:5
+   |
+ 9 |     print("x")
+   |     ^~~~~
+   = help: printing is in the standard library: add 'use std.io' and call 'io.println(...)'
+
+error[E0200]: undeclared identifier 'println'
+   --> main.anv:10:5
+    |
+ 10 |     println("x")
+    |     ^~~~~~~
+    = help: printing is in the standard library: add 'use std.io' and call 'io.println(...)'
+
+error[E0200]: undeclared identifier 'printf'
+   --> main.anv:11:5
+    |
+ 11 |     printf("x")
+    |     ^~~~~~
+    = help: printing is in the standard library: add 'use std.io' and call 'io.println(...)'
+
+error[E0200]: undeclared identifier 'io'
+   --> main.anv:12:5
+    |
+ 12 |     io.println("x")
+    |     ^~
+    = help: if 'io' is a module, import it at the top of the file with 'use'
+
+error[E0200]: undeclared identifier 'fresh'
+   --> main.anv:13:5
+    |
+ 13 |     fresh = 1
+    |     ^~~~~
+    = help: to declare a new variable, use ':=' instead of '='
+
+error[E0200]: undeclared identifier 'fresh'
+   --> main.anv:14:5
+    |
+ 14 |     fresh += 1
+    |     ^~~~~
+
+error[E0200]: undeclared identifier 'fresh'
+   --> main.anv:15:5
+    |
+ 15 |     fresh[0] = 1
+    |     ^~~~~
+
+error[E0200]: undeclared identifier 'missing'
+   --> main.anv:16:5
+    |
+ 16 |     missing.x.y = 1
+    |     ^~~~~~~
+    = help: if 'missing' is a module, import it at the top of the file with 'use'
+
+error[E0307]: cannot assign to constant 'K'
+   --> main.anv:17:5
+    |
+ 17 |     lib.K = 5
+    |     ^~~~~
+    = help: '::' declares a constant; for a value that changes, declare a variable with ':='
+
+error[E0307]: cannot assign to constant 'K'
+   --> main.anv:18:5
+    |
+ 18 |     lib.K += 1
+    |     ^~~~~
+    = help: '::' declares a constant; for a value that changes, declare a variable with ':='
+
+error[E0307]: cannot assign to constant 'K'
+   --> main.anv:19:5
+    |
+ 19 |     K += 1
+    |     ^
+    = help: '::' declares a constant; for a value that changes, declare a variable with ':='
+
+error[E0300]: argument 1: expected 'bool', found 'i32'
+   --> main.anv:20:11
+    |
+ 20 |     lib.g(1)
+    |           ^
+    = help: compare it with something: '1 != 0'
+note: parameter declared here
+   --> lib.anv:5:9
+    |
+  5 | g :: fn(a: bool) { }
+    |         ^
+
+error[E0304]: function takes 1 argument(s), 2 given
+   --> main.anv:21:5
+    |
+ 21 |     lib.g(1, true)
+    |     ^~~~~~~~~~~~~~
+note: 'g' is declared here
+   --> lib.anv:5:1
+    |
+  5 | g :: fn(a: bool) { }
+    | ^
+
+error[E0300]: argument 1: expected 'bool', found 'i32'
+   --> main.anv:21:11
+    |
+ 21 |     lib.g(1, true)
+    |           ^
+    = help: compare it with something: '1 != 0'
+note: parameter declared here
+   --> lib.anv:5:9
+    |
+  5 | g :: fn(a: bool) { }
+    |         ^
+
+error[E0203]: module 'lib' has no member 'gg'
+   --> main.anv:22:9
+    |
+ 22 |     lib.gg(1)
+    |         ^~
+
+error[E0203]: module 'lib' has no member 'k'
+   --> main.anv:23:9
+    |
+ 23 |     lib.k
+    |         ^
+
+error[E0204]: type 'lib.Type' cannot be used as a value
+   --> main.anv:24:9
+    |
+ 24 |     lib.Type
+    |         ^~~~
+
+error[E0203]: module 'lib' has no type 'Tipe'; did you mean 'Type'?
+   --> main.anv:25:8
+    |
+ 25 |     g: lib.Tipe
+    |        ^~~~~~~~
+
+error[E0203]: module 'lib' has no type 'countr'
+   --> main.anv:26:8
+    |
+ 26 |     h: lib.countr
+    |        ^~~~~~~~~~
+
+error[E0202]: redeclaration of 'x'
+   --> main.anv:28:5
+    |
+ 28 |     x := 2
+    |     ^
+    = help: to change the existing variable, use '=' instead of ':='
+note: previous declaration of 'x' here
+   --> main.anv:27:5
+    |
+ 27 |     x := 1
+    |     ^
+
+error[E0202]: redeclaration of 'x'
+   --> main.anv:31:37
+    |
+ 31 | f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
+    |                                     ^
+note: previous declaration of 'x' here
+   --> main.anv:31:10
+    |
+ 31 | f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
+    |          ^
+
+error[E0300]: assignment: expected 'i32', found 'bool'
+   --> main.anv:31:49
+    |
+ 31 | f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
+    |                                                 ^
+    = help: convert it explicitly: 'cast(i32, y)'
+
+27 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== undeclared_elsewhere
+error[E0200]: undeclared identifier 'fresh'
+  --> undeclared.anv:2:13
+   |
+ 2 | f :: fn() { fresh = missing.x }
+   |             ^~~~~
+   = help: to declare a new variable, use ':=' instead of '='
+
+error[E0200]: undeclared identifier 'missing'
+  --> undeclared.anv:2:21
+   |
+ 2 | f :: fn() { fresh = missing.x }
+   |                     ^~~~~~~
+   = help: if 'missing' is a module, import it at the top of the file with 'use'
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0200'.
+=== foreign_type_names
+error[E0201]: unknown type 'void'
+   --> main.anv:27:14
+    |
+ 27 | f :: fn() -> void { a := int{ x: 1 }; b := Strin{ }; c := void{ } }
+    |              ^~~~
+    = help: a function that returns nothing has no '->' part; a pointer to raw bytes is '^u8'
+
+error[E0201]: unknown type 'int'; did you mean 'i32'?
+  --> main.anv:2:4
+   |
+ 2 | a: int
+   |    ^~~
+
+error[E0201]: unknown type 'long'; did you mean 'i64'?
+  --> main.anv:3:4
+   |
+ 3 | b: long
+   |    ^~~~
+
+error[E0201]: unknown type 'short'; did you mean 'i16'?
+  --> main.anv:4:4
+   |
+ 4 | c: short
+   |    ^~~~~
+
+error[E0201]: unknown type 'char'; did you mean 'u8'?
+  --> main.anv:5:4
+   |
+ 5 | d: char
+   |    ^~~~
+
+error[E0201]: unknown type 'byte'; did you mean 'u8'?
+  --> main.anv:6:4
+   |
+ 6 | e: byte
+   |    ^~~~
+
+error[E0201]: unknown type 'uint'; did you mean 'u32'?
+  --> main.anv:7:4
+   |
+ 7 | g: uint
+   |    ^~~~
+
+error[E0201]: unknown type 'float'; did you mean 'f32'?
+  --> main.anv:8:4
+   |
+ 8 | h: float
+   |    ^~~~~
+
+error[E0201]: unknown type 'double'; did you mean 'f64'?
+  --> main.anv:9:4
+   |
+ 9 | i: double
+   |    ^~~~~~
+
+error[E0201]: unknown type 'string'; did you mean 'str'?
+   --> main.anv:10:4
+    |
+ 10 | j: string
+    |    ^~~~~~
+
+error[E0201]: unknown type 'String'; did you mean 'str'?
+   --> main.anv:11:4
+    |
+ 11 | k: String
+    |    ^~~~~~
+
+error[E0201]: unknown type 'boolean'; did you mean 'bool'?
+   --> main.anv:12:4
+    |
+ 12 | l: boolean
+    |    ^~~~~~~
+
+error[E0201]: unknown type 'size_t'; did you mean 'usize'?
+   --> main.anv:13:4
+    |
+ 13 | m: size_t
+    |    ^~~~~~
+
+error[E0201]: unknown type 'int8_t'; did you mean 'i8'?
+   --> main.anv:14:4
+    |
+ 14 | n: int8_t
+    |    ^~~~~~
+
+error[E0201]: unknown type 'int16_t'; did you mean 'i16'?
+   --> main.anv:15:4
+    |
+ 15 | o: int16_t
+    |    ^~~~~~~
+
+error[E0201]: unknown type 'int32_t'; did you mean 'i32'?
+   --> main.anv:16:4
+    |
+ 16 | p: int32_t
+    |    ^~~~~~~
+
+error[E0201]: unknown type 'int64_t'; did you mean 'i64'?
+   --> main.anv:17:4
+    |
+ 17 | q: int64_t
+    |    ^~~~~~~
+
+error[E0201]: unknown type 'uint8_t'; did you mean 'u8'?
+   --> main.anv:18:4
+    |
+ 18 | r: uint8_t
+    |    ^~~~~~~
+
+error[E0201]: unknown type 'uint16_t'; did you mean 'u16'?
+   --> main.anv:19:4
+    |
+ 19 | s: uint16_t
+    |    ^~~~~~~~
+
+error[E0201]: unknown type 'uint32_t'; did you mean 'u32'?
+   --> main.anv:20:4
+    |
+ 20 | t: uint32_t
+    |    ^~~~~~~~
+
+error[E0201]: unknown type 'uint64_t'; did you mean 'u64'?
+   --> main.anv:21:4
+    |
+ 21 | u: uint64_t
+    |    ^~~~~~~~
+
+error[E0201]: unknown type 'void'
+   --> main.anv:22:5
+    |
+ 22 | v: ^void
+    |     ^~~~
+    = help: a function that returns nothing has no '->' part; a pointer to raw bytes is '^u8'
+
+error[E0201]: unknown type 'i31'; did you mean 'i32'?
+   --> main.anv:23:4
+    |
+ 23 | w: i31
+    |    ^~~
+
+error[E0201]: unknown type 'bol'; did you mean 'bool'?
+   --> main.anv:24:4
+    |
+ 24 | x: bol
+    |    ^~~
+
+error[E0201]: unknown type 'u6'
+   --> main.anv:25:4
+    |
+ 25 | y: u6
+    |    ^~
+
+error[E0201]: unknown type 'usiz'; did you mean 'usize'?
+   --> main.anv:26:4
+    |
+ 26 | z: usiz
+    |    ^~~~
+
+error[E0201]: unknown type 'int'; did you mean 'i32'?
+   --> main.anv:27:26
+    |
+ 27 | f :: fn() -> void { a := int{ x: 1 }; b := Strin{ }; c := void{ } }
+    |                          ^~~
+
+error[E0201]: unknown type 'Strin'
+   --> main.anv:27:44
+    |
+ 27 | f :: fn() -> void { a := int{ x: 1 }; b := Strin{ }; c := void{ } }
+    |                                            ^~~~~
+
+error[E0201]: unknown type 'void'
+   --> main.anv:27:59
+    |
+ 27 | f :: fn() -> void { a := int{ x: 1 }; b := Strin{ }; c := void{ } }
+    |                                                           ^~~~
+
+29 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0201'.
+=== suggestion_ties
+error[E0200]: undeclared identifier 'catx'; did you mean 'cata'?
+  --> main.anv:8:5
+   |
+ 8 |     catx
+   |     ^~~~
+
+error[E0203]: type 'S' has no field 'fieldx'; did you mean 'fielda'?
+  --> main.anv:9:7
+   |
+ 9 |     s.fieldx
+   |       ^~~~~~
+note: 'S' declared here
+  --> main.anv:5:1
+   |
+ 5 | S :: struct { fieldz: i32, fielda: i32 }
+   | ^
+
+error[E0203]: unknown field 'fieldx' in struct literal of 'S'; did you mean 'fielda'?
+   --> main.anv:10:8
+    |
+ 10 |     S{ fieldx: 1 }
+    |        ^~~~~~
+
+error[E0203]: 'Casex' is not a case of 'C'; did you mean 'Casea'?
+   --> main.anv:11:12
+    |
+ 11 |     d := C.Casex
+    |            ^~~~~
+
+error[E0203]: 'Casex' is not a case of 'C'; did you mean 'Casea'?
+   --> main.anv:12:15
+    |
+ 12 |     match c { Casex -> { } _ -> { } }
+    |               ^~~~~
+
+5 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0200'.
+=== missing_arms
+error[E0403]: match on 'One' does not cover all cases
+  --> main.anv:6:11
+   |
+ 6 |     match o { }
+   |           ^
+   = help: add an arm for 'A', or a '_' arm for the rest
+
+error[E0403]: match on 'Two' does not cover all cases
+  --> main.anv:7:11
+   |
+ 7 |     match t { A -> { } }
+   |           ^
+   = help: add arms for 'B' and 'C', or a '_' arm for the rest
+
+error[E0403]: match on 'Two' does not cover all cases
+  --> main.anv:8:11
+   |
+ 8 |     match t { A -> { } B -> { } }
+   |           ^
+   = help: add an arm for 'C', or a '_' arm for the rest
+
+error[E0403]: match on 'Many' does not cover all cases
+  --> main.anv:9:11
+   |
+ 9 |     match m { }
+   |           ^
+   = help: add arms for 'A', 'B', 'C', 'D' and 3 more, or a '_' arm for the rest
+
+error[E0403]: match on 'Many' does not cover all cases
+   --> main.anv:10:11
+    |
+ 10 |     match m { A -> { } }
+    |           ^
+    = help: add arms for 'B', 'C', 'D', 'E' and 2 more, or a '_' arm for the rest
+
+error[E0403]: match on 'Many' does not cover all cases
+   --> main.anv:11:11
+    |
+ 11 |     match m { A -> { } B -> { } }
+    |           ^
+    = help: add arms for 'C', 'D', 'E', 'F' and 'G', or a '_' arm for the rest
+
+error[E0203]: 'Nope' is not a case of 'Many'
+   --> main.anv:12:33
+    |
+ 12 |     match m { A -> { } B -> { } Nope -> { } }
+    |                                 ^~~~
+
+error[E0403]: match on 'Many' does not cover all cases
+   --> main.anv:12:11
+    |
+ 12 |     match m { A -> { } B -> { } Nope -> { } }
+    |           ^
+    = help: add arms for 'C', 'D', 'E', 'F' and 'G', or a '_' arm for the rest
+
+error[E0403]: match on integers requires a '_' arm
+   --> main.anv:13:11
+    |
+ 13 |     match n { 1 -> { } }
+    |           ^
+    = help: add '_ -> { ... }' for every other value
+
+9 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0403'.
+=== return_types
+error[E0300]: return value: expected '[3]S', found 'i32'
+  --> main.anv:4:28
+   |
+ 4 | a :: fn() -> [3]S { return 5 }
+   |                            ^
+note: return type declared here
+  --> main.anv:4:14
+   |
+ 4 | a :: fn() -> [3]S { return 5 }
+   |              ^~~~
+
+error[E0401]: this function does not return a value
+  --> main.anv:5:13
+   |
+ 5 | b :: fn() { return 5 }
+   |             ^~~~~~~~
+   = help: to return one, declare its type: 'b :: fn(...) -> T'
+
+error[E0300]: return value: expected 'S', found 'bool'
+  --> main.anv:7:22
+   |
+ 7 |     if true { return true }
+   |                      ^~~~
+note: return type declared here
+  --> main.anv:6:14
+   |
+ 6 | c :: fn() -> S {
+   |              ^
+
+error[E0400]: function 'c' must return a value on all paths
+  --> main.anv:6:1
+   |
+ 6 | c :: fn() -> S {
+   | ^
+   = help: add a 'return' after the last statement
+
+error[E0300]: return value: expected 'i32', found 'bool'
+  --> lib.anv:2:27
+   |
+ 2 | f :: fn() -> i32 { return true }
+   |                           ^~~~
+   = help: convert it explicitly: 'cast(i32, true)'
+note: return type declared here
+  --> lib.anv:2:14
+   |
+ 2 | f :: fn() -> i32 { return true }
+   |              ^~~
+
+5 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0300'.
+=== redeclared_kinds
+error[E0202]: redeclaration of 'f'
+  --> main.anv:4:1
+   |
+ 4 | f :: fn(a: bool, b: bool) -> bool { return a }
+   | ^
+note: previous declaration of 'f' here
+  --> main.anv:3:1
+   |
+ 3 | f :: fn(a: i32) -> i32 { return a }
+   | ^
+
+error[E0202]: redeclaration of 'g'
+  --> main.anv:6:1
+   |
+ 6 | g :: fn(a: i32) -> i32 { return true }
+   | ^
+note: previous declaration of 'g' here
+  --> main.anv:5:1
+   |
+ 5 | g :: 5
+   | ^
+
+error[E0202]: redeclaration of 'h'
+  --> main.anv:8:1
+   |
+ 8 | h :: struct { x: i32 }
+   | ^
+note: previous declaration of 'h' here
+  --> main.anv:7:1
+   |
+ 7 | h :: fn() -> i32 { return g }
+   | ^
+
+error[E0202]: redeclaration of 'i'
+   --> main.anv:10:1
+    |
+ 10 | i :: choice { A, B }
+    | ^
+note: previous declaration of 'i' here
+   --> main.anv:9:1
+    |
+  9 | i :: struct { x: i32 }
+    | ^
+
+error[E0202]: redeclaration of 'j'
+   --> main.anv:12:1
+    |
+ 12 | j: i32 = true
+    | ^
+note: previous declaration of 'j' here
+   --> main.anv:11:1
+    |
+ 11 | j :: choice { A, B }
+    | ^
+
+error[E0202]: redeclaration of 'k'
+   --> main.anv:14:1
+    |
+ 14 | k :: 2.5
+    | ^
+note: previous declaration of 'k' here
+   --> main.anv:13:1
+    |
+ 13 | k: i32
+    | ^
+
+error[E0202]: redeclaration of 'k'
+   --> main.anv:15:1
+    |
+ 15 | k :: fn() { return 1 }
+    | ^
+note: previous declaration of 'k' here
+   --> main.anv:13:1
+    |
+ 13 | k: i32
+    | ^
+
+error[E0202]: redeclaration of 'm'
+   --> main.anv:18:1
+    |
+ 18 | m :: struct { y: i32 }
+    | ^
+note: previous declaration of 'm' here
+   --> main.anv:17:1
+    |
+ 17 | m :: struct { x: i32 }
+    | ^
+
+error[E0202]: redeclaration of 'f'
+  --> lib.anv:3:1
+   |
+ 3 | f :: 5
+   | ^
+note: previous declaration of 'f' here
+  --> lib.anv:2:1
+   |
+ 2 | f :: fn() { }
+   | ^
+
+error[E0202]: redeclaration of 'lib'
+   --> main.anv:2:1
+    |
+  2 | use lib
+    | ^~~~~~~
+note: previous declaration of 'lib' here
+   --> main.anv:16:1
+    |
+ 16 | lib :: fn(a: i32) { }
+    | ^~~
+
+error[E0300]: initializer: expected 'i32', found 'bool'
+   --> main.anv:12:10
+    |
+ 12 | j: i32 = true
+    |          ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0300]: return value: expected 'i32', found 'bool'
+  --> main.anv:6:33
+   |
+ 6 | g :: fn(a: i32) -> i32 { return true }
+   |                                 ^~~~
+   = help: convert it explicitly: 'cast(i32, true)'
+note: return type declared here
+  --> main.anv:6:20
+   |
+ 6 | g :: fn(a: i32) -> i32 { return true }
+   |                    ^~~
+
+error[E0401]: this function does not return a value
+   --> main.anv:15:13
+    |
+ 15 | k :: fn() { return 1 }
+    |             ^~~~~~~~
+    = help: to return one, declare its type: 'k :: fn(...) -> T'
+
+error[E0304]: function 'f' takes 1 argument(s), 2 given
+   --> main.anv:22:5
+    |
+ 22 |     f(true, true)
+    |     ^~~~~~~~~~~~~
+note: 'f' is declared here
+   --> main.anv:3:1
+    |
+  3 | f :: fn(a: i32) -> i32 { return a }
+    | ^
+
+error[E0300]: argument 1 to 'f': expected 'i32', found 'bool'
+   --> main.anv:22:7
+    |
+ 22 |     f(true, true)
+    |       ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+note: parameter declared here
+   --> main.anv:3:9
+    |
+  3 | f :: fn(a: i32) -> i32 { return a }
+    |         ^
+
+error[E0300]: initializer: expected 'bool', found 'i32'
+   --> main.anv:23:15
+    |
+ 23 |     x: bool = f(1)
+    |               ^~~~
+    = help: compare it with something: 'f(1) != 0'
+
+error[E0305]: cannot call a value of type 'i32'
+   --> main.anv:24:5
+    |
+ 24 |     g(1)
+    |     ^~~~
+
+error[E0300]: initializer: expected 'bool', found 'i32'
+   --> main.anv:25:15
+    |
+ 25 |     y: bool = g
+    |               ^
+    = help: compare it with something: 'g != 0'
+
+error[E0305]: member access requires a struct, found 'i'
+   --> main.anv:28:7
+    |
+ 28 |     s.x = true
+    |       ^
+
+error[E0300]: assignment: expected 'i32', found 'bool'
+   --> main.anv:31:9
+    |
+ 31 |     k = true
+    |         ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+error[E0305]: member access requires a struct, found 'fn(i32)'
+   --> main.anv:33:9
+    |
+ 33 |     lib.f(1)
+    |         ^
+
+error[E0203]: unknown field 'x' in struct literal of 'm'
+   --> main.anv:34:13
+    |
+ 34 |     v := m{ x: 1, y: 1 }
+    |             ^
+
+error[E0202]: redeclaration of 'p'
+   --> main.anv:36:5
+    |
+ 36 |     p := true
+    |     ^
+note: previous declaration of 'p' here
+   --> main.anv:20:12
+    |
+ 20 | main :: fn(p: i32) {
+    |            ^
+
+error[E0202]: redeclaration of 'x'
+   --> main.anv:38:5
+    |
+ 38 |     x := 2
+    |     ^
+    = help: to change the existing variable, use '=' instead of ':='
+note: previous declaration of 'x' here
+   --> main.anv:23:5
+    |
+ 23 |     x: bool = f(1)
+    |     ^
+
+error[E0300]: assignment: expected 'i32', found 'bool'
+   --> main.anv:39:9
+    |
+ 39 |     x = true
+    |         ^~~~
+    = help: convert it explicitly: 'cast(i32, true)'
+
+25 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0202'.
+=== dots_with_gaps
+error[E0500]: cannot find module 'std.nothing' (looked for std/nothing.anv next to the importing file, in ANVIL_PATH, and in the stdlib)
+  --> main.anv:2:1
+   |
+ 2 | use std . nothing
+   | ^~~~~~~~~~~~~~~~~
+
+error[E0502]: file 'other/part.anv' declares module 'other.wrong', expected 'other.part'
+  --> main.anv:4:1
+   |
+ 4 | use other . part
+   | ^~~~~~~~~~~~~~~~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0500'.

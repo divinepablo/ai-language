@@ -252,6 +252,7 @@ $ code --install-extension anvil-0.2.0.vsix
 | `stdlib/`             | Anvil standard library, written in Anvil                    |
 | `self-host/`          | `anvilc1`, the compiler written in Anvil                    |
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
+| `tests/stage1/`       | Unit tests of `anvilc1`, in Anvil, and its recorded output  |
 | `tests/golden/`       | End-to-end `.anv` programs + expected output                |
 | `tests/bootstrap/`    | Checks that the self-hosted compiler matches `anvilc` and can build itself |
 | `tools/`              | The `anvil` command, language server, VS Code extension, scripts |

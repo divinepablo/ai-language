@@ -42,8 +42,8 @@ if(Python3_Interpreter_FOUND)
 
     # The suite runs against three compilers: `<test>` is Stage 0, `stage1.<test>`
     # the self-hosted compiler built by Stage 0 (D-0038) and `stage2.<test>` the one
-    # built by Stage 1, with identical expectations. Only the C++ unit tests are
-    # Stage 0's alone.
+    # built by Stage 1, with identical expectations. The C++ unit tests are Stage 0's
+    # alone, and stage1.unit.* and *.recorded the self-hosted compiler's.
     set(ANVIL_COMPILERS "$<TARGET_FILE:anvilc>" "${ANVIL_STAGE1}" "${ANVIL_STAGE2}")
     set(ANVIL_PREFIXES "" "stage1." "stage2.")
     foreach(anvil_compiler prefix IN ZIP_LISTS ANVIL_COMPILERS ANVIL_PREFIXES)
@@ -81,6 +81,17 @@ if(Python3_Interpreter_FOUND)
                          --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden"
                          --workdir "${work_dir}driver")
 
+        # The output that is on record for the self-hosted compiler. Stage 0 spells
+        # floats differently, and has bootstrap.* to keep the two in step.
+        if(prefix)
+            add_test(NAME "${prefix}recorded"
+                     COMMAND ${Python3_EXECUTABLE}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/stage1/recorded_test.py"
+                             --anvilc "${anvil_compiler}"
+                             --root "${CMAKE_SOURCE_DIR}"
+                             --workdir "${work_dir}recorded")
+        endif()
+
         # Every Anvil example in the documentation must still compile, and print what
         # it says, so it cannot rot silently as the language changes.
         foreach(document GUIDE TOUR COMING_FROM_C)
@@ -92,6 +103,22 @@ if(Python3_Interpreter_FOUND)
                              --guide "${CMAKE_SOURCE_DIR}/docs/${document}.md"
                              --workdir "${work_dir}docs/${document}")
         endforeach()
+    endforeach()
+
+    # Unit tests of the self-hosted compiler, written in Anvil and built by it.
+    file(GLOB ANVIL_STAGE1_TESTS CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_SOURCE_DIR}/stage1/*_test.anv")
+    foreach(stage1_test IN LISTS ANVIL_STAGE1_TESTS)
+        get_filename_component(stage1_test_file "${stage1_test}" NAME_WE)
+        string(REGEX REPLACE "_test$" "" stage1_test_name "${stage1_test_file}")
+        add_test(NAME "stage1.unit.${stage1_test_name}"
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/stage1/unit_test.py"
+                         --anvil $<TARGET_FILE:anvil>
+                         --root "${CMAKE_SOURCE_DIR}"
+                         --platform "${ANVIL_STAGE1_PLATFORM_DIR}"
+                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/stage1.unit/${stage1_test_name}"
+                         "${stage1_test_file}")
     endforeach()
 
     # Architectural guards: no LLVM header may appear outside backend/llvm/, and nothing

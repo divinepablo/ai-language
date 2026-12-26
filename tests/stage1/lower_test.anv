@@ -1,0 +1,214 @@
+module lower_test
+
+# lower.anv and mir.anv: the MIR for valid programs. The text is all that the code
+# generator sees, so what is not in it is lost.
+
+use std.testing
+use support
+
+# The MIR of `main :: fn() -> i32` with this body.
+expect_body :: fn(body: str, want: str) {
+    testing.expect_str(support.body_mir(body), want, body)
+}
+
+expect_has :: fn(body: str, piece: str) {
+    support.expect_has(support.body_mir(body), piece)
+}
+
+mir_of :: fn(source: str) -> str {
+    return support.file_mir(source, false)
+}
+
+# --- values ----------------------------------------------------------------
+
+test_arithmetic :: fn() {
+    expect_body("return 1 + 2 * 3",
+        "fn @main() -> i32 {\nb0:\n  v1 = const.i32 1\n  v2 = const.i32 2\n  v3 = const.i32 3\n  v4 = imul.i32 v2, v3\n  v5 = iadd.i32 v1, v4\n  ret v5\n}\n")
+}
+
+test_locals :: fn() {
+    expect_body("x: i32\nreturn x",
+        "fn @main() -> i32 {\n  slot %0: i32 ; x\nb0:\n  v1 = slotaddr %0\n  v2 = load.i32 v1\n  ret v2\n}\n")
+}
+
+test_signedness :: fn() {
+    expect_has("a: i32 = 9\nb: i32 = 2\nreturn a / b", "sdiv.i32")
+    expect_has("a: u32 = 9\nb: u32 = 2\nc := a / b\nreturn 0", "udiv.u32")
+    expect_has("a: i32 = 9\nb: i32 = 2\nreturn a % b", "srem.i32")
+    expect_has("a: u32 = 9\nb: u32 = 2\nc := a % b\nreturn 0", "urem.u32")
+    expect_has("a: i32 = 1\nreturn a >> 1", "ashr.i32")
+    expect_has("a: u32 = 1\nb := a >> 1\nreturn 0", "lshr.u32")
+    expect_has("a: i32 = 1\nb := a < 2\nreturn 0", "icmp.slt")
+    expect_has("a: u32 = 1\nb := a < 2\nreturn 0", "icmp.ult")
+}
+
+test_floats :: fn() {
+    expect_has("a: f64 = 1.5\nb := a * 2.0\nreturn 0", "fmul.f64")
+    expect_has("a: f64 = 1.5\nb := -a\nreturn 0", "fneg.f64")
+    # Written as in the source, so that no digit is lost.
+    expect_has("x := 3.141592653589793\nreturn 0", "fconst.f64 3.141592653589793\n")
+    expect_has("x := 0.30000000000000004\nreturn 0", "fconst.f64 0.30000000000000004\n")
+}
+
+# Only the first of these depends on the type that is converted, so it names it.
+test_casts :: fn() {
+    text := support.body_mir("a: i32 = -5\nb := cast(i64, a)\nreturn cast(i32, b)")
+    support.expect_has(text, "cast.int.i64 v")
+    support.expect_has(text, ", i32\n")
+    support.expect_has(text, "cast.int.i32 v")
+    support.expect_has(text, ", i64\n")
+    expect_has("a: i32 = 1\nb := cast(f64, a)\nreturn 0", "cast.sitofp.f64")
+    expect_has("a: u32 = 1\nb := cast(f64, a)\nreturn 0", "cast.uitofp.f64")
+    expect_has("a: f64 = 1.0\nb := cast(i32, a)\nreturn 0", "cast.fptosi.i32")
+    expect_has("a: f64 = 1.0\nb := cast(u32, a)\nreturn 0", "cast.fptoui.u32")
+    expect_has("a: f32 = 1.0\nb := cast(f64, a)\nreturn 0", "cast.fpext.f64")
+    expect_has("a: f64 = 1.0\nb := cast(f32, a)\nreturn 0", "cast.fptrunc.f32")
+    expect_has("a := true\nb := cast(i32, a)\nreturn 0", "cast.boolext.i32")
+    expect_has("a: i32 = 1\nb := cast(usize, &a)\nreturn 0", "cast.ptrtoint.usize")
+}
+
+# The size depends on the target, which is not known yet.
+test_sizeof :: fn() {
+    text := support.body_mir("n := sizeof(i32)\nm := sizeof(^u8)\nreturn 0")
+    support.expect_has(text, "sizeof i32")
+    support.expect_has(text, "sizeof ^u8")
+}
+
+test_pointers :: fn() {
+    text := support.body_mir("x: i32 = 5\np := &x\nq := p + 1\nreturn q^")
+    support.expect_has(text, "ptradd")
+    support.expect_has(text, "load.^i32")
+    text = support.body_mir("buf: [4]i32\nbuf[2] = 9\nreturn buf[2]")
+    support.expect_has(text, "slot %0: [4]i32 ; buf")
+    support.expect_has(text, "ptradd")
+}
+
+# --- control flow ----------------------------------------------------------
+
+# There is no block for what comes after the 'if', since nothing gets there.
+test_if :: fn() {
+    expect_body("if true {\nreturn 1\n} else {\nreturn 2\n}",
+        "fn @main() -> i32 {\nb0:\n  v1 = const.bool 1\n  condbr v1, b1, b2\nb1:\n  v2 = const.i32 1\n  ret v2\nb2:\n  v3 = const.i32 2\n  ret v3\n}\n")
+}
+
+test_while :: fn() {
+    expect_body("i := 0\nwhile i < 3 {\ni += 1\n}\nreturn i",
+        "fn @main() -> i32 {\n  slot %0: i32 ; i\nb0:\n  v1 = const.i32 0\n  v2 = slotaddr %0\n  store v2, v1\n  br b1\nb1:\n  v3 = slotaddr %0\n  v4 = load.i32 v3\n  v5 = const.i32 3\n  v6 = icmp.slt v4, v5\n  condbr v6, b2, b3\nb2:\n  v7 = slotaddr %0\n  v8 = load.i32 v7\n  v9 = const.i32 1\n  v10 = iadd.i32 v8, v9\n  store v7, v10\n  br b1\nb3:\n  v11 = slotaddr %0\n  v12 = load.i32 v11\n  ret v12\n}\n")
+}
+
+test_break_and_continue :: fn() {
+    expect_body("while true {\nif true {\nbreak\n}\ncontinue\n}\nreturn 0",
+        "fn @main() -> i32 {\nb0:\n  br b1\nb1:\n  v1 = const.bool 1\n  condbr v1, b2, b3\nb2:\n  v2 = const.bool 1\n  condbr v2, b4, b5\nb3:\n  v3 = const.i32 0\n  ret v3\nb4:\n  br b3\nb5:\n  br b1\n}\n")
+}
+
+# The end of the range is computed once, in front of the loop.
+test_for :: fn() {
+    text := support.body_mir("total := 0\nfor i in 0..10 {\ntotal += i\n}\nreturn total")
+    testing.expect(support.find(text, "const.i32 10") < support.find(text, "b1:"),
+        "the bound comes before the loop")
+}
+
+# The right side is in a block of its own.
+test_short_circuit :: fn() {
+    expect_body("a := true\nif a && false {\nreturn 1\n}\nreturn 0",
+        "fn @main() -> i32 {\n  slot %0: bool ; a\n  slot %1: bool ; and.tmp\nb0:\n  v1 = const.bool 1\n  v2 = slotaddr %0\n  store v2, v1\n  v3 = slotaddr %0\n  v4 = load.bool v3\n  v5 = slotaddr %1\n  store v5, v4\n  condbr v4, b1, b2\nb1:\n  v6 = const.bool 0\n  v7 = slotaddr %1\n  store v7, v6\n  br b2\nb2:\n  v8 = slotaddr %1\n  v9 = load.bool v8\n  condbr v9, b3, b4\nb3:\n  v10 = const.i32 1\n  ret v10\nb4:\n  v11 = const.i32 0\n  ret v11\n}\n")
+    text := support.body_mir("a := true\nb := a || false\nreturn 0")
+    support.expect_has(text, "or.tmp")
+    support.expect_has(text, "condbr")
+}
+
+test_integer_match :: fn() {
+    text := support.body_mir("x := 3\nmatch x {\n1 -> { return 10 }\n_ -> { return 0 }\n}")
+    support.expect_has(text, "const.i32 1\n")
+    support.expect_has(text, "icmp.eq")
+}
+
+# --- functions and globals -------------------------------------------------
+
+test_calls :: fn() {
+    text := mir_of("module t\nadd :: fn(a: i32, b: i32) -> i32 {\n    return a + b\n}\nmain :: fn() -> i32 {\n    direct := add(1, 2)\n    indirect := add\n    return indirect(3, 4)\n}\n")
+    support.expect_has(text, "fn @t.add(i32, i32) -> i32 {\n  slot %0: i32 ; a (param)\n  slot %1: i32 ; b (param)\n")
+    support.expect_has(text, "= call @t.add(")
+    support.expect_has(text, "= fnaddr @t.add\n")
+    # There is no name to look the signature up by, so it is written down.
+    support.expect_has(text, "= calli v")
+    support.expect_has(text, "), fn(i32, i32) -> i32\n")
+}
+
+test_externs :: fn() {
+    text := mir_of("module t\nputs :: extern fn(s: ^u8) -> i32\nmain :: fn() -> i32 {\n    puts(\"hi\\n\")\n    puts(\"hi\\n\")\n    return 0\n}\n")
+    support.expect_has(text, "extern fn @puts(^u8) -> i32\n")
+    support.expect_has(text, "str s0 = \"hi\\n\"\n")
+    support.expect_has(text, "= str s0\n")
+}
+
+test_globals :: fn() {
+    text := mir_of("module t\nLIMIT :: 64\ncounter: i32 = 7\nmain :: fn() -> i32 {\n    counter += LIMIT\n    return counter\n}\n")
+    support.expect_has(text, "global @t.counter: i32 = 7\n")
+    support.expect_has(text, "globaladdr @t.counter\n")
+    # A constant is only its value.
+    support.expect_lacks(text, "LIMIT")
+    support.expect_has(text, "const.i32 64\n")
+}
+
+test_no_result :: fn() {
+    testing.expect_str(mir_of("module t\nmain :: fn() {\nx := 1\n}\n"),
+        "module t\nfn @main() {\n  slot %0: i32 ; x\nb0:\n  v1 = const.i32 1\n  v2 = slotaddr %0\n  store v2, v1\n  ret\n}\n",
+        "a function that returns nothing")
+}
+
+# --- structs and choices ---------------------------------------------------
+
+test_struct_literal :: fn() {
+    text := mir_of("module t\nPoint :: struct {\n    x: i32\n    y: i32\n}\nmain :: fn() -> i32 {\n    p := Point{ y: 1 }\n    return p.y\n}\n")
+    support.expect_has(text, "memzero.Point")
+    support.expect_has(text, ", Point.1\n")
+    support.expect_has(text, "memcopy.Point")
+}
+
+# The callee gets a copy.
+test_struct_arguments :: fn() {
+    text := mir_of("module t\nPoint :: struct {\n    x: i32\n}\nid :: fn(p: Point) -> Point {\n    return p\n}\nmain :: fn() -> i32 {\n    a := Point{ x: 3 }\n    b := id(a)\n    return b.x\n}\n")
+    support.expect_has(text, "arg.tmp")
+    support.expect_has(text, "call @t.id(")
+}
+
+test_choice_construction :: fn() {
+    text := mir_of("module t\nShape :: choice {\n    Circle(radius: f64)\n    Empty\n}\nmain :: fn() {\n    a := Shape.Circle(2.5)\n    b := Shape.Empty\n    b = a\n}\n")
+    support.expect_has(text, "memzero.Shape")
+    support.expect_has(text, "fieldaddr v1, Shape.0\n")  # the tag
+    support.expect_has(text, ", Shape.1\n")              # the payload
+    support.expect_has(text, ", Shape.Circle.0\n")
+    support.expect_has(text, "const.u32 1\n")  # the tag of Empty
+}
+
+test_choice_match :: fn() {
+    text := mir_of("module t\nShape :: choice {\n    Circle(radius: f64)\n    Rect(w: f64, h: f64)\n    Empty\n}\narea :: fn(s: Shape) -> f64 {\n    match s {\n        Circle(r) -> { return r }\n        Rect(w, h) -> { return w * h }\n        Empty -> { return 0.0 }\n    }\n}\n")
+    support.expect_has(text, "icmp.eq")
+    support.expect_has(text, " ; w\n")
+    support.expect_has(text, " ; h\n")
+    support.expect_has(text, ", Shape.Rect.1\n")
+}
+
+# In the rest of the text a struct or choice is only a name. This says what it is.
+test_type_declarations :: fn() {
+    text := mir_of("module t\nPoint :: struct {\n    x: i32\n    y: i32\n}\nLine :: struct {\n    from: Point\n    to: Point\n}\nShape :: choice {\n    Circle(radius: f64)\n    Box(w: i32, h: i32)\n    Empty\n}\nmain :: fn() -> i32 {\n    l: Line\n    s := Shape.Box(2, 3)\n    return l.from.x\n}\n")
+    support.expect_has(text, "type @Line = struct { Point, Point }\n")
+    support.expect_has(text, "type @Point = struct { i32, i32 }\n")
+    support.expect_has(text, "type @Shape = choice { Circle(f64), Box(i32, i32), Empty() }\n")
+    support.expect_has(text, "type @Shape.Box = struct { i32, i32 }\n")
+    testing.expect(support.find(text, "type @Shape.Box") < support.find(text, "fn @main"),
+        "types come first")
+    # Other types are written out wherever they are used.
+    support.expect_lacks(mir_of("module t\nmain :: fn() -> i32 {\n    buf: [4]i32\n    p := &buf[0]\n    f := main\n    return p^\n}\n"),
+        "type @")
+}
+
+# --- positions -------------------------------------------------------------
+
+test_positions :: fn() {
+    source := "module t\nP :: struct {\n    x: i32\n}\nmain :: fn(p: P) -> i32 {\n    return p.x\n}\n"
+    testing.expect_str(support.file_mir(source, true),
+        "module t\nfile f1 \"test.anv\" 9 14 11 2 26 15 2 0\ntype @P = struct { i32 } !f1:9 x:27\nfn @main(P) -> i32 { !f1:36\n  slot %0: P ; p (param) !47 60-78\nb0:\n  v1 = slotaddr %0 !73\n  v2 = fieldaddr v1, P.0 !75\n  v3 = load.i32 v2 !73\n  ret v3 !66\n}\n",
+        "with positions")
+}

@@ -1,0 +1,314 @@
+module parser_test
+
+# parser.anv: the shape of the tree for valid source, and what is said about
+# invalid source. A mistake should be one error, however much follows it.
+
+use std.testing
+use ast
+use support
+
+expect_stmt :: fn(stmt: str, want: str) {
+    support.expect_stmt(stmt, want)
+}
+
+expect_errors :: fn(source: str, want: str) {
+    support.expect_errors(source, want)
+}
+
+expect_body_errors :: fn(body: str, want: str) {
+    support.expect_body_errors(body, want)
+}
+
+# --- expressions -----------------------------------------------------------
+
+test_precedence :: fn() {
+    expect_stmt("x := 1 + 2 * 3", "(var x _ (bin add (int 1) (bin mul (int 2) (int 3))))")
+    expect_stmt("x := (a + b) * c",
+        "(var x _ (bin mul (bin add (ident a) (ident b)) (ident c)))")
+    expect_stmt("x := a || b && c",
+        "(var x _ (bin logor (ident a) (bin logand (ident b) (ident c))))")
+    expect_stmt("x := a | b ~ c & d",
+        "(var x _ (bin bitor (ident a) (bin bitxor (ident b) (bin bitand (ident c) (ident d)))))")
+    expect_stmt("x := a + b << c",
+        "(var x _ (bin shl (bin add (ident a) (ident b)) (ident c)))")
+}
+
+test_left_associative :: fn() {
+    expect_stmt("x := a - b - c",
+        "(var x _ (bin sub (bin sub (ident a) (ident b)) (ident c)))")
+    expect_stmt("x := a < b == c > d",
+        "(var x _ (bin gt (bin eq (bin lt (ident a) (ident b)) (ident c)) (ident d)))")
+}
+
+test_unary :: fn() {
+    expect_stmt("x := !a && b", "(var x _ (bin logand (un not (ident a)) (ident b)))")
+    expect_stmt("x := -p^", "(var x _ (un neg (deref (ident p))))")
+    expect_stmt("x := &v.next", "(var x _ (un addrof (field (ident v) next)))")
+    expect_stmt("x := ~mask", "(var x _ (un bitnot (ident mask)))")
+    expect_stmt("x := a --b", "(var x _ (bin sub (ident a) (un neg (ident b))))")
+}
+
+test_postfix :: fn() {
+    expect_stmt("x := p^.next^.value",
+        "(var x _ (field (deref (field (deref (ident p)) next)) value))")
+    expect_stmt("x := a.b(c)[d]^",
+        "(var x _ (deref (index (call (field (ident a) b) (ident c)) (ident d))))")
+}
+
+test_casts :: fn() {
+    expect_stmt("x := cast(^u8, p)", "(var x _ (cast (ptr (prim u8)) (ident p)))")
+    expect_stmt("y := cast(i64, 1 + 2)",
+        "(var y _ (cast (prim i64) (bin add (int 1) (int 2))))")
+    expect_stmt("z := cast(f64, n) * 0.5",
+        "(var z _ (bin mul (cast (prim f64) (ident n)) (float 0.5)))")
+}
+
+test_sizeof :: fn() {
+    expect_stmt("n := sizeof(i32)", "(var n _ (sizeof (prim i32)))")
+    expect_stmt("n := sizeof(^Node)", "(var n _ (sizeof (ptr (named Node))))")
+    expect_stmt("n := sizeof([4]i32) * 2",
+        "(var n _ (bin mul (sizeof (array (int 4) (prim i32))) (int 2)))")
+}
+
+test_literals :: fn() {
+    expect_stmt("x := 3.14", "(var x _ (float 3.14))")
+    expect_stmt("s := \"a\\nb\\x01\"", "(var s _ (str \"a\\nb\\x01\"))")
+    expect_stmt("c := 'A'", "(var c _ (char 65))")
+    expect_stmt("b := true", "(var b _ (bool true))")
+    expect_stmt("b := false", "(var b _ (bool false))")
+    expect_stmt("u := 0xFF", "(var u _ (int 255))")
+}
+
+test_calls :: fn() {
+    expect_stmt("f()", "(expr (call (ident f)))")
+    expect_stmt("f(a, 2 + 3,)", "(expr (call (ident f) (ident a) (bin add (int 2) (int 3))))")
+    # The arguments of a call within the arguments stay with that call.
+    expect_stmt("f(g(a, b), h(c), d)",
+        "(expr (call (ident f) (call (ident g) (ident a) (ident b)) (call (ident h) (ident c)) (ident d)))")
+}
+
+test_struct_literals :: fn() {
+    expect_stmt("p := Point{ x: 1, y: 2 }",
+        "(var p _ (structlit Point (x (int 1)) (y (int 2))))")
+    expect_stmt("p := Point{}", "(var p _ (structlit Point))")
+    expect_stmt("p := Point{ x: 1, }", "(var p _ (structlit Point (x (int 1))))")
+    expect_stmt("p := Point{\nx: 1\ny: 2\n}",
+        "(var p _ (structlit Point (x (int 1)) (y (int 2))))")
+}
+
+# 'if p == Point {' could go on as a literal or as a block. It is a block.
+test_struct_literal_in_condition :: fn() {
+    expect_body_errors("p := 1\nif (p == 1) {\n}", "")
+    ok := support.parse(support.in_function("if p == (Point{ x: 0 }) {\nreturn\n}"))
+    support.expect_clean(ok, "a literal in parentheses")
+    bad := support.parse(support.in_function("if p == Point{ x: 0 } {\nreturn\n}"))
+    testing.expect(bad^.diags.errors > 0, "a literal without parentheses is an error")
+}
+
+# --- types -----------------------------------------------------------------
+
+test_types :: fn() {
+    expect_stmt("x: i32", "(var x (prim i32) _)")
+    expect_stmt("x: i32 = 5", "(var x (prim i32) (int 5))")
+    expect_stmt("p: ^^Node", "(var p (ptr (ptr (named Node))) _)")
+    expect_stmt("buf: [64]u8", "(var buf (array (int 64) (prim u8)) _)")
+    expect_stmt("s: []u8", "(var s (slice (prim u8)) _)")
+    expect_stmt("m: [N]bool", "(var m (array (ident N) (prim bool)) _)")
+    expect_stmt("cb: fn(i32, i32) -> i32",
+        "(var cb (fnty ((prim i32) (prim i32)) (prim i32)) _)")
+    expect_stmt("cb: fn()", "(var cb (fnty () _) _)")
+    expect_stmt("r: io.Reader", "(var r (named io.Reader) _)")
+    expect_stmt("s: str", "(var s (named str) _)")
+    expect_stmt("grid: [4][4]f64", "(var grid (array (int 4) (array (int 4) (prim f64))) _)")
+}
+
+# --- statements ------------------------------------------------------------
+
+test_assignments :: fn() {
+    expect_stmt("x = 5", "(assign = (ident x) (int 5))")
+    expect_stmt("x += 1", "(assign += (ident x) (int 1))")
+    expect_stmt("a[i] = v", "(assign = (index (ident a) (ident i)) (ident v))")
+    expect_stmt("p^.x <<= 2", "(assign <<= (field (deref (ident p)) x) (int 2))")
+}
+
+test_if :: fn() {
+    expect_stmt("if a < b {\nreturn a\n} else if b < c {\nreturn b\n} else {\nreturn c\n}",
+        "(if (bin lt (ident a) (ident b))\n  (block\n    (return (ident a)))\n  (if (bin lt (ident b) (ident c))\n    (block\n      (return (ident b)))\n    (block\n      (return (ident c)))))")
+}
+
+test_while :: fn() {
+    expect_stmt("while i < 10 {\ni += 1\nif i == 5 {\ncontinue\n}\nbreak\n}",
+        "(while (bin lt (ident i) (int 10))\n  (block\n    (assign += (ident i) (int 1))\n    (if (bin eq (ident i) (int 5))\n      (block\n        (continue)))\n    (break)))")
+}
+
+test_for :: fn() {
+    expect_stmt("for i in 0..n {\nsum += i\n}",
+        "(for i (int 0) (ident n)\n  (block\n    (assign += (ident sum) (ident i))))")
+}
+
+test_match :: fn() {
+    expect_stmt("match s {\n_ -> { r = 0 }\n3 -> { r = 1 }\nCircle(rad) -> { r = 2 }\nEmpty -> { r = 3 }\n}",
+        "(match (ident s)\n  (arm (pat _)\n    (block\n      (assign = (ident r) (int 0))))\n  (arm (pat int 3)\n    (block\n      (assign = (ident r) (int 1))))\n  (arm (pat case Circle (rad))\n    (block\n      (assign = (ident r) (int 2))))\n  (arm (pat case Empty)\n    (block\n      (assign = (ident r) (int 3)))))")
+}
+
+test_return :: fn() {
+    expect_stmt("return 1 + 2", "(return (bin add (int 1) (int 2)))")
+    expect_stmt("return", "(return)")
+}
+
+test_blank_lines :: fn() {
+    expect_stmt("\n\nx := 1\n\n", "(var x _ (int 1))")
+}
+
+# --- files -----------------------------------------------------------------
+
+expect_file :: fn(source: str, want: str) {
+    support.expect_clean(support.parse(source), source)
+    testing.expect_str(support.file_ast(source), want, source)
+}
+
+test_functions_and_structs :: fn() {
+    expect_file("module geometry\n\nuse std.io\n\nPoint :: struct {\n    x: i32\n    y: i32\n}\n\nsum :: fn(a: Point, b: i32) -> i32 {\n    return a.x + b\n}\n\nmain :: fn() {\n    io.print_i32(sum(Point{ x: 3 }, 4))\n}\n",
+        "(file (module geometry)\n  (use std.io)\n  (struct Point\n    (field x (prim i32))\n    (field y (prim i32)))\n  (fn sum ((a (named Point)) (b (prim i32))) (prim i32)\n    (block\n      (return (bin add (field (ident a) x) (ident b)))))\n  (fn main () _\n    (block\n      (expr (call (field (ident io) print_i32) (call (ident sum) (structlit Point (x (int 3))) (int 4)))))))\n")
+}
+
+test_other_declarations :: fn() {
+    expect_file("module decls\nMAX :: 64\ncounter: i32 = 0\nflags := true\nputs :: extern fn(s: ^u8) -> i32\nShape :: choice {\n    Circle(radius: f32)\n    Rect(w: f32, h: f32)\n    Empty\n}\n",
+        "(file (module decls)\n  (const MAX (int 64))\n  (global counter (prim i32) (int 0))\n  (global flags _ (bool true))\n  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))\n  (choice Shape\n    (case Circle (radius (prim f32)))\n    (case Rect (w (prim f32)) (h (prim f32)))\n    (case Empty)))\n")
+}
+
+test_dotted_module_name :: fn() {
+    expect_file("module a.b.c\nuse x.y\n", "(file (module a.b.c)\n  (use x.y))\n")
+}
+
+expect_span :: fn(u: ^support.Unit, node: u32, want: str) {
+    n := u^.arena.nodes + cast(usize, node)
+    testing.expect_str(support.window(u^.source, n^.begin, n^.end), want, "the span of a node")
+}
+
+# What an error about a node underlines, and what a position in MIR refers to.
+test_node_spans :: fn() {
+    u := support.parse(support.in_function("x := 1 + f(2)"))
+    file := u^.arena.nodes + cast(usize, u^.root)
+    function := u^.arena.nodes + cast(usize, ast.kid_at(&u^.arena, file, 0))
+    body := u^.arena.nodes + cast(usize, ast.kid_at(&u^.arena, function, 1))
+    declaration := ast.kid_at(&u^.arena, body, 0)
+    value := ast.kid_at(&u^.arena, u^.arena.nodes + cast(usize, declaration), 1)
+    call := ast.kid_at(&u^.arena, u^.arena.nodes + cast(usize, value), 1)
+    expect_span(u, declaration, "x := 1 + f(2)")
+    expect_span(u, value, "1 + f(2)")
+    expect_span(u, call, "f(2)")
+}
+
+# --- errors ----------------------------------------------------------------
+
+test_missing_parenthesis :: fn() {
+    expect_body_errors("f(1, 2", "E0100 3:7 expected ')' after arguments, found end of statement")
+}
+
+test_missing_type :: fn() {
+    expect_body_errors("x: = 5", "E0100 3:4 expected a type, found '='")
+}
+
+# Reading goes on after an error: what is wrong later is reported too, and what is
+# right is in the tree.
+test_recovery :: fn() {
+    source := support.in_function("x: = 1\ny := return\nz := 3")
+    expect_errors(source,
+        "E0100 3:4 expected a type, found '='\nE0100 4:6 expected expression, found 'return'")
+    support.expect_has(support.file_ast(source), "(var z _ (int 3))")
+}
+
+test_module_line :: fn() {
+    expect_errors("K :: 5\n", "E0104 1:1 expected 'module' declaration at start of file | add a first line such as 'module main'")
+    support.expect_has(support.file_ast("K :: 5\n"), "(const K (int 5))")
+}
+
+test_late_use :: fn() {
+    source := "module t\nK :: 1\nuse std.io\n"
+    expect_errors(source, "E0105 3:1 use declarations must appear before other declarations | move this line up, below the 'module' line")
+    support.expect_has(support.file_ast(source), "(use std.io)")
+}
+
+test_local_constant :: fn() {
+    expect_body_errors("K :: 5",
+        "E0105 3:1 constant declarations ('name :: value') are only allowed at the top level | use 'K := ...' here, or move it out of the function")
+}
+
+# --- missing braces --------------------------------------------------------
+
+# The block that lacks its brace is to blame, not the end of the file.
+test_missing_braces :: fn() {
+    # The function's own '}' closes the while; the indentation gives it away.
+    expect_errors("module t\nf :: fn() {\n    while x {\n        y()\n}\n\ng :: fn() {\n}\n",
+        "E0101 3:13 unclosed block; expected a matching '}' (5:1 this '}' closes it, but is indented to close an outer block)")
+    # No '}' at all before the next declaration.
+    expect_errors("module t\nf :: fn() {\n    y()\n\ng :: fn() {\n}\n",
+        "E0101 2:11 unclosed block; expected a matching '}' (5:1 the next declaration starts here, before any '}')")
+    expect_errors("module t\nP :: struct {\n    x: i32\n\ng :: fn() {\n}\n",
+        "E0101 2:13 unclosed struct; expected a matching '}' (5:1 the next declaration starts here, before any '}')")
+    expect_errors("module t\nC :: choice {\n    A\n\ng :: fn() {\n}\n",
+        "E0101 2:13 unclosed choice; expected a matching '}' (5:1 the next declaration starts here, before any '}')")
+    expect_errors("module t\nmain :: fn() {\nx := 1\n",
+        "E0101 2:14 unclosed block; expected a matching '}'")
+}
+
+test_unindented_code :: fn() {
+    support.expect_clean(support.parse("module t\nf :: fn() {\n    if x {\n}\n}\n"),
+        "indentation alone is no error")
+}
+
+test_braces_on_their_own_line :: fn() {
+    expect_errors("module t\nmain :: fn() -> i32\n{\n    return 0\n}\n",
+        "E0102 3:1 '{' must sit on the same line as what it opens | move it to the end of the line above")
+    expect_body_errors("if x {\n}\nelse {\n}",
+        "E0102 5:1 'else' must sit on the same line as the preceding '}' | write '} else {' on one line")
+}
+
+# --- other languages -------------------------------------------------------
+
+# Habits from other languages get the Anvil spelling, and nothing after them breaks.
+test_foreign_syntax :: fn() {
+    expect_body_errors("x++", "E0106 3:2 Anvil has no '++' operator | write 'x += 1'")
+    expect_body_errors("x--", "E0106 3:2 Anvil has no '--' operator | write 'x -= 1'")
+    expect_body_errors("x--\ny := 1",
+        "E0106 3:2 Anvil has no '--' operator | write 'x -= 1'")
+    expect_body_errors("x := a and b",
+        "E0106 3:8 'and' is not an Anvil operator | use '&&'")
+    expect_body_errors("x := *p",
+        "E0106 3:6 dereference is written after the pointer, not before | write 'p^'")
+    expect_body_errors("x := p->y",
+        "E0106 3:7 Anvil has no '->' member access | dereference, then use '.': 'p^.y'")
+    expect_body_errors("x: *i32",
+        "E0106 3:4 pointer types are written with '^' | write '^i32'")
+    expect_body_errors("x: i32*",
+        "E0106 3:4 '^' comes before the type in a pointer type | write '^i32'")
+    expect_body_errors("x: i32[4]",
+        "E0106 3:4 the size comes before the element type in an array type | write '[4]i32'")
+    expect_body_errors("if x = 1 {\n}",
+        "E0106 3:6 expected '{', found '=' | '=' assigns; use '==' to compare")
+    expect_body_errors("if (x = 1) {\n}",
+        "E0106 3:7 expected ')', found '=' | '=' assigns; use '==' to compare")
+    expect_body_errors("for (int i = 0; i < n; i++) {\n}",
+        "E0106 3:5 'for' takes a range, without parentheses | write 'for i in 0..n { ... }', or use 'while' for other loops")
+    expect_body_errors("if x {\n} elif y {\n}",
+        "E0106 4:3 'elif' is not an Anvil keyword | write 'else if'")
+}
+
+test_foreign_declarations :: fn() {
+    expect_body_errors("let x = 1",
+        "E0103 3:1 variables are declared without 'let' | write 'x := ...'")
+    expect_body_errors("int x = 1",
+        "E0103 3:1 the name comes before the type in a declaration | write 'x: int'")
+    expect_body_errors("i32 x",
+        "E0103 3:1 the name comes before the type in a declaration | write 'x: i32'")
+    expect_errors("module t\nfn main() {\n    x := 1\n    return\n}\n",
+        "E0103 2:1 declarations are name-first in Anvil: 'name :: fn ...' | write 'main :: fn ...'")
+    expect_body_errors("g :: fn() {\n}",
+        "E0105 3:1 functions and types can only be declared at the top level | move 'g' out of this function")
+}
+
+# This reads like 'a--' but is a subtraction that goes on in the next line.
+test_look_alikes :: fn() {
+    support.expect_clean(support.parse(support.in_function("x := a--\nb")), "a--, then b")
+}

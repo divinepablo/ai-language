@@ -1,0 +1,154 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-22
+Terminator 22-23
+Identifier 62-63
+ColonColon 64-66
+IntLit 67-68 0
+Terminator 68-69
+Identifier 69-70
+ColonColon 71-73
+IntLit 74-76 42
+Terminator 76-77
+Identifier 77-78
+ColonColon 79-81
+IntLit 82-91 1000000
+Terminator 91-92
+Identifier 92-93
+ColonColon 94-96
+IntLit 97-101 255
+Terminator 101-102
+Identifier 102-103
+ColonColon 104-106
+IntLit 107-114 65535
+Terminator 114-115
+Identifier 115-116
+ColonColon 117-119
+IntLit 120-125 493
+Terminator 125-126
+Identifier 126-127
+ColonColon 128-130
+IntLit 131-137 10
+Terminator 137-138
+Identifier 138-139
+ColonColon 140-142
+IntLit 143-163 18446744073709551615
+Terminator 163-164
+Identifier 164-165
+ColonColon 166-168
+KwFn 169-171
+LParen 171-172
+RParen 172-173
+LBrace 174-175
+Identifier 180-182
+ColonEq 183-185
+FloatLit 186-190
+Terminator 190-191
+Identifier 195-197
+ColonEq 198-200
+FloatLit 201-204
+Terminator 204-205
+Identifier 209-211
+ColonEq 212-214
+FloatLit 215-221
+Terminator 221-222
+Identifier 226-228
+ColonEq 229-231
+FloatLit 232-237
+Terminator 237-238
+Identifier 242-244
+ColonEq 245-247
+FloatLit 248-255
+Terminator 255-256
+Identifier 260-261
+ColonEq 262-264
+IntLit 265-266 1
+DotDot 266-268
+IntLit 268-269 5
+Terminator 311-312
+Identifier 316-317
+ColonEq 318-320
+IntLit 321-322 5
+Dot 322-323
+Identifier 362-364
+ColonEq 365-367
+StringLit 368-375 "plain"
+Terminator 375-376
+Identifier 380-382
+ColonEq 383-385
+StringLit 386-408 "a\nb\tc\\d\"e\0fA"
+Terminator 408-409
+Identifier 413-415
+ColonEq 416-418
+StringLit 419-433 "h\xC3\xA9llo"
+Terminator 433-434
+Identifier 438-440
+ColonEq 441-443
+CharLit 444-447 97
+Terminator 447-448
+Identifier 452-454
+ColonEq 455-457
+CharLit 458-462 10
+Terminator 462-463
+Identifier 467-469
+ColonEq 470-472
+CharLit 473-479 65
+Terminator 479-480
+Identifier 484-486
+ColonEq 487-489
+CharLit 490-494 39
+Terminator 494-495
+Identifier 499-501
+ColonEq 502-504
+CharLit 505-509 92
+Terminator 509-510
+RBrace 510-511
+Terminator 511-512
+Eof 512-512
+=== ast: exit code 1
+error[E0100]: expected end of statement, found '..'
+   --> literals.anv:17:11
+    |
+ 17 |     r := 1..5          # must stay IntLit DotDot IntLit
+    |           ^~
+
+error[E0100]: expected end of statement, found ':='
+   --> literals.anv:19:8
+    |
+ 19 |     s1 := "plain"
+    |        ^~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== types: exit code 1
+error[E0100]: expected end of statement, found '..'
+   --> literals.anv:17:11
+    |
+ 17 |     r := 1..5          # must stay IntLit DotDot IntLit
+    |           ^~
+
+error[E0100]: expected end of statement, found ':='
+   --> literals.anv:19:8
+    |
+ 19 |     s1 := "plain"
+    |        ^~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== mir -g: exit code 1
+error[E0100]: expected end of statement, found '..'
+   --> literals.anv:17:11
+    |
+ 17 |     r := 1..5          # must stay IntLit DotDot IntLit
+    |           ^~
+
+error[E0100]: expected end of statement, found ':='
+   --> literals.anv:19:8
+    |
+ 19 |     s1 := "plain"
+    |        ^~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
