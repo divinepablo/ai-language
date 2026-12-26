@@ -107,7 +107,7 @@ build.
 | ---------------------------------- | ------------------------------------------------------------ |
 | Linux, x86-64 (glibc 2.35 or newer) | [anvil-linux-x64.tar.gz][linux-x64]     |
 | Linux, ARM64 (glibc 2.35 or newer)  | [anvil-linux-arm64.tar.gz][linux-arm64] |
-| macOS 15 or newer, Apple silicon   | [anvil-macos-arm64.tar.gz][macos-arm64] |
+| macOS 26 or newer, Apple silicon   | [anvil-macos-arm64.tar.gz][macos-arm64] |
 | Windows, x86-64                    | [anvil-windows-x64.zip][windows-x64]    |
 
 [linux-x64]: https://github.com/divinepablo/ai-language/releases/latest/download/anvil-linux-x64.tar.gz

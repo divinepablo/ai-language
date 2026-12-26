@@ -1539,7 +1539,9 @@ a version tag is pushed, and attaches them to the release.
   linked in. `package.py` fails if a program loads any library that the system does not have.
   The C toolchain stays necessary for linking (D-0015).
 - **Linux is built on Ubuntu 22.04,** in a container. The programs run on glibc 2.35 and
-  newer. macOS is built on macOS 15, and that is the oldest it runs on.
+  newer.
+- **macOS has to be 26 or newer.** The lexer reads floats with `std::from_chars`, which older
+  versions of Apple's C++ library do not have.
 - **Each download is tried before it is attached,** on a machine that did not build it: the
   tests of the tools run against the unpacked files. Linux uses Debian 12 there.
 - **Nothing is signed.** macOS blocks unsigned programs that a browser downloaded, but not

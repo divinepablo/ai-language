@@ -42,7 +42,7 @@ jobs:
         include:
           - { name: linux-x64, os: ubuntu-24.04, container: "ubuntu:22.04" }
           - { name: linux-arm64, os: ubuntu-24.04-arm, container: "ubuntu:22.04" }
-          - { name: macos-arm64, os: macos-15 }
+          - { name: macos-arm64, os: macos-26 }
           - { name: windows-x64, os: windows-2025 }
     steps:
       - name: Install packages (Linux)
@@ -120,7 +120,7 @@ jobs:
         include:
           - { name: linux-x64, os: ubuntu-24.04, container: "debian:12" }
           - { name: linux-arm64, os: ubuntu-24.04-arm, container: "debian:12" }
-          - { name: macos-arm64, os: macos-15 }
+          - { name: macos-arm64, os: macos-26 }
           - { name: windows-x64, os: windows-2022, exe: .exe }
     steps:
       # A C toolchain to link with, as users need, and what the tests themselves use.
