@@ -44,10 +44,8 @@ Anvil is a young language: §12 lists the rough edges you will actually hit, and
 
 ## 1. Getting started
 
-Build the compiler first — see [README.md](../README.md#building-windows-host)
-for prerequisites and the exact commands. That gives you `anvil`, the command
-you will use every day, in `build/compiler/`, next to the compilers it runs. Put that
-directory on your `PATH`, then:
+[Install Anvil](../README.md#installing) first. That gives you `anvil`, the command you
+will use every day, next to the compilers it runs. Then:
 
 ```console
 $ anvil new hello

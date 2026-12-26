@@ -5,6 +5,12 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ## Unreleased
 
+### Added
+
+- Downloads for Linux on x86-64 and ARM64, macOS on ARM64 and Windows on x86-64. Installing
+  Anvil no longer means building it.
+- Linux on ARM64 is tested like the other systems.
+
 ## 0.1.0 — 2026-12-26
 
 The first numbered release.
