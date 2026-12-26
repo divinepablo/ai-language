@@ -1,0 +1,1059 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-26
+Terminator 26-27
+KwUse 475-478
+Identifier 479-484
+Dot 484-485
+Identifier 485-492
+Terminator 492-493
+KwUse 493-496
+Identifier 497-502
+Dot 502-503
+Identifier 503-508
+Terminator 508-509
+Identifier 510-514
+ColonColon 515-517
+KwExtern 518-524
+KwFn 525-527
+LParen 527-528
+Identifier 528-529
+Colon 529-530
+Caret 531-532
+KwU8 532-534
+RParen 534-535
+Arrow 536-538
+KwI32 539-542
+Terminator 542-543
+Identifier 544-549
+ColonColon 550-552
+FloatLit 553-557
+Terminator 557-558
+Identifier 558-565
+Colon 565-566
+KwI32 567-570
+Assign 571-572
+IntLit 573-574 3
+Terminator 574-575
+Identifier 575-579
+Colon 579-580
+KwF64 581-584
+Assign 585-586
+FloatLit 587-590
+Terminator 590-591
+Identifier 592-597
+ColonColon 598-600
+KwFn 601-603
+LParen 603-604
+Identifier 604-605
+Colon 605-606
+KwF64 607-610
+RParen 610-611
+Arrow 612-614
+KwF64 615-618
+LBrace 619-620
+KwReturn 625-631
+Identifier 632-633
+Star 634-635
+Identifier 636-641
+Plus 642-643
+Identifier 644-648
+Terminator 648-649
+RBrace 649-650
+Terminator 650-651
+Identifier 652-657
+ColonColon 658-660
+KwFn 661-663
+LParen 663-664
+Identifier 664-665
+Colon 665-666
+KwFn 667-669
+LParen 669-670
+KwF64 670-673
+RParen 673-674
+Arrow 675-677
+KwF64 678-681
+Comma 681-682
+Identifier 683-684
+Colon 684-685
+KwF64 686-689
+RParen 689-690
+Arrow 691-693
+KwF64 694-697
+LBrace 698-699
+KwReturn 704-710
+Identifier 711-712
+LParen 712-713
+Identifier 713-714
+RParen 714-715
+Terminator 715-716
+RBrace 716-717
+Terminator 717-718
+Identifier 787-794
+ColonColon 795-797
+KwFn 798-800
+LParen 800-801
+RParen 801-802
+Arrow 803-805
+KwF64 806-809
+LBrace 810-811
+Identifier 816-823
+Dot 823-824
+Identifier 824-831
+Assign 832-833
+Identifier 834-841
+Dot 841-842
+Identifier 842-849
+Plus 850-851
+Identifier 852-859
+Terminator 859-860
+Identifier 864-871
+Dot 871-872
+Identifier 872-879
+PlusEq 880-882
+Identifier 883-890
+Dot 890-891
+Identifier 891-896
+Terminator 896-897
+Identifier 901-906
+ColonEq 907-909
+Amp 910-911
+Identifier 911-918
+Dot 918-919
+Identifier 919-926
+Terminator 926-927
+Identifier 931-936
+Caret 936-937
+Assign 938-939
+IntLit 940-941 7
+Terminator 941-942
+Identifier 946-953
+Dot 953-954
+Identifier 954-960
+Dot 960-961
+Identifier 961-962
+Assign 963-964
+IntLit 965-966 4
+Terminator 966-967
+Identifier 971-977
+ColonEq 978-980
+Identifier 981-988
+Dot 988-989
+Identifier 989-995
+Terminator 995-996
+Identifier 1000-1004
+Colon 1004-1005
+KwU64 1006-1009
+Assign 1010-1011
+Identifier 1012-1019
+Dot 1019-1020
+Identifier 1020-1025
+Terminator 1025-1026
+KwIf 1030-1032
+Identifier 1033-1037
+Gt 1038-1039
+IntLit 1040-1041 2
+AndAnd 1042-1044
+Identifier 1045-1051
+Dot 1051-1052
+Identifier 1052-1053
+EqEq 1054-1056
+IntLit 1057-1058 4
+LBrace 1059-1060
+KwReturn 1069-1075
+Identifier 1076-1083
+Dot 1083-1084
+Identifier 1084-1088
+Star 1089-1090
+Identifier 1091-1098
+Dot 1098-1099
+Identifier 1099-1104
+Terminator 1104-1105
+RBrace 1109-1110
+Terminator 1110-1111
+KwReturn 1115-1121
+Identifier 1122-1129
+Dot 1129-1130
+Identifier 1130-1136
+Plus 1137-1138
+Identifier 1139-1143
+Terminator 1143-1144
+RBrace 1144-1145
+Terminator 1145-1146
+Identifier 1278-1283
+ColonColon 1284-1286
+KwFn 1287-1289
+LParen 1289-1290
+RParen 1290-1291
+Arrow 1292-1294
+KwF64 1295-1298
+LBrace 1299-1300
+Identifier 1305-1311
+ColonEq 1312-1314
+Identifier 1315-1322
+Dot 1322-1323
+Identifier 1323-1328
+Terminator 1328-1329
+Identifier 1333-1339
+ColonEq 1340-1342
+Identifier 1343-1348
+LParen 1348-1349
+Identifier 1349-1356
+Dot 1356-1357
+Identifier 1357-1362
+Comma 1362-1363
+Identifier 1364-1369
+LParen 1369-1370
+Identifier 1370-1375
+Comma 1375-1376
+Identifier 1377-1384
+Dot 1384-1385
+Identifier 1385-1390
+LParen 1390-1391
+FloatLit 1391-1394
+RParen 1394-1395
+RParen 1395-1396
+RParen 1396-1397
+Terminator 1397-1398
+KwReturn 1402-1408
+Identifier 1409-1415
+LParen 1415-1416
+Identifier 1416-1422
+RParen 1422-1423
+Plus 1424-1425
+Identifier 1426-1431
+Dot 1431-1432
+Identifier 1432-1439
+LParen 1439-1440
+Identifier 1440-1447
+Dot 1447-1448
+Identifier 1448-1451
+LParen 1451-1452
+Identifier 1452-1459
+Dot 1459-1460
+Identifier 1460-1464
+LParen 1464-1465
+IntLit 1465-1466 1
+Comma 1466-1467
+IntLit 1468-1469 2
+RParen 1469-1470
+Comma 1470-1471
+Identifier 1472-1479
+Dot 1479-1480
+Identifier 1480-1484
+LParen 1484-1485
+RParen 1485-1486
+RParen 1486-1487
+RParen 1487-1488
+Terminator 1488-1489
+RBrace 1489-1490
+Terminator 1490-1491
+Identifier 1565-1572
+ColonColon 1573-1575
+KwFn 1576-1578
+LParen 1578-1579
+RParen 1579-1580
+Arrow 1581-1583
+KwI32 1584-1587
+LBrace 1588-1589
+Identifier 1594-1599
+ColonEq 1600-1602
+Identifier 1603-1610
+Dot 1610-1611
+Identifier 1611-1616
+Dot 1616-1617
+Identifier 1617-1620
+LParen 1620-1621
+IntLit 1621-1622 1
+Comma 1622-1623
+Identifier 1624-1631
+Dot 1631-1632
+Identifier 1632-1636
+LParen 1636-1637
+IntLit 1637-1638 3
+Comma 1638-1639
+IntLit 1640-1641 4
+RParen 1641-1642
+RParen 1642-1643
+Terminator 1643-1644
+KwMatch 1648-1653
+Identifier 1654-1659
+LBrace 1660-1661
+Identifier 1670-1674
+Arrow 1675-1677
+LBrace 1678-1679
+KwReturn 1680-1686
+IntLit 1687-1688 0
+RBrace 1689-1690
+Terminator 1690-1691
+Identifier 1699-1702
+LParen 1702-1703
+Identifier 1703-1709
+Comma 1709-1710
+Identifier 1711-1713
+RParen 1713-1714
+Arrow 1715-1717
+LBrace 1718-1719
+KwReturn 1720-1726
+Identifier 1727-1733
+Plus 1734-1735
+Identifier 1736-1738
+Dot 1738-1739
+Identifier 1739-1740
+RBrace 1741-1742
+Terminator 1742-1743
+Identifier 1751-1756
+LParen 1756-1757
+Identifier 1757-1762
+RParen 1762-1763
+Arrow 1764-1766
+LBrace 1767-1768
+KwReturn 1769-1775
+KwCast 1776-1780
+LParen 1780-1781
+KwI32 1781-1784
+Comma 1784-1785
+Identifier 1786-1791
+Dot 1791-1792
+Identifier 1792-1795
+RParen 1795-1796
+RBrace 1797-1798
+Terminator 1798-1799
+RBrace 1803-1804
+Terminator 1804-1805
+KwReturn 1809-1815
+Identifier 1816-1823
+Dot 1823-1824
+Identifier 1824-1829
+LParen 1829-1830
+Identifier 1830-1837
+Dot 1837-1838
+Identifier 1838-1843
+Dot 1843-1844
+Identifier 1844-1848
+RParen 1848-1849
+Terminator 1849-1850
+RBrace 1850-1851
+Terminator 1851-1852
+Identifier 1970-1977
+ColonColon 1978-1980
+KwFn 1981-1983
+LParen 1983-1984
+RParen 1984-1985
+Arrow 1986-1988
+KwUsize 1989-1994
+LBrace 1995-1996
+Identifier 2001-2005
+LParen 2005-2006
+StringLit 2006-2014 "shared"
+RParen 2014-2015
+Terminator 2015-2016
+Identifier 2020-2024
+ColonEq 2025-2027
+StringLit 2028-2040 "root\tonly"
+Terminator 2040-2041
+KwReturn 2045-2051
+Identifier 2052-2056
+Dot 2056-2057
+Identifier 2057-2060
+Plus 2061-2062
+Identifier 2063-2070
+Dot 2070-2071
+Identifier 2071-2076
+LParen 2076-2077
+RParen 2077-2078
+Dot 2078-2079
+Identifier 2079-2082
+Plus 2083-2084
+KwSizeof 2085-2091
+LParen 2091-2092
+Identifier 2092-2099
+Dot 2099-2100
+Identifier 2100-2104
+RParen 2104-2105
+Terminator 2105-2106
+RBrace 2106-2107
+Terminator 2107-2108
+Identifier 2109-2113
+ColonColon 2114-2116
+KwFn 2117-2119
+LParen 2119-2120
+RParen 2120-2121
+Arrow 2122-2124
+KwI32 2125-2128
+LBrace 2129-2130
+Identifier 2135-2142
+LParen 2142-2143
+RParen 2143-2144
+Terminator 2144-2145
+Identifier 2149-2154
+LParen 2154-2155
+RParen 2155-2156
+Terminator 2156-2157
+Identifier 2161-2168
+LParen 2168-2169
+RParen 2169-2170
+Terminator 2170-2171
+KwReturn 2175-2181
+Identifier 2182-2189
+LParen 2189-2190
+RParen 2190-2191
+Terminator 2191-2192
+RBrace 2192-2193
+Terminator 2193-2194
+Eof 2194-2194
+=== ast
+(file (module corpus.cross_module)
+  (use parts.palette)
+  (use parts.chain)
+  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
+  (const RATIO (float 0.25))
+  (global counter (prim i32) (int 3))
+  (global bias (prim f64) (float 1.5))
+  (fn scale ((x (prim f64))) (prim f64)
+    (block
+      (return (bin add (bin mul (ident x) (ident RATIO)) (ident bias)))))
+  (fn apply ((f (fnty ((prim f64)) (prim f64))) (x (prim f64))) (prim f64)
+    (block
+      (return (call (ident f) (ident x)))))
+  (fn globals () (prim f64)
+    (block
+      (assign = (field (ident palette) counter) (bin add (field (ident palette) counter) (ident counter)))
+      (assign += (field (ident palette) counter) (field (ident palette) LIMIT))
+      (var where _ (un addrof (field (ident palette) counter)))
+      (assign = (deref (ident where)) (int 7))
+      (assign = (field (field (ident palette) origin) x) (int 4))
+      (var corner _ (field (ident palette) origin))
+      (var wide (prim u64) (field (ident palette) LIMIT))
+      (if (bin logand (bin gt (ident wide) (int 2)) (bin eq (field (ident corner) x) (int 4)))
+        (block
+          (return (bin mul (field (ident palette) bias) (field (ident palette) RATIO)))))
+      (return (bin add (field (ident palette) FACTOR) (ident bias)))))
+  (fn calls () (prim f64)
+    (block
+      (var chosen _ (field (ident palette) scale))
+      (var direct _ (call (ident apply) (field (ident palette) scale) (call (ident apply) (ident scale) (call (field (ident palette) scale) (float 2.0)))))
+      (return (bin add (call (ident chosen) (ident direct)) (call (field (ident chain) through) (call (field (ident palette) sum) (call (field (ident palette) make) (int 1) (int 2)) (call (field (ident palette) main))))))))
+  (fn choices () (prim i32)
+    (block
+      (var paint _ (call (field (field (ident palette) Paint) Mix) (int 1) (call (field (ident palette) make) (int 3) (int 4))))
+      (match (ident paint)
+        (arm (pat case None)
+          (block
+            (return (int 0))))
+        (arm (pat case Mix (amount at))
+          (block
+            (return (bin add (ident amount) (field (ident at) y)))))
+        (arm (pat case Named (label))
+          (block
+            (return (cast (prim i32) (field (ident label) len))))))
+      (return (call (field (ident palette) weigh) (field (field (ident palette) Paint) None)))))
+  (fn strings () (prim usize)
+    (block
+      (expr (call (ident puts) (str "shared")))
+      (var here _ (str "root\tonly"))
+      (return (bin add (bin add (field (ident here) len) (field (call (field (ident palette) label)) len)) (sizeof (named palette.Spot))))))
+  (fn main () (prim i32)
+    (block
+      (expr (call (ident globals)))
+      (expr (call (ident calls)))
+      (expr (call (ident strings)))
+      (return (call (ident choices))))))
+(file (module parts.palette)
+  (use parts.chain)
+  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
+  (struct Spot
+    (field x (prim i32))
+    (field y (prim i32)))
+  (struct Hidden
+    (field spot (named Spot))
+    (field weight (prim f64)))
+  (choice Paint
+    (case None)
+    (case Mix (amount (prim i32)) (at (named Spot)))
+    (case Named (label (named str))))
+  (const LIMIT (int 40))
+  (const FACTOR (float 12.75))
+  (const RATIO (float 0.5))
+  (global counter (prim i32) (int 11))
+  (global bias (prim f64) (float 6.25))
+  (global origin (named Spot) _)
+  (fn scale ((x (prim f64))) (prim f64)
+    (block
+      (return (bin add (bin mul (ident x) (ident FACTOR)) (bin mul (ident bias) (ident RATIO))))))
+  (fn make ((x (prim i32)) (y (prim i32))) (named Spot)
+    (block
+      (return (structlit Spot (y (ident y)) (x (ident x))))))
+  (fn sum ((s (named Spot)) (extra (prim i32))) (prim i32)
+    (block
+      (return (bin add (bin add (bin add (field (ident s) x) (field (ident s) y)) (ident extra)) (ident counter)))))
+  (fn label () (named str)
+    (block
+      (expr (call (ident puts) (str "shared")))
+      (return (str "palette\nonly \"quoted\""))))
+  (fn weigh ((p (named Paint))) (prim i32)
+    (block
+      (match (ident p)
+        (arm (pat case None)
+          (block
+            (return (cast (prim i32) (sizeof (named Hidden))))))
+        (arm (pat case Mix (amount at))
+          (block
+            (return (bin mul (ident amount) (field (ident at) x)))))
+        (arm (pat _)
+          (block
+            (return (ident LIMIT)))))
+      (return (int 0))))
+  (fn main () (prim i32)
+    (block
+      (return (cast (prim i32) (call (field (ident chain) through) (ident counter)))))))
+(file (module parts.chain)
+  (const STEP (float 0.125))
+  (global calls (prim usize) (int 2))
+  (fn through ((value (prim i32))) (prim f64)
+    (block
+      (assign += (ident calls) (int 1))
+      (return (bin mul (cast (prim f64) (ident value)) (ident STEP))))))
+=== types
+D puts fn(^u8) -> i32
+D RATIO f64
+E 553-557 ?
+D counter i32
+E 573-574 i32
+D bias f64
+E 587-590 f64
+D scale fn(f64) -> f64
+V x f64
+E 632-648 f64
+E 632-641 f64
+E 632-633 f64
+E 636-641 f64
+E 644-648 f64
+D apply fn(fn(f64) -> f64, f64) -> f64
+V f fn(f64) -> f64
+V x f64
+E 711-715 f64
+E 711-712 fn(f64) -> f64
+E 713-714 f64
+D globals fn() -> f64
+E 816-831 i32
+E 816-823 <error>
+E 834-859 i32
+E 834-849 i32
+E 834-841 <error>
+E 852-859 i32
+E 864-879 i32
+E 864-871 <error>
+E 883-896 i32
+E 883-890 <error>
+V where ^i32
+E 910-926 ^i32
+E 911-926 i32
+E 911-918 <error>
+E 931-937 i32
+E 931-936 ^i32
+E 940-941 i32
+E 946-962 i32
+E 946-960 Spot
+E 946-953 <error>
+E 965-966 i32
+V corner Spot
+E 981-995 Spot
+E 981-988 <error>
+V wide u64
+E 1012-1025 u64
+E 1012-1019 <error>
+E 1033-1058 bool
+E 1033-1041 bool
+E 1033-1037 u64
+E 1040-1041 u64
+E 1045-1058 bool
+E 1045-1053 i32
+E 1045-1051 Spot
+E 1057-1058 i32
+E 1076-1104 f64
+E 1076-1088 f64
+E 1076-1083 <error>
+E 1091-1104 f64
+E 1091-1098 <error>
+E 1122-1143 f64
+E 1122-1136 f64
+E 1122-1129 <error>
+E 1139-1143 f64
+D calls fn() -> f64
+V chosen fn(f64) -> f64
+E 1315-1328 fn(f64) -> f64
+E 1315-1322 <error>
+V direct f64
+E 1343-1397 f64
+E 1343-1348 fn(fn(f64) -> f64, f64) -> f64
+E 1349-1362 fn(f64) -> f64
+E 1349-1356 <error>
+E 1364-1396 f64
+E 1364-1369 fn(fn(f64) -> f64, f64) -> f64
+E 1370-1375 fn(f64) -> f64
+E 1377-1395 f64
+E 1377-1390 fn(f64) -> f64
+E 1377-1384 <error>
+E 1391-1394 f64
+E 1409-1488 f64
+E 1409-1423 f64
+E 1409-1415 fn(f64) -> f64
+E 1416-1422 f64
+E 1426-1488 f64
+E 1426-1439 fn(i32) -> f64
+E 1426-1431 <error>
+E 1440-1487 i32
+E 1440-1451 fn(Spot, i32) -> i32
+E 1440-1447 <error>
+E 1452-1470 Spot
+E 1452-1464 fn(i32, i32) -> Spot
+E 1452-1459 <error>
+E 1465-1466 i32
+E 1468-1469 i32
+E 1472-1486 i32
+E 1472-1484 fn() -> i32
+E 1472-1479 <error>
+D choices fn() -> i32
+V paint Paint
+E 1603-1643 Paint
+E 1603-1620 fn(i32, Spot) -> Paint
+E 1603-1616 Paint
+E 1603-1610 <error>
+E 1621-1622 i32
+E 1624-1642 Spot
+E 1624-1636 fn(i32, i32) -> Spot
+E 1624-1631 <error>
+E 1637-1638 i32
+E 1640-1641 i32
+E 1654-1659 Paint
+E 1687-1688 i32
+V amount i32
+V at Spot
+E 1727-1740 i32
+E 1727-1733 i32
+E 1736-1740 i32
+E 1736-1738 Spot
+V label []u8
+E 1776-1796 i32
+E 1786-1795 usize
+E 1786-1791 []u8
+E 1816-1849 i32
+E 1816-1829 fn(Paint) -> i32
+E 1816-1823 <error>
+E 1830-1848 Paint
+E 1830-1843 Paint
+E 1830-1837 <error>
+D strings fn() -> usize
+E 2001-2015 i32
+E 2001-2005 fn(^u8) -> i32
+E 2006-2014 ^u8
+V here []u8
+E 2028-2040 []u8
+E 2052-2105 usize
+E 2052-2082 usize
+E 2052-2060 usize
+E 2052-2056 []u8
+E 2063-2082 usize
+E 2063-2078 []u8
+E 2063-2076 fn() -> []u8
+E 2063-2070 <error>
+E 2085-2105 usize
+D main fn() -> i32
+E 2135-2144 f64
+E 2135-2142 fn() -> f64
+E 2149-2156 f64
+E 2149-2154 fn() -> f64
+E 2161-2170 usize
+E 2161-2168 fn() -> usize
+E 2182-2191 i32
+E 2182-2189 fn() -> i32
+=== mir -g
+module corpus.cross_module
+file f1 "cross_module.anv" 27 1 77 71 2 79 71 75 71 1 18 16 1 33 1 14 17 16 1 29 28 2 1 48 16 2 1 68 25 48 37 30 15 25 29 30 35 44 6 33 2 1 79 52 23 28 69 91 2 1 73 25 54 18 29 52 56 6 45 2 1 75 42 27 19 25 65 2 1 22 14 12 14 21 2 0
+file f2 "parts/palette.anv" 21 1 78 76 70 1 16 1 33 1 17 11 11 2 1 67 19 15 16 2 1 18 9 31 22 2 1 12 16 13 1 18 17 13 1 29 37 2 1 37 30 2 1 40 39 2 1 23 19 38 2 1 31 14 53 52 30 6 13 2 1 22 45 2 0
+file f3 "parts/chain.anv" 19 1 75 78 1 14 17 1 35 15 35 2 0
+type @Spot = struct { i32, i32 } !f2:298 x:319 y:330
+type @Paint = choice { None(), Mix(i32, Spot), Named([]u8) } !f2:460 None:482 Mix:491 amount:495 at:508 Named:522 label:528
+type @Paint.Mix = struct { i32, Spot }
+type @Paint.Named = struct { []u8 }
+type @Hidden = struct { Spot, f64 } !f2:407 spot:430 weight:445
+str s0 = "shared"
+str s1 = "root\x09only"
+str s2 = "palette\nonly \"quoted\""
+global @corpus.cross_module.counter: i32 = 3 !f1:558
+global @corpus.cross_module.bias: f64 = 1.5 !f1:575
+global @parts.palette.counter: i32 = 11 !f2:585
+global @parts.palette.bias: f64 = 6.25 !f2:603
+global @parts.palette.origin: Spot = 0 !f2:620
+global @parts.chain.calls: usize = 2 !f3:188
+extern fn @puts(^u8) -> i32
+fn @corpus.cross_module.scale(f64) -> f64 { !f1:592
+  slot %0: f64 ; x (param) !604 619-650
+b0:
+  v1 = slotaddr %0 !632
+  v2 = load.f64 v1 !632
+  v3 = fconst.f64 0.25 !636
+  v4 = fmul.f64 v2, v3 !634
+  v5 = globaladdr @corpus.cross_module.bias !644
+  v6 = load.f64 v5 !644
+  v7 = fadd.f64 v4, v6 !642
+  ret v7 !625
+}
+fn @corpus.cross_module.apply(fn(f64) -> f64, f64) -> f64 { !f1:652
+  slot %0: fn(f64) -> f64 ; f (param) !664 698-717
+  slot %1: f64 ; x (param) !683 698-717
+b0:
+  v1 = slotaddr %0 !711
+  v2 = load.fn(f64) -> f64 v1 !711
+  v3 = slotaddr %1 !713
+  v4 = load.f64 v3 !713
+  v5 = calli v2(v4), fn(f64) -> f64 !711
+  ret v5 !704
+}
+fn @corpus.cross_module.globals() -> f64 { !f1:787
+  slot %0: ^i32 ; where !901 810-1145
+  slot %1: Spot ; corner !971 810-1145
+  slot %2: u64 ; wide !1000 810-1145
+  slot %3: bool ; and.tmp
+b0:
+  v1 = globaladdr @parts.palette.counter !816
+  v2 = globaladdr @parts.palette.counter !834
+  v3 = load.i32 v2 !834
+  v4 = globaladdr @corpus.cross_module.counter !852
+  v5 = load.i32 v4 !852
+  v6 = iadd.i32 v3, v5 !850
+  store v1, v6 !832
+  v7 = globaladdr @parts.palette.counter !864
+  v8 = load.i32 v7 !880
+  v9 = const.i32 40 !883
+  v10 = iadd.i32 v8, v9 !880
+  store v7, v10 !880
+  v11 = globaladdr @parts.palette.counter !911
+  v12 = slotaddr %0 !901
+  store v12, v11 !901
+  v13 = slotaddr %0 !931
+  v14 = load.^i32 v13 !931
+  v15 = const.i32 7 !940
+  store v14, v15 !938
+  v16 = globaladdr @parts.palette.origin !946
+  v17 = fieldaddr v16, Spot.0 !961
+  v18 = const.i32 4 !965
+  store v17, v18 !963
+  v19 = globaladdr @parts.palette.origin !981
+  v20 = slotaddr %1 !971
+  memcopy.Spot v20, v19 !971
+  v21 = const.u64 40 !1012
+  v22 = slotaddr %2 !1000
+  store v22, v21 !1000
+  v23 = slotaddr %2 !1033
+  v24 = load.u64 v23 !1033
+  v25 = const.u64 2 !1040
+  v26 = icmp.ugt v24, v25 !1038
+  v27 = slotaddr %3 !1033
+  store v27, v26 !1033
+  condbr v26, b1, b2 !1033
+b1:
+  v28 = slotaddr %1 !1045
+  v29 = fieldaddr v28, Spot.0 !1052
+  v30 = load.i32 v29 !1045
+  v31 = const.i32 4 !1057
+  v32 = icmp.eq v30, v31 !1054
+  v33 = slotaddr %3 !1033
+  store v33, v32 !1033
+  br b2 !1033
+b2:
+  v34 = slotaddr %3 !1033
+  v35 = load.bool v34 !1033
+  condbr v35, b3, b4 !1030
+b3:
+  v36 = globaladdr @parts.palette.bias !1076
+  v37 = load.f64 v36 !1076
+  v38 = fconst.f64 0.5 !1091
+  v39 = fmul.f64 v37, v38 !1089
+  ret v39 !1069
+b4:
+  v40 = fconst.f64 12.75 !1122
+  v41 = globaladdr @corpus.cross_module.bias !1139
+  v42 = load.f64 v41 !1139
+  v43 = fadd.f64 v40, v42 !1137
+  ret v43 !1115
+}
+fn @corpus.cross_module.calls() -> f64 { !f1:1278
+  slot %0: fn(f64) -> f64 ; chosen !1305 1299-1490
+  slot %1: f64 ; direct !1333 1299-1490
+  slot %2: Spot ; arg.tmp
+b0:
+  v1 = fnaddr @parts.palette.scale !1315
+  v2 = slotaddr %0 !1305
+  store v2, v1 !1305
+  v3 = fnaddr @parts.palette.scale !1349
+  v4 = fnaddr @corpus.cross_module.scale !1370
+  v5 = fconst.f64 2.0 !1391
+  v6 = call @parts.palette.scale(v5) !1377
+  v7 = call @corpus.cross_module.apply(v4, v6) !1364
+  v8 = call @corpus.cross_module.apply(v3, v7) !1343
+  v9 = slotaddr %1 !1333
+  store v9, v8 !1333
+  v10 = slotaddr %0 !1409
+  v11 = load.fn(f64) -> f64 v10 !1409
+  v12 = slotaddr %1 !1416
+  v13 = load.f64 v12 !1416
+  v14 = calli v11(v13), fn(f64) -> f64 !1409
+  v15 = const.i32 1 !1465
+  v16 = const.i32 2 !1468
+  v17 = call @parts.palette.make(v15, v16) !1452
+  v18 = slotaddr %2 !1452
+  memcopy.Spot v18, v17 !1452
+  v19 = call @parts.palette.main() !1472
+  v20 = call @parts.palette.sum(v18, v19) !1440
+  v21 = call @parts.chain.through(v20) !1426
+  v22 = fadd.f64 v14, v21 !1424
+  ret v22 !1402
+}
+fn @corpus.cross_module.choices() -> i32 { !f1:1565
+  slot %0: Paint ; paint !1594 1588-1851
+  slot %1: Paint ; choice.tmp
+  slot %2: i32 ; amount !1699 1718-1742
+  slot %3: Spot ; at !1699 1718-1742
+  slot %4: []u8 ; label !1751 1767-1798
+  slot %5: Paint ; choice.tmp
+  slot %6: Paint ; arg.tmp
+b0:
+  v1 = slotaddr %1 !1603
+  memzero.Paint v1 !1603
+  v2 = fieldaddr v1, Paint.0 !1603
+  v3 = const.u32 1 !1603
+  store v2, v3 !1603
+  v4 = fieldaddr v1, Paint.1 !1603
+  v5 = fieldaddr v4, Paint.Mix.0 !1621
+  v6 = const.i32 1 !1621
+  store v5, v6 !1621
+  v7 = fieldaddr v4, Paint.Mix.1 !1624
+  v8 = const.i32 3 !1637
+  v9 = const.i32 4 !1640
+  v10 = call @parts.palette.make(v8, v9) !1624
+  memcopy.Spot v7, v10 !1624
+  v11 = slotaddr %0 !1594
+  memcopy.Paint v11, v1 !1594
+  v12 = slotaddr %0 !1654
+  v13 = fieldaddr v12, Paint.0 !1648
+  v14 = load.u32 v13 !1648
+  v15 = const.u32 0 !1670
+  v16 = icmp.eq v14, v15 !1670
+  condbr v16, b2, b3 !1670
+b1:
+  v41 = slotaddr %5 !1830
+  memzero.Paint v41 !1830
+  v42 = fieldaddr v41, Paint.0 !1830
+  v43 = const.u32 0 !1830
+  store v42, v43 !1830
+  v44 = slotaddr %6 !1830
+  memcopy.Paint v44, v41 !1830
+  v45 = call @parts.palette.weigh(v44) !1816
+  ret v45 !1809
+b2:
+  v17 = const.i32 0 !1687
+  ret v17 !1680
+b3:
+  v18 = const.u32 1 !1699
+  v19 = icmp.eq v14, v18 !1699
+  condbr v19, b4, b5 !1699
+b4:
+  v20 = fieldaddr v12, Paint.1 !1699
+  v21 = fieldaddr v20, Paint.Mix.0 !1699
+  v22 = slotaddr %2 !1699
+  v23 = load.i32 v21 !1699
+  store v22, v23 !1699
+  v24 = fieldaddr v20, Paint.Mix.1 !1699
+  v25 = slotaddr %3 !1699
+  memcopy.Spot v25, v24 !1699
+  v26 = slotaddr %2 !1727
+  v27 = load.i32 v26 !1727
+  v28 = slotaddr %3 !1736
+  v29 = fieldaddr v28, Spot.1 !1739
+  v30 = load.i32 v29 !1736
+  v31 = iadd.i32 v27, v30 !1734
+  ret v31 !1720
+b5:
+  v32 = const.u32 2 !1751
+  v33 = icmp.eq v14, v32 !1751
+  condbr v33, b6, b7 !1751
+b6:
+  v34 = fieldaddr v12, Paint.1 !1751
+  v35 = fieldaddr v34, Paint.Named.0 !1751
+  v36 = slotaddr %4 !1751
+  memcopy.[]u8 v36, v35 !1751
+  v37 = slotaddr %4 !1786
+  v38 = fieldaddr v37, []u8.1 !1792
+  v39 = load.usize v38 !1786
+  v40 = cast.int.i32 v39, usize !1776
+  ret v40 !1769
+b7:
+  br b1 !1648
+}
+fn @corpus.cross_module.strings() -> usize { !f1:1970
+  slot %0: []u8 ; here !2020 1995-2107
+  slot %1: []u8 ; str.tmp
+b0:
+  v1 = str s0 !2006
+  v2 = call @puts(v1) !2001
+  v3 = str s1 !2028
+  v4 = slotaddr %1 !2028
+  v5 = fieldaddr v4, []u8.0 !2028
+  store v5, v3 !2028
+  v6 = fieldaddr v4, []u8.1 !2028
+  v7 = const.usize 9 !2028
+  store v6, v7 !2028
+  v8 = slotaddr %0 !2020
+  memcopy.[]u8 v8, v4 !2020
+  v9 = slotaddr %0 !2052
+  v10 = fieldaddr v9, []u8.1 !2057
+  v11 = load.usize v10 !2052
+  v12 = call @parts.palette.label() !2063
+  v13 = fieldaddr v12, []u8.1 !2079
+  v14 = load.usize v13 !2063
+  v15 = iadd.usize v11, v14 !2061
+  v16 = sizeof Spot !2085
+  v17 = iadd.usize v15, v16 !2083
+  ret v17 !2045
+}
+fn @main() -> i32 { !f1:2109
+b0:
+  v1 = call @corpus.cross_module.globals() !2135
+  v2 = call @corpus.cross_module.calls() !2149
+  v3 = call @corpus.cross_module.strings() !2161
+  v4 = call @corpus.cross_module.choices() !2182
+  ret v4 !2175
+}
+extern fn @puts(^u8) -> i32
+fn @parts.palette.scale(f64) -> f64 { !f2:634
+  slot %0: f64 ; x (param) !646 661-701
+b0:
+  v1 = slotaddr %0 !674
+  v2 = load.f64 v1 !674
+  v3 = fconst.f64 12.75 !678
+  v4 = fmul.f64 v2, v3 !676
+  v5 = globaladdr @parts.palette.bias !687
+  v6 = load.f64 v5 !687
+  v7 = fconst.f64 0.5 !694
+  v8 = fmul.f64 v6, v7 !692
+  v9 = fadd.f64 v4, v8 !685
+  ret v9 !667
+}
+fn @parts.palette.make(i32, i32) -> Spot { !f2:703
+  slot %0: i32 ; x (param) !714 738-771
+  slot %1: i32 ; y (param) !722 738-771
+  slot %2: Spot ; lit.tmp
+b0:
+  v1 = slotaddr %2 !751
+  memzero.Spot v1 !751
+  v2 = fieldaddr v1, Spot.1 !757
+  v3 = slotaddr %1 !760
+  v4 = load.i32 v3 !760
+  store v2, v4 !757
+  v5 = fieldaddr v1, Spot.0 !763
+  v6 = slotaddr %0 !766
+  v7 = load.i32 v6 !766
+  store v5, v7 !763
+  ret v1 !744
+}
+fn @parts.palette.sum(Spot, i32) -> i32 { !f2:773
+  slot %0: Spot ; s (param) !783 811-853
+  slot %1: i32 ; extra (param) !792 811-853
+b0:
+  v1 = slotaddr %0 !824
+  v2 = fieldaddr v1, Spot.0 !826
+  v3 = load.i32 v2 !824
+  v4 = slotaddr %0 !830
+  v5 = fieldaddr v4, Spot.1 !832
+  v6 = load.i32 v5 !830
+  v7 = iadd.i32 v3, v6 !828
+  v8 = slotaddr %1 !836
+  v9 = load.i32 v8 !836
+  v10 = iadd.i32 v7, v9 !834
+  v11 = globaladdr @parts.palette.counter !844
+  v12 = load.i32 v11 !844
+  v13 = iadd.i32 v10, v12 !842
+  ret v13 !817
+}
+fn @parts.palette.label() -> []u8 { !f2:855
+  slot %0: []u8 ; str.tmp
+b0:
+  v1 = str s0 !887
+  v2 = call @puts(v1) !882
+  v3 = str s2 !908
+  v4 = slotaddr %0 !908
+  v5 = fieldaddr v4, []u8.0 !908
+  store v5, v3 !908
+  v6 = fieldaddr v4, []u8.1 !908
+  v7 = const.usize 21 !908
+  store v6, v7 !908
+  ret v4 !901
+}
+fn @parts.palette.weigh(Paint) -> i32 { !f2:938
+  slot %0: Paint ; p (param) !950 967-1138
+  slot %1: i32 ; amount !1044 1063-1087
+  slot %2: Spot ; at !1044 1063-1087
+b0:
+  v1 = slotaddr %0 !979
+  v2 = fieldaddr v1, Paint.0 !973
+  v3 = load.u32 v2 !973
+  v4 = const.u32 0 !991
+  v5 = icmp.eq v3, v4 !991
+  condbr v5, b1, b2 !991
+b1:
+  v6 = sizeof Hidden !1018
+  v7 = cast.int.i32 v6, usize !1008
+  ret v7 !1001
+b2:
+  v8 = const.u32 1 !1044
+  v9 = icmp.eq v3, v8 !1044
+  condbr v9, b3, b4 !1044
+b3:
+  v10 = fieldaddr v1, Paint.1 !1044
+  v11 = fieldaddr v10, Paint.Mix.0 !1044
+  v12 = slotaddr %1 !1044
+  v13 = load.i32 v11 !1044
+  store v12, v13 !1044
+  v14 = fieldaddr v10, Paint.Mix.1 !1044
+  v15 = slotaddr %2 !1044
+  memcopy.Spot v15, v14 !1044
+  v16 = slotaddr %1 !1072
+  v17 = load.i32 v16 !1072
+  v18 = slotaddr %2 !1081
+  v19 = fieldaddr v18, Spot.0 !1084
+  v20 = load.i32 v19 !1081
+  v21 = imul.i32 v17, v20 !1079
+  ret v21 !1065
+b4:
+  br b5 !1096
+b5:
+  v22 = const.i32 40 !1110
+  ret v22 !1103
+}
+fn @parts.palette.main() -> i32 { !f2:1140
+b0:
+  v1 = globaladdr @parts.palette.counter !1197
+  v2 = load.i32 v1 !1197
+  v3 = call @parts.chain.through(v2) !1183
+  v4 = cast.fptosi.i32 v3 !1173
+  ret v4 !1166
+}
+fn @parts.chain.through(i32) -> f64 { !f3:206
+  slot %0: i32 ; value (param) !220 239-292
+b0:
+  v1 = globaladdr @parts.chain.calls !245
+  v2 = load.usize v1 !251
+  v3 = const.usize 1 !254
+  v4 = iadd.usize v2, v3 !251
+  store v1, v4 !251
+  v5 = slotaddr %0 !277
+  v6 = load.i32 v5 !277
+  v7 = cast.sitofp.f64 v6 !267
+  v8 = fconst.f64 0.125 !286
+  v9 = fmul.f64 v7, v8 !284
+  ret v9 !260
+}

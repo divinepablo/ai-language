@@ -1,0 +1,380 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-25
+Terminator 25-26
+KwUse 336-339
+Identifier 340-345
+Dot 345-346
+Identifier 346-355
+Terminator 355-356
+Identifier 357-361
+ColonColon 362-364
+Identifier 365-369
+Plus 370-371
+IntLit 372-373 1
+Terminator 373-374
+Identifier 374-380
+ColonColon 381-383
+Tilde 384-385
+Identifier 385-389
+Amp 390-391
+IntLit 392-395 255
+Terminator 395-396
+Identifier 396-400
+ColonColon 401-403
+IntLit 404-406 40
+Terminator 406-407
+Identifier 407-411
+ColonColon 412-414
+IntLit 415-416 2
+Terminator 416-417
+Identifier 418-423
+ColonColon 424-426
+Identifier 427-436
+Dot 436-437
+Identifier 437-441
+Plus 442-443
+Identifier 444-448
+Terminator 448-449
+Identifier 449-454
+ColonColon 455-457
+Identifier 458-462
+Star 463-464
+Identifier 465-474
+Dot 474-475
+Identifier 475-479
+Plus 480-481
+Identifier 482-486
+Terminator 486-487
+Identifier 488-492
+Colon 492-493
+LBracket 494-495
+Identifier 495-504
+Dot 504-505
+Identifier 505-509
+RBracket 509-510
+KwU8 510-512
+Terminator 512-513
+Identifier 513-518
+ColonEq 519-521
+Identifier 522-527
+Terminator 527-528
+Identifier 529-533
+ColonColon 534-536
+KwStruct 537-543
+LBrace 544-545
+Identifier 550-553
+Colon 553-554
+LBracket 555-556
+Identifier 556-560
+Minus 561-562
+IntLit 563-565 38
+RBracket 565-566
+KwI64 566-569
+Terminator 569-570
+RBrace 570-571
+Terminator 571-572
+Identifier 573-577
+ColonColon 578-580
+KwFn 581-583
+LParen 583-584
+Identifier 584-589
+Colon 589-590
+LBracket 591-592
+Identifier 592-596
+RBracket 596-597
+KwU8 597-599
+RParen 599-600
+Arrow 601-603
+KwU8 604-606
+LBrace 607-608
+KwReturn 613-619
+Identifier 620-625
+LBracket 625-626
+Identifier 626-630
+Minus 631-632
+IntLit 633-634 1
+RBracket 634-635
+Terminator 635-636
+RBrace 636-637
+Terminator 637-638
+Identifier 638-642
+ColonColon 643-645
+Identifier 646-655
+Dot 655-656
+Identifier 656-660
+Plus 661-662
+IntLit 663-664 1
+Terminator 664-665
+Identifier 666-670
+ColonColon 671-673
+KwFn 674-676
+LParen 676-677
+RParen 677-678
+Arrow 679-681
+KwI32 682-685
+LBrace 686-687
+Identifier 692-696
+Colon 696-697
+KwF64 698-701
+Assign 702-703
+Identifier 704-713
+Dot 713-714
+Identifier 714-718
+Terminator 718-719
+Identifier 723-728
+Colon 728-729
+LBracket 730-731
+Identifier 731-735
+RBracket 735-736
+KwU8 736-738
+Terminator 738-739
+Identifier 743-748
+LBracket 748-749
+Identifier 749-753
+Minus 754-755
+IntLit 756-757 1
+RBracket 757-758
+Assign 759-760
+IntLit 761-762 1
+Terminator 762-763
+Identifier 767-772
+ColonEq 773-775
+Identifier 776-780
+Plus 781-782
+Identifier 783-789
+Plus 790-791
+Identifier 792-797
+Plus 798-799
+Identifier 800-805
+Plus 806-807
+Identifier 808-813
+Terminator 813-814
+KwReturn 818-824
+Identifier 825-830
+Plus 831-832
+KwCast 833-837
+LParen 837-838
+KwI32 838-841
+Comma 841-842
+Identifier 843-847
+Star 848-849
+FloatLit 850-853
+RParen 853-854
+Plus 855-856
+KwCast 857-861
+LParen 861-862
+KwI32 862-865
+Comma 865-866
+Identifier 867-871
+LParen 871-872
+Identifier 872-877
+RParen 877-878
+RParen 878-879
+Plus 880-881
+KwCast 882-886
+LParen 886-887
+KwI32 887-890
+Comma 890-891
+KwSizeof 892-898
+LParen 898-899
+Identifier 899-903
+RParen 903-904
+RParen 904-905
+Plus 906-907
+KwCast 908-912
+LParen 912-913
+KwI32 913-916
+Comma 916-917
+KwSizeof 918-924
+LParen 924-925
+LBracket 925-926
+Identifier 926-930
+RBracket 930-931
+KwU8 931-933
+RParen 933-934
+RParen 934-935
+Terminator 935-936
+RBrace 936-937
+Terminator 937-938
+Eof 938-938
+=== ast
+(file (module corpus.const_order)
+  (use parts.backwards)
+  (const NEXT (bin add (ident LAST) (int 1)))
+  (const MIDDLE (bin bitand (un bitnot (ident NEXT)) (int 255)))
+  (const LAST (int 40))
+  (const STEP (int 2))
+  (const OTHER (bin add (field (ident backwards) NEXT) (ident STEP)))
+  (const MIXED (bin add (bin mul (ident STEP) (field (ident backwards) NEXT)) (ident LAST)))
+  (global pair (array (field (ident backwards) STEP) (prim u8)) _)
+  (global early _ (ident OTHER))
+  (struct Grid
+    (field row (array (bin sub (ident NEXT) (int 38)) (prim i64))))
+  (fn last ((cells (array (ident SIZE) (prim u8)))) (prim u8)
+    (block
+      (return (index (ident cells) (bin sub (ident SIZE) (int 1))))))
+  (const SIZE (bin add (field (ident backwards) STEP) (int 1)))
+  (fn main () (prim i32)
+    (block
+      (var half (prim f64) (field (ident backwards) HALF))
+      (var cells (array (ident SIZE) (prim u8)) _)
+      (assign = (index (ident cells) (bin sub (ident SIZE) (int 1))) (int 1))
+      (var total _ (bin add (bin add (bin add (bin add (ident NEXT) (ident MIDDLE)) (ident OTHER)) (ident MIXED)) (ident early)))
+      (return (bin add (bin add (bin add (bin add (ident total) (cast (prim i32) (bin mul (ident half) (float 2.0)))) (cast (prim i32) (call (ident last) (ident cells)))) (cast (prim i32) (sizeof (named Grid)))) (cast (prim i32) (sizeof (array (ident STEP) (prim u8)))))))))
+(file (module parts.backwards)
+  (const NEXT (bin mul (ident LAST) (ident STEP)))
+  (const LAST (bin add (ident STEP) (int 100)))
+  (const STEP (int 3))
+  (const HALF (float 0.5)))
+=== types
+D NEXT i32
+E 365-373 ?
+E 365-369 ?
+E 372-373 ?
+D MIDDLE i32
+E 384-395 ?
+E 384-389 ?
+E 385-389 ?
+E 392-395 ?
+D LAST i32
+E 404-406 ?
+D STEP i32
+E 415-416 ?
+D OTHER i32
+E 427-448 ?
+E 427-441 ?
+E 427-436 ?
+E 444-448 ?
+D MIXED i32
+E 458-486 ?
+E 458-479 ?
+E 458-462 ?
+E 465-479 ?
+E 465-474 ?
+E 482-486 ?
+D pair [3]u8
+D early i32
+E 522-527 i32
+D Grid Grid
+F row [3]i64
+D last fn([4]u8) -> u8
+V cells [4]u8
+E 620-635 u8
+E 620-625 [4]u8
+E 626-634 usize
+E 626-630 usize
+E 633-634 usize
+D SIZE i32
+E 646-664 ?
+E 646-660 ?
+E 646-655 ?
+E 663-664 ?
+D main fn() -> i32
+V half f64
+E 704-718 f64
+E 704-713 <error>
+V cells [4]u8
+E 743-758 u8
+E 743-748 [4]u8
+E 749-757 usize
+E 749-753 usize
+E 756-757 usize
+E 761-762 u8
+V total i32
+E 776-813 i32
+E 776-805 i32
+E 776-797 i32
+E 776-789 i32
+E 776-780 i32
+E 783-789 i32
+E 792-797 i32
+E 800-805 i32
+E 808-813 i32
+E 825-935 i32
+E 825-905 i32
+E 825-879 i32
+E 825-854 i32
+E 825-830 i32
+E 833-854 i32
+E 843-853 f64
+E 843-847 f64
+E 850-853 f64
+E 857-879 i32
+E 867-878 u8
+E 867-871 fn([4]u8) -> u8
+E 872-877 [4]u8
+E 882-905 i32
+E 892-904 usize
+E 908-935 i32
+E 918-934 usize
+=== mir -g
+module corpus.const_order
+file f1 "const_order.anv" 26 1 77 78 79 74 1 20 1 17 22 11 10 1 31 38 1 25 15 1 17 24 2 1 36 27 2 27 1 22 31 20 24 51 122 2 0
+file f2 "parts/backwards.anv" 23 1 20 19 10 12 0
+type @Grid = struct { [3]i64 } !f1:529 row:550
+global @corpus.const_order.pair: [3]u8 = 0 !f1:488
+global @corpus.const_order.early: i32 = 311 !f1:513
+fn @corpus.const_order.last([4]u8) -> u8 { !f1:573
+  slot %0: [4]u8 ; cells (param) !584 607-637
+b0:
+  v1 = slotaddr %0 !620
+  v2 = const.usize 4 !626
+  v3 = const.usize 1 !633
+  v4 = isub.usize v2, v3 !631
+  v5 = ptradd.^u8 v1, v4 !620
+  v6 = load.u8 v5 !620
+  ret v6 !613
+}
+fn @main() -> i32 { !f1:666
+  slot %0: f64 ; half !692 686-937
+  slot %1: [4]u8 ; cells !723 686-937
+  slot %2: i32 ; total !767 686-937
+  slot %3: [4]u8 ; arg.tmp
+b0:
+  v1 = fconst.f64 0.5 !704
+  v2 = slotaddr %0 !692
+  store v2, v1 !692
+  v3 = slotaddr %1 !743
+  v4 = const.usize 4 !749
+  v5 = const.usize 1 !756
+  v6 = isub.usize v4, v5 !754
+  v7 = ptradd.^u8 v3, v6 !743
+  v8 = const.u8 1 !761
+  store v7, v8 !759
+  v9 = const.i32 41 !776
+  v10 = const.i32 214 !783
+  v11 = iadd.i32 v9, v10 !781
+  v12 = const.i32 311 !792
+  v13 = iadd.i32 v11, v12 !790
+  v14 = const.i32 658 !800
+  v15 = iadd.i32 v13, v14 !798
+  v16 = globaladdr @corpus.const_order.early !808
+  v17 = load.i32 v16 !808
+  v18 = iadd.i32 v15, v17 !806
+  v19 = slotaddr %2 !767
+  store v19, v18 !767
+  v20 = slotaddr %2 !825
+  v21 = load.i32 v20 !825
+  v22 = slotaddr %0 !843
+  v23 = load.f64 v22 !843
+  v24 = fconst.f64 2.0 !850
+  v25 = fmul.f64 v23, v24 !848
+  v26 = cast.fptosi.i32 v25 !833
+  v27 = iadd.i32 v21, v26 !831
+  v28 = slotaddr %1 !872
+  v29 = slotaddr %3 !872
+  memcopy.[4]u8 v29, v28 !872
+  v30 = call @corpus.const_order.last(v29) !867
+  v31 = cast.int.i32 v30, u8 !857
+  v32 = iadd.i32 v27, v31 !855
+  v33 = sizeof Grid !892
+  v34 = cast.int.i32 v33, usize !882
+  v35 = iadd.i32 v32, v34 !880
+  v36 = sizeof [2]u8 !918
+  v37 = cast.int.i32 v36, usize !908
+  v38 = iadd.i32 v35, v37 !906
+  ret v38 !818
+}

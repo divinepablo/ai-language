@@ -1,0 +1,350 @@
+=== tokens
+KwModule 0-6
+Identifier 7-16
+Terminator 16-17
+Identifier 230-233
+ColonColon 234-236
+Minus 237-238
+FloatLit 238-241
+Terminator 241-242
+Identifier 242-247
+ColonColon 248-250
+Minus 251-252
+Minus 252-253
+FloatLit 253-256
+Terminator 256-257
+Identifier 257-260
+ColonColon 261-263
+FloatLit 264-286
+Terminator 286-287
+Identifier 287-292
+ColonColon 293-295
+FloatLit 296-303
+Terminator 303-304
+Identifier 304-307
+Colon 307-308
+KwI64 309-312
+Assign 313-314
+Minus 315-316
+IntLit 316-335 9223372036854775808
+Terminator 335-336
+Identifier 336-341
+Colon 341-342
+KwF64 343-346
+Assign 347-348
+Minus 349-350
+FloatLit 350-354
+Terminator 354-355
+Identifier 355-361
+Colon 361-362
+KwF32 363-366
+Assign 367-368
+Minus 369-370
+FloatLit 370-373
+Terminator 373-374
+Identifier 374-380
+ColonEq 381-383
+CharLit 384-387 97
+Terminator 387-388
+Identifier 388-393
+ColonEq 394-396
+Minus 397-398
+IntLit 398-399 7
+Terminator 399-400
+Identifier 401-405
+ColonColon 406-408
+KwFn 409-411
+LParen 411-412
+RParen 412-413
+Arrow 414-416
+KwI32 417-420
+LBrace 421-422
+Identifier 427-428
+ColonEq 429-431
+Identifier 432-435
+Plus 436-437
+Identifier 438-443
+Terminator 443-444
+Identifier 448-449
+Colon 449-450
+KwF32 451-454
+Assign 455-456
+Identifier 457-460
+Terminator 460-461
+Identifier 465-466
+ColonEq 467-469
+Identifier 470-473
+Terminator 473-474
+Identifier 478-479
+ColonEq 480-482
+Identifier 483-488
+Terminator 488-489
+Identifier 493-494
+Colon 494-495
+KwI64 496-499
+Assign 500-501
+Minus 502-503
+IntLit 503-522 9223372036854775808
+Terminator 522-523
+KwIf 527-529
+Identifier 530-531
+EqEq 532-534
+FloatLit 535-538
+AndAnd 539-541
+Identifier 542-543
+Lt 544-545
+FloatLit 546-549
+AndAnd 550-552
+Identifier 553-554
+Gt 555-556
+Identifier 557-558
+AndAnd 559-561
+Identifier 562-563
+EqEq 564-566
+Identifier 567-570
+AndAnd 571-573
+Identifier 574-579
+Lt 580-581
+FloatLit 582-585
+AndAnd 586-588
+Identifier 589-595
+Lt 596-597
+Identifier 598-599
+LBrace 600-601
+KwReturn 610-616
+IntLit 617-618 1
+Terminator 618-619
+RBrace 623-624
+Terminator 624-625
+KwReturn 629-635
+KwCast 636-640
+LParen 640-641
+KwI32 641-644
+Comma 644-645
+Identifier 646-652
+RParen 652-653
+Plus 654-655
+Identifier 656-661
+Terminator 661-662
+RBrace 662-663
+Terminator 663-664
+Eof 664-664
+=== ast
+(file (module constants)
+  (const LOW (un neg (float 1.5)))
+  (const TWICE (un neg (un neg (float 2.5))))
+  (const BIG (float 99999999999999999999.0))
+  (const SPLIT (float 1_000.5))
+  (global MIN (prim i64) (un neg (int 9223372036854775808)))
+  (global ratio (prim f64) (un neg (float 0.25)))
+  (global narrow (prim f32) (un neg (float 3.5)))
+  (global letter _ (char 97))
+  (global count _ (un neg (int 7)))
+  (fn main () (prim i32)
+    (block
+      (var a _ (bin add (ident LOW) (ident TWICE)))
+      (var b (prim f32) (ident LOW))
+      (var c _ (ident BIG))
+      (var d _ (ident SPLIT))
+      (var e (prim i64) (un neg (int 9223372036854775808)))
+      (if (bin logand (bin logand (bin logand (bin logand (bin logand (bin eq (ident a) (float 1.0)) (bin lt (ident b) (float 0.0))) (bin gt (ident c) (ident d))) (bin eq (ident e) (ident MIN))) (bin lt (ident ratio) (float 0.0))) (bin lt (ident narrow) (ident b)))
+        (block
+          (return (int 1))))
+      (return (bin add (cast (prim i32) (ident letter)) (ident count))))))
+=== types
+D LOW f64
+E 237-241 ?
+E 238-241 ?
+D TWICE f64
+E 251-256 ?
+E 252-256 ?
+E 253-256 ?
+D BIG f64
+E 264-286 ?
+D SPLIT f64
+E 296-303 ?
+D MIN i64
+E 315-335 i64
+E 316-335 i64
+D ratio f64
+E 349-354 f64
+E 350-354 f64
+D narrow f32
+E 369-373 f32
+E 370-373 f32
+D letter u8
+E 384-387 u8
+D count i32
+E 397-399 i32
+E 398-399 i32
+D main fn() -> i32
+V a f64
+E 432-443 f64
+E 432-435 f64
+E 438-443 f64
+V b f32
+E 457-460 f32
+V c f64
+E 470-473 f64
+V d f64
+E 483-488 f64
+V e i64
+E 502-522 i64
+E 503-522 i64
+E 530-599 bool
+E 530-585 bool
+E 530-570 bool
+E 530-558 bool
+E 530-549 bool
+E 530-538 bool
+E 530-531 f64
+E 535-538 f64
+E 542-549 bool
+E 542-543 f32
+E 546-549 f32
+E 553-558 bool
+E 553-554 f64
+E 557-558 f64
+E 562-570 bool
+E 562-563 i64
+E 567-570 i64
+E 574-585 bool
+E 574-579 f64
+E 582-585 f64
+E 589-599 bool
+E 589-595 f32
+E 598-599 f32
+E 617-618 i32
+E 636-661 i32
+E 636-653 i32
+E 646-652 u8
+E 656-661 i32
+=== mir -g
+module constants
+file f1 "constants.anv" 17 1 77 80 54 1 12 15 30 17 32 19 19 14 12 1 22 21 17 13 15 34 79 17 6 37 2 0
+global @constants.MIN: i64 = 9223372036854775808 !f1:304
+global @constants.ratio: f64 = -0.25 !f1:336
+global @constants.narrow: f32 = -3.5 !f1:355
+global @constants.letter: u8 = 97 !f1:374
+global @constants.count: i32 = 18446744073709551609 !f1:388
+fn @main() -> i32 { !f1:401
+  slot %0: f64 ; a !427 421-663
+  slot %1: f32 ; b !448 421-663
+  slot %2: f64 ; c !465 421-663
+  slot %3: f64 ; d !478 421-663
+  slot %4: i64 ; e !493 421-663
+  slot %5: bool ; and.tmp
+  slot %6: bool ; and.tmp
+  slot %7: bool ; and.tmp
+  slot %8: bool ; and.tmp
+  slot %9: bool ; and.tmp
+b0:
+  v1 = fconst.f64 -1.5 !432
+  v2 = fconst.f64 2.5 !438
+  v3 = fadd.f64 v1, v2 !436
+  v4 = slotaddr %0 !427
+  store v4, v3 !427
+  v5 = fconst.f32 -1.5 !457
+  v6 = slotaddr %1 !448
+  store v6, v5 !448
+  v7 = fconst.f64 99999999999999999999.0 !470
+  v8 = slotaddr %2 !465
+  store v8, v7 !465
+  v9 = fconst.f64 1000.5 !483
+  v10 = slotaddr %3 !478
+  store v10, v9 !478
+  v11 = const.i64 9223372036854775808 !503
+  v12 = const.i64 0 !502
+  v13 = isub.i64 v12, v11 !502
+  v14 = slotaddr %4 !493
+  store v14, v13 !493
+  v15 = slotaddr %0 !530
+  v16 = load.f64 v15 !530
+  v17 = fconst.f64 1.0 !535
+  v18 = fcmp.eq v16, v17 !532
+  v19 = slotaddr %9 !530
+  store v19, v18 !530
+  condbr v18, b1, b2 !530
+b1:
+  v20 = slotaddr %1 !542
+  v21 = load.f32 v20 !542
+  v22 = fconst.f32 0.0 !546
+  v23 = fcmp.slt v21, v22 !544
+  v24 = slotaddr %9 !530
+  store v24, v23 !530
+  br b2 !530
+b2:
+  v25 = slotaddr %9 !530
+  v26 = load.bool v25 !530
+  v27 = slotaddr %8 !530
+  store v27, v26 !530
+  condbr v26, b3, b4 !530
+b3:
+  v28 = slotaddr %2 !553
+  v29 = load.f64 v28 !553
+  v30 = slotaddr %3 !557
+  v31 = load.f64 v30 !557
+  v32 = fcmp.sgt v29, v31 !555
+  v33 = slotaddr %8 !530
+  store v33, v32 !530
+  br b4 !530
+b4:
+  v34 = slotaddr %8 !530
+  v35 = load.bool v34 !530
+  v36 = slotaddr %7 !530
+  store v36, v35 !530
+  condbr v35, b5, b6 !530
+b5:
+  v37 = slotaddr %4 !562
+  v38 = load.i64 v37 !562
+  v39 = globaladdr @constants.MIN !567
+  v40 = load.i64 v39 !567
+  v41 = icmp.eq v38, v40 !564
+  v42 = slotaddr %7 !530
+  store v42, v41 !530
+  br b6 !530
+b6:
+  v43 = slotaddr %7 !530
+  v44 = load.bool v43 !530
+  v45 = slotaddr %6 !530
+  store v45, v44 !530
+  condbr v44, b7, b8 !530
+b7:
+  v46 = globaladdr @constants.ratio !574
+  v47 = load.f64 v46 !574
+  v48 = fconst.f64 0.0 !582
+  v49 = fcmp.slt v47, v48 !580
+  v50 = slotaddr %6 !530
+  store v50, v49 !530
+  br b8 !530
+b8:
+  v51 = slotaddr %6 !530
+  v52 = load.bool v51 !530
+  v53 = slotaddr %5 !530
+  store v53, v52 !530
+  condbr v52, b9, b10 !530
+b9:
+  v54 = globaladdr @constants.narrow !589
+  v55 = load.f32 v54 !589
+  v56 = slotaddr %1 !598
+  v57 = load.f32 v56 !598
+  v58 = fcmp.slt v55, v57 !596
+  v59 = slotaddr %5 !530
+  store v59, v58 !530
+  br b10 !530
+b10:
+  v60 = slotaddr %5 !530
+  v61 = load.bool v60 !530
+  condbr v61, b11, b12 !527
+b11:
+  v62 = const.i32 1 !617
+  ret v62 !610
+b12:
+  v63 = globaladdr @constants.letter !646
+  v64 = load.u8 v63 !646
+  v65 = cast.int.i32 v64, u8 !636
+  v66 = globaladdr @constants.count !656
+  v67 = load.i32 v66 !656
+  v68 = iadd.i32 v65, v67 !654
+  ret v68 !629
+}

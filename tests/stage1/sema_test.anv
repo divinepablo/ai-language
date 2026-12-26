@@ -1,0 +1,322 @@
+module sema_test
+
+# sema.anv: which programs are valid, what is wrong with the others, and the types
+# of expressions. Every error is compared whole, with its place, notes and help.
+
+use std.testing
+use support
+
+expect_valid :: fn(source: str) {
+    support.expect_errors(source, "")
+}
+
+expect_errors :: fn(source: str, want: str) {
+    support.expect_errors(source, want)
+}
+
+expect_body_errors :: fn(body: str, want: str) {
+    support.expect_body_errors(body, want)
+}
+
+# --- valid programs --------------------------------------------------------
+
+test_representative_program :: fn() {
+    expect_valid("module geometry\n\nPoint :: struct {\n    x: i32\n    y: i32\n}\n\nORIGIN_X :: 0\n\ndistance_sq :: fn(a: Point, b: Point) -> i32 {\n    dx := a.x - b.x\n    dy := a.y - b.y\n    return dx * dx + dy * dy\n}\n\nfactorial :: fn(n: u64) -> u64 {\n    if n <= 1 {\n        return 1\n    }\n    return n * factorial(n - 1)\n}\n\nmain :: fn() -> i32 {\n    origin := Point{ x: ORIGIN_X, y: 0 }\n    p := Point{ x: 3, y: 4 }\n    return distance_sq(origin, p) + cast(i32, factorial(10))\n}\n")
+}
+
+test_pointers_arrays_and_loops :: fn() {
+    expect_valid("module t\nSIZE :: 8\nsum :: fn(data: ^i32, len: i32) -> i32 {\n    total := 0\n    for i in 0..len {\n        total += data[i]\n    }\n    return total\n}\nmain :: fn() -> i32 {\n    buf: [SIZE]i32\n    i := 0\n    while i < 8 {\n        buf[i] = i * 2\n        i += 1\n    }\n    first := &buf[0]\n    first^ = 42\n    return sum(first, 8)\n}\n")
+}
+
+test_function_values :: fn() {
+    expect_valid("module t\nadd :: fn(a: i32, b: i32) -> i32 {\n    return a + b\n}\napply :: fn(op: fn(i32, i32) -> i32, x: i32) -> i32 {\n    return op(x, x)\n}\nmain :: fn() -> i32 {\n    cb := add\n    return apply(cb, 7)\n}\n")
+}
+
+test_choices_and_match :: fn() {
+    expect_valid("module t\nShape :: choice {\n    Circle(radius: f64)\n    Rect(w: f64, h: f64)\n    Empty\n}\narea :: fn(s: Shape) -> f64 {\n    match s {\n        Circle(r) -> { return 3.0 * r * r }\n        Rect(w, h) -> { return w * h }\n        Empty -> { return 0.0 }\n    }\n}\n")
+}
+
+test_externs_and_strings :: fn() {
+    expect_valid("module t\nputs :: extern fn(s: ^u8) -> i32\nmain :: fn() -> i32 {\n    puts(\"hello\")\n    return 0\n}\n")
+}
+
+test_recursive_struct :: fn() {
+    expect_valid("module t\nNode :: struct {\n    value: i32\n    next: ^Node\n}\nmain :: fn() {\n    n := Node{ value: 1 }\n    n.next = &n\n    m := n.next^.value\n    m += 1\n}\n")
+}
+
+# A literal takes the type that is expected of it.
+test_literals_adapt :: fn() {
+    expect_body_errors("x: u8 = 255", "")
+    expect_body_errors("x: i64 = 1\ny := x + 1", "")
+    expect_body_errors("x: i8 = -128", "")
+    expect_body_errors("f: f64 = 1", "")
+    expect_body_errors("x: u64 = 18446744073709551615", "")
+}
+
+# --- names -----------------------------------------------------------------
+
+test_undeclared :: fn() {
+    expect_body_errors("x := nope", "E0200 3:6 undeclared identifier 'nope'")
+    expect_body_errors("x: Widget", "E0201 3:4 unknown type 'Widget'")
+    expect_body_errors("a = 1", "E0200 3:1 undeclared identifier 'a' | to declare a new variable, use ':=' instead of '='")
+    expect_body_errors("io.println(1)", "E0200 3:1 undeclared identifier 'io' | if 'io' is a module, import it at the top of the file with 'use'")
+    expect_body_errors("p := null", "E0200 3:6 undeclared identifier 'null' | there is no null literal; write 'cast(^T, cast(usize, 0))'")
+}
+
+test_redeclaration :: fn() {
+    expect_body_errors("x := 1\nx := 2", "E0202 4:1 redeclaration of 'x' | to change the existing variable, use '=' instead of ':=' (3:1 previous declaration of 'x' here)")
+    expect_errors("module t\nf :: fn() {\n}\nf :: fn() {\n}\n", "E0202 4:1 redeclaration of 'f' (2:1 previous declaration of 'f' here)")
+    expect_errors("module t\nf :: fn(x: i32) {\nx := 1\n}\n", "E0202 3:1 redeclaration of 'x' (2:9 previous declaration of 'x' here)")
+}
+
+# One name for two kinds of thing.
+test_redeclaration_as_something_else :: fn() {
+    expect_errors("module t\nf: i32\nf :: fn(s: str) {\n}\n", "E0202 3:1 redeclaration of 'f' (2:1 previous declaration of 'f' here)")
+    expect_errors("module t\nf :: 3\nf :: fn(s: str) {\n}\n", "E0202 3:1 redeclaration of 'f' (2:1 previous declaration of 'f' here)")
+    expect_errors("module t\nf :: struct {\nx: i32\n}\nf :: fn(s: str) {\n}\n",
+        "E0202 5:1 redeclaration of 'f' (2:1 previous declaration of 'f' here)")
+}
+
+test_types_are_not_values :: fn() {
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nmain :: fn() {\np := Point\n}\n",
+        "E0204 6:6 type 'Point' cannot be used as a value")
+    expect_body_errors("x: main", "E0204 3:4 'main' is not a type")
+}
+
+test_suggestions :: fn() {
+    expect_body_errors("count := 1\nx := conut",
+        "E0200 4:6 undeclared identifier 'conut'; did you mean 'count'?")
+    expect_body_errors("count := 1\nx := zzzzzzzz", "E0200 4:6 undeclared identifier 'zzzzzzzz'")
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nmain :: fn() {\np: Pointt\n}\n",
+        "E0201 6:4 unknown type 'Pointt'; did you mean 'Point'?")
+    expect_errors("module t\nPoint :: struct {\nwidth: i32\n}\nmain :: fn() {\np := Point{ width: 1 }\nq := p.widht\n}\n",
+        "E0203 7:8 type 'Point' has no field 'widht'; did you mean 'width'? (2:1 'Point' declared here)")
+    expect_errors("module t\nShape :: choice {\nCircle(r: i32)\nEmpty\n}\nf :: fn(s: Shape) {\nmatch s {\nCircel(r) -> {\n}\n_ -> {\n}\n}\n}\n",
+        "E0203 8:1 'Circel' is not a case of 'Shape'; did you mean 'Circle'?")
+}
+
+test_type_names_from_elsewhere :: fn() {
+    expect_body_errors("x: int", "E0201 3:4 unknown type 'int'; did you mean 'i32'?")
+    expect_body_errors("x: string", "E0201 3:4 unknown type 'string'; did you mean 'str'?")
+    expect_body_errors("x: uint8_t", "E0201 3:4 unknown type 'uint8_t'; did you mean 'u8'?")
+    expect_body_errors("x: usiz", "E0201 3:4 unknown type 'usiz'; did you mean 'usize'?")
+}
+
+# --- operators and conversions ---------------------------------------------
+
+test_initializers :: fn() {
+    expect_body_errors("x: i32 = true", "E0300 3:10 initializer: expected 'i32', found 'bool' | convert it explicitly: 'cast(i32, true)'")
+    expect_body_errors("x: u8 = 300", "E0302 3:9 integer literal does not fit in type 'u8' | 'u8' holds 0 to 255")
+    expect_body_errors("x: i8 = 128", "E0302 3:9 integer literal does not fit in type 'i8' | 'i8' holds -128 to 127")
+    expect_body_errors("x: i8 = -129", "E0302 3:9 integer literal does not fit in type 'i8' | 'i8' holds -128 to 127")
+}
+
+test_operands :: fn() {
+    expect_body_errors("a: i32 = 1\nb: i64 = 2\nc := a + b",
+        "E0301 5:8 operator '+' requires matching numeric operands, found 'i32' and 'i64' | convert one side, for example 'cast(i64, a)'")
+    expect_body_errors("x := 1 && 2",
+        "E0301 3:8 operator '&&' requires 'bool' operands, found 'i32' and 'i32'")
+    expect_body_errors("x := true & false",
+        "E0301 3:11 operator '&' requires matching integer operands, found 'bool' and 'bool'")
+    expect_body_errors("x := 1.5 % 2.0",
+        "E0301 3:10 operator '%' requires matching integer operands, found 'f64' and 'f64'")
+    expect_body_errors("x := 1.5 << 2",
+        "E0301 3:10 operator '<<' requires integer operands, found 'f64' and 'i32'")
+    expect_body_errors("x: u32 = 5\ny := -x", "E0301 4:6 cannot negate a value of type 'u32' | 'u32' is unsigned; use a signed type such as 'i32'")
+    expect_body_errors("a: i32 = 1\nb: bool = true\nc := a == b",
+        "E0301 5:8 comparison requires matching operand types, found 'i32' and 'bool'")
+    expect_body_errors("a := true < false", "E0301 3:11 values of type 'bool' cannot be ordered")
+}
+
+# A cast is suggested only where it would make the program valid.
+test_suggested_casts :: fn() {
+    expect_body_errors("a: i32 = 1\nb: i64 = a", "E0300 4:10 initializer: expected 'i64', found 'i32' | convert it explicitly: 'cast(i64, a)'")
+    expect_body_errors("a: i32 = 1\nb: f64 = 2\nc := b * a",
+        "E0301 5:8 operator '*' requires matching numeric operands, found 'f64' and 'i32' | convert one side, for example 'cast(f64, a)'")
+    expect_body_errors("a: i32 = 1\nb: i64 = 2\nc := a && b",
+        "E0301 5:8 operator '&&' requires 'bool' operands, found 'i32' and 'i64'")
+    expect_body_errors("a: i32 = 1\nb: f64 = 2\nc := a % b",
+        "E0301 5:8 operator '%' requires matching integer operands, found 'i32' and 'f64'")
+    expect_body_errors("a: i32 = 1\np: ^i32 = a", "E0300 4:11 initializer: expected '^i32', found 'i32' | take its address: '&a'")
+    expect_body_errors("a: i32 = 1\np := &a\nb: i32 = p",
+        "E0300 5:10 initializer: expected 'i32', found '^i32' | dereference it: 'p^'")
+    expect_body_errors("p: ^i32\nq: bool = p", "E0300 4:11 initializer: expected 'bool', found '^i32'")
+}
+
+test_casts :: fn() {
+    expect_body_errors("p := cast(^i32, 0)", "E0306 3:6 invalid cast from 'i32' to '^i32' | go through usize: 'cast(^i32, cast(usize, 0))'")
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nmain :: fn() {\np := Point{ x: 1 }\ny := cast(i32, p)\n}\n",
+        "E0306 7:6 invalid cast from 'Point' to 'i32'")
+}
+
+test_conditions :: fn() {
+    expect_body_errors("if 1 {\n}", "E0303 3:4 condition must be 'bool', found 'i32' | compare it with something: '1 != 0'")
+    expect_body_errors("while 0 {\n}", "E0303 3:7 condition must be 'bool', found 'i32' | compare it with something: '0 != 0'")
+    expect_body_errors("a: i32 = 1\nif a {\n}", "E0303 4:4 condition must be 'bool', found 'i32' | compare it with something: 'a != 0'")
+}
+
+test_sizeof :: fn() {
+    expect_body_errors("n: usize = sizeof(i32)", "")
+    expect_body_errors("buf := sizeof(i64) * cast(usize, 8)", "")
+    # It is a usize and not a literal, so it does not adapt.
+    expect_body_errors("n: i32 = sizeof(i32)", "E0300 3:10 initializer: expected 'i32', found 'usize' | convert it explicitly: 'cast(i32, sizeof(i32))'")
+    expect_body_errors("n := sizeof(Nope)", "E0201 3:13 unknown type 'Nope'")
+}
+
+# --- pointers, members and calls -------------------------------------------
+
+test_pointers :: fn() {
+    expect_body_errors("x := 5\ny := x^", "E0305 4:6 cannot dereference a value of type 'i32' | only pointers ('^T') can be dereferenced")
+    expect_body_errors("y := &7", "E0307 3:6 cannot take the address of this expression")
+    expect_body_errors("x := 5\ny := x[0]", "E0305 4:6 cannot index a value of type 'i32'")
+    expect_body_errors("buf: [4]i32\ny := buf[1.5]", "E0300 4:10 index must be an integer, found 'f64'")
+}
+
+test_members :: fn() {
+    expect_body_errors("x := 5\ny := x.z", "E0305 4:8 member access requires a struct, found 'i32'")
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nmain :: fn() {\np := Point{ x: 1 }\ny := p.z\n}\n",
+        "E0203 7:8 type 'Point' has no field 'z' (2:1 'Point' declared here)")
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nmain :: fn() {\np := Point{ z: 1 }\n}\n",
+        "E0203 6:13 unknown field 'z' in struct literal of 'Point'")
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nmain :: fn() {\np := Point{ x: 1, x: 2 }\n}\n",
+        "E0202 6:19 duplicate field 'x' in struct literal")
+    expect_errors("module t\nP :: struct {\nx: i32\n}\nf :: fn(p: ^P) -> i32 {\nreturn p.x\n}\n",
+        "E0305 6:10 member access requires a struct, found '^P' | dereference the pointer first: 'p^.x'")
+}
+
+test_calls :: fn() {
+    expect_body_errors("x := 5\nx()", "E0305 4:1 cannot call a value of type 'i32'")
+    expect_errors("module t\nadd :: fn(a: i32, b: i32) -> i32 {\nreturn a + b\n}\nmain :: fn() {\nx := add(1, 2, 3)\n}\n",
+        "E0304 6:6 function 'add' takes 2 argument(s), 3 given (2:1 'add' is declared here)")
+    expect_errors("module t\nadd :: fn(a: i32, b: i32) -> i32 {\nreturn a + b\n}\nmain :: fn() {\nx := add(1, true)\n}\n",
+        "E0300 6:13 argument 2 to 'add': expected 'i32', found 'bool' | convert it explicitly: 'cast(i32, true)' (2:19 parameter declared here)")
+}
+
+# --- assignments and control flow ------------------------------------------
+
+test_assignments :: fn() {
+    expect_body_errors("x := 1\nx = true", "E0300 4:5 assignment: expected 'i32', found 'bool' | convert it explicitly: 'cast(i32, true)'")
+    expect_body_errors("1 = 2", "E0307 3:1 left side of assignment is not assignable")
+    expect_errors("module t\nK :: 5\nmain :: fn() {\nK = 6\n}\n", "E0307 4:1 cannot assign to constant 'K' | '::' declares a constant; for a value that changes, declare a variable with ':='")
+    expect_errors("module t\nf :: fn() {\n}\nmain :: fn() {\nf = f\n}\n",
+        "E0307 5:1 cannot assign to a function")
+}
+
+test_returns :: fn() {
+    expect_errors("module t\nf :: fn() -> i32 {\nreturn\n}\n",
+        "E0401 3:1 return without a value in a function returning 'i32'")
+    expect_errors("module t\nf :: fn() {\nreturn 5\n}\n", "E0401 3:1 this function does not return a value | to return one, declare its type: 'f :: fn(...) -> T'")
+    expect_errors("module t\nf :: fn() -> i32 {\nreturn true\n}\n",
+        "E0300 3:8 return value: expected 'i32', found 'bool' | convert it explicitly: 'cast(i32, true)' (2:14 return type declared here)")
+}
+
+test_every_path_returns :: fn() {
+    expect_errors("module t\nf :: fn(x: bool) -> i32 {\n    if x {\n        return 1\n    }\n}\n",
+        "E0400 2:1 function 'f' must return a value on all paths | add a 'return' after the last statement")
+    expect_valid("module t\nf :: fn(x: bool) -> i32 {\n    if x {\n        return 1\n    } else {\n        return 2\n    }\n}\n")
+}
+
+test_loops :: fn() {
+    expect_body_errors("break", "E0402 3:1 break outside of a loop")
+    expect_body_errors("continue", "E0402 3:1 continue outside of a loop")
+    expect_body_errors("for i in 0..true {\n}",
+        "E0301 3:10 for-range bounds must be integers of the same type")
+}
+
+# --- constants -------------------------------------------------------------
+
+test_constants :: fn() {
+    expect_valid("module t\nN :: 4 * 2\nmain :: fn() {\nbuf: [N]i32\nbuf[7] = 1\n}\n")
+    # In any order.
+    expect_valid("module t\nB :: A + 1\nA :: C * 2\nC :: 4\nbuf: [B]i32\nn: u8 = B\n")
+    expect_valid("module t\nS :: struct { cells: [N]i32 }\nN :: 4\n")
+    expect_errors("module t\nn: u8 = B\nB :: A\nA :: 300\n",
+        "E0300 2:9 initializer: expected 'u8', found 'i32' | convert it explicitly: 'cast(u8, B)'")
+}
+
+test_constant_cycles :: fn() {
+    expect_errors("module t\nA :: A\n", "E0313 2:1 constant 'A' is defined in terms of itself")
+    # Reported once, not for everything that uses it.
+    expect_errors("module t\nU :: A + 1\nA :: B\nB :: A\nbuf: [U]i32\ng := B\n",
+        "E0313 3:1 constant 'A' is defined in terms of itself")
+}
+
+test_array_sizes :: fn() {
+    expect_body_errors("n := 4\nbuf: [n]i32", "E0311 4:7 array size must be a constant expression")
+    expect_body_errors("buf: [0]i32", "E0311 3:7 array size must be positive")
+}
+
+test_not_constant :: fn() {
+    expect_errors("module t\nf :: fn() -> i32 {\nreturn 1\n}\nK :: f()\n",
+        "E0312 5:6 constant initializer must be a constant expression")
+    expect_errors("module t\nf :: fn() -> i32 {\nreturn 1\n}\ng: i32 = f()\n",
+        "E0312 5:10 global initializer must be a constant expression")
+}
+
+# --- declarations ----------------------------------------------------------
+
+test_types_containing_themselves :: fn() {
+    expect_errors("module t\nA :: struct {\nb: B\n}\nB :: struct {\na: A\n}\n",
+        "E0308 2:1 struct 'A' contains itself by value")
+    expect_errors("module t\nC :: choice {\nWrap(inner: C)\nDone\n}\n",
+        "E0308 2:1 choice 'C' contains itself by value")
+    expect_valid("module t\nC :: choice {\nWrap(inner: ^C)\nDone\n}\n")
+}
+
+test_duplicate_members :: fn() {
+    expect_errors("module t\nS :: struct {\nx: i32\nx: i32\n}\n",
+        "E0202 4:1 duplicate field 'x' in struct 'S' (3:1 first declared here)")
+    expect_errors("module t\nC :: choice {\nA\nA\n}\n", "E0202 4:1 duplicate case 'A' in choice 'C'")
+    expect_errors("module t\nf :: fn(a: i32, a: i32) {\n}\n", "E0202 2:17 duplicate parameter 'a' (2:9 first declared here)")
+}
+
+# C has no agreed way to pass these.
+test_extern_aggregates :: fn() {
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\nf :: extern fn(p: Point) -> i32\n",
+        "E0309 5:16 extern functions cannot take 'Point' by value; pass a pointer instead")
+    expect_errors("module t\nPoint :: struct {\nx: i32\n}\ng :: extern fn() -> Point\n",
+        "E0309 5:1 extern functions cannot return 'Point' by value")
+    expect_valid("module t\nPoint :: struct {\nx: i32\n}\nh :: extern fn(p: ^Point) -> i32\n")
+}
+
+# --- choices ---------------------------------------------------------------
+
+# The body of a function that has a Shape called s.
+expect_shape_errors :: fn(body: str, want: str) {
+    source := support.joined("module t\nShape :: choice {\nCircle(radius: f64)\nEmpty\n}\nf :: fn(s: Shape) {\n",
+        body, "\n}\n")
+    support.expect_errors(source, want)
+}
+
+test_match :: fn() {
+    expect_shape_errors("match s {\nSquare -> {\n}\n_ -> {\n}\n}",
+        "E0203 8:1 'Square' is not a case of 'Shape'")
+    expect_shape_errors("match s {\nCircle(a, b) -> {\n}\n_ -> {\n}\n}",
+        "E0304 8:1 case 'Circle' has 1 payload field(s), but the pattern binds 2")
+    expect_shape_errors("match s {\nEmpty -> {\n}\nEmpty -> {\n}\n_ -> {\n}\n}",
+        "E0404 10:1 duplicate match arm for case 'Empty'")
+    expect_shape_errors("match s {\nEmpty -> {\n}\n}", "E0403 7:7 match on 'Shape' does not cover all cases | add an arm for 'Circle', or a '_' arm for the rest")
+    expect_shape_errors("match s {\n3 -> {\n}\n_ -> {\n}\n}",
+        "E0404 8:1 pattern does not match the scrutinee type")
+    expect_body_errors("x := 1\nmatch x {\n1 -> {\n}\n}", "E0403 4:7 match on integers requires a '_' arm | add '_ -> { ... }' for every other value")
+    expect_errors("module t\nC :: choice {\nA\nB\nD\n}\nf :: fn(c: C) {\nmatch c {\nB -> {\n}\n}\n}\n",
+        "E0403 8:7 match on 'C' does not cover all cases | add arms for 'A' and 'D', or a '_' arm for the rest")
+}
+
+test_construction :: fn() {
+    expect_shape_errors("a := Shape.Circle(1.5)\nb := Shape.Empty\nb = a", "")
+    expect_shape_errors("a := Shape.Circle(1.5, 2.0)", "E0304 7:6 case 'Circle' expects 1 argument(s), 2 given")
+    expect_shape_errors("a := Shape.Circle(true)",
+        "E0300 7:19 argument 1 to 'Shape.Circle': expected 'f64', found 'bool' | convert it explicitly: 'cast(f64, true)'")
+    expect_shape_errors("a := Shape.Empty()", "E0304 7:6 case 'Empty' has no payload; write 'Shape.Empty'")
+    expect_shape_errors("a := Shape.Circle",
+        "E0304 7:12 case 'Circle' takes a payload; construct it with 'Shape.Circle(...)'")
+    expect_shape_errors("a := Shape.Square", "E0203 7:12 'Square' is not a case of 'Shape'")
+}
+
+# --- the types of expressions ----------------------------------------------
+
+test_recorded_types :: fn() {
+    testing.expect_str(support.file_types("module t\nmain :: fn(p: ^u8) {\nx := 1 + 2\ny := x < 3\nz := p[0]\nw: i64 = 5\n}\n"),
+        "D main fn(^u8)\nV p ^u8\nV x i32\nE 35-40 i32\nE 35-36 i32\nE 39-40 i32\nV y bool\nE 46-51 bool\nE 46-47 i32\nE 50-51 i32\nV z u8\nE 57-61 u8\nE 57-58 ^u8\nE 59-60 usize\nV w i64\nE 71-72 i64\n", "types")
+}

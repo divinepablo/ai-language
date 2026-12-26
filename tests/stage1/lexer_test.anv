@@ -1,0 +1,303 @@
+module lexer_test
+
+# lexer.anv: tokens, literal values, where statements end, and lexical errors.
+
+use std.testing
+use lexer
+use support
+use token
+
+expect_tokens :: fn(source: str, want: str) {
+    support.expect_tokens(source, want)
+}
+
+# One keyword or type name: that kind of token, and no identifier.
+expect_keyword :: fn(word: str, kind: u32) {
+    u := support.lex(word)
+    testing.expect_eq(cast(i64, u^.lx.tokens[0].kind), cast(i64, kind), word)
+    support.expect_clean(u, word)
+}
+
+test_keywords :: fn() {
+    expect_keyword("module", token.K_KW_MODULE)
+    expect_keyword("use", token.K_KW_USE)
+    expect_keyword("fn", token.K_KW_FN)
+    expect_keyword("struct", token.K_KW_STRUCT)
+    expect_keyword("choice", token.K_KW_CHOICE)
+    expect_keyword("extern", token.K_KW_EXTERN)
+    expect_keyword("return", token.K_KW_RETURN)
+    expect_keyword("if", token.K_KW_IF)
+    expect_keyword("else", token.K_KW_ELSE)
+    expect_keyword("while", token.K_KW_WHILE)
+    expect_keyword("for", token.K_KW_FOR)
+    expect_keyword("in", token.K_KW_IN)
+    expect_keyword("match", token.K_KW_MATCH)
+    expect_keyword("break", token.K_KW_BREAK)
+    expect_keyword("continue", token.K_KW_CONTINUE)
+    expect_keyword("true", token.K_KW_TRUE)
+    expect_keyword("false", token.K_KW_FALSE)
+    expect_keyword("cast", token.K_KW_CAST)
+    expect_keyword("sizeof", token.K_KW_SIZEOF)
+    expect_keyword("i8", token.K_KW_I8)
+    expect_keyword("i16", token.K_KW_I16)
+    expect_keyword("i32", token.K_KW_I32)
+    expect_keyword("i64", token.K_KW_I64)
+    expect_keyword("u8", token.K_KW_U8)
+    expect_keyword("u16", token.K_KW_U16)
+    expect_keyword("u32", token.K_KW_U32)
+    expect_keyword("u64", token.K_KW_U64)
+    expect_keyword("f32", token.K_KW_F32)
+    expect_keyword("f64", token.K_KW_F64)
+    expect_keyword("bool", token.K_KW_BOOL)
+    expect_keyword("usize", token.K_KW_USIZE)
+    expect_keyword("isize", token.K_KW_ISIZE)
+}
+
+test_identifiers :: fn() {
+    expect_tokens("foo _bar x1 iffy i32x Struct returned",
+        "Identifier Identifier Identifier Identifier Identifier Identifier Identifier Terminator")
+}
+
+test_nothing :: fn() {
+    expect_tokens("", "")
+    expect_tokens("\n\n  \n", "")
+    expect_tokens("# only a comment", "")
+}
+
+# The longest operator that fits is the one that is meant.
+test_operators :: fn() {
+    expect_tokens(":= :: :", "ColonEq ColonColon Colon")
+    expect_tokens("<<= << <= <", "ShlEq Shl LtEq Lt")
+    expect_tokens(">>= >> >= >", "ShrEq Shr GtEq Gt")
+    expect_tokens("-> -= -", "Arrow MinusEq Minus")
+    expect_tokens(".. .", "DotDot Dot")
+    expect_tokens("&& &= &", "AndAnd AmpEq Amp")
+    expect_tokens("|| |= |", "OrOr PipeEq Pipe")
+    expect_tokens("== =", "EqEq Assign")
+    expect_tokens("!= !", "NotEq Bang")
+    expect_tokens("~= ~", "TildeEq Tilde")
+    expect_tokens("+ - * / % += -= *= /= %=",
+        "Plus Minus Star Slash Percent PlusEq MinusEq StarEq SlashEq PercentEq")
+    expect_tokens("<<<=", "Shl LtEq")
+}
+
+test_brackets :: fn() {
+    expect_tokens("( ) [ ] { }", "LParen RParen LBracket RBracket LBrace RBrace Terminator")
+    expect_tokens("a, b", "Identifier Comma Identifier Terminator")
+    # '^' comes after what it dereferences, so it can end a statement.
+    expect_tokens("p^", "Identifier Caret Terminator")
+}
+
+# --- numbers ---------------------------------------------------------------
+
+expect_int :: fn(source: str, want: u64) {
+    u := support.lex(source)
+    testing.expect(u^.lx.tokens[0].kind == token.K_INT_LIT, source)
+    testing.expect(u^.lx.tokens[0].int_value == want, source)
+    support.expect_clean(u, source)
+}
+
+test_integers :: fn() {
+    expect_int("0", 0)
+    expect_int("42", 42)
+    expect_int("1_000_000", 1000000)
+    expect_int("0xFF", 255)
+    expect_int("0xff_ff", 65535)
+    expect_int("0o755", 493)
+    expect_int("0b1010", 10)
+    expect_int("18446744073709551615", 18446744073709551615)
+    expect_int("0xFFFFFFFFFFFFFFFF", 18446744073709551615)
+}
+
+# The value of a float is its source text, which the code generator reads.
+test_floats :: fn() {
+    expect_tokens("3.14", "FloatLit Terminator")
+    expect_tokens("1e5", "FloatLit Terminator")
+    expect_tokens("1.5e-3", "FloatLit Terminator")
+    expect_tokens("2E+10", "FloatLit Terminator")
+    expect_tokens("1_000.5", "FloatLit Terminator")
+}
+
+# A dot belongs to a number only when a digit follows.
+test_dots_after_numbers :: fn() {
+    expect_tokens("1..5", "IntLit DotDot IntLit Terminator")
+    expect_tokens("5.", "IntLit Dot")
+    expect_tokens("1.5.x", "FloatLit Dot Identifier Terminator")
+}
+
+# The errors of source text that is only lexed.
+expect_errors :: fn(source: str, want: str) {
+    testing.expect_str(support.listed(support.lex(source)), want, source)
+}
+
+test_bad_numbers :: fn() {
+    expect_errors("0x", "E0005 1:1 expected digits after '0x'")
+    expect_errors("0b12", "E0005 1:4 invalid digit '2' in numeric literal")
+    expect_errors("0o8", "E0005 1:1 expected digits after '0o'")
+    expect_errors("1__2", "E0005 1:2 '_' in a numeric literal must sit between digits")
+    expect_errors("1_", "E0005 1:2 '_' in a numeric literal must sit between digits")
+    expect_errors("1_f", "E0005 1:2 '_' in a numeric literal must sit between digits")
+    expect_errors("0x_1", "E0005 1:3 '_' in a numeric literal must sit between digits")
+    expect_errors("1e", "E0005 1:1 exponent requires at least one digit")
+    expect_errors("10px", "E0005 1:3 numeric literals take no suffix (found 'px') | give the variable a type instead, as in 'x: i64 = 10'")
+}
+
+test_too_large_integer :: fn() {
+    source := "0xFFFFFFFFFFFFFFFFF"
+    expect_errors(source, "E0006 1:1 integer literal too large for u64 | the largest value is 18446744073709551615")
+    # It counts as the largest there is.
+    testing.expect(support.lex(source)^.lx.tokens[0].int_value == 18446744073709551615, source)
+}
+
+# --- strings and characters ------------------------------------------------
+
+string_value :: fn(u: ^support.Unit) -> str {
+    t := u^.lx.tokens[0]
+    testing.expect(t.kind == token.K_STRING_LIT, "a string literal")
+    text: str
+    text.ptr = u^.lx.text + t.text_begin
+    text.len = t.text_len
+    return text
+}
+
+expect_string :: fn(source: str, want: str) {
+    u := support.lex(source)
+    testing.expect_str(string_value(u), want, source)
+    support.expect_clean(u, source)
+}
+
+test_strings :: fn() {
+    expect_string("\"hello\"", "hello")
+    expect_string("\"\"", "")
+    expect_string("\"a\\nb\\tc\\\\d\\\"e\\0f\\x41\\r\\'\"", "a\nb\tc\\d\"e\0fA\r'")
+    expect_string("\"h\xC3\xA9llo\"", "h\xC3\xA9llo")
+}
+
+# More string bytes than the lexer first makes room for.
+test_long_string :: fn() {
+    source := "0123456789abcdef"
+    for i in 0..8 {
+        source = support.joined(source, source, "")
+    }
+    expect_string(support.joined("\"", source, "\""), source)
+}
+
+test_bad_strings :: fn() {
+    expect_errors("\"\\q\"", "E0004 1:2 unknown escape sequence '\\q' | to write a backslash itself, double it: '\\\\'")
+    testing.expect_str(string_value(support.lex("\"\\q\"")), "q", "after an unknown escape")
+    expect_errors("\"\\xZZ\"", "E0004 1:2 \\x escape requires two hex digits | pad with a zero, as in '\\x0A'")
+    # The line after the unterminated string is read as if nothing had happened.
+    source := "x := 1\ny := \"abc\nz := 2\n"
+    expect_errors(source, "E0002 2:6 unterminated string literal | close it with '\"' on the same line; a line break is written '\\n'")
+    expect_tokens(source, "Identifier ColonEq IntLit Terminator Identifier ColonEq StringLit Terminator Identifier ColonEq IntLit Terminator")
+}
+
+expect_char :: fn(source: str, want: u64) {
+    u := support.lex(source)
+    testing.expect(u^.lx.tokens[0].kind == token.K_CHAR_LIT, source)
+    testing.expect_eq(cast(i64, u^.lx.tokens[0].int_value), cast(i64, want), source)
+    support.expect_clean(u, source)
+}
+
+test_characters :: fn() {
+    expect_char("'a'", 97)
+    expect_char("'\\n'", 10)
+    expect_char("'\\x41'", 65)
+    expect_char("'\\''", 39)
+    expect_char("'\\\\'", 92)
+    expect_char("'0'", 48)
+}
+
+test_bad_characters :: fn() {
+    expect_errors("''", "E0003 1:1 empty character literal")
+    expect_errors("'ab'",
+        "E0003 1:1 character literal contains more than one character | text goes in double quotes: \"...\"")
+    expect_errors("'\xC3\xA9'",
+        "E0003 1:1 character literal must be a single ASCII character or escape")
+    expect_errors("'a", "E0003 1:1 unterminated character literal")
+}
+
+# --- comments and the end of statements ------------------------------------
+
+test_comments :: fn() {
+    expect_tokens("# a full-line comment\nx", "Identifier Terminator")
+    expect_tokens("x # trailing, with # inside", "Identifier Terminator")
+    expect_tokens("x := 1  # note\ny",
+        "Identifier ColonEq IntLit Terminator Identifier Terminator")
+}
+
+test_foreign_comments :: fn() {
+    line := "x // don't lex this\ny\n"
+    expect_errors(line, "E0007 1:3 '//' does not start a comment | comments start with '#'")
+    expect_tokens(line, "Identifier Terminator Identifier Terminator")
+    block := "/* it's\ntwo lines */ y\n"
+    expect_errors(block, "E0007 1:1 '/*' does not start a comment | comments start with '#'; there are no block comments, so put a '#' on every line")
+    expect_tokens(block, "Identifier Terminator")
+    # Division is something else.
+    expect_errors("x := a / b\nx /= 2\n", "")
+}
+
+test_line_ends :: fn() {
+    two := "Identifier ColonEq IntLit Terminator Identifier ColonEq IntLit Terminator"
+    expect_tokens("x := 1\ny := 2\n", two)
+    expect_tokens("x := 1\r\ny := 2\r\n", two)
+    expect_tokens("x := 1\n\n\ny := 2", two)
+    expect_tokens("x := 1; y := 2", two)
+    expect_tokens("x := 1;\ny := 2", two)
+    # A line that cannot end here goes on in the next.
+    expect_tokens("a +\n b", "Identifier Plus Identifier Terminator")
+    expect_tokens("f(1,\n2)", "Identifier LParen IntLit Comma IntLit RParen Terminator")
+    expect_tokens("x :=\n 5", "Identifier ColonEq IntLit Terminator")
+    expect_tokens("{\nx", "LBrace Identifier Terminator")
+    expect_tokens("}\nx", "RBrace Terminator Identifier Terminator")
+    expect_tokens("x: i32\ny: bool",
+        "Identifier Colon KwI32 Terminator Identifier Colon KwBool Terminator")
+}
+
+# Every kind of token that can end a statement does, and the others do not.
+test_what_ends_a_statement :: fn() {
+    ending: i64 = 0
+    for kind in cast(u32, 0)..cast(u32, 100) {
+        if lexer.can_end_statement(kind) {
+            ending += 1
+        }
+    }
+    testing.expect_eq(ending, 27, "kinds of tokens that can end a statement")
+    expect_tokens("return\nbreak\ncontinue\ntrue\n",
+        "KwReturn Terminator KwBreak Terminator KwContinue Terminator KwTrue Terminator")
+}
+
+# --- places ----------------------------------------------------------------
+
+test_spans :: fn() {
+    u := support.lex("ab := 3")
+    want: [6]usize
+    want[1] = 2
+    want[2] = 3
+    want[3] = 5
+    want[4] = 6
+    want[5] = 7
+    for i in 0..3 {
+        testing.expect_eq(cast(i64, u^.lx.tokens[i].begin), cast(i64, want[i * 2]), "begin")
+        testing.expect_eq(cast(i64, u^.lx.tokens[i].end), cast(i64, want[i * 2 + 1]), "end")
+    }
+}
+
+test_invalid_characters :: fn() {
+    expect_errors("x @ y", "E0001 1:3 unexpected character '@'")
+    expect_tokens("x @ y", "Identifier Identifier Terminator")
+    # One error for one character, however many bytes it has.
+    expect_errors("x \xC3\xA9 y", "E0001 1:3 invalid character in source")
+    expect_errors("x \xE2\x82\xAC y", "E0001 1:3 invalid character in source")
+    expect_errors("x \xF0\x9F\x98\x80 y", "E0001 1:3 invalid character in source")
+}
+
+# More tokens than the lexer first makes room for.
+test_many_tokens :: fn() {
+    source := "a b c d "
+    for i in 0..8 {
+        source = support.joined(source, source, "")
+    }
+    u := support.lex(source)
+    testing.expect_eq(cast(i64, u^.lx.count), 1026, "tokens, with a terminator and Eof")
+}

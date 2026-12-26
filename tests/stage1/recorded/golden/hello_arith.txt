@@ -1,0 +1,378 @@
+=== tokens
+KwModule 0-6
+Identifier 7-18
+Terminator 18-19
+Identifier 411-415
+ColonColon 416-418
+KwExtern 419-425
+KwFn 426-428
+LParen 428-429
+Identifier 429-430
+Colon 430-431
+Caret 432-433
+KwU8 433-435
+RParen 435-436
+Arrow 437-439
+KwI32 440-443
+Terminator 443-444
+Identifier 445-454
+ColonColon 455-457
+KwFn 458-460
+LParen 460-461
+Identifier 461-462
+Colon 462-463
+KwI64 464-467
+RParen 467-468
+Arrow 469-471
+KwI64 472-475
+LBrace 476-477
+KwIf 482-484
+Identifier 485-486
+LtEq 487-489
+IntLit 490-491 1
+LBrace 492-493
+KwReturn 502-508
+IntLit 509-510 1
+Terminator 510-511
+RBrace 515-516
+Terminator 516-517
+KwReturn 521-527
+Identifier 528-529
+Star 530-531
+Identifier 532-541
+LParen 541-542
+Identifier 542-543
+Minus 544-545
+IntLit 546-547 1
+RParen 547-548
+Terminator 548-549
+RBrace 549-550
+Terminator 550-551
+Identifier 552-555
+ColonColon 556-558
+KwFn 559-561
+LParen 561-562
+Identifier 562-563
+Colon 563-564
+KwI64 565-568
+Comma 568-569
+Identifier 570-571
+Colon 571-572
+KwI64 573-576
+RParen 576-577
+Arrow 578-580
+KwI64 581-584
+LBrace 585-586
+KwWhile 591-596
+Identifier 597-598
+NotEq 599-601
+IntLit 602-603 0
+LBrace 604-605
+Identifier 614-615
+ColonEq 616-618
+Identifier 619-620
+Terminator 620-621
+Identifier 629-630
+Assign 631-632
+Identifier 633-634
+Percent 635-636
+Identifier 637-638
+Terminator 638-639
+Identifier 647-648
+Assign 649-650
+Identifier 651-652
+Terminator 652-653
+RBrace 657-658
+Terminator 658-659
+KwReturn 663-669
+Identifier 670-671
+Terminator 671-672
+RBrace 672-673
+Terminator 673-674
+Identifier 675-679
+ColonColon 680-682
+KwFn 683-685
+LParen 685-686
+RParen 686-687
+Arrow 688-690
+KwI32 691-694
+LBrace 695-696
+Identifier 701-705
+LParen 705-706
+StringLit 706-724 "hello from anvil"
+RParen 724-725
+Terminator 754-755
+Identifier 760-763
+ColonEq 764-766
+IntLit 767-768 0
+Terminator 768-769
+KwFor 773-776
+Identifier 777-778
+KwIn 779-781
+IntLit 782-783 1
+DotDot 783-785
+IntLit 785-787 11
+LBrace 788-789
+Identifier 798-801
+PlusEq 802-804
+Identifier 805-806
+Terminator 806-807
+RBrace 811-812
+Terminator 812-813
+Identifier 818-819
+ColonEq 820-822
+Identifier 823-832
+LParen 832-833
+IntLit 833-835 10
+RParen 835-836
+Terminator 836-837
+Identifier 841-842
+ColonEq 843-845
+Identifier 846-849
+LParen 849-850
+IntLit 850-854 1071
+Comma 854-855
+IntLit 856-859 462
+RParen 859-860
+Terminator 860-861
+Identifier 866-871
+ColonEq 872-874
+KwCast 875-879
+LParen 879-880
+KwI64 880-883
+Comma 883-884
+Identifier 885-888
+RParen 888-889
+Plus 890-891
+Identifier 892-893
+Plus 894-895
+Identifier 896-897
+Terminator 897-898
+KwReturn 902-908
+KwCast 909-913
+LParen 913-914
+KwI32 914-917
+Comma 917-918
+Identifier 919-924
+Percent 925-926
+IntLit 927-930 256
+RParen 930-931
+Terminator 931-932
+RBrace 932-933
+Terminator 933-934
+Eof 934-934
+=== ast
+(file (module hello_arith)
+  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
+  (fn factorial ((n (prim i64))) (prim i64)
+    (block
+      (if (bin le (ident n) (int 1))
+        (block
+          (return (int 1))))
+      (return (bin mul (ident n) (call (ident factorial) (bin sub (ident n) (int 1)))))))
+  (fn gcd ((a (prim i64)) (b (prim i64))) (prim i64)
+    (block
+      (while (bin ne (ident b) (int 0))
+        (block
+          (var t _ (ident b))
+          (assign = (ident b) (bin rem (ident a) (ident b)))
+          (assign = (ident a) (ident t))))
+      (return (ident a))))
+  (fn main () (prim i32)
+    (block
+      (expr (call (ident puts) (str "hello from anvil")))
+      (var sum _ (int 0))
+      (for i (int 1) (int 11)
+        (block
+          (assign += (ident sum) (ident i))))
+      (var f _ (call (ident factorial) (int 10)))
+      (var g _ (call (ident gcd) (int 1071) (int 462)))
+      (var total _ (bin add (bin add (cast (prim i64) (ident sum)) (ident f)) (ident g)))
+      (return (cast (prim i32) (bin rem (ident total) (int 256)))))))
+=== types
+D puts fn(^u8) -> i32
+D factorial fn(i64) -> i64
+V n i64
+E 485-491 bool
+E 485-486 i64
+E 490-491 i64
+E 509-510 i64
+E 528-548 i64
+E 528-529 i64
+E 532-548 i64
+E 532-541 fn(i64) -> i64
+E 542-547 i64
+E 542-543 i64
+E 546-547 i64
+D gcd fn(i64, i64) -> i64
+V a i64
+V b i64
+E 597-603 bool
+E 597-598 i64
+E 602-603 i64
+V t i64
+E 619-620 i64
+E 629-630 i64
+E 633-638 i64
+E 633-634 i64
+E 637-638 i64
+E 647-648 i64
+E 651-652 i64
+E 670-671 i64
+D main fn() -> i32
+E 701-725 i32
+E 701-705 fn(^u8) -> i32
+E 706-724 ^u8
+V sum i32
+E 767-768 i32
+V i i32
+E 782-783 i32
+E 785-787 i32
+E 798-801 i32
+E 805-806 i32
+V f i64
+E 823-836 i64
+E 823-832 fn(i64) -> i64
+E 833-835 i64
+V g i64
+E 846-860 i64
+E 846-849 fn(i64, i64) -> i64
+E 850-854 i64
+E 856-859 i64
+V total i64
+E 875-897 i64
+E 875-893 i64
+E 875-889 i64
+E 885-888 i32
+E 892-893 i64
+E 896-897 i64
+E 909-931 i32
+E 919-930 i64
+E 919-924 i64
+E 927-930 i64
+=== mir -g
+module hello_arith
+file f1 "hello_arith.anv" 19 1 78 24 2 34 18 65 35 1 78 56 33 1 33 16 17 6 32 2 1 35 19 15 18 14 6 13 2 1 22 58 1 13 21 17 6 1 23 24 1 36 34 2 0
+str s0 = "hello from anvil"
+extern fn @puts(^u8) -> i32
+fn @hello_arith.factorial(i64) -> i64 { !f1:445
+  slot %0: i64 ; n (param) !461 476-550
+b0:
+  v1 = slotaddr %0 !485
+  v2 = load.i64 v1 !485
+  v3 = const.i64 1 !490
+  v4 = icmp.sle v2, v3 !487
+  condbr v4, b1, b2 !482
+b1:
+  v5 = const.i64 1 !509
+  ret v5 !502
+b2:
+  v6 = slotaddr %0 !528
+  v7 = load.i64 v6 !528
+  v8 = slotaddr %0 !542
+  v9 = load.i64 v8 !542
+  v10 = const.i64 1 !546
+  v11 = isub.i64 v9, v10 !544
+  v12 = call @hello_arith.factorial(v11) !532
+  v13 = imul.i64 v7, v12 !530
+  ret v13 !521
+}
+fn @hello_arith.gcd(i64, i64) -> i64 { !f1:552
+  slot %0: i64 ; a (param) !562 585-673
+  slot %1: i64 ; b (param) !570 585-673
+  slot %2: i64 ; t !614 604-658
+b0:
+  br b1 !591
+b1:
+  v1 = slotaddr %1 !597
+  v2 = load.i64 v1 !597
+  v3 = const.i64 0 !602
+  v4 = icmp.ne v2, v3 !599
+  condbr v4, b2, b3 !591
+b2:
+  v5 = slotaddr %1 !619
+  v6 = load.i64 v5 !619
+  v7 = slotaddr %2 !614
+  store v7, v6 !614
+  v8 = slotaddr %1 !629
+  v9 = slotaddr %0 !633
+  v10 = load.i64 v9 !633
+  v11 = slotaddr %1 !637
+  v12 = load.i64 v11 !637
+  v13 = srem.i64 v10, v12 !635
+  store v8, v13 !631
+  v14 = slotaddr %0 !647
+  v15 = slotaddr %2 !651
+  v16 = load.i64 v15 !651
+  store v14, v16 !649
+  br b1 !591
+b3:
+  v17 = slotaddr %0 !670
+  v18 = load.i64 v17 !670
+  ret v18 !663
+}
+fn @main() -> i32 { !f1:675
+  slot %0: i32 ; sum !760 695-933
+  slot %1: i32 ; i !777 773-812
+  slot %2: i64 ; f !818 695-933
+  slot %3: i64 ; g !841 695-933
+  slot %4: i64 ; total !866 695-933
+b0:
+  v1 = str s0 !706
+  v2 = call @puts(v1) !701
+  v3 = const.i32 0 !767
+  v4 = slotaddr %0 !760
+  store v4, v3 !760
+  v5 = const.i32 1 !782
+  v6 = slotaddr %1 !777
+  store v6, v5 !777
+  v7 = const.i32 11 !785
+  br b1 !773
+b1:
+  v8 = slotaddr %1 !777
+  v9 = load.i32 v8 !777
+  v10 = icmp.slt v9, v7 !773
+  condbr v10, b2, b4 !773
+b2:
+  v11 = slotaddr %0 !798
+  v12 = load.i32 v11 !802
+  v13 = slotaddr %1 !805
+  v14 = load.i32 v13 !805
+  v15 = iadd.i32 v12, v14 !802
+  store v11, v15 !802
+  br b3 !773
+b3:
+  v16 = slotaddr %1 !777
+  v17 = load.i32 v16 !777
+  v18 = const.i32 1 !777
+  v19 = iadd.i32 v17, v18 !777
+  store v16, v19 !777
+  br b1 !773
+b4:
+  v20 = const.i64 10 !833
+  v21 = call @hello_arith.factorial(v20) !823
+  v22 = slotaddr %2 !818
+  store v22, v21 !818
+  v23 = const.i64 1071 !850
+  v24 = const.i64 462 !856
+  v25 = call @hello_arith.gcd(v23, v24) !846
+  v26 = slotaddr %3 !841
+  store v26, v25 !841
+  v27 = slotaddr %0 !885
+  v28 = load.i32 v27 !885
+  v29 = cast.int.i64 v28, i32 !875
+  v30 = slotaddr %2 !892
+  v31 = load.i64 v30 !892
+  v32 = iadd.i64 v29, v31 !890
+  v33 = slotaddr %3 !896
+  v34 = load.i64 v33 !896
+  v35 = iadd.i64 v32, v34 !894
+  v36 = slotaddr %4 !866
+  store v36, v35 !866
+  v37 = slotaddr %4 !919
+  v38 = load.i64 v37 !919
+  v39 = const.i64 256 !927
+  v40 = srem.i64 v38, v39 !925
+  v41 = cast.int.i32 v40, i64 !909
+  ret v41 !902
+}
