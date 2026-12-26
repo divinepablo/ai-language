@@ -5,6 +5,8 @@
 # ---------------------------------------------------------------------------
 if(WIN32)
     set(ANVIL_STAGE1_PLATFORM windows)
+elseif(APPLE)
+    set(ANVIL_STAGE1_PLATFORM macos)
 else()
     set(ANVIL_STAGE1_PLATFORM posix)
 endif()

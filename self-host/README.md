@@ -12,7 +12,7 @@ different one.
 | `diag`, `messages`, `suggest` | diagnostics; every message text is in `messages.anv` |
 | `query`, `format`, `json` | answers for `anvil`, the language server and the REPL, and the formatter (D-0046) |
 | `sink` | collects printed output |
-| `platform/windows`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
+| `platform/windows`, `platform/macos`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
 
 Compiled by itself, it gives the same compiler again (D-0043):
 
