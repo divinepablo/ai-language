@@ -1,0 +1,1268 @@
+=== tokens
+KwModule 0-6
+Identifier 7-19
+Terminator 19-20
+Identifier 240-245
+ColonColon 246-248
+IntLit 249-251 10
+Terminator 251-252
+Identifier 252-259
+Colon 259-260
+KwI32 261-264
+Assign 265-266
+IntLit 267-268 7
+Terminator 268-269
+Identifier 270-273
+ColonColon 274-276
+KwFn 277-279
+LParen 279-280
+Identifier 280-281
+Colon 281-282
+KwI32 283-286
+Comma 286-287
+Identifier 288-289
+Colon 289-290
+KwI32 291-294
+RParen 294-295
+Arrow 296-298
+KwI32 299-302
+LBrace 303-304
+KwReturn 309-315
+Identifier 316-317
+Plus 318-319
+Identifier 320-321
+Terminator 321-322
+RBrace 322-323
+Terminator 323-324
+Identifier 325-330
+ColonColon 331-333
+KwFn 334-336
+LParen 336-337
+Identifier 337-339
+Colon 339-340
+KwFn 341-343
+LParen 343-344
+KwI32 344-347
+Comma 347-348
+KwI32 349-352
+RParen 352-353
+Arrow 354-356
+KwI32 357-360
+Comma 360-361
+Identifier 362-363
+Colon 363-364
+KwI32 365-368
+RParen 368-369
+Arrow 370-372
+KwI32 373-376
+LBrace 377-378
+KwReturn 383-389
+Identifier 390-392
+LParen 392-393
+Identifier 393-394
+Comma 394-395
+Identifier 396-397
+RParen 397-398
+Terminator 398-399
+RBrace 399-400
+Terminator 400-401
+Identifier 402-409
+ColonColon 410-412
+KwFn 413-415
+LParen 415-416
+Identifier 416-417
+Colon 417-418
+KwI32 419-422
+RParen 422-423
+Arrow 424-426
+KwBool 427-431
+LBrace 432-433
+KwReturn 438-444
+Identifier 445-446
+Percent 447-448
+IntLit 449-450 2
+EqEq 451-453
+IntLit 454-455 0
+Terminator 455-456
+RBrace 456-457
+Terminator 457-458
+Identifier 506-517
+ColonColon 518-520
+KwFn 521-523
+LParen 523-524
+Identifier 524-529
+Colon 529-530
+KwI32 531-534
+RParen 534-535
+Arrow 536-538
+KwI32 539-542
+LBrace 543-544
+Identifier 549-554
+ColonEq 555-557
+IntLit 558-559 0
+Terminator 559-560
+Identifier 564-565
+ColonEq 566-568
+IntLit 569-570 0
+Terminator 570-571
+KwWhile 575-580
+KwTrue 581-585
+LBrace 586-587
+KwIf 596-598
+Identifier 599-600
+GtEq 601-603
+Identifier 604-609
+LBrace 610-611
+KwBreak 624-629
+Terminator 629-630
+RBrace 638-639
+Terminator 639-640
+Identifier 648-649
+PlusEq 650-652
+IntLit 653-654 1
+Terminator 654-655
+KwIf 663-665
+Bang 666-667
+Identifier 667-674
+LParen 674-675
+Identifier 675-676
+RParen 676-677
+OrOr 678-680
+Identifier 681-682
+EqEq 683-685
+IntLit 686-687 0
+LBrace 688-689
+KwContinue 702-710
+Terminator 710-711
+RBrace 719-720
+Terminator 720-721
+Identifier 729-734
+PlusEq 735-737
+IntLit 738-739 1
+Terminator 739-740
+RBrace 744-745
+Terminator 745-746
+KwReturn 750-756
+Identifier 757-762
+Terminator 762-763
+RBrace 763-764
+Terminator 764-765
+Identifier 802-806
+ColonColon 807-809
+KwFn 810-812
+LParen 812-813
+Identifier 813-817
+Colon 817-818
+Caret 819-820
+KwI32 820-823
+Comma 823-824
+Identifier 825-830
+Colon 830-831
+KwI32 832-835
+RParen 835-836
+LBrace 837-838
+Identifier 843-847
+Caret 847-848
+Assign 849-850
+Identifier 851-856
+Terminator 856-857
+RBrace 857-858
+Terminator 858-859
+Identifier 860-864
+ColonColon 865-867
+KwFn 868-870
+LParen 870-871
+RParen 871-872
+Arrow 873-875
+KwI32 876-879
+LBrace 880-881
+Identifier 886-891
+ColonEq 892-894
+Identifier 895-906
+LParen 906-907
+Identifier 907-912
+RParen 912-913
+Terminator 922-923
+Identifier 928-935
+ColonEq 936-938
+Identifier 939-944
+LParen 944-945
+Identifier 945-948
+Comma 948-949
+IntLit 950-951 8
+RParen 951-952
+Terminator 965-966
+Identifier 971-976
+Colon 976-977
+KwI32 978-981
+Assign 982-983
+IntLit 984-985 0
+Terminator 985-986
+Identifier 990-994
+LParen 994-995
+Amp 995-996
+Identifier 996-1001
+Comma 1001-1002
+IntLit 1003-1004 4
+RParen 1004-1005
+Terminator 1026-1027
+Identifier 1032-1035
+ColonEq 1036-1038
+KwCast 1039-1043
+LParen 1043-1044
+KwUsize 1044-1049
+Comma 1049-1050
+Amp 1051-1052
+Identifier 1052-1057
+RParen 1057-1058
+Terminator 1058-1059
+Identifier 1063-1067
+ColonEq 1068-1070
+KwCast 1071-1075
+LParen 1075-1076
+Caret 1076-1077
+KwI32 1077-1080
+Comma 1080-1081
+Identifier 1082-1085
+RParen 1085-1086
+Terminator 1086-1087
+Identifier 1091-1096
+PlusEq 1097-1099
+Identifier 1100-1104
+Caret 1104-1105
+Terminator 1127-1128
+Identifier 1133-1137
+ColonEq 1138-1140
+LParen 1141-1142
+IntLit 1142-1143 1
+Shl 1144-1146
+IntLit 1147-1148 3
+RParen 1148-1149
+Pipe 1150-1151
+IntLit 1152-1153 5
+Terminator 1170-1171
+Identifier 1175-1179
+Assign 1180-1181
+Identifier 1182-1186
+Amp 1187-1188
+IntLit 1189-1191 15
+Terminator 1212-1213
+Identifier 1217-1221
+Assign 1222-1223
+Identifier 1224-1228
+Tilde 1229-1230
+IntLit 1231-1232 1
+Terminator 1254-1255
+KwIf 1260-1262
+Identifier 1263-1270
+Gt 1271-1272
+IntLit 1273-1274 5
+AndAnd 1275-1277
+Identifier 1278-1283
+EqEq 1284-1286
+IntLit 1287-1288 5
+LBrace 1289-1290
+Identifier 1299-1306
+MinusEq 1307-1309
+IntLit 1310-1311 6
+Terminator 1331-1332
+RBrace 1336-1337
+KwElse 1338-1342
+LBrace 1343-1344
+Identifier 1353-1360
+Assign 1361-1362
+IntLit 1363-1366 100
+Terminator 1366-1367
+RBrace 1371-1372
+Terminator 1372-1373
+KwReturn 1378-1384
+Identifier 1385-1390
+Plus 1391-1392
+Identifier 1393-1400
+Plus 1401-1402
+Identifier 1403-1408
+Plus 1409-1410
+Identifier 1411-1415
+Plus 1416-1417
+Identifier 1418-1425
+Terminator 1445-1446
+RBrace 1446-1447
+Terminator 1447-1448
+Eof 1448-1448
+=== ast
+(file (module control_flow)
+  (const LIMIT (int 10))
+  (global counter (prim i32) (int 7))
+  (fn add ((a (prim i32)) (b (prim i32))) (prim i32)
+    (block
+      (return (bin add (ident a) (ident b)))))
+  (fn apply ((op (fnty ((prim i32) (prim i32)) (prim i32))) (x (prim i32))) (prim i32)
+    (block
+      (return (call (ident op) (ident x) (ident x)))))
+  (fn is_even ((n (prim i32))) (prim bool)
+    (block
+      (return (bin eq (bin rem (ident n) (int 2)) (int 0)))))
+  (fn count_evens ((limit (prim i32))) (prim i32)
+    (block
+      (var total _ (int 0))
+      (var i _ (int 0))
+      (while (bool true)
+        (block
+          (if (bin ge (ident i) (ident limit))
+            (block
+              (break)))
+          (assign += (ident i) (int 1))
+          (if (bin logor (un not (call (ident is_even) (ident i))) (bin eq (ident i) (int 0)))
+            (block
+              (continue)))
+          (assign += (ident total) (int 1))))
+      (return (ident total))))
+  (fn poke ((slot (ptr (prim i32))) (value (prim i32))) _
+    (block
+      (assign = (deref (ident slot)) (ident value))))
+  (fn main () (prim i32)
+    (block
+      (var evens _ (call (ident count_evens) (ident LIMIT)))
+      (var doubled _ (call (ident apply) (ident add) (int 8)))
+      (var local (prim i32) (int 0))
+      (expr (call (ident poke) (un addrof (ident local)) (int 4)))
+      (var raw _ (cast (prim usize) (un addrof (ident local))))
+      (var back _ (cast (ptr (prim i32)) (ident raw)))
+      (assign += (ident local) (deref (ident back)))
+      (var bits _ (bin bitor (bin shl (int 1) (int 3)) (int 5)))
+      (assign = (ident bits) (bin bitand (ident bits) (int 15)))
+      (assign = (ident bits) (bin bitxor (ident bits) (int 1)))
+      (if (bin logand (bin gt (ident counter) (int 5)) (bin eq (ident evens) (int 5)))
+        (block
+          (assign -= (ident counter) (int 6)))
+        (block
+          (assign = (ident counter) (int 100))))
+      (return (bin add (bin add (bin add (bin add (ident evens) (ident doubled)) (ident local)) (ident bits)) (ident counter))))))
+=== types
+D LIMIT i32
+E 249-251 ?
+D counter i32
+E 267-268 i32
+D add fn(i32, i32) -> i32
+V a i32
+V b i32
+E 316-321 i32
+E 316-317 i32
+E 320-321 i32
+D apply fn(fn(i32, i32) -> i32, i32) -> i32
+V op fn(i32, i32) -> i32
+V x i32
+E 390-398 i32
+E 390-392 fn(i32, i32) -> i32
+E 393-394 i32
+E 396-397 i32
+D is_even fn(i32) -> bool
+V n i32
+E 445-455 bool
+E 445-450 i32
+E 445-446 i32
+E 449-450 i32
+E 454-455 i32
+D count_evens fn(i32) -> i32
+V limit i32
+V total i32
+E 558-559 i32
+V i i32
+E 569-570 i32
+E 581-585 bool
+E 599-609 bool
+E 599-600 i32
+E 604-609 i32
+E 648-649 i32
+E 653-654 i32
+E 666-687 bool
+E 666-677 bool
+E 667-677 bool
+E 667-674 fn(i32) -> bool
+E 675-676 i32
+E 681-687 bool
+E 681-682 i32
+E 686-687 i32
+E 729-734 i32
+E 738-739 i32
+E 757-762 i32
+D poke fn(^i32, i32)
+V slot ^i32
+V value i32
+E 843-848 i32
+E 843-847 ^i32
+E 851-856 i32
+D main fn() -> i32
+V evens i32
+E 895-913 i32
+E 895-906 fn(i32) -> i32
+E 907-912 i32
+V doubled i32
+E 939-952 i32
+E 939-944 fn(fn(i32, i32) -> i32, i32) -> i32
+E 945-948 fn(i32, i32) -> i32
+E 950-951 i32
+V local i32
+E 984-985 i32
+E 990-1005 void
+E 990-994 fn(^i32, i32)
+E 995-1001 ^i32
+E 996-1001 i32
+E 1003-1004 i32
+V raw usize
+E 1039-1058 usize
+E 1051-1057 ^i32
+E 1052-1057 i32
+V back ^i32
+E 1071-1086 ^i32
+E 1082-1085 usize
+E 1091-1096 i32
+E 1100-1105 i32
+E 1100-1104 ^i32
+V bits i32
+E 1142-1153 i32
+E 1142-1148 i32
+E 1142-1143 i32
+E 1147-1148 i32
+E 1152-1153 i32
+E 1175-1179 i32
+E 1182-1191 i32
+E 1182-1186 i32
+E 1189-1191 i32
+E 1217-1221 i32
+E 1224-1232 i32
+E 1224-1228 i32
+E 1231-1232 i32
+E 1263-1288 bool
+E 1263-1274 bool
+E 1263-1270 i32
+E 1273-1274 i32
+E 1278-1288 bool
+E 1278-1283 i32
+E 1287-1288 i32
+E 1299-1306 i32
+E 1310-1311 i32
+E 1353-1360 i32
+E 1363-1366 i32
+E 1385-1425 i32
+E 1385-1415 i32
+E 1385-1408 i32
+E 1385-1400 i32
+E 1385-1390 i32
+E 1393-1400 i32
+E 1403-1408 i32
+E 1411-1415 i32
+E 1418-1425 i32
+=== mir -g
+module control_flow
+file f1 "control_flow.anv" 20 1 79 76 43 2 18 1 12 17 1 35 17 2 1 54 20 2 1 32 22 2 1 47 39 15 11 17 24 18 10 15 35 21 10 19 6 17 2 1 36 37 18 2 1 22 41 1 42 1 19 41 1 31 28 41 1 42 42 42 1 35 41 13 22 6 1 72 2 0
+global @control_flow.counter: i32 = 7 !f1:252
+fn @control_flow.add(i32, i32) -> i32 { !f1:270
+  slot %0: i32 ; a (param) !280 303-323
+  slot %1: i32 ; b (param) !288 303-323
+b0:
+  v1 = slotaddr %0 !316
+  v2 = load.i32 v1 !316
+  v3 = slotaddr %1 !320
+  v4 = load.i32 v3 !320
+  v5 = iadd.i32 v2, v4 !318
+  ret v5 !309
+}
+fn @control_flow.apply(fn(i32, i32) -> i32, i32) -> i32 { !f1:325
+  slot %0: fn(i32, i32) -> i32 ; op (param) !337 377-400
+  slot %1: i32 ; x (param) !362 377-400
+b0:
+  v1 = slotaddr %0 !390
+  v2 = load.fn(i32, i32) -> i32 v1 !390
+  v3 = slotaddr %1 !393
+  v4 = load.i32 v3 !393
+  v5 = slotaddr %1 !396
+  v6 = load.i32 v5 !396
+  v7 = calli v2(v4, v6), fn(i32, i32) -> i32 !390
+  ret v7 !383
+}
+fn @control_flow.is_even(i32) -> bool { !f1:402
+  slot %0: i32 ; n (param) !416 432-457
+b0:
+  v1 = slotaddr %0 !445
+  v2 = load.i32 v1 !445
+  v3 = const.i32 2 !449
+  v4 = srem.i32 v2, v3 !447
+  v5 = const.i32 0 !454
+  v6 = icmp.eq v4, v5 !451
+  ret v6 !438
+}
+fn @control_flow.count_evens(i32) -> i32 { !f1:506
+  slot %0: i32 ; limit (param) !524 543-764
+  slot %1: i32 ; total !549 543-764
+  slot %2: i32 ; i !564 543-764
+  slot %3: bool ; or.tmp
+b0:
+  v1 = const.i32 0 !558
+  v2 = slotaddr %1 !549
+  store v2, v1 !549
+  v3 = const.i32 0 !569
+  v4 = slotaddr %2 !564
+  store v4, v3 !564
+  br b1 !575
+b1:
+  v5 = const.bool 1 !581
+  condbr v5, b2, b3 !575
+b2:
+  v6 = slotaddr %2 !599
+  v7 = load.i32 v6 !599
+  v8 = slotaddr %0 !604
+  v9 = load.i32 v8 !604
+  v10 = icmp.sge v7, v9 !601
+  condbr v10, b4, b5 !596
+b3:
+  v32 = slotaddr %1 !757
+  v33 = load.i32 v32 !757
+  ret v33 !750
+b4:
+  br b3 !624
+b5:
+  v11 = slotaddr %2 !648
+  v12 = load.i32 v11 !650
+  v13 = const.i32 1 !653
+  v14 = iadd.i32 v12, v13 !650
+  store v11, v14 !650
+  v15 = slotaddr %2 !675
+  v16 = load.i32 v15 !675
+  v17 = call @control_flow.is_even(v16) !667
+  v18 = const.bool 1 !666
+  v19 = xor.bool v17, v18 !666
+  v20 = slotaddr %3 !666
+  store v20, v19 !666
+  condbr v19, b7, b6 !666
+b6:
+  v21 = slotaddr %2 !681
+  v22 = load.i32 v21 !681
+  v23 = const.i32 0 !686
+  v24 = icmp.eq v22, v23 !683
+  v25 = slotaddr %3 !666
+  store v25, v24 !666
+  br b7 !666
+b7:
+  v26 = slotaddr %3 !666
+  v27 = load.bool v26 !666
+  condbr v27, b8, b9 !663
+b8:
+  br b1 !702
+b9:
+  v28 = slotaddr %1 !729
+  v29 = load.i32 v28 !735
+  v30 = const.i32 1 !738
+  v31 = iadd.i32 v29, v30 !735
+  store v28, v31 !735
+  br b1 !575
+}
+fn @control_flow.poke(^i32, i32) { !f1:802
+  slot %0: ^i32 ; slot (param) !813 837-858
+  slot %1: i32 ; value (param) !825 837-858
+b0:
+  v1 = slotaddr %0 !843
+  v2 = load.^i32 v1 !843
+  v3 = slotaddr %1 !851
+  v4 = load.i32 v3 !851
+  store v2, v4 !849
+  ret !802
+}
+fn @main() -> i32 { !f1:860
+  slot %0: i32 ; evens !886 880-1447
+  slot %1: i32 ; doubled !928 880-1447
+  slot %2: i32 ; local !971 880-1447
+  slot %3: usize ; raw !1032 880-1447
+  slot %4: ^i32 ; back !1063 880-1447
+  slot %5: i32 ; bits !1133 880-1447
+  slot %6: bool ; and.tmp
+b0:
+  v1 = const.i32 10 !907
+  v2 = call @control_flow.count_evens(v1) !895
+  v3 = slotaddr %0 !886
+  store v3, v2 !886
+  v4 = fnaddr @control_flow.add !945
+  v5 = const.i32 8 !950
+  v6 = call @control_flow.apply(v4, v5) !939
+  v7 = slotaddr %1 !928
+  store v7, v6 !928
+  v8 = const.i32 0 !984
+  v9 = slotaddr %2 !971
+  store v9, v8 !971
+  v10 = slotaddr %2 !996
+  v11 = const.i32 4 !1003
+  call @control_flow.poke(v10, v11) !990
+  v12 = slotaddr %2 !1052
+  v13 = cast.ptrtoint.usize v12 !1039
+  v14 = slotaddr %3 !1032
+  store v14, v13 !1032
+  v15 = slotaddr %3 !1082
+  v16 = load.usize v15 !1082
+  v17 = cast.inttoptr.^i32 v16 !1071
+  v18 = slotaddr %4 !1063
+  store v18, v17 !1063
+  v19 = slotaddr %2 !1091
+  v20 = load.i32 v19 !1097
+  v21 = slotaddr %4 !1100
+  v22 = load.^i32 v21 !1100
+  v23 = load.i32 v22 !1100
+  v24 = iadd.i32 v20, v23 !1097
+  store v19, v24 !1097
+  v25 = const.i32 1 !1142
+  v26 = const.i32 3 !1147
+  v27 = shl.i32 v25, v26 !1144
+  v28 = const.i32 5 !1152
+  v29 = or.i32 v27, v28 !1150
+  v30 = slotaddr %5 !1133
+  store v30, v29 !1133
+  v31 = slotaddr %5 !1175
+  v32 = slotaddr %5 !1182
+  v33 = load.i32 v32 !1182
+  v34 = const.i32 15 !1189
+  v35 = and.i32 v33, v34 !1187
+  store v31, v35 !1180
+  v36 = slotaddr %5 !1217
+  v37 = slotaddr %5 !1224
+  v38 = load.i32 v37 !1224
+  v39 = const.i32 1 !1231
+  v40 = xor.i32 v38, v39 !1229
+  store v36, v40 !1222
+  v41 = globaladdr @control_flow.counter !1263
+  v42 = load.i32 v41 !1263
+  v43 = const.i32 5 !1273
+  v44 = icmp.sgt v42, v43 !1271
+  v45 = slotaddr %6 !1263
+  store v45, v44 !1263
+  condbr v44, b1, b2 !1263
+b1:
+  v46 = slotaddr %0 !1278
+  v47 = load.i32 v46 !1278
+  v48 = const.i32 5 !1287
+  v49 = icmp.eq v47, v48 !1284
+  v50 = slotaddr %6 !1263
+  store v50, v49 !1263
+  br b2 !1263
+b2:
+  v51 = slotaddr %6 !1263
+  v52 = load.bool v51 !1263
+  condbr v52, b3, b4 !1260
+b3:
+  v53 = globaladdr @control_flow.counter !1299
+  v54 = load.i32 v53 !1307
+  v55 = const.i32 6 !1310
+  v56 = isub.i32 v54, v55 !1307
+  store v53, v56 !1307
+  br b5 !1260
+b4:
+  v57 = globaladdr @control_flow.counter !1353
+  v58 = const.i32 100 !1363
+  store v57, v58 !1361
+  br b5 !1260
+b5:
+  v59 = slotaddr %0 !1385
+  v60 = load.i32 v59 !1385
+  v61 = slotaddr %1 !1393
+  v62 = load.i32 v61 !1393
+  v63 = iadd.i32 v60, v62 !1391
+  v64 = slotaddr %2 !1403
+  v65 = load.i32 v64 !1403
+  v66 = iadd.i32 v63, v65 !1401
+  v67 = slotaddr %5 !1411
+  v68 = load.i32 v67 !1411
+  v69 = iadd.i32 v66, v68 !1409
+  v70 = globaladdr @control_flow.counter !1418
+  v71 = load.i32 v70 !1418
+  v72 = iadd.i32 v69, v71 !1416
+  ret v72 !1378
+}
+=== mir -g --checks
+module control_flow
+file f1 "control_flow.anv" 20 1 79 76 43 2 18 1 12 17 1 35 17 2 1 54 20 2 1 32 22 2 1 47 39 15 11 17 24 18 10 15 35 21 10 19 6 17 2 1 36 37 18 2 1 22 41 1 42 1 19 41 1 31 28 41 1 42 42 42 1 35 41 13 22 6 1 72 2 0
+str s0 = "control_flow.add"
+str s1 = "control_flow.anv"
+str s2 = "control_flow.apply"
+str s3 = "control_flow.is_even"
+str s4 = "control_flow.count_evens"
+str s5 = "control_flow.poke"
+str s6 = "main"
+global @control_flow.counter: i32 = 7 !f1:252
+fn @control_flow.add(i32, i32) -> i32 { !f1:270
+  slot %0: i32 ; a (param) !280 303-323
+  slot %1: i32 ; b (param) !288 303-323
+  slot %2: Frame ; panic.frame
+b0:
+  v1 = slotaddr %2 !270
+  v2 = globaladdr @std.panic.top !270
+  v3 = load.^Frame v2 !270
+  v4 = fieldaddr v1, Frame.0 !270
+  store v4, v3 !270
+  v5 = str s0 !270
+  v6 = fieldaddr v1, Frame.1 !270
+  store v6, v5 !270
+  v7 = str s1 !270
+  v8 = fieldaddr v1, Frame.2 !270
+  store v8, v7 !270
+  v9 = globaladdr @std.panic.top !270
+  store v9, v1 !270
+  v10 = const.i32 13 !309
+  v11 = fieldaddr v1, Frame.3 !309
+  store v11, v10 !309
+  v12 = const.i32 5 !309
+  v13 = fieldaddr v1, Frame.4 !309
+  store v13, v12 !309
+  v14 = slotaddr %0 !316
+  v15 = load.i32 v14 !316
+  v16 = slotaddr %1 !320
+  v17 = load.i32 v16 !320
+  v18 = iadd.i32 v15, v17 !318
+  v19 = fieldaddr v1, Frame.0 !309
+  v20 = load.^Frame v19 !309
+  v21 = globaladdr @std.panic.top !309
+  store v21, v20 !309
+  ret v18 !309
+}
+fn @control_flow.apply(fn(i32, i32) -> i32, i32) -> i32 { !f1:325
+  slot %0: fn(i32, i32) -> i32 ; op (param) !337 377-400
+  slot %1: i32 ; x (param) !362 377-400
+  slot %2: Frame ; panic.frame
+b0:
+  v1 = slotaddr %2 !325
+  v2 = globaladdr @std.panic.top !325
+  v3 = load.^Frame v2 !325
+  v4 = fieldaddr v1, Frame.0 !325
+  store v4, v3 !325
+  v5 = str s2 !325
+  v6 = fieldaddr v1, Frame.1 !325
+  store v6, v5 !325
+  v7 = str s1 !325
+  v8 = fieldaddr v1, Frame.2 !325
+  store v8, v7 !325
+  v9 = globaladdr @std.panic.top !325
+  store v9, v1 !325
+  v10 = const.i32 17 !383
+  v11 = fieldaddr v1, Frame.3 !383
+  store v11, v10 !383
+  v12 = const.i32 5 !383
+  v13 = fieldaddr v1, Frame.4 !383
+  store v13, v12 !383
+  v14 = slotaddr %0 !390
+  v15 = load.fn(i32, i32) -> i32 v14 !390
+  v16 = slotaddr %1 !393
+  v17 = load.i32 v16 !393
+  v18 = slotaddr %1 !396
+  v19 = load.i32 v18 !396
+  v20 = cast.ptrtoint.usize v15 !390
+  v21 = const.usize 0 !390
+  v22 = icmp.eq v20, v21 !390
+  condbr v22, b1, b2 !390
+b1:
+  v23 = const.i32 17 !390
+  v24 = fieldaddr v1, Frame.3 !390
+  store v24, v23 !390
+  v25 = const.i32 12 !390
+  v26 = fieldaddr v1, Frame.4 !390
+  store v26, v25 !390
+  call @std.panic.null_failed() !390
+  unreachable !390
+b2:
+  v27 = const.i32 17 !390
+  v28 = fieldaddr v1, Frame.3 !390
+  store v28, v27 !390
+  v29 = const.i32 12 !390
+  v30 = fieldaddr v1, Frame.4 !390
+  store v30, v29 !390
+  v31 = calli v15(v17, v19), fn(i32, i32) -> i32 !390
+  v32 = fieldaddr v1, Frame.0 !383
+  v33 = load.^Frame v32 !383
+  v34 = globaladdr @std.panic.top !383
+  store v34, v33 !383
+  ret v31 !383
+}
+fn @control_flow.is_even(i32) -> bool { !f1:402
+  slot %0: i32 ; n (param) !416 432-457
+  slot %1: Frame ; panic.frame
+b0:
+  v1 = slotaddr %1 !402
+  v2 = globaladdr @std.panic.top !402
+  v3 = load.^Frame v2 !402
+  v4 = fieldaddr v1, Frame.0 !402
+  store v4, v3 !402
+  v5 = str s3 !402
+  v6 = fieldaddr v1, Frame.1 !402
+  store v6, v5 !402
+  v7 = str s1 !402
+  v8 = fieldaddr v1, Frame.2 !402
+  store v8, v7 !402
+  v9 = globaladdr @std.panic.top !402
+  store v9, v1 !402
+  v10 = const.i32 21 !438
+  v11 = fieldaddr v1, Frame.3 !438
+  store v11, v10 !438
+  v12 = const.i32 5 !438
+  v13 = fieldaddr v1, Frame.4 !438
+  store v13, v12 !438
+  v14 = slotaddr %0 !445
+  v15 = load.i32 v14 !445
+  v16 = const.i32 2 !449
+  v17 = const.i32 0 !447
+  v18 = icmp.eq v16, v17 !447
+  condbr v18, b1, b2 !447
+b1:
+  v19 = const.i32 21 !447
+  v20 = fieldaddr v1, Frame.3 !447
+  store v20, v19 !447
+  v21 = const.i32 14 !447
+  v22 = fieldaddr v1, Frame.4 !447
+  store v22, v21 !447
+  call @std.panic.division_failed() !447
+  unreachable !447
+b2:
+  v23 = srem.i32 v15, v16 !447
+  v24 = const.i32 0 !454
+  v25 = icmp.eq v23, v24 !451
+  v26 = fieldaddr v1, Frame.0 !438
+  v27 = load.^Frame v26 !438
+  v28 = globaladdr @std.panic.top !438
+  store v28, v27 !438
+  ret v25 !438
+}
+fn @control_flow.count_evens(i32) -> i32 { !f1:506
+  slot %0: i32 ; limit (param) !524 543-764
+  slot %1: Frame ; panic.frame
+  slot %2: i32 ; total !549 543-764
+  slot %3: i32 ; i !564 543-764
+  slot %4: bool ; or.tmp
+b0:
+  v1 = slotaddr %1 !506
+  v2 = globaladdr @std.panic.top !506
+  v3 = load.^Frame v2 !506
+  v4 = fieldaddr v1, Frame.0 !506
+  store v4, v3 !506
+  v5 = str s4 !506
+  v6 = fieldaddr v1, Frame.1 !506
+  store v6, v5 !506
+  v7 = str s1 !506
+  v8 = fieldaddr v1, Frame.2 !506
+  store v8, v7 !506
+  v9 = globaladdr @std.panic.top !506
+  store v9, v1 !506
+  v10 = const.i32 26 !549
+  v11 = fieldaddr v1, Frame.3 !549
+  store v11, v10 !549
+  v12 = const.i32 5 !549
+  v13 = fieldaddr v1, Frame.4 !549
+  store v13, v12 !549
+  v14 = const.i32 0 !558
+  v15 = slotaddr %2 !549
+  store v15, v14 !549
+  v16 = const.i32 27 !564
+  v17 = fieldaddr v1, Frame.3 !564
+  store v17, v16 !564
+  v18 = const.i32 5 !564
+  v19 = fieldaddr v1, Frame.4 !564
+  store v19, v18 !564
+  v20 = const.i32 0 !569
+  v21 = slotaddr %3 !564
+  store v21, v20 !564
+  v22 = const.i32 28 !575
+  v23 = fieldaddr v1, Frame.3 !575
+  store v23, v22 !575
+  v24 = const.i32 5 !575
+  v25 = fieldaddr v1, Frame.4 !575
+  store v25, v24 !575
+  br b1 !575
+b1:
+  v26 = const.i32 28 !581
+  v27 = fieldaddr v1, Frame.3 !581
+  store v27, v26 !581
+  v28 = const.i32 11 !581
+  v29 = fieldaddr v1, Frame.4 !581
+  store v29, v28 !581
+  v30 = const.bool 1 !581
+  condbr v30, b2, b3 !575
+b2:
+  v31 = const.i32 29 !596
+  v32 = fieldaddr v1, Frame.3 !596
+  store v32, v31 !596
+  v33 = const.i32 9 !596
+  v34 = fieldaddr v1, Frame.4 !596
+  store v34, v33 !596
+  v35 = slotaddr %3 !599
+  v36 = load.i32 v35 !599
+  v37 = slotaddr %0 !604
+  v38 = load.i32 v37 !604
+  v39 = icmp.sge v36, v38 !601
+  condbr v39, b4, b5 !596
+b3:
+  v85 = const.i32 38 !750
+  v86 = fieldaddr v1, Frame.3 !750
+  store v86, v85 !750
+  v87 = const.i32 5 !750
+  v88 = fieldaddr v1, Frame.4 !750
+  store v88, v87 !750
+  v89 = slotaddr %2 !757
+  v90 = load.i32 v89 !757
+  v91 = fieldaddr v1, Frame.0 !750
+  v92 = load.^Frame v91 !750
+  v93 = globaladdr @std.panic.top !750
+  store v93, v92 !750
+  ret v90 !750
+b4:
+  v40 = const.i32 30 !624
+  v41 = fieldaddr v1, Frame.3 !624
+  store v41, v40 !624
+  v42 = const.i32 13 !624
+  v43 = fieldaddr v1, Frame.4 !624
+  store v43, v42 !624
+  br b3 !624
+b5:
+  v44 = const.i32 32 !648
+  v45 = fieldaddr v1, Frame.3 !648
+  store v45, v44 !648
+  v46 = const.i32 9 !648
+  v47 = fieldaddr v1, Frame.4 !648
+  store v47, v46 !648
+  v48 = slotaddr %3 !648
+  v49 = load.i32 v48 !650
+  v50 = const.i32 1 !653
+  v51 = iadd.i32 v49, v50 !650
+  store v48, v51 !650
+  v52 = const.i32 33 !663
+  v53 = fieldaddr v1, Frame.3 !663
+  store v53, v52 !663
+  v54 = const.i32 9 !663
+  v55 = fieldaddr v1, Frame.4 !663
+  store v55, v54 !663
+  v56 = slotaddr %3 !675
+  v57 = load.i32 v56 !675
+  v58 = const.i32 33 !667
+  v59 = fieldaddr v1, Frame.3 !667
+  store v59, v58 !667
+  v60 = const.i32 13 !667
+  v61 = fieldaddr v1, Frame.4 !667
+  store v61, v60 !667
+  v62 = call @control_flow.is_even(v57) !667
+  v63 = const.bool 1 !666
+  v64 = xor.bool v62, v63 !666
+  v65 = slotaddr %4 !666
+  store v65, v64 !666
+  condbr v64, b7, b6 !666
+b6:
+  v66 = slotaddr %3 !681
+  v67 = load.i32 v66 !681
+  v68 = const.i32 0 !686
+  v69 = icmp.eq v67, v68 !683
+  v70 = slotaddr %4 !666
+  store v70, v69 !666
+  br b7 !666
+b7:
+  v71 = slotaddr %4 !666
+  v72 = load.bool v71 !666
+  condbr v72, b8, b9 !663
+b8:
+  v73 = const.i32 34 !702
+  v74 = fieldaddr v1, Frame.3 !702
+  store v74, v73 !702
+  v75 = const.i32 13 !702
+  v76 = fieldaddr v1, Frame.4 !702
+  store v76, v75 !702
+  br b1 !702
+b9:
+  v77 = const.i32 36 !729
+  v78 = fieldaddr v1, Frame.3 !729
+  store v78, v77 !729
+  v79 = const.i32 9 !729
+  v80 = fieldaddr v1, Frame.4 !729
+  store v80, v79 !729
+  v81 = slotaddr %2 !729
+  v82 = load.i32 v81 !735
+  v83 = const.i32 1 !738
+  v84 = iadd.i32 v82, v83 !735
+  store v81, v84 !735
+  br b1 !575
+}
+fn @control_flow.poke(^i32, i32) { !f1:802
+  slot %0: ^i32 ; slot (param) !813 837-858
+  slot %1: i32 ; value (param) !825 837-858
+  slot %2: Frame ; panic.frame
+b0:
+  v1 = slotaddr %2 !802
+  v2 = globaladdr @std.panic.top !802
+  v3 = load.^Frame v2 !802
+  v4 = fieldaddr v1, Frame.0 !802
+  store v4, v3 !802
+  v5 = str s5 !802
+  v6 = fieldaddr v1, Frame.1 !802
+  store v6, v5 !802
+  v7 = str s1 !802
+  v8 = fieldaddr v1, Frame.2 !802
+  store v8, v7 !802
+  v9 = globaladdr @std.panic.top !802
+  store v9, v1 !802
+  v10 = const.i32 43 !843
+  v11 = fieldaddr v1, Frame.3 !843
+  store v11, v10 !843
+  v12 = const.i32 5 !843
+  v13 = fieldaddr v1, Frame.4 !843
+  store v13, v12 !843
+  v14 = slotaddr %0 !843
+  v15 = load.^i32 v14 !843
+  v16 = cast.ptrtoint.usize v15 !843
+  v17 = const.usize 0 !843
+  v18 = icmp.eq v16, v17 !843
+  condbr v18, b1, b2 !843
+b1:
+  v19 = const.i32 43 !843
+  v20 = fieldaddr v1, Frame.3 !843
+  store v20, v19 !843
+  v21 = const.i32 5 !843
+  v22 = fieldaddr v1, Frame.4 !843
+  store v22, v21 !843
+  call @std.panic.null_failed() !843
+  unreachable !843
+b2:
+  v23 = slotaddr %1 !851
+  v24 = load.i32 v23 !851
+  store v15, v24 !849
+  v25 = fieldaddr v1, Frame.0 !802
+  v26 = load.^Frame v25 !802
+  v27 = globaladdr @std.panic.top !802
+  store v27, v26 !802
+  ret !802
+}
+fn @main() -> i32 { !f1:860
+  slot %0: Frame ; panic.frame
+  slot %1: i32 ; evens !886 880-1447
+  slot %2: i32 ; doubled !928 880-1447
+  slot %3: i32 ; local !971 880-1447
+  slot %4: usize ; raw !1032 880-1447
+  slot %5: ^i32 ; back !1063 880-1447
+  slot %6: i32 ; bits !1133 880-1447
+  slot %7: bool ; and.tmp
+b0:
+  v1 = slotaddr %0 !860
+  v2 = globaladdr @std.panic.top !860
+  v3 = load.^Frame v2 !860
+  v4 = fieldaddr v1, Frame.0 !860
+  store v4, v3 !860
+  v5 = str s6 !860
+  v6 = fieldaddr v1, Frame.1 !860
+  store v6, v5 !860
+  v7 = str s1 !860
+  v8 = fieldaddr v1, Frame.2 !860
+  store v8, v7 !860
+  v9 = globaladdr @std.panic.top !860
+  store v9, v1 !860
+  call @std.panic.install() !860
+  v10 = const.i32 47 !886
+  v11 = fieldaddr v1, Frame.3 !886
+  store v11, v10 !886
+  v12 = const.i32 5 !886
+  v13 = fieldaddr v1, Frame.4 !886
+  store v13, v12 !886
+  v14 = const.i32 10 !907
+  v15 = const.i32 47 !895
+  v16 = fieldaddr v1, Frame.3 !895
+  store v16, v15 !895
+  v17 = const.i32 14 !895
+  v18 = fieldaddr v1, Frame.4 !895
+  store v18, v17 !895
+  v19 = call @control_flow.count_evens(v14) !895
+  v20 = slotaddr %1 !886
+  store v20, v19 !886
+  v21 = const.i32 49 !928
+  v22 = fieldaddr v1, Frame.3 !928
+  store v22, v21 !928
+  v23 = const.i32 5 !928
+  v24 = fieldaddr v1, Frame.4 !928
+  store v24, v23 !928
+  v25 = fnaddr @control_flow.add !945
+  v26 = const.i32 8 !950
+  v27 = const.i32 49 !939
+  v28 = fieldaddr v1, Frame.3 !939
+  store v28, v27 !939
+  v29 = const.i32 16 !939
+  v30 = fieldaddr v1, Frame.4 !939
+  store v30, v29 !939
+  v31 = call @control_flow.apply(v25, v26) !939
+  v32 = slotaddr %2 !928
+  store v32, v31 !928
+  v33 = const.i32 51 !971
+  v34 = fieldaddr v1, Frame.3 !971
+  store v34, v33 !971
+  v35 = const.i32 5 !971
+  v36 = fieldaddr v1, Frame.4 !971
+  store v36, v35 !971
+  v37 = const.i32 0 !984
+  v38 = slotaddr %3 !971
+  store v38, v37 !971
+  v39 = const.i32 52 !990
+  v40 = fieldaddr v1, Frame.3 !990
+  store v40, v39 !990
+  v41 = const.i32 5 !990
+  v42 = fieldaddr v1, Frame.4 !990
+  store v42, v41 !990
+  v43 = slotaddr %3 !996
+  v44 = const.i32 4 !1003
+  call @control_flow.poke(v43, v44) !990
+  v45 = const.i32 54 !1032
+  v46 = fieldaddr v1, Frame.3 !1032
+  store v46, v45 !1032
+  v47 = const.i32 5 !1032
+  v48 = fieldaddr v1, Frame.4 !1032
+  store v48, v47 !1032
+  v49 = slotaddr %3 !1052
+  v50 = cast.ptrtoint.usize v49 !1039
+  v51 = slotaddr %4 !1032
+  store v51, v50 !1032
+  v52 = const.i32 55 !1063
+  v53 = fieldaddr v1, Frame.3 !1063
+  store v53, v52 !1063
+  v54 = const.i32 5 !1063
+  v55 = fieldaddr v1, Frame.4 !1063
+  store v55, v54 !1063
+  v56 = slotaddr %4 !1082
+  v57 = load.usize v56 !1082
+  v58 = cast.inttoptr.^i32 v57 !1071
+  v59 = slotaddr %5 !1063
+  store v59, v58 !1063
+  v60 = const.i32 56 !1091
+  v61 = fieldaddr v1, Frame.3 !1091
+  store v61, v60 !1091
+  v62 = const.i32 5 !1091
+  v63 = fieldaddr v1, Frame.4 !1091
+  store v63, v62 !1091
+  v64 = slotaddr %3 !1091
+  v65 = load.i32 v64 !1097
+  v66 = slotaddr %5 !1100
+  v67 = load.^i32 v66 !1100
+  v68 = cast.ptrtoint.usize v67 !1100
+  v69 = const.usize 0 !1100
+  v70 = icmp.eq v68, v69 !1100
+  condbr v70, b1, b2 !1100
+b1:
+  v71 = const.i32 56 !1100
+  v72 = fieldaddr v1, Frame.3 !1100
+  store v72, v71 !1100
+  v73 = const.i32 14 !1100
+  v74 = fieldaddr v1, Frame.4 !1100
+  store v74, v73 !1100
+  call @std.panic.null_failed() !1100
+  unreachable !1100
+b2:
+  v75 = load.i32 v67 !1100
+  v76 = iadd.i32 v65, v75 !1097
+  store v64, v76 !1097
+  v77 = const.i32 58 !1133
+  v78 = fieldaddr v1, Frame.3 !1133
+  store v78, v77 !1133
+  v79 = const.i32 5 !1133
+  v80 = fieldaddr v1, Frame.4 !1133
+  store v80, v79 !1133
+  v81 = const.i32 1 !1142
+  v82 = const.i32 3 !1147
+  v83 = shl.i32 v81, v82 !1144
+  v84 = const.i32 5 !1152
+  v85 = or.i32 v83, v84 !1150
+  v86 = slotaddr %6 !1133
+  store v86, v85 !1133
+  v87 = const.i32 59 !1175
+  v88 = fieldaddr v1, Frame.3 !1175
+  store v88, v87 !1175
+  v89 = const.i32 5 !1175
+  v90 = fieldaddr v1, Frame.4 !1175
+  store v90, v89 !1175
+  v91 = slotaddr %6 !1175
+  v92 = slotaddr %6 !1182
+  v93 = load.i32 v92 !1182
+  v94 = const.i32 15 !1189
+  v95 = and.i32 v93, v94 !1187
+  store v91, v95 !1180
+  v96 = const.i32 60 !1217
+  v97 = fieldaddr v1, Frame.3 !1217
+  store v97, v96 !1217
+  v98 = const.i32 5 !1217
+  v99 = fieldaddr v1, Frame.4 !1217
+  store v99, v98 !1217
+  v100 = slotaddr %6 !1217
+  v101 = slotaddr %6 !1224
+  v102 = load.i32 v101 !1224
+  v103 = const.i32 1 !1231
+  v104 = xor.i32 v102, v103 !1229
+  store v100, v104 !1222
+  v105 = const.i32 62 !1260
+  v106 = fieldaddr v1, Frame.3 !1260
+  store v106, v105 !1260
+  v107 = const.i32 5 !1260
+  v108 = fieldaddr v1, Frame.4 !1260
+  store v108, v107 !1260
+  v109 = globaladdr @control_flow.counter !1263
+  v110 = load.i32 v109 !1263
+  v111 = const.i32 5 !1273
+  v112 = icmp.sgt v110, v111 !1271
+  v113 = slotaddr %7 !1263
+  store v113, v112 !1263
+  condbr v112, b3, b4 !1263
+b3:
+  v114 = slotaddr %1 !1278
+  v115 = load.i32 v114 !1278
+  v116 = const.i32 5 !1287
+  v117 = icmp.eq v115, v116 !1284
+  v118 = slotaddr %7 !1263
+  store v118, v117 !1263
+  br b4 !1263
+b4:
+  v119 = slotaddr %7 !1263
+  v120 = load.bool v119 !1263
+  condbr v120, b5, b6 !1260
+b5:
+  v121 = const.i32 63 !1299
+  v122 = fieldaddr v1, Frame.3 !1299
+  store v122, v121 !1299
+  v123 = const.i32 9 !1299
+  v124 = fieldaddr v1, Frame.4 !1299
+  store v124, v123 !1299
+  v125 = globaladdr @control_flow.counter !1299
+  v126 = load.i32 v125 !1307
+  v127 = const.i32 6 !1310
+  v128 = isub.i32 v126, v127 !1307
+  store v125, v128 !1307
+  br b7 !1260
+b6:
+  v129 = const.i32 65 !1353
+  v130 = fieldaddr v1, Frame.3 !1353
+  store v130, v129 !1353
+  v131 = const.i32 9 !1353
+  v132 = fieldaddr v1, Frame.4 !1353
+  store v132, v131 !1353
+  v133 = globaladdr @control_flow.counter !1353
+  v134 = const.i32 100 !1363
+  store v133, v134 !1361
+  br b7 !1260
+b7:
+  v135 = const.i32 68 !1378
+  v136 = fieldaddr v1, Frame.3 !1378
+  store v136, v135 !1378
+  v137 = const.i32 5 !1378
+  v138 = fieldaddr v1, Frame.4 !1378
+  store v138, v137 !1378
+  v139 = slotaddr %1 !1385
+  v140 = load.i32 v139 !1385
+  v141 = slotaddr %2 !1393
+  v142 = load.i32 v141 !1393
+  v143 = iadd.i32 v140, v142 !1391
+  v144 = slotaddr %3 !1403
+  v145 = load.i32 v144 !1403
+  v146 = iadd.i32 v143, v145 !1401
+  v147 = slotaddr %6 !1411
+  v148 = load.i32 v147 !1411
+  v149 = iadd.i32 v146, v148 !1409
+  v150 = globaladdr @control_flow.counter !1418
+  v151 = load.i32 v150 !1418
+  v152 = iadd.i32 v149, v151 !1416
+  v153 = fieldaddr v1, Frame.0 !1378
+  v154 = load.^Frame v153 !1378
+  v155 = globaladdr @std.panic.top !1378
+  store v155, v154 !1378
+  ret v152 !1378
+}

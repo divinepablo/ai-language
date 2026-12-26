@@ -1521,3 +1521,40 @@ Material for MkDocs is in maintenance mode.
 [the versioning policy](docs/VERSIONING.md) allows changes at every 0.x, so a version switch
 is due with 0.2: build the tag with `SITE_URL` ending in `/0.1`. The compiler does not print
 the address of an error's page either, since the address should be final first.
+
+---
+
+## D-0050 — Stage 1 has tests of its own (2026-12-26)
+
+**Context.** `unit_tests` links Stage 0's C++ code. What was known about Stage 1's front end
+beyond the golden programs was that it agrees with Stage 0, which stops meaning anything
+once Stage 0 is frozen and the language moves on.
+
+**Decision.** `tests/stage1/` states what Stage 1 does, in two ways that do not run Stage 0's
+front end.
+
+- **Unit tests in Anvil** (`stage1.unit.*`), with `std.testing` and `anvil test`. They import
+  the compiler's modules and call them, and Stage 1 builds them. They cover what the C++
+  unit tests do, except for reading MIR text and `anvil.toml`, which stay in C++. An error is
+  compared whole, with its place, notes and help, where the C++ tests mostly look at the
+  message.
+- **Recorded output** (`stage1.recorded`, `stage2.recorded`): the tokens, trees, types and MIR
+  of `tests/bootstrap/corpus/` and `tests/golden/`, and the text of every error in
+  `diagnostics_cases.txt`. An intended change is recorded with `--update`, and is then there
+  to read in the commit.
+
+**Consequences.**
+
+- The recorded output is right because Stage 0 gives the same today: `bootstrap.stage1_diff`,
+  `bootstrap.diagnostics` and `bootstrap.flags` pass at this commit. They stay until Stage 0
+  is frozen. After that, the review of a changed recording takes their place.
+- The standard library's part of the MIR and of the trees is left out, so that a change to the
+  library does not change every recording.
+- A new message needs a case in `diagnostics_cases.txt` here too.
+- `anvil test` builds with `--checks`, which found that `diag.line_at` indexed an empty `str`
+  while measuring a line. The byte was there, so an ordinary build was right, but a compiler
+  built with `--checks` stopped with a panic instead of printing its first error.
+
+**Not covered.** Code generation, which is the C++ backend's. The random mutations of
+`bootstrap.diagnostics` have no recording; `stage2.diagnostics` still runs them on Stage 1
+and Stage 2, which finds a crash but not a wrong message.

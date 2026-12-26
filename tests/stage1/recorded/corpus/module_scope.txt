@@ -1,0 +1,57 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-26
+Terminator 26-27
+KwUse 552-555
+Identifier 556-559
+Dot 559-560
+Identifier 560-562
+Terminator 562-563
+Identifier 564-568
+ColonColon 569-571
+KwFn 572-574
+LParen 574-575
+RParen 575-576
+Arrow 577-579
+KwI32 580-583
+LBrace 584-585
+Identifier 590-595
+LParen 595-596
+StringLit 596-609 "unqualified"
+RParen 609-610
+Terminator 610-611
+KwReturn 615-621
+IntLit 622-623 0
+Terminator 623-624
+RBrace 624-625
+Terminator 625-626
+Eof 626-626
+=== ast
+(file (module corpus.module_scope)
+  (use std.io)
+  (fn main () (prim i32)
+    (block
+      (expr (call (ident print) (str "unqualified")))
+      (return (int 0)))))
+=== types: exit code 1
+error[E0200]: undeclared identifier 'print'
+   --> module_scope.anv:15:5
+    |
+ 15 |     print("unqualified")
+    |     ^~~~~
+    = help: printing is in the standard library: add 'use std.io' and call 'io.println(...)'
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0200'.
+=== mir -g: exit code 1
+error[E0200]: undeclared identifier 'print'
+   --> module_scope.anv:15:5
+    |
+ 15 |     print("unqualified")
+    |     ^~~~~
+    = help: printing is in the standard library: add 'use std.io' and call 'io.println(...)'
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0200'.

@@ -1,0 +1,107 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 14-15
+Identifier 16-28
+Terminator 28-29
+KwUse 114-117
+Identifier 118-121
+Dot 122-123
+Identifier 124-126
+Terminator 126-127
+KwUse 127-130
+Identifier 131-136
+Dot 136-137
+Identifier 154-160
+Terminator 160-161
+KwUse 161-164
+Identifier 165-168
+Dot 169-170
+Identifier 170-173
+Terminator 173-174
+Identifier 175-179
+ColonColon 180-182
+KwFn 183-185
+LParen 185-186
+RParen 186-187
+Arrow 188-190
+KwI32 191-194
+LBrace 195-196
+Identifier 201-203
+Dot 203-204
+Identifier 204-209
+LParen 209-210
+StringLit 210-218 "dots\n"
+RParen 218-219
+Terminator 219-220
+KwReturn 224-230
+Identifier 231-237
+Dot 237-238
+Identifier 238-243
+LParen 243-244
+RParen 244-245
+Plus 246-247
+Identifier 248-254
+Dot 255-256
+Identifier 257-261
+Terminator 261-262
+RBrace 262-263
+Terminator 263-264
+Eof 264-264
+=== ast
+(file (module corpus.dotted_names)
+  (use std.io)
+  (use parts.spaced)
+  (use std.str)
+  (fn main () (prim i32)
+    (block
+      (expr (call (field (ident io) print) (str "dots\n")))
+      (return (bin add (call (field (ident spaced) three)) (field (ident spaced) four))))))
+(file (module parts.spaced)
+  (global four (prim i32) (int 4))
+  (fn three () (prim i32)
+    (block
+      (return (int 3)))))
+=== types
+D main fn() -> i32
+E 201-219 void
+E 201-209 fn([]u8)
+E 201-203 <error>
+E 210-218 []u8
+E 231-261 i32
+E 231-245 i32
+E 231-243 fn() -> i32
+E 231-237 <error>
+E 248-261 i32
+E 248-254 <error>
+=== mir -g
+module corpus.dotted_names
+file f1 "dotted_names.anv" 29 1 83 1 13 23 11 13 1 22 23 42 2 0
+file f4 "parts/spaced.anv" 15 11 1 14 1 23 13 2 0
+str s0 = "dots\n"
+global @parts.spaced.four: i32 = 4 !f4:27
+fn @main() -> i32 { !f1:175
+  slot %0: []u8 ; str.tmp
+  slot %1: []u8 ; arg.tmp
+b0:
+  v1 = str s0 !210
+  v2 = slotaddr %0 !210
+  v3 = fieldaddr v2, []u8.0 !210
+  store v3, v1 !210
+  v4 = fieldaddr v2, []u8.1 !210
+  v5 = const.usize 5 !210
+  store v4, v5 !210
+  v6 = slotaddr %1 !210
+  memcopy.[]u8 v6, v2 !210
+  call @std.io.print(v6) !201
+  v7 = call @parts.spaced.three() !231
+  v8 = globaladdr @parts.spaced.four !248
+  v9 = load.i32 v8 !248
+  v10 = iadd.i32 v7, v9 !246
+  ret v10 !224
+}
+fn @parts.spaced.three() -> i32 { !f4:42
+b0:
+  v1 = const.i32 3 !76
+  ret v1 !69
+}

@@ -1,0 +1,241 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-25
+Terminator 25-26
+Identifier 98-99
+ColonColon 100-102
+KwFn 103-105
+LParen 105-106
+Identifier 106-107
+Colon 107-108
+KwI32 109-112
+Comma 112-113
+Identifier 114-115
+Colon 115-116
+KwI32 117-120
+Comma 120-121
+Identifier 122-123
+Colon 123-124
+KwI32 125-128
+RParen 128-129
+Arrow 130-132
+KwI32 133-136
+LBrace 137-138
+Identifier 144-149
+ColonEq 150-152
+Identifier 153-154
+Plus 155-156
+Identifier 170-171
+Plus 172-173
+Identifier 187-188
+Terminator 188-189
+Identifier 194-200
+ColonEq 201-203
+Identifier 204-205
+LParen 205-206
+IntLit 206-207 1
+Comma 207-208
+IntLit 225-226 2
+RParen 226-227
+Terminator 227-228
+Identifier 232-233
+ColonEq 234-236
+Identifier 237-238
+Terminator 238-239
+Identifier 240-241
+ColonEq 242-244
+Identifier 245-246
+Terminator 246-247
+KwIf 251-253
+Identifier 254-255
+Gt 256-257
+IntLit 258-259 0
+LBrace 260-261
+Identifier 270-275
+PlusEq 276-278
+IntLit 279-280 1
+Terminator 280-281
+RBrace 285-286
+KwElse 287-291
+LBrace 292-293
+Identifier 302-307
+MinusEq 308-310
+IntLit 311-312 1
+Terminator 312-313
+RBrace 317-318
+Terminator 318-319
+Identifier 323-324
+Colon 324-325
+KwI32 326-329
+Terminator 329-330
+Identifier 334-335
+Colon 335-336
+KwBool 337-341
+Terminator 341-342
+Identifier 346-349
+Colon 349-350
+LBracket 351-352
+IntLit 352-353 4
+RBracket 353-354
+KwU8 354-356
+Terminator 356-357
+KwReturn 361-367
+Identifier 368-373
+Terminator 373-374
+RBrace 374-375
+Terminator 375-376
+Identifier 376-377
+ColonColon 378-380
+KwFn 381-383
+LParen 383-384
+Identifier 384-385
+Colon 385-386
+KwI32 387-390
+Comma 390-391
+Identifier 392-393
+Colon 393-394
+KwI32 395-398
+RParen 398-399
+Arrow 400-402
+KwI32 403-406
+LBrace 407-408
+KwReturn 413-419
+Identifier 420-421
+Plus 422-423
+Identifier 424-425
+Terminator 425-426
+RBrace 426-427
+Terminator 427-428
+Eof 428-428
+=== ast
+(file (module corpus.terminators)
+  (fn f ((a (prim i32)) (b (prim i32)) (c (prim i32))) (prim i32)
+    (block
+      (var total _ (bin add (bin add (ident a) (ident b)) (ident c)))
+      (var values _ (call (ident g) (int 1) (int 2)))
+      (var x _ (ident a))
+      (var y _ (ident b))
+      (if (bin gt (ident a) (int 0))
+        (block
+          (assign += (ident total) (int 1)))
+        (block
+          (assign -= (ident total) (int 1))))
+      (var p (prim i32) _)
+      (var q (prim bool) _)
+      (var buf (array (int 4) (prim u8)) _)
+      (return (ident total))))
+  (fn g ((a (prim i32)) (b (prim i32))) (prim i32)
+    (block
+      (return (bin add (ident a) (ident b))))))
+=== types
+D f fn(i32, i32, i32) -> i32
+V a i32
+V b i32
+V c i32
+V total i32
+E 153-188 i32
+E 153-171 i32
+E 153-154 i32
+E 170-171 i32
+E 187-188 i32
+V values i32
+E 204-227 i32
+E 204-205 fn(i32, i32) -> i32
+E 206-207 i32
+E 225-226 i32
+V x i32
+E 237-238 i32
+V y i32
+E 245-246 i32
+E 254-259 bool
+E 254-255 i32
+E 258-259 i32
+E 270-275 i32
+E 279-280 i32
+E 302-307 i32
+E 311-312 i32
+V p i32
+V q bool
+V buf [4]u8
+E 368-373 i32
+D g fn(i32, i32) -> i32
+V a i32
+V b i32
+E 420-425 i32
+E 420-421 i32
+E 424-425 i32
+=== mir -g
+module corpus.terminators
+file f1 "terminators.anv" 26 72 41 1 17 17 15 1 19 19 19 15 19 13 19 6 11 12 15 17 2 33 17 2 0
+fn @corpus.terminators.f(i32, i32, i32) -> i32 { !f1:98
+  slot %0: i32 ; a (param) !106 137-375
+  slot %1: i32 ; b (param) !114 137-375
+  slot %2: i32 ; c (param) !122 137-375
+  slot %3: i32 ; total !144 137-375
+  slot %4: i32 ; values !194 137-375
+  slot %5: i32 ; x !232 137-375
+  slot %6: i32 ; y !240 137-375
+  slot %7: i32 ; p !323 137-375
+  slot %8: bool ; q !334 137-375
+  slot %9: [4]u8 ; buf !346 137-375
+b0:
+  v1 = slotaddr %0 !153
+  v2 = load.i32 v1 !153
+  v3 = slotaddr %1 !170
+  v4 = load.i32 v3 !170
+  v5 = iadd.i32 v2, v4 !155
+  v6 = slotaddr %2 !187
+  v7 = load.i32 v6 !187
+  v8 = iadd.i32 v5, v7 !172
+  v9 = slotaddr %3 !144
+  store v9, v8 !144
+  v10 = const.i32 1 !206
+  v11 = const.i32 2 !225
+  v12 = call @corpus.terminators.g(v10, v11) !204
+  v13 = slotaddr %4 !194
+  store v13, v12 !194
+  v14 = slotaddr %0 !237
+  v15 = load.i32 v14 !237
+  v16 = slotaddr %5 !232
+  store v16, v15 !232
+  v17 = slotaddr %1 !245
+  v18 = load.i32 v17 !245
+  v19 = slotaddr %6 !240
+  store v19, v18 !240
+  v20 = slotaddr %0 !254
+  v21 = load.i32 v20 !254
+  v22 = const.i32 0 !258
+  v23 = icmp.sgt v21, v22 !256
+  condbr v23, b1, b2 !251
+b1:
+  v24 = slotaddr %3 !270
+  v25 = load.i32 v24 !276
+  v26 = const.i32 1 !279
+  v27 = iadd.i32 v25, v26 !276
+  store v24, v27 !276
+  br b3 !251
+b2:
+  v28 = slotaddr %3 !302
+  v29 = load.i32 v28 !308
+  v30 = const.i32 1 !311
+  v31 = isub.i32 v29, v30 !308
+  store v28, v31 !308
+  br b3 !251
+b3:
+  v32 = slotaddr %3 !368
+  v33 = load.i32 v32 !368
+  ret v33 !361
+}
+fn @corpus.terminators.g(i32, i32) -> i32 { !f1:376
+  slot %0: i32 ; a (param) !384 407-427
+  slot %1: i32 ; b (param) !392 407-427
+b0:
+  v1 = slotaddr %0 !420
+  v2 = load.i32 v1 !420
+  v3 = slotaddr %1 !424
+  v4 = load.i32 v3 !424
+  v5 = iadd.i32 v2, v4 !422
+  ret v5 !413
+}

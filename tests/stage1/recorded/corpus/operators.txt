@@ -1,0 +1,171 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-23
+Terminator 23-24
+Identifier 100-101
+ColonColon 102-104
+KwFn 105-107
+LParen 107-108
+RParen 108-109
+LBrace 110-111
+Identifier 116-117
+ColonEq 118-120
+IntLit 121-122 1
+Terminator 122-123
+Identifier 124-125
+ColonEq 126-128
+IntLit 129-130 2
+Terminator 130-131
+Identifier 135-136
+PlusEq 137-139
+IntLit 140-141 1
+Terminator 141-142
+Identifier 143-144
+MinusEq 145-147
+IntLit 148-149 1
+Terminator 149-150
+Identifier 151-152
+StarEq 153-155
+IntLit 156-157 2
+Terminator 157-158
+Identifier 159-160
+SlashEq 161-163
+IntLit 164-165 2
+Terminator 165-166
+Identifier 167-168
+PercentEq 169-171
+IntLit 172-173 3
+Terminator 173-174
+Identifier 178-179
+AmpEq 180-182
+IntLit 183-184 1
+Terminator 184-185
+Identifier 186-187
+PipeEq 188-190
+IntLit 191-192 2
+Terminator 192-193
+Identifier 194-195
+TildeEq 196-198
+IntLit 199-200 3
+Terminator 200-201
+Identifier 202-203
+ShlEq 204-207
+IntLit 208-209 1
+Terminator 209-210
+Identifier 211-212
+ShrEq 213-216
+IntLit 217-218 1
+Terminator 218-219
+Identifier 223-224
+ColonEq 225-227
+Identifier 228-229
+EqEq 230-232
+Identifier 233-234
+OrOr 235-237
+Identifier 238-239
+NotEq 240-242
+Identifier 243-244
+AndAnd 245-247
+Identifier 248-249
+Lt 250-251
+Identifier 252-253
+Terminator 253-254
+Identifier 258-259
+ColonEq 260-262
+Identifier 263-264
+LtEq 265-267
+Identifier 268-269
+Terminator 269-270
+Identifier 274-275
+ColonEq 276-278
+Identifier 279-280
+Gt 281-282
+Identifier 283-284
+Terminator 284-285
+Identifier 289-290
+ColonEq 291-293
+Identifier 294-295
+GtEq 296-298
+Identifier 299-300
+Terminator 300-301
+Identifier 305-306
+ColonEq 307-309
+Identifier 310-311
+Amp 312-313
+Identifier 314-315
+Pipe 316-317
+Identifier 318-319
+Tilde 320-321
+Identifier 322-323
+Terminator 323-324
+Identifier 328-329
+ColonEq 330-332
+Identifier 333-334
+Shl 335-337
+IntLit 338-339 1
+Shr 340-342
+IntLit 343-344 1
+Terminator 344-345
+Identifier 349-350
+ColonEq 351-353
+Bang 354-355
+KwTrue 355-359
+Terminator 359-360
+Identifier 364-365
+ColonEq 366-368
+Tilde 369-370
+Identifier 370-371
+Terminator 371-372
+Identifier 376-377
+ColonEq 378-380
+Amp 381-382
+Identifier 382-383
+Terminator 383-384
+Identifier 388-389
+ColonEq 390-392
+Identifier 393-394
+Caret 394-395
+Terminator 395-396
+Identifier 400-401
+ColonEq 402-404
+Minus 405-406
+Identifier 406-407
+Terminator 407-408
+Identifier 412-413
+ColonEq 414-416
+Identifier 417-418
+DotDot 419-421
+Identifier 422-423
+Terminator 423-424
+RBrace 424-425
+Terminator 425-426
+Eof 426-426
+=== ast: exit code 1
+error[E0100]: expected end of statement, found '..'
+   --> operators.anv:18:12
+    |
+ 18 |     s := a .. b
+    |            ^~
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== types: exit code 1
+error[E0100]: expected end of statement, found '..'
+   --> operators.anv:18:12
+    |
+ 18 |     s := a .. b
+    |            ^~
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.
+=== mir -g: exit code 1
+error[E0100]: expected end of statement, found '..'
+   --> operators.anv:18:12
+    |
+ 18 |     s := a .. b
+    |            ^~
+
+1 error generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0100'.

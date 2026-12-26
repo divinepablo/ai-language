@@ -1,0 +1,900 @@
+=== tokens
+KwModule 0-6
+Identifier 7-14
+Terminator 14-15
+Identifier 336-340
+ColonColon 341-343
+KwExtern 344-350
+KwFn 351-353
+LParen 353-354
+Identifier 354-355
+Colon 355-356
+Caret 357-358
+KwU8 358-360
+RParen 360-361
+Arrow 362-364
+KwI32 365-368
+Terminator 368-369
+Identifier 370-375
+ColonColon 376-378
+KwChoice 379-385
+LBrace 386-387
+Identifier 392-398
+LParen 398-399
+Identifier 399-405
+Colon 405-406
+KwI32 407-410
+RParen 410-411
+Terminator 411-412
+Identifier 416-420
+LParen 420-421
+Identifier 421-422
+Colon 422-423
+KwI32 424-427
+Comma 427-428
+Identifier 429-430
+Colon 430-431
+KwI32 432-435
+RParen 435-436
+Terminator 436-437
+Identifier 441-446
+Terminator 446-447
+RBrace 447-448
+Terminator 448-449
+Identifier 450-455
+ColonColon 456-458
+KwStruct 459-465
+LBrace 466-467
+Identifier 472-474
+Colon 474-475
+KwI32 476-479
+Terminator 479-480
+Identifier 484-489
+Colon 489-490
+Identifier 491-496
+Terminator 496-497
+RBrace 497-498
+Terminator 498-499
+Identifier 500-508
+ColonColon 509-511
+KwFn 512-514
+LParen 514-515
+Identifier 515-516
+Colon 516-517
+Identifier 518-523
+RParen 523-524
+Arrow 525-527
+KwI32 528-531
+LBrace 532-533
+Identifier 538-544
+ColonEq 545-547
+IntLit 548-549 0
+Terminator 549-550
+KwMatch 554-559
+Identifier 560-561
+LBrace 562-563
+Identifier 572-578
+LParen 578-579
+Identifier 579-580
+RParen 580-581
+Arrow 582-584
+LBrace 585-586
+Identifier 599-603
+LParen 603-604
+StringLit 604-612 "circle"
+RParen 612-613
+Terminator 613-614
+Identifier 626-632
+Assign 633-634
+IntLit 635-636 3
+Star 637-638
+Identifier 639-640
+Star 641-642
+Identifier 643-644
+Terminator 644-645
+RBrace 653-654
+Terminator 654-655
+Identifier 663-667
+LParen 667-668
+Identifier 668-669
+Comma 669-670
+Identifier 671-672
+RParen 672-673
+Arrow 674-676
+LBrace 677-678
+Identifier 691-695
+LParen 695-696
+StringLit 696-702 "rect"
+RParen 702-703
+Terminator 703-704
+Identifier 716-722
+Assign 723-724
+Identifier 725-726
+Star 727-728
+Identifier 729-730
+Terminator 730-731
+RBrace 739-740
+Terminator 740-741
+Identifier 749-754
+Arrow 755-757
+LBrace 758-759
+Identifier 772-778
+Assign 779-780
+IntLit 781-782 0
+Terminator 782-783
+RBrace 791-792
+Terminator 792-793
+RBrace 797-798
+Terminator 798-799
+KwReturn 803-809
+Identifier 810-816
+Terminator 816-817
+RBrace 817-818
+Terminator 818-819
+Identifier 820-824
+ColonColon 825-827
+KwFn 828-830
+LParen 830-831
+Identifier 831-835
+Colon 835-836
+KwI32 837-840
+RParen 840-841
+Arrow 842-844
+Identifier 845-850
+LBrace 851-852
+KwMatch 857-862
+Identifier 863-867
+LBrace 868-869
+IntLit 878-879 0
+Arrow 880-882
+LBrace 883-884
+KwReturn 885-891
+Identifier 892-897
+Dot 897-898
+Identifier 898-904
+LParen 904-905
+IntLit 905-906 3
+RParen 906-907
+RBrace 908-909
+Terminator 909-910
+IntLit 918-919 1
+Arrow 920-922
+LBrace 923-924
+KwReturn 925-931
+Identifier 932-937
+Dot 937-938
+Identifier 938-942
+LParen 942-943
+IntLit 943-944 4
+Comma 944-945
+IntLit 946-947 2
+RParen 947-948
+RBrace 949-950
+Terminator 950-951
+Identifier 959-960
+Arrow 961-963
+LBrace 964-965
+KwReturn 966-972
+Identifier 973-978
+Dot 978-979
+Identifier 979-984
+RBrace 985-986
+Terminator 986-987
+RBrace 991-992
+Terminator 992-993
+KwReturn 997-1003
+Identifier 1004-1009
+Dot 1009-1010
+Identifier 1010-1015
+Terminator 1015-1016
+RBrace 1016-1017
+Terminator 1017-1018
+Identifier 1019-1023
+ColonColon 1024-1026
+KwFn 1027-1029
+LParen 1029-1030
+RParen 1030-1031
+Arrow 1032-1034
+KwI32 1035-1038
+LBrace 1039-1040
+Identifier 1045-1046
+ColonEq 1047-1049
+Identifier 1050-1054
+LParen 1054-1055
+IntLit 1055-1056 0
+RParen 1056-1057
+Terminator 1083-1084
+Identifier 1088-1089
+ColonEq 1090-1092
+Identifier 1093-1097
+LParen 1097-1098
+IntLit 1098-1099 1
+RParen 1099-1100
+Terminator 1127-1128
+Identifier 1132-1133
+ColonEq 1134-1136
+Identifier 1137-1141
+LParen 1141-1142
+IntLit 1142-1144 99
+RParen 1144-1145
+Terminator 1166-1167
+Identifier 1172-1177
+ColonEq 1178-1180
+Identifier 1181-1189
+LParen 1189-1190
+Identifier 1190-1191
+RParen 1191-1192
+Terminator 1220-1221
+Identifier 1225-1230
+PlusEq 1231-1233
+Identifier 1234-1242
+LParen 1242-1243
+Identifier 1243-1244
+RParen 1244-1245
+Terminator 1272-1273
+Identifier 1277-1282
+PlusEq 1283-1285
+Identifier 1286-1294
+LParen 1294-1295
+Identifier 1295-1296
+RParen 1296-1297
+Terminator 1309-1310
+Identifier 1315-1320
+ColonEq 1321-1323
+Identifier 1324-1329
+LBrace 1329-1330
+Identifier 1331-1333
+Colon 1333-1334
+IntLit 1335-1336 7
+Comma 1336-1337
+Identifier 1338-1343
+Colon 1343-1344
+Identifier 1345-1350
+Dot 1350-1351
+Identifier 1351-1355
+LParen 1355-1356
+IntLit 1356-1357 1
+Comma 1357-1358
+IntLit 1359-1360 7
+RParen 1360-1361
+RBrace 1362-1363
+Terminator 1363-1364
+Identifier 1368-1373
+ColonEq 1374-1376
+IntLit 1377-1378 0
+Terminator 1378-1379
+KwMatch 1383-1388
+Identifier 1389-1394
+Dot 1394-1395
+Identifier 1395-1400
+LBrace 1401-1402
+Identifier 1411-1415
+LParen 1415-1416
+Identifier 1416-1417
+Comma 1417-1418
+Identifier 1419-1420
+RParen 1420-1421
+Arrow 1422-1424
+LBrace 1425-1426
+Identifier 1427-1432
+Assign 1433-1434
+Identifier 1435-1436
+Star 1437-1438
+Identifier 1439-1440
+RBrace 1441-1442
+Terminator 1448-1449
+Identifier 1457-1458
+Arrow 1459-1461
+LBrace 1462-1463
+Identifier 1464-1469
+Assign 1470-1471
+Minus 1472-1473
+IntLit 1473-1474 1
+RBrace 1475-1476
+Terminator 1476-1477
+RBrace 1481-1482
+Terminator 1482-1483
+Identifier 1488-1492
+ColonEq 1493-1495
+Identifier 1496-1497
+Terminator 1557-1558
+Identifier 1562-1566
+Assign 1567-1568
+Identifier 1569-1574
+Dot 1574-1575
+Identifier 1575-1580
+Terminator 1608-1609
+Identifier 1613-1621
+ColonEq 1622-1624
+IntLit 1625-1626 0
+Terminator 1626-1627
+KwMatch 1631-1636
+Identifier 1637-1638
+LBrace 1639-1640
+Identifier 1649-1655
+LParen 1655-1656
+Identifier 1656-1657
+RParen 1657-1658
+Arrow 1659-1661
+LBrace 1662-1663
+Identifier 1664-1672
+Assign 1673-1674
+Identifier 1675-1676
+RBrace 1677-1678
+Terminator 1700-1701
+Identifier 1709-1710
+Arrow 1711-1713
+LBrace 1714-1715
+Identifier 1716-1724
+Assign 1725-1726
+Minus 1727-1728
+IntLit 1728-1731 100
+RBrace 1732-1733
+Terminator 1733-1734
+RBrace 1738-1739
+Terminator 1739-1740
+KwIf 1745-1747
+Identifier 1748-1753
+EqEq 1754-1756
+IntLit 1757-1759 35
+AndAnd 1760-1762
+Identifier 1763-1768
+EqEq 1769-1771
+IntLit 1772-1773 7
+AndAnd 1774-1776
+Identifier 1777-1785
+EqEq 1786-1788
+IntLit 1789-1790 3
+LBrace 1791-1792
+Identifier 1801-1805
+LParen 1805-1806
+StringLit 1806-1814 "sum ok"
+RParen 1814-1815
+Terminator 1815-1816
+RBrace 1820-1821
+Terminator 1821-1822
+KwReturn 1826-1832
+Identifier 1833-1838
+Plus 1839-1840
+Identifier 1841-1846
+Terminator 1861-1862
+RBrace 1862-1863
+Terminator 1863-1864
+Eof 1864-1864
+=== ast
+(file (module choices)
+  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
+  (choice Shape
+    (case Circle (radius (prim i32)))
+    (case Rect (w (prim i32)) (h (prim i32)))
+    (case Empty))
+  (struct Named
+    (field id (prim i32))
+    (field shape (named Shape)))
+  (fn area_ish ((s (named Shape))) (prim i32)
+    (block
+      (var result _ (int 0))
+      (match (ident s)
+        (arm (pat case Circle (r))
+          (block
+            (expr (call (ident puts) (str "circle")))
+            (assign = (ident result) (bin mul (bin mul (int 3) (ident r)) (ident r)))))
+        (arm (pat case Rect (w h))
+          (block
+            (expr (call (ident puts) (str "rect")))
+            (assign = (ident result) (bin mul (ident w) (ident h)))))
+        (arm (pat case Empty)
+          (block
+            (assign = (ident result) (int 0)))))
+      (return (ident result))))
+  (fn pick ((kind (prim i32))) (named Shape)
+    (block
+      (match (ident kind)
+        (arm (pat int 0)
+          (block
+            (return (call (field (ident Shape) Circle) (int 3)))))
+        (arm (pat int 1)
+          (block
+            (return (call (field (ident Shape) Rect) (int 4) (int 2)))))
+        (arm (pat _)
+          (block
+            (return (field (ident Shape) Empty)))))
+      (return (field (ident Shape) Empty))))
+  (fn main () (prim i32)
+    (block
+      (var a _ (call (ident pick) (int 0)))
+      (var b _ (call (ident pick) (int 1)))
+      (var c _ (call (ident pick) (int 99)))
+      (var total _ (call (ident area_ish) (ident a)))
+      (assign += (ident total) (call (ident area_ish) (ident b)))
+      (assign += (ident total) (call (ident area_ish) (ident c)))
+      (var boxed _ (structlit Named (id (int 7)) (shape (call (field (ident Shape) Rect) (int 1) (int 7)))))
+      (var inner _ (int 0))
+      (match (field (ident boxed) shape)
+        (arm (pat case Rect (w h))
+          (block
+            (assign = (ident inner) (bin mul (ident w) (ident h)))))
+        (arm (pat _)
+          (block
+            (assign = (ident inner) (un neg (int 1))))))
+      (var copy _ (ident a))
+      (assign = (ident copy) (field (ident Shape) Empty))
+      (var survived _ (int 0))
+      (match (ident a)
+        (arm (pat case Circle (r))
+          (block
+            (assign = (ident survived) (ident r))))
+        (arm (pat _)
+          (block
+            (assign = (ident survived) (un neg (int 100))))))
+      (if (bin logand (bin logand (bin eq (ident total) (int 35)) (bin eq (ident inner) (int 7))) (bin eq (ident survived) (int 3)))
+        (block
+          (expr (call (ident puts) (str "sum ok")))))
+      (return (bin add (ident total) (ident inner))))))
+=== types
+D puts fn(^u8) -> i32
+D Shape Shape
+C Circle
+F radius i32
+C Rect
+F w i32
+F h i32
+C Empty
+D Named Named
+F id i32
+F shape Shape
+D area_ish fn(Shape) -> i32
+V s Shape
+V result i32
+E 548-549 i32
+E 560-561 Shape
+V r i32
+E 599-613 i32
+E 599-603 fn(^u8) -> i32
+E 604-612 ^u8
+E 626-632 i32
+E 635-644 i32
+E 635-640 i32
+E 635-636 i32
+E 639-640 i32
+E 643-644 i32
+V w i32
+V h i32
+E 691-703 i32
+E 691-695 fn(^u8) -> i32
+E 696-702 ^u8
+E 716-722 i32
+E 725-730 i32
+E 725-726 i32
+E 729-730 i32
+E 772-778 i32
+E 781-782 i32
+E 810-816 i32
+D pick fn(i32) -> Shape
+V kind i32
+E 863-867 i32
+E 892-907 Shape
+E 892-904 fn(i32) -> Shape
+E 892-897 Shape
+E 905-906 i32
+E 932-948 Shape
+E 932-942 fn(i32, i32) -> Shape
+E 932-937 Shape
+E 943-944 i32
+E 946-947 i32
+E 973-984 Shape
+E 973-978 Shape
+E 1004-1015 Shape
+E 1004-1009 Shape
+D main fn() -> i32
+V a Shape
+E 1050-1057 Shape
+E 1050-1054 fn(i32) -> Shape
+E 1055-1056 i32
+V b Shape
+E 1093-1100 Shape
+E 1093-1097 fn(i32) -> Shape
+E 1098-1099 i32
+V c Shape
+E 1137-1145 Shape
+E 1137-1141 fn(i32) -> Shape
+E 1142-1144 i32
+V total i32
+E 1181-1192 i32
+E 1181-1189 fn(Shape) -> i32
+E 1190-1191 Shape
+E 1225-1230 i32
+E 1234-1245 i32
+E 1234-1242 fn(Shape) -> i32
+E 1243-1244 Shape
+E 1277-1282 i32
+E 1286-1297 i32
+E 1286-1294 fn(Shape) -> i32
+E 1295-1296 Shape
+V boxed Named
+E 1324-1363 Named
+E 1335-1336 i32
+E 1345-1361 Shape
+E 1345-1355 fn(i32, i32) -> Shape
+E 1345-1350 Shape
+E 1356-1357 i32
+E 1359-1360 i32
+V inner i32
+E 1377-1378 i32
+E 1389-1400 Shape
+E 1389-1394 Named
+V w i32
+V h i32
+E 1427-1432 i32
+E 1435-1440 i32
+E 1435-1436 i32
+E 1439-1440 i32
+E 1464-1469 i32
+E 1472-1474 i32
+E 1473-1474 i32
+V copy Shape
+E 1496-1497 Shape
+E 1562-1566 Shape
+E 1569-1580 Shape
+E 1569-1574 Shape
+V survived i32
+E 1625-1626 i32
+E 1637-1638 Shape
+V r i32
+E 1664-1672 i32
+E 1675-1676 i32
+E 1716-1724 i32
+E 1727-1731 i32
+E 1728-1731 i32
+E 1748-1790 bool
+E 1748-1773 bool
+E 1748-1759 bool
+E 1748-1753 i32
+E 1757-1759 i32
+E 1763-1773 bool
+E 1763-1768 i32
+E 1772-1773 i32
+E 1777-1790 bool
+E 1777-1785 i32
+E 1789-1790 i32
+E 1801-1815 i32
+E 1801-1805 fn(^u8) -> i32
+E 1806-1814 ^u8
+E 1833-1846 i32
+E 1833-1838 i32
+E 1841-1846 i32
+=== mir -g
+module choices
+file f1 "choices.anv" 15 1 76 74 79 2 24 22 24 18 1 33 1 18 24 25 10 2 1 18 12 17 2 1 34 16 14 23 27 31 10 24 25 27 10 19 23 10 6 18 2 1 33 17 40 41 36 6 23 2 1 22 43 44 39 1 53 52 37 1 53 15 24 46 28 6 1 74 51 18 14 60 33 6 1 52 23 6 40 2 0
+type @Shape = choice { Circle(i32), Rect(i32, i32), Empty() } !f1:370 Circle:392 radius:399 Rect:416 w:421 h:429 Empty:441
+type @Shape.Circle = struct { i32 }
+type @Shape.Rect = struct { i32, i32 }
+type @Named = struct { i32, Shape } !f1:450 id:472 shape:484
+str s0 = "circle"
+str s1 = "rect"
+str s2 = "sum ok"
+extern fn @puts(^u8) -> i32
+fn @choices.area_ish(Shape) -> i32 { !f1:500
+  slot %0: Shape ; s (param) !515 532-818
+  slot %1: i32 ; result !538 532-818
+  slot %2: i32 ; r !572 585-654
+  slot %3: i32 ; w !663 677-740
+  slot %4: i32 ; h !663 677-740
+b0:
+  v1 = const.i32 0 !548
+  v2 = slotaddr %1 !538
+  store v2, v1 !538
+  v3 = slotaddr %0 !560
+  v4 = fieldaddr v3, Shape.0 !554
+  v5 = load.u32 v4 !554
+  v6 = const.u32 0 !572
+  v7 = icmp.eq v5, v6 !572
+  condbr v7, b2, b3 !572
+b1:
+  v43 = slotaddr %1 !810
+  v44 = load.i32 v43 !810
+  ret v44 !803
+b2:
+  v8 = fieldaddr v3, Shape.1 !572
+  v9 = fieldaddr v8, Shape.Circle.0 !572
+  v10 = slotaddr %2 !572
+  v11 = load.i32 v9 !572
+  store v10, v11 !572
+  v12 = str s0 !604
+  v13 = call @puts(v12) !599
+  v14 = slotaddr %1 !626
+  v15 = const.i32 3 !635
+  v16 = slotaddr %2 !639
+  v17 = load.i32 v16 !639
+  v18 = imul.i32 v15, v17 !637
+  v19 = slotaddr %2 !643
+  v20 = load.i32 v19 !643
+  v21 = imul.i32 v18, v20 !641
+  store v14, v21 !633
+  br b1 !554
+b3:
+  v22 = const.u32 1 !663
+  v23 = icmp.eq v5, v22 !663
+  condbr v23, b4, b5 !663
+b4:
+  v24 = fieldaddr v3, Shape.1 !663
+  v25 = fieldaddr v24, Shape.Rect.0 !663
+  v26 = slotaddr %3 !663
+  v27 = load.i32 v25 !663
+  store v26, v27 !663
+  v28 = fieldaddr v24, Shape.Rect.1 !663
+  v29 = slotaddr %4 !663
+  v30 = load.i32 v28 !663
+  store v29, v30 !663
+  v31 = str s1 !696
+  v32 = call @puts(v31) !691
+  v33 = slotaddr %1 !716
+  v34 = slotaddr %3 !725
+  v35 = load.i32 v34 !725
+  v36 = slotaddr %4 !729
+  v37 = load.i32 v36 !729
+  v38 = imul.i32 v35, v37 !727
+  store v33, v38 !723
+  br b1 !554
+b5:
+  v39 = const.u32 2 !749
+  v40 = icmp.eq v5, v39 !749
+  condbr v40, b6, b7 !749
+b6:
+  v41 = slotaddr %1 !772
+  v42 = const.i32 0 !781
+  store v41, v42 !779
+  br b1 !554
+b7:
+  br b1 !554
+}
+fn @choices.pick(i32) -> Shape { !f1:820
+  slot %0: i32 ; kind (param) !831 851-1017
+  slot %1: Shape ; choice.tmp
+  slot %2: Shape ; choice.tmp
+  slot %3: Shape ; choice.tmp
+  slot %4: Shape ; choice.tmp
+b0:
+  v1 = slotaddr %0 !863
+  v2 = load.i32 v1 !863
+  v3 = const.i32 0 !878
+  v4 = icmp.eq v2, v3 !878
+  condbr v4, b1, b2 !878
+b1:
+  v5 = slotaddr %1 !892
+  memzero.Shape v5 !892
+  v6 = fieldaddr v5, Shape.0 !892
+  v7 = const.u32 0 !892
+  store v6, v7 !892
+  v8 = fieldaddr v5, Shape.1 !892
+  v9 = fieldaddr v8, Shape.Circle.0 !905
+  v10 = const.i32 3 !905
+  store v9, v10 !905
+  ret v5 !885
+b2:
+  v11 = const.i32 1 !918
+  v12 = icmp.eq v2, v11 !918
+  condbr v12, b3, b4 !918
+b3:
+  v13 = slotaddr %2 !932
+  memzero.Shape v13 !932
+  v14 = fieldaddr v13, Shape.0 !932
+  v15 = const.u32 1 !932
+  store v14, v15 !932
+  v16 = fieldaddr v13, Shape.1 !932
+  v17 = fieldaddr v16, Shape.Rect.0 !943
+  v18 = const.i32 4 !943
+  store v17, v18 !943
+  v19 = fieldaddr v16, Shape.Rect.1 !946
+  v20 = const.i32 2 !946
+  store v19, v20 !946
+  ret v13 !925
+b4:
+  br b5 !959
+b5:
+  v21 = slotaddr %3 !973
+  memzero.Shape v21 !973
+  v22 = fieldaddr v21, Shape.0 !973
+  v23 = const.u32 2 !973
+  store v22, v23 !973
+  ret v21 !966
+}
+fn @main() -> i32 { !f1:1019
+  slot %0: Shape ; a !1045 1039-1863
+  slot %1: Shape ; b !1088 1039-1863
+  slot %2: Shape ; c !1132 1039-1863
+  slot %3: i32 ; total !1172 1039-1863
+  slot %4: Shape ; arg.tmp
+  slot %5: Shape ; arg.tmp
+  slot %6: Shape ; arg.tmp
+  slot %7: Named ; boxed !1315 1039-1863
+  slot %8: Named ; lit.tmp
+  slot %9: Shape ; choice.tmp
+  slot %10: i32 ; inner !1368 1039-1863
+  slot %11: i32 ; w !1411 1425-1442
+  slot %12: i32 ; h !1411 1425-1442
+  slot %13: Shape ; copy !1488 1039-1863
+  slot %14: Shape ; choice.tmp
+  slot %15: i32 ; survived !1613 1039-1863
+  slot %16: i32 ; r !1649 1662-1678
+  slot %17: bool ; and.tmp
+  slot %18: bool ; and.tmp
+b0:
+  v1 = const.i32 0 !1055
+  v2 = call @choices.pick(v1) !1050
+  v3 = slotaddr %0 !1045
+  memcopy.Shape v3, v2 !1045
+  v4 = const.i32 1 !1098
+  v5 = call @choices.pick(v4) !1093
+  v6 = slotaddr %1 !1088
+  memcopy.Shape v6, v5 !1088
+  v7 = const.i32 99 !1142
+  v8 = call @choices.pick(v7) !1137
+  v9 = slotaddr %2 !1132
+  memcopy.Shape v9, v8 !1132
+  v10 = slotaddr %0 !1190
+  v11 = slotaddr %4 !1190
+  memcopy.Shape v11, v10 !1190
+  v12 = call @choices.area_ish(v11) !1181
+  v13 = slotaddr %3 !1172
+  store v13, v12 !1172
+  v14 = slotaddr %3 !1225
+  v15 = load.i32 v14 !1231
+  v16 = slotaddr %1 !1243
+  v17 = slotaddr %5 !1243
+  memcopy.Shape v17, v16 !1243
+  v18 = call @choices.area_ish(v17) !1234
+  v19 = iadd.i32 v15, v18 !1231
+  store v14, v19 !1231
+  v20 = slotaddr %3 !1277
+  v21 = load.i32 v20 !1283
+  v22 = slotaddr %2 !1295
+  v23 = slotaddr %6 !1295
+  memcopy.Shape v23, v22 !1295
+  v24 = call @choices.area_ish(v23) !1286
+  v25 = iadd.i32 v21, v24 !1283
+  store v20, v25 !1283
+  v26 = slotaddr %8 !1324
+  memzero.Named v26 !1324
+  v27 = fieldaddr v26, Named.0 !1331
+  v28 = const.i32 7 !1335
+  store v27, v28 !1331
+  v29 = fieldaddr v26, Named.1 !1338
+  v30 = slotaddr %9 !1345
+  memzero.Shape v30 !1345
+  v31 = fieldaddr v30, Shape.0 !1345
+  v32 = const.u32 1 !1345
+  store v31, v32 !1345
+  v33 = fieldaddr v30, Shape.1 !1345
+  v34 = fieldaddr v33, Shape.Rect.0 !1356
+  v35 = const.i32 1 !1356
+  store v34, v35 !1356
+  v36 = fieldaddr v33, Shape.Rect.1 !1359
+  v37 = const.i32 7 !1359
+  store v36, v37 !1359
+  memcopy.Shape v29, v30 !1338
+  v38 = slotaddr %7 !1315
+  memcopy.Named v38, v26 !1315
+  v39 = const.i32 0 !1377
+  v40 = slotaddr %10 !1368
+  store v40, v39 !1368
+  v41 = slotaddr %7 !1389
+  v42 = fieldaddr v41, Named.1 !1395
+  v43 = fieldaddr v42, Shape.0 !1383
+  v44 = load.u32 v43 !1383
+  v45 = const.u32 1 !1411
+  v46 = icmp.eq v44, v45 !1411
+  condbr v46, b2, b3 !1411
+b1:
+  v64 = slotaddr %0 !1496
+  v65 = slotaddr %13 !1488
+  memcopy.Shape v65, v64 !1488
+  v66 = slotaddr %13 !1562
+  v67 = slotaddr %14 !1569
+  memzero.Shape v67 !1569
+  v68 = fieldaddr v67, Shape.0 !1569
+  v69 = const.u32 2 !1569
+  store v68, v69 !1569
+  memcopy.Shape v66, v67 !1567
+  v70 = const.i32 0 !1625
+  v71 = slotaddr %15 !1613
+  store v71, v70 !1613
+  v72 = slotaddr %0 !1637
+  v73 = fieldaddr v72, Shape.0 !1631
+  v74 = load.u32 v73 !1631
+  v75 = const.u32 0 !1649
+  v76 = icmp.eq v74, v75 !1649
+  condbr v76, b6, b7 !1649
+b2:
+  v47 = fieldaddr v42, Shape.1 !1411
+  v48 = fieldaddr v47, Shape.Rect.0 !1411
+  v49 = slotaddr %11 !1411
+  v50 = load.i32 v48 !1411
+  store v49, v50 !1411
+  v51 = fieldaddr v47, Shape.Rect.1 !1411
+  v52 = slotaddr %12 !1411
+  v53 = load.i32 v51 !1411
+  store v52, v53 !1411
+  v54 = slotaddr %10 !1427
+  v55 = slotaddr %11 !1435
+  v56 = load.i32 v55 !1435
+  v57 = slotaddr %12 !1439
+  v58 = load.i32 v57 !1439
+  v59 = imul.i32 v56, v58 !1437
+  store v54, v59 !1433
+  br b1 !1383
+b3:
+  br b4 !1457
+b4:
+  v60 = slotaddr %10 !1464
+  v61 = const.i32 1 !1473
+  v62 = const.i32 0 !1472
+  v63 = isub.i32 v62, v61 !1472
+  store v60, v63 !1470
+  br b1 !1383
+b5:
+  v88 = slotaddr %3 !1748
+  v89 = load.i32 v88 !1748
+  v90 = const.i32 35 !1757
+  v91 = icmp.eq v89, v90 !1754
+  v92 = slotaddr %18 !1748
+  store v92, v91 !1748
+  condbr v91, b9, b10 !1748
+b6:
+  v77 = fieldaddr v72, Shape.1 !1649
+  v78 = fieldaddr v77, Shape.Circle.0 !1649
+  v79 = slotaddr %16 !1649
+  v80 = load.i32 v78 !1649
+  store v79, v80 !1649
+  v81 = slotaddr %15 !1664
+  v82 = slotaddr %16 !1675
+  v83 = load.i32 v82 !1675
+  store v81, v83 !1673
+  br b5 !1631
+b7:
+  br b8 !1709
+b8:
+  v84 = slotaddr %15 !1716
+  v85 = const.i32 100 !1728
+  v86 = const.i32 0 !1727
+  v87 = isub.i32 v86, v85 !1727
+  store v84, v87 !1725
+  br b5 !1631
+b9:
+  v93 = slotaddr %10 !1763
+  v94 = load.i32 v93 !1763
+  v95 = const.i32 7 !1772
+  v96 = icmp.eq v94, v95 !1769
+  v97 = slotaddr %18 !1748
+  store v97, v96 !1748
+  br b10 !1748
+b10:
+  v98 = slotaddr %18 !1748
+  v99 = load.bool v98 !1748
+  v100 = slotaddr %17 !1748
+  store v100, v99 !1748
+  condbr v99, b11, b12 !1748
+b11:
+  v101 = slotaddr %15 !1777
+  v102 = load.i32 v101 !1777
+  v103 = const.i32 3 !1789
+  v104 = icmp.eq v102, v103 !1786
+  v105 = slotaddr %17 !1748
+  store v105, v104 !1748
+  br b12 !1748
+b12:
+  v106 = slotaddr %17 !1748
+  v107 = load.bool v106 !1748
+  condbr v107, b13, b14 !1745
+b13:
+  v108 = str s2 !1806
+  v109 = call @puts(v108) !1801
+  br b14 !1745
+b14:
+  v110 = slotaddr %3 !1833
+  v111 = load.i32 v110 !1833
+  v112 = slotaddr %10 !1841
+  v113 = load.i32 v112 !1841
+  v114 = iadd.i32 v111, v113 !1839
+  ret v114 !1826
+}

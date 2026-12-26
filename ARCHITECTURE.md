@@ -24,7 +24,8 @@ program itself, writes the result as MIR text to a temporary file, and runs
 never involved. Every suite that drives a compiler from outside - the golden
 tests, `driver.check_json`, `docs.guide_examples` and `cross.*` - runs a second
 time against it as `stage1.<name>`, with the same expectations. `unit_tests` does
-not: it links Stage 0's C++ internals, so it says nothing about Stage 1.
+not: it links Stage 0's C++ internals, so it says nothing about Stage 1, which has
+unit tests of its own in `tests/stage1/`, written in Anvil (D-0050).
 
 Stage 1 now also **reports errors as Stage 0 does**: same words, same places,
 same codes, notes, help and suggestions, in text and JSON (D-0032, D-0042).
@@ -276,6 +277,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `docs.*_examples` | Compiles every example in the documents, checks that fragments parse, and runs the programs that show their output |
 | `docs.cli_reference` | `docs/CLI.md` has every command and option that the programs' own help lists |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, debug builds included, with the Stage 1 binary as the compiler (D-0038) |
+| `stage1.unit.<name>` | Stage 1's own unit tests, in Anvil (`tests/stage1/<name>_test.anv`): its lexer, parser, checker, lowering, diagnostics, suggestions and loader, called directly and built by Stage 1 (D-0050) |
+| `stage1.recorded`, `stage2.recorded` | The compiler prints what `tests/stage1/recorded/` says: tokens, trees, types and MIR of the corpus and the golden programs, and every error message (D-0050) |
 | `bootstrap.stages` | The compiler built by itself is the same compiler: MIR, objects and executables of Stages 0 to 3 at `-O0`, at `-O2`, with `--checks` and with `-g`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
 | `stage2.<name>`   | What `stage1.<name>` runs, plus `stage2.driver` and `stage2.diagnostics` (against Stage 1), on the compiler that Stage 1 built. `ctest` runs `bootstrap.stages` first, which builds it |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |

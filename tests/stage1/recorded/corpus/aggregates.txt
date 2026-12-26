@@ -1,0 +1,1153 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-24
+Terminator 24-25
+Identifier 728-732
+ColonColon 733-735
+KwStruct 736-742
+LBrace 743-744
+Identifier 749-754
+Colon 754-755
+KwI32 756-759
+Terminator 759-760
+RBrace 760-761
+Terminator 761-762
+Identifier 842-848
+ColonColon 849-851
+KwStruct 852-858
+LBrace 859-860
+Identifier 865-866
+Colon 866-867
+KwI64 868-871
+Terminator 871-872
+Identifier 876-879
+Colon 879-880
+KwI64 881-884
+Terminator 884-885
+RBrace 885-886
+Terminator 886-887
+Identifier 888-893
+ColonColon 894-896
+KwStruct 897-903
+LBrace 904-905
+Identifier 910-911
+Colon 911-912
+KwI32 913-916
+Terminator 916-917
+Identifier 921-922
+Colon 922-923
+Identifier 924-928
+Terminator 928-929
+RBrace 929-930
+Terminator 930-931
+Identifier 1074-1081
+ColonColon 1082-1084
+KwChoice 1085-1091
+LBrace 1092-1093
+Identifier 1098-1102
+LParen 1102-1103
+Identifier 1103-1108
+Colon 1108-1109
+Identifier 1110-1115
+RParen 1115-1116
+Terminator 1116-1117
+Identifier 1121-1125
+LParen 1125-1126
+Identifier 1126-1130
+Colon 1130-1131
+KwI32 1132-1135
+Comma 1135-1136
+Identifier 1137-1142
+Colon 1142-1143
+KwI32 1144-1147
+RParen 1147-1148
+Terminator 1148-1149
+Identifier 1153-1158
+LParen 1158-1159
+Identifier 1159-1160
+Colon 1160-1161
+Identifier 1162-1168
+RParen 1168-1169
+Terminator 1169-1170
+Identifier 1174-1181
+Terminator 1181-1182
+RBrace 1182-1183
+Terminator 1183-1184
+Identifier 1281-1286
+ColonColon 1287-1289
+KwStruct 1290-1296
+LBrace 1297-1298
+Identifier 1303-1308
+Colon 1308-1309
+KwI32 1310-1313
+Terminator 1313-1314
+Identifier 1318-1324
+Colon 1324-1325
+KwI32 1326-1329
+Terminator 1329-1330
+RBrace 1330-1331
+Terminator 1331-1332
+Identifier 1333-1337
+ColonColon 1338-1340
+KwFn 1341-1343
+LParen 1343-1344
+Identifier 1344-1345
+Colon 1345-1346
+Identifier 1347-1352
+RParen 1352-1353
+Arrow 1354-1356
+KwI32 1357-1360
+LBrace 1361-1362
+KwReturn 1367-1373
+Identifier 1374-1375
+Dot 1375-1376
+Identifier 1376-1381
+Star 1382-1383
+Identifier 1384-1385
+Dot 1385-1386
+Identifier 1386-1392
+Terminator 1392-1393
+RBrace 1393-1394
+Terminator 1394-1395
+Identifier 1396-1400
+ColonColon 1401-1403
+KwFn 1404-1406
+LParen 1406-1407
+RParen 1407-1408
+Arrow 1409-1411
+KwI32 1412-1415
+LBrace 1416-1417
+Identifier 1422-1423
+Colon 1423-1424
+Identifier 1425-1429
+Terminator 1429-1430
+Identifier 1434-1435
+Dot 1435-1436
+Identifier 1436-1441
+Assign 1442-1443
+IntLit 1444-1445 3
+Terminator 1445-1446
+Identifier 1451-1452
+Colon 1452-1453
+Identifier 1454-1459
+Terminator 1459-1460
+Identifier 1464-1465
+Dot 1465-1466
+Identifier 1466-1467
+Assign 1468-1469
+IntLit 1470-1471 4
+Terminator 1471-1472
+Identifier 1476-1477
+Dot 1477-1478
+Identifier 1478-1479
+Assign 1480-1481
+Identifier 1482-1483
+Terminator 1483-1484
+Identifier 1489-1493
+ColonEq 1494-1496
+Identifier 1497-1504
+Dot 1504-1505
+Identifier 1505-1509
+LParen 1509-1510
+Identifier 1510-1511
+RParen 1511-1512
+Terminator 1512-1513
+Identifier 1517-1521
+ColonEq 1522-1524
+Identifier 1525-1532
+Dot 1532-1533
+Identifier 1533-1537
+LParen 1537-1538
+IntLit 1538-1539 5
+Comma 1539-1540
+IntLit 1541-1542 6
+RParen 1542-1543
+Terminator 1543-1544
+Identifier 1548-1555
+ColonEq 1556-1558
+Identifier 1559-1566
+Dot 1566-1567
+Identifier 1567-1574
+Terminator 1574-1575
+Identifier 1580-1583
+Colon 1583-1584
+Identifier 1585-1590
+Terminator 1590-1591
+Identifier 1595-1598
+Dot 1598-1599
+Identifier 1599-1604
+Assign 1605-1606
+IntLit 1607-1608 2
+Terminator 1608-1609
+Identifier 1613-1616
+Dot 1616-1617
+Identifier 1617-1623
+Assign 1624-1625
+IntLit 1626-1627 7
+Terminator 1627-1628
+Identifier 1633-1638
+ColonEq 1639-1641
+IntLit 1642-1643 0
+Terminator 1643-1644
+KwMatch 1648-1653
+Identifier 1654-1658
+LBrace 1659-1660
+Identifier 1669-1673
+LParen 1673-1674
+Identifier 1674-1677
+RParen 1677-1678
+Arrow 1679-1681
+LBrace 1682-1683
+Identifier 1684-1689
+PlusEq 1690-1692
+Identifier 1693-1696
+Dot 1696-1697
+Identifier 1697-1698
+Plus 1699-1700
+Identifier 1701-1704
+Dot 1704-1705
+Identifier 1705-1706
+Dot 1706-1707
+Identifier 1707-1712
+RBrace 1713-1714
+Terminator 1714-1715
+Identifier 1723-1727
+LParen 1727-1728
+Identifier 1728-1729
+Comma 1729-1730
+Identifier 1731-1732
+RParen 1732-1733
+Arrow 1734-1736
+LBrace 1737-1738
+Identifier 1739-1744
+PlusEq 1745-1747
+Identifier 1748-1749
+Plus 1750-1751
+Identifier 1752-1753
+RBrace 1754-1755
+Terminator 1755-1756
+Identifier 1764-1765
+Arrow 1766-1768
+LBrace 1769-1770
+Identifier 1771-1776
+PlusEq 1777-1779
+IntLit 1780-1781 0
+RBrace 1782-1783
+Terminator 1783-1784
+RBrace 1788-1789
+Terminator 1789-1790
+KwMatch 1794-1799
+Identifier 1800-1804
+LBrace 1805-1806
+Identifier 1815-1819
+LParen 1819-1820
+Identifier 1820-1823
+RParen 1823-1824
+Arrow 1825-1827
+LBrace 1828-1829
+Identifier 1830-1835
+PlusEq 1836-1838
+Identifier 1839-1842
+Dot 1842-1843
+Identifier 1843-1844
+RBrace 1845-1846
+Terminator 1846-1847
+Identifier 1855-1859
+LParen 1859-1860
+Identifier 1860-1861
+Comma 1861-1862
+Identifier 1863-1864
+RParen 1864-1865
+Arrow 1866-1868
+LBrace 1869-1870
+Identifier 1871-1876
+PlusEq 1877-1879
+Identifier 1880-1881
+Star 1882-1883
+Identifier 1884-1885
+RBrace 1886-1887
+Terminator 1887-1888
+Identifier 1896-1897
+Arrow 1898-1900
+LBrace 1901-1902
+Identifier 1903-1908
+PlusEq 1909-1911
+IntLit 1912-1913 0
+RBrace 1914-1915
+Terminator 1915-1916
+RBrace 1920-1921
+Terminator 1921-1922
+KwMatch 1926-1931
+Identifier 1932-1939
+LBrace 1940-1941
+Identifier 1950-1957
+Arrow 1958-1960
+LBrace 1961-1962
+Identifier 1963-1968
+PlusEq 1969-1971
+IntLit 1972-1973 1
+RBrace 1974-1975
+Terminator 1975-1976
+Identifier 1984-1985
+Arrow 1986-1988
+LBrace 1989-1990
+Identifier 1991-1996
+PlusEq 1997-1999
+IntLit 2000-2003 100
+RBrace 2004-2005
+Terminator 2005-2006
+RBrace 2010-2011
+Terminator 2011-2012
+KwReturn 2016-2022
+Identifier 2023-2028
+Plus 2029-2030
+Identifier 2031-2035
+LParen 2035-2036
+Identifier 2036-2039
+RParen 2039-2040
+Terminator 2040-2041
+RBrace 2041-2042
+Terminator 2042-2043
+Eof 2043-2043
+=== ast
+(file (module corpus.aggregates)
+  (struct Deep
+    (field scale (prim i32)))
+  (struct Unused
+    (field k (prim i64))
+    (field pad (prim i64)))
+  (struct Inner
+    (field a (prim i32))
+    (field b (named Deep)))
+  (choice Wrapped
+    (case Held (inner (named Inner)))
+    (case Pair (left (prim i32)) (right (prim i32)))
+    (case Ghost (u (named Unused)))
+    (case Nothing))
+  (struct Sized
+    (field width (prim i32))
+    (field height (prim i32)))
+  (fn area ((s (named Sized))) (prim i32)
+    (block
+      (return (bin mul (field (ident s) width) (field (ident s) height)))))
+  (fn main () (prim i32)
+    (block
+      (var d (named Deep) _)
+      (assign = (field (ident d) scale) (int 3))
+      (var i (named Inner) _)
+      (assign = (field (ident i) a) (int 4))
+      (assign = (field (ident i) b) (ident d))
+      (var held _ (call (field (ident Wrapped) Held) (ident i)))
+      (var pair _ (call (field (ident Wrapped) Pair) (int 5) (int 6)))
+      (var nothing _ (field (ident Wrapped) Nothing))
+      (var box (named Sized) _)
+      (assign = (field (ident box) width) (int 2))
+      (assign = (field (ident box) height) (int 7))
+      (var total _ (int 0))
+      (match (ident held)
+        (arm (pat case Held (got))
+          (block
+            (assign += (ident total) (bin add (field (ident got) a) (field (field (ident got) b) scale)))))
+        (arm (pat case Pair (l r))
+          (block
+            (assign += (ident total) (bin add (ident l) (ident r)))))
+        (arm (pat _)
+          (block
+            (assign += (ident total) (int 0)))))
+      (match (ident pair)
+        (arm (pat case Held (got))
+          (block
+            (assign += (ident total) (field (ident got) a))))
+        (arm (pat case Pair (l r))
+          (block
+            (assign += (ident total) (bin mul (ident l) (ident r)))))
+        (arm (pat _)
+          (block
+            (assign += (ident total) (int 0)))))
+      (match (ident nothing)
+        (arm (pat case Nothing)
+          (block
+            (assign += (ident total) (int 1))))
+        (arm (pat _)
+          (block
+            (assign += (ident total) (int 100)))))
+      (return (bin add (ident total) (call (ident area) (ident box)))))))
+=== types
+D Deep Deep
+F scale i32
+D Unused Unused
+F k i64
+F pad i64
+D Inner Inner
+F a i32
+F b Deep
+D Wrapped Wrapped
+C Held
+F inner Inner
+C Pair
+F left i32
+F right i32
+C Ghost
+F u Unused
+C Nothing
+D Sized Sized
+F width i32
+F height i32
+D area fn(Sized) -> i32
+V s Sized
+E 1374-1392 i32
+E 1374-1381 i32
+E 1374-1375 Sized
+E 1384-1392 i32
+E 1384-1385 Sized
+D main fn() -> i32
+V d Deep
+E 1434-1441 i32
+E 1434-1435 Deep
+E 1444-1445 i32
+V i Inner
+E 1464-1467 i32
+E 1464-1465 Inner
+E 1470-1471 i32
+E 1476-1479 Deep
+E 1476-1477 Inner
+E 1482-1483 Deep
+V held Wrapped
+E 1497-1512 Wrapped
+E 1497-1509 fn(Inner) -> Wrapped
+E 1497-1504 Wrapped
+E 1510-1511 Inner
+V pair Wrapped
+E 1525-1543 Wrapped
+E 1525-1537 fn(i32, i32) -> Wrapped
+E 1525-1532 Wrapped
+E 1538-1539 i32
+E 1541-1542 i32
+V nothing Wrapped
+E 1559-1574 Wrapped
+E 1559-1566 Wrapped
+V box Sized
+E 1595-1604 i32
+E 1595-1598 Sized
+E 1607-1608 i32
+E 1613-1623 i32
+E 1613-1616 Sized
+E 1626-1627 i32
+V total i32
+E 1642-1643 i32
+E 1654-1658 Wrapped
+V got Inner
+E 1684-1689 i32
+E 1693-1712 i32
+E 1693-1698 i32
+E 1693-1696 Inner
+E 1701-1712 i32
+E 1701-1706 Deep
+E 1701-1704 Inner
+V l i32
+V r i32
+E 1739-1744 i32
+E 1748-1753 i32
+E 1748-1749 i32
+E 1752-1753 i32
+E 1771-1776 i32
+E 1780-1781 i32
+E 1800-1804 Wrapped
+V got Inner
+E 1830-1835 i32
+E 1839-1844 i32
+E 1839-1842 Inner
+V l i32
+V r i32
+E 1871-1876 i32
+E 1880-1885 i32
+E 1880-1881 i32
+E 1884-1885 i32
+E 1903-1908 i32
+E 1912-1913 i32
+E 1932-1939 Wrapped
+E 1963-1968 i32
+E 1972-1973 i32
+E 1991-1996 i32
+E 2000-2003 i32
+E 2023-2040 i32
+E 2023-2028 i32
+E 2031-2040 i32
+E 2031-2035 fn(Sized) -> i32
+E 2036-2039 Sized
+=== mir -g
+module corpus.aggregates
+file f1 "aggregates.anv" 25 1 53 2 71 79 75 50 2 80 73 78 75 63 1 17 15 2 1 79 19 11 13 2 1 18 11 12 2 1 80 62 20 23 32 21 12 2 1 80 16 18 15 16 2 1 30 30 2 1 22 12 16 1 13 12 12 1 28 31 31 1 15 18 19 1 15 17 54 41 28 6 17 40 41 28 6 20 34 30 6 29 2 0
+type @Sized = struct { i32, i32 } !f1:1281 width:1303 height:1318
+type @Deep = struct { i32 } !f1:728 scale:749
+type @Inner = struct { i32, Deep } !f1:888 a:910 b:921
+type @Wrapped = choice { Held(Inner), Pair(i32, i32), Ghost(Unused), Nothing() } !f1:1074 Held:1098 inner:1103 Pair:1121 left:1126 right:1137 Ghost:1153 u:1159 Nothing:1174
+type @Unused = struct { i64, i64 } !f1:842 k:865 pad:876
+type @Wrapped.Held = struct { Inner }
+type @Wrapped.Pair = struct { i32, i32 }
+fn @corpus.aggregates.area(Sized) -> i32 { !f1:1333
+  slot %0: Sized ; s (param) !1344 1361-1394
+b0:
+  v1 = slotaddr %0 !1374
+  v2 = fieldaddr v1, Sized.0 !1376
+  v3 = load.i32 v2 !1374
+  v4 = slotaddr %0 !1384
+  v5 = fieldaddr v4, Sized.1 !1386
+  v6 = load.i32 v5 !1384
+  v7 = imul.i32 v3, v6 !1382
+  ret v7 !1367
+}
+fn @main() -> i32 { !f1:1396
+  slot %0: Deep ; d !1422 1416-2042
+  slot %1: Inner ; i !1451 1416-2042
+  slot %2: Wrapped ; held !1489 1416-2042
+  slot %3: Wrapped ; choice.tmp
+  slot %4: Wrapped ; pair !1517 1416-2042
+  slot %5: Wrapped ; choice.tmp
+  slot %6: Wrapped ; nothing !1548 1416-2042
+  slot %7: Wrapped ; choice.tmp
+  slot %8: Sized ; box !1580 1416-2042
+  slot %9: i32 ; total !1633 1416-2042
+  slot %10: Inner ; got !1669 1682-1714
+  slot %11: i32 ; l !1723 1737-1755
+  slot %12: i32 ; r !1723 1737-1755
+  slot %13: Inner ; got !1815 1828-1846
+  slot %14: i32 ; l !1855 1869-1887
+  slot %15: i32 ; r !1855 1869-1887
+  slot %16: Sized ; arg.tmp
+b0:
+  v1 = slotaddr %0 !1434
+  v2 = fieldaddr v1, Deep.0 !1436
+  v3 = const.i32 3 !1444
+  store v2, v3 !1442
+  v4 = slotaddr %1 !1464
+  v5 = fieldaddr v4, Inner.0 !1466
+  v6 = const.i32 4 !1470
+  store v5, v6 !1468
+  v7 = slotaddr %1 !1476
+  v8 = fieldaddr v7, Inner.1 !1478
+  v9 = slotaddr %0 !1482
+  memcopy.Deep v8, v9 !1480
+  v10 = slotaddr %3 !1497
+  memzero.Wrapped v10 !1497
+  v11 = fieldaddr v10, Wrapped.0 !1497
+  v12 = const.u32 0 !1497
+  store v11, v12 !1497
+  v13 = fieldaddr v10, Wrapped.1 !1497
+  v14 = fieldaddr v13, Wrapped.Held.0 !1510
+  v15 = slotaddr %1 !1510
+  memcopy.Inner v14, v15 !1510
+  v16 = slotaddr %2 !1489
+  memcopy.Wrapped v16, v10 !1489
+  v17 = slotaddr %5 !1525
+  memzero.Wrapped v17 !1525
+  v18 = fieldaddr v17, Wrapped.0 !1525
+  v19 = const.u32 1 !1525
+  store v18, v19 !1525
+  v20 = fieldaddr v17, Wrapped.1 !1525
+  v21 = fieldaddr v20, Wrapped.Pair.0 !1538
+  v22 = const.i32 5 !1538
+  store v21, v22 !1538
+  v23 = fieldaddr v20, Wrapped.Pair.1 !1541
+  v24 = const.i32 6 !1541
+  store v23, v24 !1541
+  v25 = slotaddr %4 !1517
+  memcopy.Wrapped v25, v17 !1517
+  v26 = slotaddr %7 !1559
+  memzero.Wrapped v26 !1559
+  v27 = fieldaddr v26, Wrapped.0 !1559
+  v28 = const.u32 3 !1559
+  store v27, v28 !1559
+  v29 = slotaddr %6 !1548
+  memcopy.Wrapped v29, v26 !1548
+  v30 = slotaddr %8 !1595
+  v31 = fieldaddr v30, Sized.0 !1599
+  v32 = const.i32 2 !1607
+  store v31, v32 !1605
+  v33 = slotaddr %8 !1613
+  v34 = fieldaddr v33, Sized.1 !1617
+  v35 = const.i32 7 !1626
+  store v34, v35 !1624
+  v36 = const.i32 0 !1642
+  v37 = slotaddr %9 !1633
+  store v37, v36 !1633
+  v38 = slotaddr %2 !1654
+  v39 = fieldaddr v38, Wrapped.0 !1648
+  v40 = load.u32 v39 !1648
+  v41 = const.u32 0 !1669
+  v42 = icmp.eq v40, v41 !1669
+  condbr v42, b2, b3 !1669
+b1:
+  v78 = slotaddr %4 !1800
+  v79 = fieldaddr v78, Wrapped.0 !1794
+  v80 = load.u32 v79 !1794
+  v81 = const.u32 0 !1815
+  v82 = icmp.eq v80, v81 !1815
+  condbr v82, b8, b9 !1815
+b2:
+  v43 = fieldaddr v38, Wrapped.1 !1669
+  v44 = fieldaddr v43, Wrapped.Held.0 !1669
+  v45 = slotaddr %10 !1669
+  memcopy.Inner v45, v44 !1669
+  v46 = slotaddr %9 !1684
+  v47 = load.i32 v46 !1690
+  v48 = slotaddr %10 !1693
+  v49 = fieldaddr v48, Inner.0 !1697
+  v50 = load.i32 v49 !1693
+  v51 = slotaddr %10 !1701
+  v52 = fieldaddr v51, Inner.1 !1705
+  v53 = fieldaddr v52, Deep.0 !1707
+  v54 = load.i32 v53 !1701
+  v55 = iadd.i32 v50, v54 !1699
+  v56 = iadd.i32 v47, v55 !1690
+  store v46, v56 !1690
+  br b1 !1648
+b3:
+  v57 = const.u32 1 !1723
+  v58 = icmp.eq v40, v57 !1723
+  condbr v58, b4, b5 !1723
+b4:
+  v59 = fieldaddr v38, Wrapped.1 !1723
+  v60 = fieldaddr v59, Wrapped.Pair.0 !1723
+  v61 = slotaddr %11 !1723
+  v62 = load.i32 v60 !1723
+  store v61, v62 !1723
+  v63 = fieldaddr v59, Wrapped.Pair.1 !1723
+  v64 = slotaddr %12 !1723
+  v65 = load.i32 v63 !1723
+  store v64, v65 !1723
+  v66 = slotaddr %9 !1739
+  v67 = load.i32 v66 !1745
+  v68 = slotaddr %11 !1748
+  v69 = load.i32 v68 !1748
+  v70 = slotaddr %12 !1752
+  v71 = load.i32 v70 !1752
+  v72 = iadd.i32 v69, v71 !1750
+  v73 = iadd.i32 v67, v72 !1745
+  store v66, v73 !1745
+  br b1 !1648
+b5:
+  br b6 !1764
+b6:
+  v74 = slotaddr %9 !1771
+  v75 = load.i32 v74 !1777
+  v76 = const.i32 0 !1780
+  v77 = iadd.i32 v75, v76 !1777
+  store v74, v77 !1777
+  br b1 !1648
+b7:
+  v113 = slotaddr %6 !1932
+  v114 = fieldaddr v113, Wrapped.0 !1926
+  v115 = load.u32 v114 !1926
+  v116 = const.u32 3 !1950
+  v117 = icmp.eq v115, v116 !1950
+  condbr v117, b14, b15 !1950
+b8:
+  v83 = fieldaddr v78, Wrapped.1 !1815
+  v84 = fieldaddr v83, Wrapped.Held.0 !1815
+  v85 = slotaddr %13 !1815
+  memcopy.Inner v85, v84 !1815
+  v86 = slotaddr %9 !1830
+  v87 = load.i32 v86 !1836
+  v88 = slotaddr %13 !1839
+  v89 = fieldaddr v88, Inner.0 !1843
+  v90 = load.i32 v89 !1839
+  v91 = iadd.i32 v87, v90 !1836
+  store v86, v91 !1836
+  br b7 !1794
+b9:
+  v92 = const.u32 1 !1855
+  v93 = icmp.eq v80, v92 !1855
+  condbr v93, b10, b11 !1855
+b10:
+  v94 = fieldaddr v78, Wrapped.1 !1855
+  v95 = fieldaddr v94, Wrapped.Pair.0 !1855
+  v96 = slotaddr %14 !1855
+  v97 = load.i32 v95 !1855
+  store v96, v97 !1855
+  v98 = fieldaddr v94, Wrapped.Pair.1 !1855
+  v99 = slotaddr %15 !1855
+  v100 = load.i32 v98 !1855
+  store v99, v100 !1855
+  v101 = slotaddr %9 !1871
+  v102 = load.i32 v101 !1877
+  v103 = slotaddr %14 !1880
+  v104 = load.i32 v103 !1880
+  v105 = slotaddr %15 !1884
+  v106 = load.i32 v105 !1884
+  v107 = imul.i32 v104, v106 !1882
+  v108 = iadd.i32 v102, v107 !1877
+  store v101, v108 !1877
+  br b7 !1794
+b11:
+  br b12 !1896
+b12:
+  v109 = slotaddr %9 !1903
+  v110 = load.i32 v109 !1909
+  v111 = const.i32 0 !1912
+  v112 = iadd.i32 v110, v111 !1909
+  store v109, v112 !1909
+  br b7 !1794
+b13:
+  v126 = slotaddr %9 !2023
+  v127 = load.i32 v126 !2023
+  v128 = slotaddr %8 !2036
+  v129 = slotaddr %16 !2036
+  memcopy.Sized v129, v128 !2036
+  v130 = call @corpus.aggregates.area(v129) !2031
+  v131 = iadd.i32 v127, v130 !2029
+  ret v131 !2016
+b14:
+  v118 = slotaddr %9 !1963
+  v119 = load.i32 v118 !1969
+  v120 = const.i32 1 !1972
+  v121 = iadd.i32 v119, v120 !1969
+  store v118, v121 !1969
+  br b13 !1926
+b15:
+  br b16 !1984
+b16:
+  v122 = slotaddr %9 !1991
+  v123 = load.i32 v122 !1997
+  v124 = const.i32 100 !2000
+  v125 = iadd.i32 v123, v124 !1997
+  store v122, v125 !1997
+  br b13 !1926
+}
+=== mir -g --checks
+module corpus.aggregates
+file f1 "aggregates.anv" 25 1 53 2 71 79 75 50 2 80 73 78 75 63 1 17 15 2 1 79 19 11 13 2 1 18 11 12 2 1 80 62 20 23 32 21 12 2 1 80 16 18 15 16 2 1 30 30 2 1 22 12 16 1 13 12 12 1 28 31 31 1 15 18 19 1 15 17 54 41 28 6 17 40 41 28 6 20 34 30 6 29 2 0
+type @Sized = struct { i32, i32 } !f1:1281 width:1303 height:1318
+type @Deep = struct { i32 } !f1:728 scale:749
+type @Inner = struct { i32, Deep } !f1:888 a:910 b:921
+type @Wrapped = choice { Held(Inner), Pair(i32, i32), Ghost(Unused), Nothing() } !f1:1074 Held:1098 inner:1103 Pair:1121 left:1126 right:1137 Ghost:1153 u:1159 Nothing:1174
+type @Unused = struct { i64, i64 } !f1:842 k:865 pad:876
+type @Wrapped.Held = struct { Inner }
+type @Wrapped.Pair = struct { i32, i32 }
+str s0 = "corpus.aggregates.area"
+str s1 = "aggregates.anv"
+str s2 = "main"
+fn @corpus.aggregates.area(Sized) -> i32 { !f1:1333
+  slot %0: Sized ; s (param) !1344 1361-1394
+  slot %1: Frame ; panic.frame
+b0:
+  v1 = slotaddr %1 !1333
+  v2 = globaladdr @std.panic.top !1333
+  v3 = load.^Frame v2 !1333
+  v4 = fieldaddr v1, Frame.0 !1333
+  store v4, v3 !1333
+  v5 = str s0 !1333
+  v6 = fieldaddr v1, Frame.1 !1333
+  store v6, v5 !1333
+  v7 = str s1 !1333
+  v8 = fieldaddr v1, Frame.2 !1333
+  store v8, v7 !1333
+  v9 = globaladdr @std.panic.top !1333
+  store v9, v1 !1333
+  v10 = const.i32 48 !1367
+  v11 = fieldaddr v1, Frame.3 !1367
+  store v11, v10 !1367
+  v12 = const.i32 5 !1367
+  v13 = fieldaddr v1, Frame.4 !1367
+  store v13, v12 !1367
+  v14 = slotaddr %0 !1374
+  v15 = fieldaddr v14, Sized.0 !1376
+  v16 = load.i32 v15 !1374
+  v17 = slotaddr %0 !1384
+  v18 = fieldaddr v17, Sized.1 !1386
+  v19 = load.i32 v18 !1384
+  v20 = imul.i32 v16, v19 !1382
+  v21 = fieldaddr v1, Frame.0 !1367
+  v22 = load.^Frame v21 !1367
+  v23 = globaladdr @std.panic.top !1367
+  store v23, v22 !1367
+  ret v20 !1367
+}
+fn @main() -> i32 { !f1:1396
+  slot %0: Frame ; panic.frame
+  slot %1: Deep ; d !1422 1416-2042
+  slot %2: Inner ; i !1451 1416-2042
+  slot %3: Wrapped ; held !1489 1416-2042
+  slot %4: Wrapped ; choice.tmp
+  slot %5: Wrapped ; pair !1517 1416-2042
+  slot %6: Wrapped ; choice.tmp
+  slot %7: Wrapped ; nothing !1548 1416-2042
+  slot %8: Wrapped ; choice.tmp
+  slot %9: Sized ; box !1580 1416-2042
+  slot %10: i32 ; total !1633 1416-2042
+  slot %11: Inner ; got !1669 1682-1714
+  slot %12: i32 ; l !1723 1737-1755
+  slot %13: i32 ; r !1723 1737-1755
+  slot %14: Inner ; got !1815 1828-1846
+  slot %15: i32 ; l !1855 1869-1887
+  slot %16: i32 ; r !1855 1869-1887
+  slot %17: Sized ; arg.tmp
+b0:
+  v1 = slotaddr %0 !1396
+  v2 = globaladdr @std.panic.top !1396
+  v3 = load.^Frame v2 !1396
+  v4 = fieldaddr v1, Frame.0 !1396
+  store v4, v3 !1396
+  v5 = str s2 !1396
+  v6 = fieldaddr v1, Frame.1 !1396
+  store v6, v5 !1396
+  v7 = str s1 !1396
+  v8 = fieldaddr v1, Frame.2 !1396
+  store v8, v7 !1396
+  v9 = globaladdr @std.panic.top !1396
+  store v9, v1 !1396
+  call @std.panic.install() !1396
+  v10 = const.i32 52 !1422
+  v11 = fieldaddr v1, Frame.3 !1422
+  store v11, v10 !1422
+  v12 = const.i32 5 !1422
+  v13 = fieldaddr v1, Frame.4 !1422
+  store v13, v12 !1422
+  v14 = const.i32 53 !1434
+  v15 = fieldaddr v1, Frame.3 !1434
+  store v15, v14 !1434
+  v16 = const.i32 5 !1434
+  v17 = fieldaddr v1, Frame.4 !1434
+  store v17, v16 !1434
+  v18 = slotaddr %1 !1434
+  v19 = fieldaddr v18, Deep.0 !1436
+  v20 = const.i32 3 !1444
+  store v19, v20 !1442
+  v21 = const.i32 55 !1451
+  v22 = fieldaddr v1, Frame.3 !1451
+  store v22, v21 !1451
+  v23 = const.i32 5 !1451
+  v24 = fieldaddr v1, Frame.4 !1451
+  store v24, v23 !1451
+  v25 = const.i32 56 !1464
+  v26 = fieldaddr v1, Frame.3 !1464
+  store v26, v25 !1464
+  v27 = const.i32 5 !1464
+  v28 = fieldaddr v1, Frame.4 !1464
+  store v28, v27 !1464
+  v29 = slotaddr %2 !1464
+  v30 = fieldaddr v29, Inner.0 !1466
+  v31 = const.i32 4 !1470
+  store v30, v31 !1468
+  v32 = const.i32 57 !1476
+  v33 = fieldaddr v1, Frame.3 !1476
+  store v33, v32 !1476
+  v34 = const.i32 5 !1476
+  v35 = fieldaddr v1, Frame.4 !1476
+  store v35, v34 !1476
+  v36 = slotaddr %2 !1476
+  v37 = fieldaddr v36, Inner.1 !1478
+  v38 = slotaddr %1 !1482
+  memcopy.Deep v37, v38 !1480
+  v39 = const.i32 59 !1489
+  v40 = fieldaddr v1, Frame.3 !1489
+  store v40, v39 !1489
+  v41 = const.i32 5 !1489
+  v42 = fieldaddr v1, Frame.4 !1489
+  store v42, v41 !1489
+  v43 = slotaddr %4 !1497
+  memzero.Wrapped v43 !1497
+  v44 = fieldaddr v43, Wrapped.0 !1497
+  v45 = const.u32 0 !1497
+  store v44, v45 !1497
+  v46 = fieldaddr v43, Wrapped.1 !1497
+  v47 = fieldaddr v46, Wrapped.Held.0 !1510
+  v48 = slotaddr %2 !1510
+  memcopy.Inner v47, v48 !1510
+  v49 = slotaddr %3 !1489
+  memcopy.Wrapped v49, v43 !1489
+  v50 = const.i32 60 !1517
+  v51 = fieldaddr v1, Frame.3 !1517
+  store v51, v50 !1517
+  v52 = const.i32 5 !1517
+  v53 = fieldaddr v1, Frame.4 !1517
+  store v53, v52 !1517
+  v54 = slotaddr %6 !1525
+  memzero.Wrapped v54 !1525
+  v55 = fieldaddr v54, Wrapped.0 !1525
+  v56 = const.u32 1 !1525
+  store v55, v56 !1525
+  v57 = fieldaddr v54, Wrapped.1 !1525
+  v58 = fieldaddr v57, Wrapped.Pair.0 !1538
+  v59 = const.i32 5 !1538
+  store v58, v59 !1538
+  v60 = fieldaddr v57, Wrapped.Pair.1 !1541
+  v61 = const.i32 6 !1541
+  store v60, v61 !1541
+  v62 = slotaddr %5 !1517
+  memcopy.Wrapped v62, v54 !1517
+  v63 = const.i32 61 !1548
+  v64 = fieldaddr v1, Frame.3 !1548
+  store v64, v63 !1548
+  v65 = const.i32 5 !1548
+  v66 = fieldaddr v1, Frame.4 !1548
+  store v66, v65 !1548
+  v67 = slotaddr %8 !1559
+  memzero.Wrapped v67 !1559
+  v68 = fieldaddr v67, Wrapped.0 !1559
+  v69 = const.u32 3 !1559
+  store v68, v69 !1559
+  v70 = slotaddr %7 !1548
+  memcopy.Wrapped v70, v67 !1548
+  v71 = const.i32 63 !1580
+  v72 = fieldaddr v1, Frame.3 !1580
+  store v72, v71 !1580
+  v73 = const.i32 5 !1580
+  v74 = fieldaddr v1, Frame.4 !1580
+  store v74, v73 !1580
+  v75 = const.i32 64 !1595
+  v76 = fieldaddr v1, Frame.3 !1595
+  store v76, v75 !1595
+  v77 = const.i32 5 !1595
+  v78 = fieldaddr v1, Frame.4 !1595
+  store v78, v77 !1595
+  v79 = slotaddr %9 !1595
+  v80 = fieldaddr v79, Sized.0 !1599
+  v81 = const.i32 2 !1607
+  store v80, v81 !1605
+  v82 = const.i32 65 !1613
+  v83 = fieldaddr v1, Frame.3 !1613
+  store v83, v82 !1613
+  v84 = const.i32 5 !1613
+  v85 = fieldaddr v1, Frame.4 !1613
+  store v85, v84 !1613
+  v86 = slotaddr %9 !1613
+  v87 = fieldaddr v86, Sized.1 !1617
+  v88 = const.i32 7 !1626
+  store v87, v88 !1624
+  v89 = const.i32 67 !1633
+  v90 = fieldaddr v1, Frame.3 !1633
+  store v90, v89 !1633
+  v91 = const.i32 5 !1633
+  v92 = fieldaddr v1, Frame.4 !1633
+  store v92, v91 !1633
+  v93 = const.i32 0 !1642
+  v94 = slotaddr %10 !1633
+  store v94, v93 !1633
+  v95 = const.i32 68 !1648
+  v96 = fieldaddr v1, Frame.3 !1648
+  store v96, v95 !1648
+  v97 = const.i32 5 !1648
+  v98 = fieldaddr v1, Frame.4 !1648
+  store v98, v97 !1648
+  v99 = slotaddr %3 !1654
+  v100 = fieldaddr v99, Wrapped.0 !1648
+  v101 = load.u32 v100 !1648
+  v102 = const.u32 0 !1669
+  v103 = icmp.eq v101, v102 !1669
+  condbr v103, b2, b3 !1669
+b1:
+  v151 = const.i32 73 !1794
+  v152 = fieldaddr v1, Frame.3 !1794
+  store v152, v151 !1794
+  v153 = const.i32 5 !1794
+  v154 = fieldaddr v1, Frame.4 !1794
+  store v154, v153 !1794
+  v155 = slotaddr %5 !1800
+  v156 = fieldaddr v155, Wrapped.0 !1794
+  v157 = load.u32 v156 !1794
+  v158 = const.u32 0 !1815
+  v159 = icmp.eq v157, v158 !1815
+  condbr v159, b8, b9 !1815
+b2:
+  v104 = fieldaddr v99, Wrapped.1 !1669
+  v105 = fieldaddr v104, Wrapped.Held.0 !1669
+  v106 = slotaddr %11 !1669
+  memcopy.Inner v106, v105 !1669
+  v107 = const.i32 69 !1684
+  v108 = fieldaddr v1, Frame.3 !1684
+  store v108, v107 !1684
+  v109 = const.i32 24 !1684
+  v110 = fieldaddr v1, Frame.4 !1684
+  store v110, v109 !1684
+  v111 = slotaddr %10 !1684
+  v112 = load.i32 v111 !1690
+  v113 = slotaddr %11 !1693
+  v114 = fieldaddr v113, Inner.0 !1697
+  v115 = load.i32 v114 !1693
+  v116 = slotaddr %11 !1701
+  v117 = fieldaddr v116, Inner.1 !1705
+  v118 = fieldaddr v117, Deep.0 !1707
+  v119 = load.i32 v118 !1701
+  v120 = iadd.i32 v115, v119 !1699
+  v121 = iadd.i32 v112, v120 !1690
+  store v111, v121 !1690
+  br b1 !1648
+b3:
+  v122 = const.u32 1 !1723
+  v123 = icmp.eq v101, v122 !1723
+  condbr v123, b4, b5 !1723
+b4:
+  v124 = fieldaddr v99, Wrapped.1 !1723
+  v125 = fieldaddr v124, Wrapped.Pair.0 !1723
+  v126 = slotaddr %12 !1723
+  v127 = load.i32 v125 !1723
+  store v126, v127 !1723
+  v128 = fieldaddr v124, Wrapped.Pair.1 !1723
+  v129 = slotaddr %13 !1723
+  v130 = load.i32 v128 !1723
+  store v129, v130 !1723
+  v131 = const.i32 70 !1739
+  v132 = fieldaddr v1, Frame.3 !1739
+  store v132, v131 !1739
+  v133 = const.i32 25 !1739
+  v134 = fieldaddr v1, Frame.4 !1739
+  store v134, v133 !1739
+  v135 = slotaddr %10 !1739
+  v136 = load.i32 v135 !1745
+  v137 = slotaddr %12 !1748
+  v138 = load.i32 v137 !1748
+  v139 = slotaddr %13 !1752
+  v140 = load.i32 v139 !1752
+  v141 = iadd.i32 v138, v140 !1750
+  v142 = iadd.i32 v136, v141 !1745
+  store v135, v142 !1745
+  br b1 !1648
+b5:
+  br b6 !1764
+b6:
+  v143 = const.i32 71 !1771
+  v144 = fieldaddr v1, Frame.3 !1771
+  store v144, v143 !1771
+  v145 = const.i32 16 !1771
+  v146 = fieldaddr v1, Frame.4 !1771
+  store v146, v145 !1771
+  v147 = slotaddr %10 !1771
+  v148 = load.i32 v147 !1777
+  v149 = const.i32 0 !1780
+  v150 = iadd.i32 v148, v149 !1777
+  store v147, v150 !1777
+  br b1 !1648
+b7:
+  v202 = const.i32 78 !1926
+  v203 = fieldaddr v1, Frame.3 !1926
+  store v203, v202 !1926
+  v204 = const.i32 5 !1926
+  v205 = fieldaddr v1, Frame.4 !1926
+  store v205, v204 !1926
+  v206 = slotaddr %7 !1932
+  v207 = fieldaddr v206, Wrapped.0 !1926
+  v208 = load.u32 v207 !1926
+  v209 = const.u32 3 !1950
+  v210 = icmp.eq v208, v209 !1950
+  condbr v210, b14, b15 !1950
+b8:
+  v160 = fieldaddr v155, Wrapped.1 !1815
+  v161 = fieldaddr v160, Wrapped.Held.0 !1815
+  v162 = slotaddr %14 !1815
+  memcopy.Inner v162, v161 !1815
+  v163 = const.i32 74 !1830
+  v164 = fieldaddr v1, Frame.3 !1830
+  store v164, v163 !1830
+  v165 = const.i32 24 !1830
+  v166 = fieldaddr v1, Frame.4 !1830
+  store v166, v165 !1830
+  v167 = slotaddr %10 !1830
+  v168 = load.i32 v167 !1836
+  v169 = slotaddr %14 !1839
+  v170 = fieldaddr v169, Inner.0 !1843
+  v171 = load.i32 v170 !1839
+  v172 = iadd.i32 v168, v171 !1836
+  store v167, v172 !1836
+  br b7 !1794
+b9:
+  v173 = const.u32 1 !1855
+  v174 = icmp.eq v157, v173 !1855
+  condbr v174, b10, b11 !1855
+b10:
+  v175 = fieldaddr v155, Wrapped.1 !1855
+  v176 = fieldaddr v175, Wrapped.Pair.0 !1855
+  v177 = slotaddr %15 !1855
+  v178 = load.i32 v176 !1855
+  store v177, v178 !1855
+  v179 = fieldaddr v175, Wrapped.Pair.1 !1855
+  v180 = slotaddr %16 !1855
+  v181 = load.i32 v179 !1855
+  store v180, v181 !1855
+  v182 = const.i32 75 !1871
+  v183 = fieldaddr v1, Frame.3 !1871
+  store v183, v182 !1871
+  v184 = const.i32 25 !1871
+  v185 = fieldaddr v1, Frame.4 !1871
+  store v185, v184 !1871
+  v186 = slotaddr %10 !1871
+  v187 = load.i32 v186 !1877
+  v188 = slotaddr %15 !1880
+  v189 = load.i32 v188 !1880
+  v190 = slotaddr %16 !1884
+  v191 = load.i32 v190 !1884
+  v192 = imul.i32 v189, v191 !1882
+  v193 = iadd.i32 v187, v192 !1877
+  store v186, v193 !1877
+  br b7 !1794
+b11:
+  br b12 !1896
+b12:
+  v194 = const.i32 76 !1903
+  v195 = fieldaddr v1, Frame.3 !1903
+  store v195, v194 !1903
+  v196 = const.i32 16 !1903
+  v197 = fieldaddr v1, Frame.4 !1903
+  store v197, v196 !1903
+  v198 = slotaddr %10 !1903
+  v199 = load.i32 v198 !1909
+  v200 = const.i32 0 !1912
+  v201 = iadd.i32 v199, v200 !1909
+  store v198, v201 !1909
+  br b7 !1794
+b13:
+  v227 = const.i32 82 !2016
+  v228 = fieldaddr v1, Frame.3 !2016
+  store v228, v227 !2016
+  v229 = const.i32 5 !2016
+  v230 = fieldaddr v1, Frame.4 !2016
+  store v230, v229 !2016
+  v231 = slotaddr %10 !2023
+  v232 = load.i32 v231 !2023
+  v233 = slotaddr %9 !2036
+  v234 = slotaddr %17 !2036
+  memcopy.Sized v234, v233 !2036
+  v235 = const.i32 82 !2031
+  v236 = fieldaddr v1, Frame.3 !2031
+  store v236, v235 !2031
+  v237 = const.i32 20 !2031
+  v238 = fieldaddr v1, Frame.4 !2031
+  store v238, v237 !2031
+  v239 = call @corpus.aggregates.area(v234) !2031
+  v240 = iadd.i32 v232, v239 !2029
+  v241 = fieldaddr v1, Frame.0 !2016
+  v242 = load.^Frame v241 !2016
+  v243 = globaladdr @std.panic.top !2016
+  store v243, v242 !2016
+  ret v240 !2016
+b14:
+  v211 = const.i32 79 !1963
+  v212 = fieldaddr v1, Frame.3 !1963
+  store v212, v211 !1963
+  v213 = const.i32 22 !1963
+  v214 = fieldaddr v1, Frame.4 !1963
+  store v214, v213 !1963
+  v215 = slotaddr %10 !1963
+  v216 = load.i32 v215 !1969
+  v217 = const.i32 1 !1972
+  v218 = iadd.i32 v216, v217 !1969
+  store v215, v218 !1969
+  br b13 !1926
+b15:
+  br b16 !1984
+b16:
+  v219 = const.i32 80 !1991
+  v220 = fieldaddr v1, Frame.3 !1991
+  store v220, v219 !1991
+  v221 = const.i32 16 !1991
+  v222 = fieldaddr v1, Frame.4 !1991
+  store v222, v221 !1991
+  v223 = slotaddr %10 !1991
+  v224 = load.i32 v223 !1997
+  v225 = const.i32 100 !2000
+  v226 = iadd.i32 v224, v225 !1997
+  store v223, v226 !1997
+  br b13 !1926
+}
