@@ -219,6 +219,30 @@ class Bootstrap:
                            without_link_records(later.read_bytes()))
         return [f"{name}: executable unlike Stage 1's, {wrong}"] if wrong else []
 
+    def compare_with_build(self, ours, theirs):
+        """Our Stage 1 and the one the build made. Gives problems and remarks.
+
+        The object files have to be the same. The executables need not be: anvilc links
+        with the first of clang, gcc and cc on PATH, and PATH may have changed since the
+        build. If only they differ, the other one still has to be this compiler.
+        """
+        name = "the build's Stage 1"
+        theirs_object = theirs.with_suffix(".o")
+        if not theirs_object.exists():
+            return [f"{name} has no object file {theirs_object}; build it again"], []
+        wrong = difference(ours.with_suffix(".o").read_bytes(), theirs_object.read_bytes())
+        if wrong:
+            return [f"{name}: object file unlike that of Stage 1 here, {wrong}"], []
+        if not self.compare_binaries(name, ours, theirs):
+            return [], []
+        if not self.identifies(theirs):
+            return [f"{name} does not identify as self-hosted"], []
+        if self.mir(theirs, self.alone) != self.mir(ours, self.alone):
+            return [f"{name}: its object file is Stage 1's, but the executable gives other MIR"], []
+        driver = next(filter(None, map(shutil.which, ("clang", "gcc", "cc"))), "none")
+        return [], [f"  note: {name} has the same object file as Stage 1 here but was linked "
+                    f"differently, probably because PATH had another C compiler then; now it is {driver}"]
+
     def behaviour(self, compilers, sources):
         """Runs every compiler on every source; the first one is the reference."""
         jobs = []
@@ -331,8 +355,10 @@ def main():
             print("\n".join(lines))
         plain, optimized = built["-O0"][0], built["-O2"][0]
         if args.stage1:
-            problems += boot.compare_binaries("the build's Stage 1", optimized[1],
-                                              pathlib.Path(args.stage1).resolve())
+            wrong, remarks = boot.compare_with_build(optimized[1],
+                                                     pathlib.Path(args.stage1).resolve())
+            problems += wrong
+            print("".join(remark + "\n" for remark in remarks), end="")
 
         sources = sorted(p for d in SEARCH_DIRS for p in (root / d).rglob("*.anv"))
         runs, wrong = boot.behaviour({"stage1": optimized[1], "stage2": plain[2]}, sources)
