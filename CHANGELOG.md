@@ -19,6 +19,7 @@ This will be 0.1.0, the first numbered release.
 - `anvil-lsp`, a language server, and an extension for Visual Studio Code.
 - Debug builds that stop with a location at an index out of bounds, a null pointer or a
   division by zero, and that work with gdb and lldb.
+- Linux and Windows on x86-64, and macOS on ARM64.
 - A playground, a tour of the language, and a guide for C programmers.
 
 ### Fixed
