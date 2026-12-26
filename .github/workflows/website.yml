@@ -1,0 +1,92 @@
+name: Website
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: www/package-lock.json
+      - name: Install packages
+        run: npm ci
+        working-directory: www
+      - name: Check the Markdown
+        run: npm run lint
+        working-directory: www
+
+      # The site needs the compiler: for the library's reference, for what the compiler says
+      # on the error pages, and to build the programs behind the Run buttons. The cache is the
+      # one of the Tests workflow.
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build libzstd-dev libxml2-dev
+      - name: Restore LLVM
+        id: llvm
+        uses: actions/cache@v6
+        with:
+          path: llvm
+          key: llvm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch_llvm.py') }}
+      - name: Fetch LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: python3 tools/fetch_llvm.py llvm
+      - name: Build the compiler
+        run: |
+          echo "$PWD/llvm/bin" >> "$GITHUB_PATH"
+          export PATH="$PWD/llvm/bin:$PATH"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=clang++ -DLLVM_DIR="$PWD/llvm/lib/cmake/llvm"
+          cmake --build build --target anvil anvilc anvilc1
+
+      - name: Build the site
+        run: npm run build -- --require-compiler
+        working-directory: www
+        env:
+          # An empty value means the default in www/site.mjs.
+          SITE_URL: ${{ vars.SITE_URL }}
+          PLAYGROUND_URL: ${{ vars.PLAYGROUND_URL }}
+      - name: Check every link
+        run: npm run check
+        working-directory: www
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+      - name: Check speed, accessibility and search
+        run: npm run audit
+        working-directory: www
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+
+      # On a pull request this is the preview: download it from the run's page.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: www/dist
+
+  deploy:
+    name: Put it online
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

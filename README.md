@@ -41,7 +41,10 @@ $ anvil test && anvil fmt
 | --------------------------------------------------- | -------------------------------------------------------------- |
 | **[docs/GUIDE.md](docs/GUIDE.md)**                  | **Start here.** A practical, example-led guide to writing Anvil — every example is compiled by the test suite. |
 | [docs/TOUR.md](docs/TOUR.md)                        | A tour of the language in eleven small programs                |
+| [docs/FIRST_PROJECT.md](docs/FIRST_PROJECT.md)      | Building a small program with several files and tests, from nothing |
 | [docs/COMING_FROM_C.md](docs/COMING_FROM_C.md)      | C on the left, Anvil on the right                              |
+| [docs/CLI.md](docs/CLI.md)                          | Every command and option of `anvil` and `anvilc`               |
+| [docs/PROJECTS.md](docs/PROJECTS.md), [TESTING.md](docs/TESTING.md), [DEBUGGING.md](docs/DEBUGGING.md), [EDITORS.md](docs/EDITORS.md), [CROSS_COMPILING.md](docs/CROSS_COMPILING.md), [C_INTEROP.md](docs/C_INTEROP.md) | Guides to one task each |
 | [playground/](playground/README.md)                | Try Anvil in the browser; runs on your machine                 |
 | [docs/PACKAGES.md](docs/PACKAGES.md)                | Using and publishing packages                                  |
 | [CHANGELOG.md](CHANGELOG.md), [docs/VERSIONING.md](docs/VERSIONING.md) | What changed, and what version numbers promise |
@@ -50,6 +53,8 @@ $ anvil test && anvil fmt
 | [ARCHITECTURE.md](ARCHITECTURE.md)                  | How the compiler is built, and its current state               |
 | [DECISIONS.md](DECISIONS.md)                         | Design decisions and the reasoning behind them                 |
 | [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md)      | The project charter and phase plan                             |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                  | Reporting problems, proposing changes, working on the code and the docs |
+| [www/](www/README.md)                               | The website, which is made from these documents                |
 
 ## A taste of Anvil
 
@@ -256,6 +261,7 @@ $ code --install-extension anvil-0.2.0.vsix
 | `tests/bootstrap/`    | Checks that the self-hosted compiler matches `anvilc` and can build itself |
 | `tools/`              | The `anvil` command, language server, VS Code extension, scripts |
 | `docs/`               | Project charter and supporting documents                    |
+| `www/`                | The documentation website                                   |
 
 Naming note: "Anvil" / `.anv` / `anvilc` are the project's working names (kept from
 the charter — see D-0001 in [DECISIONS.md](DECISIONS.md)).

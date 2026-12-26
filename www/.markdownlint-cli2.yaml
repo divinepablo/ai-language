@@ -1,0 +1,28 @@
+# Only rules that catch mistakes. How a line is broken or a list is indented is up to the writer.
+gitignore: true
+globs:
+  - ../*.md
+  - ../docs/*.md
+  - '*.md'
+  - content/*.md
+  - ../playground/*.md
+  - ../self-host/*.md
+  - ../stdlib/*.md
+  - ../tools/**/*.md
+  - ../tests/**/*.md
+ignores:
+  - ../tools/vscode-anvil/node_modules/**
+config:
+  default: false
+  MD001: true    # heading levels go up by one
+  MD011: true    # (text)[link]
+  MD018: true    # #Heading without a space
+  MD024: { siblings_only: true }
+  MD037: true    # ** spaces inside of emphasis **
+  MD039: true    # [ spaces inside of links ]()
+  MD040: false   # some output has no language
+  MD042: true    # links to nothing
+  MD045: true    # pictures without alt text
+  MD047: true    # a newline at the end
+  MD055: true    # table pipes
+  MD056: true    # table columns
