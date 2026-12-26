@@ -687,6 +687,7 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
                 suggest_from_module(c, n, sym(c, alias)^.module_unit, true)
                 return types.TY_ERROR
             }
+            c^.node_syms[cast(usize, index)] = member
             return sym(c, member)^.type
         }
         id := lookup(c, n^.name_begin, n^.name_len)
@@ -704,6 +705,7 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
             fail_at(c, messages.M_NOT_A_TYPE, index)
             return types.TY_ERROR
         }
+        c^.node_syms[cast(usize, index)] = id
         return sym(c, id)^.type
     }
     if k == ast.N_PTR {
@@ -2141,6 +2143,7 @@ check_match :: fn(c: ^Checker, index: u32) {
                         bid := declare(c, SYM_VAR, binder^.name_begin, binder^.name_len,
                                        pattern^.begin, pattern^.end)
                         sym(c, bid)^.type = bound
+                        c^.node_syms[cast(usize, kid(c, pattern, j))] = bid
                         if j == cast(usize, 0) {
                             c^.node_syms[cast(usize, kid(c, arm, cast(usize, 0)))] = bid
                         }

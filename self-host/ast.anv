@@ -73,7 +73,8 @@ N_CASEDEF    :: 55   # name window, kids = N_FIELDDEF
 N_CONST      :: 56   # name window, kids[0] = value
 N_GLOBAL     :: 57   # kids[0] = N_VAR
 N_USE        :: 58   # name window = the whole dotted path
-N_FILE       :: 59   # name window = module path (len 0 when absent)
+N_FILE       :: 59   # name window = module path (len 0 when absent),
+                     # qualifier window = the whole `module a.b`
                      # aux = number of leading `use` children
 
 Node :: struct {

@@ -1,0 +1,574 @@
+module format
+
+# `anvil fmt`: one canonical layout, no options (D-0033). Works on the compiler's
+# own token stream, so it understands exactly the language the compiler does.
+#
+# Line breaks are the author's; everything else between tokens is not.
+
+use std.buf
+use std.mem
+use diag
+use lexer
+use token
+
+INDENT :: 4
+
+# One output line: code, then an optional trailing comment.
+Line :: struct {
+    indent: usize
+    code: buf.ByteBuf
+    comment: str
+    const_name: usize       # length of NAME in a 'NAME :: value' constant, else 0
+    comment_column: usize   # where the comment was in the source
+    continuation: bool      # a comment carrying on the trailing one above it
+}
+
+Bracket :: struct {
+    kind: u32
+    line_indent: usize      # what the closing bracket lines up with
+}
+
+Formatter :: struct {
+    lx: ^lexer.Lexer
+    lines: ^Line
+    count: usize
+    cap: usize
+    brackets: ^Bracket
+    depth: usize
+    # Bracket depths of 'if', 'fn' etc. whose '{' has not come yet: that '{'
+    # opens a block even when a type or variable name stands right before it.
+    headers: ^usize
+    header_count: usize
+    last: u32               # the previous token that was written
+    last_was_prefix: bool
+    statement_ended: bool
+    pending_semicolon: bool
+    statement_indent: usize # of the line the current statement started on
+}
+
+# --- token classes ---------------------------------------------------------
+
+is_opener :: fn(k: u32) -> bool {
+    return k == token.K_L_PAREN || k == token.K_L_BRACKET || k == token.K_L_BRACE
+}
+
+is_closer :: fn(k: u32) -> bool {
+    return k == token.K_R_PAREN || k == token.K_R_BRACKET || k == token.K_R_BRACE
+}
+
+is_primitive :: fn(k: u32) -> bool {
+    return k >= token.K_KW_I8 && k <= token.K_KW_ISIZE
+}
+
+# Whether this token can be the end of a value or a type. Decides whether a
+# following '-', '&', '(' or '[' is an operator on it or starts something new.
+ends_operand :: fn(k: u32) -> bool {
+    if k == token.K_IDENTIFIER || k == token.K_INT_LIT || k == token.K_FLOAT_LIT ||
+            k == token.K_STRING_LIT || k == token.K_CHAR_LIT || k == token.K_KW_TRUE ||
+            k == token.K_KW_FALSE || k == token.K_CARET {
+        return true
+    }
+    return is_closer(k) || is_primitive(k)
+}
+
+# --- lines -----------------------------------------------------------------
+
+is_blank :: fn(l: ^Line) -> bool {
+    return l^.code.len == 0 && l^.comment.len == 0
+}
+
+line :: fn(f: ^Formatter) -> ^Line {
+    return f^.lines + (f^.count - 1)
+}
+
+add_line :: fn(f: ^Formatter) {
+    if f^.count == f^.cap {
+        bigger_cap := f^.cap * 2 + 64
+        bigger := cast(^Line, mem.alloc_zeroed(bigger_cap * sizeof(Line)))
+        mem.copy(cast(^u8, bigger), cast(^u8, f^.lines), f^.count * sizeof(Line))
+        mem.free(cast(^u8, f^.lines))
+        f^.lines = bigger
+        f^.cap = bigger_cap
+    }
+    l: Line
+    l.code = buf.new_buf()
+    f^.lines[f^.count] = l
+    f^.count += 1
+}
+
+# Starts a line, keeping at most one blank one in a row.
+new_line :: fn(f: ^Formatter) {
+    if is_blank(line(f)) && f^.count > 1 {
+        if is_blank(f^.lines + (f^.count - 2)) {
+            return
+        }
+    }
+    add_line(f)
+}
+
+inner_indent :: fn(f: ^Formatter) -> usize {
+    if f^.depth == 0 {
+        return 0
+    }
+    return f^.brackets[f^.depth - 1].line_indent + 1
+}
+
+# --- between tokens --------------------------------------------------------
+
+# The text between two tokens: spaces, newlines and comments.
+gap :: fn(f: ^Formatter, begin: usize, end: usize) {
+    src := f^.lx^.src
+    pos := begin
+    while pos < end {
+        if src[pos] == '\n' {
+            f^.pending_semicolon = false    # a ';' at the end of a line says nothing
+            new_line(f)
+        } else if src[pos] == '#' {
+            pos = comment(f, pos, end)
+            continue
+        }
+        pos += 1
+    }
+}
+
+# Takes the comment at `begin`; gives where it ends.
+comment :: fn(f: ^Formatter, begin: usize, limit: usize) -> usize {
+    src := f^.lx^.src
+    stop := begin
+    while stop < limit {
+        if src[stop] == '\n' {
+            break
+        }
+        stop += 1
+    }
+    end := stop
+    while src[end - 1] == ' ' || src[end - 1] == '\t' || src[end - 1] == '\r' {
+        end -= 1
+    }
+    column := cast(usize, 0)
+    while column < begin {
+        if src[begin - column - 1] == '\n' {
+            break
+        }
+        column += 1
+    }
+    l := line(f)
+    l^.comment_column = column
+    if l^.code.len == 0 {
+        l^.indent = inner_indent(f)
+        l^.continuation = false
+        if f^.count > 1 {
+            above := f^.lines + (f^.count - 2)
+            l^.continuation = above^.comment.len > 0 &&
+                              (above^.code.len > 0 || above^.continuation) &&
+                              above^.comment_column == column
+        }
+    }
+    l^.comment.ptr = src + begin
+    l^.comment.len = end - begin
+    f^.pending_semicolon = false
+    return stop
+}
+
+terminator :: fn(f: ^Formatter, t: ^lexer.Token) {
+    f^.statement_ended = true
+    while f^.header_count > 0 {
+        if f^.headers[f^.header_count - 1] < f^.depth {
+            break
+        }
+        f^.header_count -= 1
+    }
+    f^.pending_semicolon = false
+    if t^.end - t^.begin == 1 {
+        f^.pending_semicolon = f^.lx^.src[t^.begin] == ';'
+    }
+}
+
+# --- tokens ----------------------------------------------------------------
+
+# Whether the header of a statement or function at this very depth is open.
+in_header :: fn(f: ^Formatter) -> bool {
+    if f^.header_count == 0 {
+        return false
+    }
+    return f^.headers[f^.header_count - 1] == f^.depth
+}
+
+emit :: fn(f: ^Formatter, t: ^lexer.Token) {
+    kind := t^.kind
+    header := kind == token.K_L_BRACE && in_header(f)
+    struct_literal := kind == token.K_L_BRACE && f^.last == token.K_IDENTIFIER && !header
+
+    l := line(f)
+    if l^.code.len == 0 {
+        l^.indent = indent_for(f, kind)
+    } else if f^.pending_semicolon {
+        if kind != token.K_R_BRACE {
+            buf.push(&l^.code, ';')
+        }
+        buf.push(&l^.code, ' ')
+    } else if needs_space(f, kind, struct_literal) {
+        buf.push(&l^.code, ' ')
+    }
+    f^.pending_semicolon = false
+    if f^.statement_ended || f^.last == token.K_L_BRACE {
+        f^.statement_indent = l^.indent
+    }
+    # 'NAME ::' opening a top-level line; a function or type keeps its own shape.
+    if kind == token.K_COLON_COLON && f^.depth == 0 {
+        l^.const_name = 0
+        if l^.code.len > 0 {
+            l^.const_name = l^.code.len - 1
+        }
+    } else if f^.last == token.K_COLON_COLON &&
+            (kind == token.K_KW_FN || kind == token.K_KW_EXTERN ||
+             kind == token.K_KW_STRUCT || kind == token.K_KW_CHOICE) {
+        l^.const_name = 0
+    }
+    buf.push_str(&l^.code, text_of(f^.lx, t))
+
+    f^.last_was_prefix = is_prefix(f, kind)
+    if header {
+        f^.header_count -= 1
+    }
+    if is_opener(kind) {
+        # A block belongs to its statement, even when the header took several lines.
+        b: Bracket
+        b.kind = kind
+        b.line_indent = l^.indent
+        if header {
+            b.line_indent = f^.statement_indent
+        }
+        f^.brackets[f^.depth] = b
+        f^.depth += 1
+    } else if is_closer(kind) {
+        if f^.depth > 0 {
+            f^.depth -= 1
+            if kind == token.K_R_BRACE {        # for '} else if ... {'
+                f^.statement_indent = f^.brackets[f^.depth].line_indent
+            }
+        }
+        while f^.header_count > 0 {
+            if f^.headers[f^.header_count - 1] <= f^.depth {
+                break
+            }
+            f^.header_count -= 1
+        }
+    } else if kind == token.K_KW_IF || kind == token.K_KW_WHILE || kind == token.K_KW_FOR ||
+            kind == token.K_KW_MATCH || kind == token.K_KW_FN {
+        if !in_header(f) {
+            f^.headers[f^.header_count] = f^.depth
+            f^.header_count += 1
+        }
+    } else if kind == token.K_ASSIGN || kind == token.K_COMMA {
+        if in_header(f) {
+            f^.header_count -= 1                # that 'fn' was a type, not a function
+        }
+    }
+    f^.last = kind
+    f^.statement_ended = false
+}
+
+indent_for :: fn(f: ^Formatter, kind: u32) -> usize {
+    in_list := false
+    if f^.depth > 0 {
+        inner := f^.brackets + (f^.depth - 1)
+        if is_closer(kind) {
+            return inner^.line_indent
+        }
+        in_list = inner^.kind != token.K_L_BRACE
+    }
+    continues := !f^.statement_ended && !is_opener(f^.last) && f^.last != token.K_COMMA &&
+                 f^.last != token.K_R_BRACE && f^.last != token.K_TERMINATOR
+    if continues && !in_list {
+        return inner_indent(f) + 1
+    }
+    return inner_indent(f)
+}
+
+# '-x', '!x', '~x', '&x', and the '^' of a pointer type.
+is_prefix :: fn(f: ^Formatter, kind: u32) -> bool {
+    if kind == token.K_BANG {
+        return true
+    }
+    if kind == token.K_MINUS || kind == token.K_TILDE || kind == token.K_AMP ||
+            kind == token.K_CARET {
+        return f^.last_was_prefix || f^.statement_ended || !ends_operand(f^.last)
+    }
+    return false
+}
+
+needs_space :: fn(f: ^Formatter, next: u32, struct_literal: bool) -> bool {
+    last := f^.last
+    if next == token.K_R_BRACE {
+        return last != token.K_L_BRACE
+    }
+    if last == token.K_L_BRACE {
+        return true
+    }
+    if next == token.K_L_BRACE {
+        return !struct_literal
+    }
+    if f^.last_was_prefix {
+        return false
+    }
+    if next == token.K_COMMA || next == token.K_COLON || next == token.K_R_PAREN ||
+            next == token.K_R_BRACKET || next == token.K_DOT || next == token.K_DOT_DOT {
+        return false
+    }
+    if next == token.K_L_PAREN && (last == token.K_KW_FN || last == token.K_KW_CAST ||
+                                   last == token.K_KW_SIZEOF) {
+        return false
+    }
+    if last == token.K_L_PAREN || last == token.K_L_BRACKET || last == token.K_DOT ||
+            last == token.K_DOT_DOT {
+        return false
+    }
+    # Calls, indexing and dereference attach to what they apply to.
+    if next == token.K_L_PAREN || next == token.K_L_BRACKET || next == token.K_CARET {
+        if ends_operand(last) {
+            return false
+        }
+    }
+    # '[4]i32', '[]^T', 'a[i]^': nothing but a type or '^' follows ']' or '^'
+    # directly, except operators.
+    if last == token.K_R_BRACKET || last == token.K_CARET {
+        return !(next == token.K_IDENTIFIER || next == token.K_KW_FN || is_primitive(next))
+    }
+    return true
+}
+
+# --- output ----------------------------------------------------------------
+
+has_trailing_comment :: fn(l: ^Line) -> bool {
+    return l^.comment.len > 0 && (l^.code.len > 0 || l^.continuation)
+}
+
+# Drops the blank lines at the end, after a '{' and before a '}'.
+drop_blanks :: fn(f: ^Formatter) {
+    while f^.count > 0 {
+        if !is_blank(line(f)) {
+            break
+        }
+        f^.count -= 1
+    }
+    kept := cast(usize, 0)
+    for i in cast(usize, 0)..f^.count {
+        l := f^.lines + i
+        if is_blank(l) {
+            if kept == 0 {
+                continue
+            }
+            above := f^.lines + (kept - 1)
+            if above^.code.len > 0 {
+                if above^.code.data[above^.code.len - 1] == '{' {
+                    continue
+                }
+            }
+        } else if kept > 0 && l^.code.len > 0 {
+            if is_blank(f^.lines + (kept - 1)) && l^.code.data[0] == '}' {
+                kept -= 1
+            }
+        }
+        f^.lines[kept] = l^
+        kept += 1
+    }
+    f^.count = kept
+}
+
+# Neighbouring constants read as a table, so their '::' line up.
+align_constants :: fn(f: ^Formatter) {
+    i := cast(usize, 0)
+    while i < f^.count {
+        end := i
+        longest := cast(usize, 0)
+        while end < f^.count {
+            l := f^.lines + end
+            if l^.const_name == 0 && !l^.continuation {
+                break
+            }
+            if l^.const_name > longest {
+                longest = l^.const_name
+            }
+            end += 1
+        }
+        for k in i..end {
+            l := f^.lines + k
+            if l^.const_name > 0 {
+                pad(l, l^.const_name, longest - l^.const_name)
+            }
+        }
+        if end == i {
+            end += 1
+        }
+        i = end
+    }
+}
+
+# Inserts spaces into a line's code.
+pad :: fn(l: ^Line, at: usize, spaces: usize) {
+    out := buf.new_buf()
+    for i in cast(usize, 0)..l^.code.len {
+        if i == at {
+            push_spaces(&out, spaces)
+        }
+        buf.push(&out, l^.code.data[i])
+    }
+    buf.release(&l^.code)
+    l^.code = out
+}
+
+push_spaces :: fn(b: ^buf.ByteBuf, count: usize) {
+    for i in cast(usize, 0)..count {
+        buf.push(b, ' ')
+    }
+}
+
+# Columns, counting a UTF-8 sequence as one.
+width :: fn(l: ^Line) -> usize {
+    columns := l^.indent * INDENT
+    for i in cast(usize, 0)..l^.code.len {
+        if !diag.is_continuation(l^.code.data[i]) {
+            columns += 1
+        }
+    }
+    return columns
+}
+
+write_line :: fn(b: ^buf.ByteBuf, l: ^Line, comment_padding: usize) {
+    if !is_blank(l) {
+        push_spaces(b, l^.indent * INDENT)
+        buf.push_str(b, buf.view(&l^.code))
+        push_spaces(b, comment_padding)
+        buf.push_str(b, l^.comment)
+    }
+    buf.push(b, '\n')
+}
+
+render :: fn(f: ^Formatter, out: ^buf.ByteBuf) {
+    drop_blanks(f)
+    align_constants(f)
+    i := cast(usize, 0)
+    while i < f^.count {
+        # Trailing comments on neighbouring lines share a column.
+        end := i
+        column := cast(usize, 0)
+        while end < f^.count {
+            l := f^.lines + end
+            if !has_trailing_comment(l) {
+                break
+            }
+            if width(l) > column {
+                column = width(l)
+            }
+            end += 1
+        }
+        while i < end {
+            write_line(out, f^.lines + i, column + 2 - width(f^.lines + i))
+            i += 1
+        }
+        if i < f^.count {
+            write_line(out, f^.lines + i, 0)
+            i += 1
+        }
+    }
+}
+
+text_of :: fn(lx: ^lexer.Lexer, t: ^lexer.Token) -> str {
+    s: str
+    s.ptr = lx^.src + t^.begin
+    s.len = t^.end - t^.begin
+    return s
+}
+
+# --- checking the result ---------------------------------------------------
+
+# The formatter may only touch what lies between tokens. Checked on every run, so
+# a formatter bug can never change a program.
+same_tokens :: fn(a: ^lexer.Lexer, b: ^lexer.Lexer) -> bool {
+    if a^.count != b^.count {
+        return false
+    }
+    for i in cast(usize, 0)..a^.count {
+        x := a^.tokens + i
+        y := b^.tokens + i
+        if x^.kind != y^.kind {
+            return false
+        }
+        if x^.kind == token.K_TERMINATOR {
+            continue
+        }
+        left := text_of(a, x)
+        right := text_of(b, y)
+        if left.len != right.len {
+            return false
+        }
+        for k in cast(usize, 0)..left.len {
+            if left[k] != right[k] {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+count_comments :: fn(lx: ^lexer.Lexer) -> usize {
+    count := cast(usize, 0)
+    end := cast(usize, 0)
+    for i in cast(usize, 0)..lx^.count {
+        t := lx^.tokens + i
+        in_comment := false
+        for pos in end..t^.begin {
+            if lx^.src[pos] == '\n' {
+                in_comment = false
+            } else if lx^.src[pos] == '#' && !in_comment {
+                in_comment = true
+                count += 1
+            }
+        }
+        end = t^.end
+    }
+    return count
+}
+
+# Appends the source behind `lx`, laid out, to `out`. The caller has checked that
+# it parses. False when the result is not the same program, which is a bug here.
+run :: fn(lx: ^lexer.Lexer, out: ^buf.ByteBuf) -> bool {
+    f: Formatter
+    f.lx = lx
+    # No more of either than there are tokens.
+    f.brackets = cast(^Bracket, mem.alloc_zeroed((lx^.count + 1) * sizeof(Bracket)))
+    f.headers = cast(^usize, mem.alloc_zeroed((lx^.count + 1) * sizeof(usize)))
+    f.last = token.K_TERMINATOR
+    f.statement_ended = true
+    add_line(&f)
+
+    end := cast(usize, 0)               # where the previous token stopped
+    for i in cast(usize, 0)..lx^.count {
+        t := lx^.tokens + i
+        gap(&f, end, t^.begin)
+        end = t^.end
+        if t^.kind == token.K_EOF {
+            break
+        }
+        if t^.kind != token.K_TERMINATOR {
+            emit(&f, t)
+            continue
+        }
+        terminator(&f, t)
+        # A newline terminator is whitespace; let the next gap see it.
+        if t^.begin < lx^.len {
+            if lx^.src[t^.begin] == '\n' {
+                end = t^.begin
+            }
+        }
+    }
+    render(&f, out)
+
+    ignored := diag.new_engine()
+    result := buf.view(out)
+    file := diag.add_file(&ignored, "formatted", result.ptr, result.len)
+    again := lexer.new_lexer(result.ptr, result.len, &ignored, file)
+    lexer.run(&again)
+    return same_tokens(lx, &again) && count_comments(lx) == count_comments(&again)
+}

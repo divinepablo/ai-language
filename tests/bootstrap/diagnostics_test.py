@@ -41,6 +41,7 @@ UNREACHABLE = {
     "M_NO_BACKEND": "driver; see stage1_driver_test.py",
     "M_BACKEND_LAUNCH": "driver; see stage1_driver_test.py",
     "M_NO_TEMP": "needs an unwritable temporary directory",
+    "M_FORMATTER_BUG": "guards against a formatter bug",
 }
 
 # What to call the two compilers.

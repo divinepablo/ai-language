@@ -167,6 +167,7 @@ M_CANNOT_OPEN :: 60001
 M_NO_BACKEND :: 60301
 M_BACKEND_LAUNCH :: 60302
 M_NO_TEMP :: 60303
+M_FORMATTER_BUG :: 60401
 
 # extends a message
 M_SUGGEST :: 100000
@@ -430,6 +431,7 @@ text :: fn(id: u32) -> str {
     if id == M_NO_BACKEND { return "no code generator found; put the Stage 0 anvilc next to this compiler or set ANVIL_BACKEND" }
     if id == M_BACKEND_LAUNCH { return "could not run the code generator '$1'" }
     if id == M_NO_TEMP { return "cannot create a temporary file for the intermediate code" }
+    if id == M_FORMATTER_BUG { return "the formatter would have changed this program, so the file was left alone" }
     # extends a message
     if id == M_SUGGEST { return "; did you mean '$1'?" }
     # notes
