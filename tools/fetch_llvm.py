@@ -66,15 +66,18 @@ def unpack(stream, target: pathlib.Path, keep: list[str]) -> None:
                 archive.extract(member, target, filter="data")
 
 
-def add_placeholders(target: pathlib.Path) -> None:
-    """LLVM's CMake files refuse to load unless every file of the release exists, so the
-    ones left out become empty files."""
+def allow_missing_files(target: pathlib.Path) -> None:
+    """LLVM's CMake files refuse to load unless every file of the release exists. Drops that
+    check for the ones left out."""
     for exports in (target / "lib/cmake/llvm").glob("LLVMExports-*.cmake"):
-        for name in re.findall(r'\$\{_IMPORT_PREFIX\}/([^";\s]+)', exports.read_text()):
-            path = target / name
-            if not path.exists():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.touch()
+        lines = exports.read_text(encoding="utf-8").splitlines(keepends=True)
+        kept = []
+        for line in lines:
+            check = re.match(r'list\(APPEND _cmake_import_check_files_for_\S+ (.*)\)', line)
+            files = re.findall(r'"\$\{_IMPORT_PREFIX\}/([^"]+)"', check[1]) if check else []
+            if all((target / name).exists() for name in files):
+                kept.append(line)
+        exports.write_text("".join(kept), encoding="utf-8")
 
 
 def main() -> int:
@@ -100,7 +103,7 @@ def main() -> int:
     if stream.hash.hexdigest() != expected:
         shutil.rmtree(unfinished)
         sys.exit(f"{name} has the wrong checksum: {stream.hash.hexdigest()}")
-    add_placeholders(unfinished)
+    allow_missing_files(unfinished)
     unfinished.rename(target)
     print(f"LLVM {VERSION} is in {target}")
     return 0

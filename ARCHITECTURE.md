@@ -120,7 +120,7 @@ module-qualified constants adapt to the expected type (D-0022).
 | Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
 | Driver            | `self-host/main.anv`      | **done**, same command line as Stage 0 |
 | Diagnostics       | `self-host/{diag,messages,suggest}.anv` | **done**, output identical to Stage 0's |
-| OS layer          | `self-host/platform/{windows,posix}/` | Windows **done**; POSIX compiles but has never run |
+| OS layer          | `self-host/platform/{windows,macos,posix}/` | **done**, tested on all three systems |
 | Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
