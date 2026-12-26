@@ -1047,3 +1047,15 @@ main :: fn(p: i32) {
 module lib
 f :: fn() { }
 f :: 5
+=== dots_with_gaps
+module main . here
+use std . nothing
+use std .io
+use other . part
+f :: fn() {
+    io . nope()
+    part.nope()
+}
+--- other/part.anv
+module other . wrong
+g :: fn() { }

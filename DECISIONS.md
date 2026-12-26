@@ -1331,6 +1331,66 @@ fault, the whole script fails, because the resulting Stage 2 crashes.
 **Not decided here.** The charter's next step is to freeze Stage 0 to bug fixes and
 develop the language in `self-host/`. That is the owner's to take.
 
+---
+
+## D-0044 — `-g` and `--checks` in Stage 1: positions in MIR text
+
+**Context.** Stage 1 refused both flags (D-0042), so it could not replace Stage 0 for
+the debug builds that `anvil run` and `anvil test` make. The checks are ordinary MIR
+(D-0035), which any front end can write. Debug info was the harder half: the backend
+makes it from source positions, and MIR text had none.
+
+**Decision.** With `-g`, MIR text says where everything came from.
+`compiler/include/anvil/mir/print.hpp` describes the form.
+
+- **Without `-g` the text is byte for byte what it was.** Positions stand behind ` !` at
+  the end of a line, and sources have lines of their own, so the text with positions is
+  the text without them plus something that can be removed again. Tests require this.
+- **A source file is given as its path and the length of each line, not its contents.**
+  Positions are byte offsets, and this is the least that turns one into a line and a
+  column. The reader makes a file of blanks with those lines, so the backend needs no
+  second way to look positions up. The code generator still sees no Anvil source.
+- **Names that only debug info uses,** those of fields, are in the position part of a
+  type's line. The type itself still names none (D-0026).
+- **`--from-mir -g` on text without positions gives a program without debug info.** It is
+  no error, since the text may come from anywhere. `--from-mir --checks` stays one: checks
+  cannot be added to MIR.
+- **Stage 1 adds the checks itself,** in `lower.anv`, instruction for instruction as
+  Stage 0 does. Having the reader insert them would have needed types and positions of
+  expressions that MIR no longer has.
+
+**Bugs found on the way.**
+
+- Two modules that each declare a type of the same name did not get through MIR text,
+  which has one namespace for types. Stage 1 could not compile such a program. The second
+  type is now written `Name'2`; `--checks` would have made this common, because it adds a
+  type called `Frame`.
+- `--emit=types` of Stage 0 showed the wrong one of two such types.
+- Stage 1 did not find `use std . io`, which Stage 0 reads as `std.io`.
+- The order of two instructions at the end of a checked function was up to the C++
+  compiler that built Stage 0, so Stage 0 built elsewhere could give other MIR.
+
+**Consequences.**
+
+- Nothing in `anvilc`'s options needs Stage 0's front end any more. Whether to freeze it
+  (D-0043) is still the owner's decision.
+- Where a position points is part of what the two front ends must agree on. Changing the
+  span of an instruction in `lower.cpp` needs the same change in `lower.anv`, and
+  `bootstrap.flags` fails until it is made.
+- The self-build is also done with `--checks`, which makes every stage a checked program:
+  no index, pointer or divisor in the compiler is wrong while it compiles itself.
+- With `-g` a Windows executable names its `.pdb` file by an ID and a path. The comparison
+  of executables excuses that record and the link time, and nothing else.
+
+**Verification.** `bootstrap.flags` compares the MIR and the LLVM IR of every source with
+each flag and with both, object files for Linux, Windows, macOS and wasm32, and the output
+of twenty failing checks. It fails with each of six broken Stage 1s: a bound off by one, a
+trace off by a line, a missing null check, a wrong position, a wrong scope, a wrong field
+name. Stage 0's debug info is what `driver.debug` tries in gdb or lldb; on the Windows PC
+where this was made neither works, so stepping through a program there is untested.
+
+---
+
 ## D-0045 — float constants in MIR text are exact
 
 **Context.** Stage 0 printed them with `%g`, six digits, so `--emit=mir` followed by

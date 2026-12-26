@@ -526,7 +526,7 @@ private:
                     const anvil::sema::Type* type = nullptr;
                     for (const auto& symbol : sema_.symbols) {
                         if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
-                            symbol->name == s.name)
+                            symbol->type->structDecl == &s)
                             type = symbol->type;
                     }
                     line("D", s.name, typeOf(type));
@@ -539,7 +539,7 @@ private:
                     const anvil::sema::Type* type = nullptr;
                     for (const auto& symbol : sema_.symbols) {
                         if (symbol->kind == anvil::sema::Symbol::Kind::TypeName &&
-                            symbol->name == c.name)
+                            symbol->type->choiceDecl == &c)
                             type = symbol->type;
                     }
                     line("D", c.name, typeOf(type));
@@ -671,6 +671,8 @@ int emitModule(const anvil::mir::Module& module, const Options& options,
 
 int compile(const Options& options, anvil::SourceManager& sources,
             anvil::DiagnosticEngine& diags) {
+    // MIR text says where things came from only for -g (D-0044).
+    const anvil::SourceManager* positions = options.debugInfo ? &sources : nullptr;
     if (options.fromMir) {
         auto fileId = sources.addFileFromDisk(options.inputPath);
         if (!fileId) {
@@ -688,7 +690,7 @@ int compile(const Options& options, anvil::SourceManager& sources,
             // writes, the reader must accept and reproduce.
             std::string path =
                 options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
-            return writeTextOutput(anvil::mir::print(parsed.module), path) ? 0 : 1;
+            return writeTextOutput(anvil::mir::print(parsed.module, positions), path) ? 0 : 1;
         }
         if (options.checkOnly)
             return 0;
@@ -756,7 +758,7 @@ int compile(const Options& options, anvil::SourceManager& sources,
     if (options.emit == EmitOption::Mir) {
         std::string path =
             options.outputPath.empty() ? defaultOutputPath(options) : options.outputPath;
-        return writeTextOutput(anvil::mir::print(module), path) ? 0 : 1;
+        return writeTextOutput(anvil::mir::print(module, positions), path) ? 0 : 1;
     }
 
     return emitModule(module, options, sources, diags);
@@ -771,7 +773,7 @@ int emitModule(const anvil::mir::Module& module, const Options& options,
     anvil::backend::TargetOptions targetOptions;
     targetOptions.targetTriple = options.targetTriple;
     targetOptions.optLevel = options.optLevel;
-    if (options.debugInfo && !options.fromMir) // MIR text has no source positions
+    if (options.debugInfo) // MIR text may be without positions, and then so is the output
         targetOptions.debugSources = &sources;
 
     std::string outputPath =

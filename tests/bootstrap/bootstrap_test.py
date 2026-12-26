@@ -10,16 +10,18 @@ Every stage generates code with the same C++ backend: Stages 1 to 3 write MIR te
 and run `anvilc --from-mir` on it (D-0038). What this test is about is everything
 before that, which from Stage 2 on is Anvil code compiled by Anvil code.
 
-The chain is built at -O0 and at -O2, and at both levels this requires:
+The chain is built four times, at -O0, at -O2, with --checks and with -g, and each time
+this requires:
 
   1. **Origin.** Stages 1 to 3 identify as self-hosted, and each writes the
      compiler's MIR with no code generator to run, so no other compiler can have
      done it. Generating code from that text by hand gives the object file that the
      stage's ordinary build gave.
-  2. **MIR.** All four stages give byte-identical MIR for the compiler.
+  2. **MIR.** All four stages give byte-identical MIR for the compiler, with the checks
+     or the positions in it if it was built with them.
   3. **Objects.** The object files of Stages 1, 2 and 3 are byte-identical.
-  4. **Binaries.** So are the linked compilers, apart from the time of linking that a
-     Windows executable records in its header.
+  4. **Binaries.** So are the linked compilers, apart from what a Windows executable
+     records about its linking: the time, and with -g the ID and path of its .pdb file.
   5. **Behaviour.** For every .anv file in the tree and every kind of output, Stage 1
      and Stage 2 agree on exit code, stdout, stderr and the file written. Stage 1 is
      the -O2 build here and Stage 2 the -O0 one: two builds of the same level are the
@@ -49,7 +51,9 @@ import sys
 
 WINDOWS = sys.platform == "win32"
 SUFFIX = ".exe" if WINDOWS else ""
-LEVELS = ["-O0", "-O2"]
+# The ways to build the chain, by the name used for each. With --checks every stage is
+# itself a checked program, so a wrong index or pointer anywhere in it is noticed too.
+LEVELS = {"-O0": ["-O0"], "-O2": ["-O2"], "--checks": ["-O0", "--checks"], "-g": ["-O0", "-g"]}
 SEARCH_DIRS = ["stdlib", "self-host", "tests", "docs"]
 
 DUMPS = [
@@ -73,18 +77,41 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def without_link_time(data):
-    """A Windows executable's bytes with TimeDateStamp, in its COFF header, zeroed.
+def without_link_records(data):
+    """A Windows executable's bytes without what the linker says about the linking.
 
-    Nothing else is excused. An ELF build ID is a hash of the contents, so it differs
-    only when something else does too.
+    That is the time, in the COFF header and in the debug directory, and with -g the ID
+    and the path of the .pdb file, which lies next to the executable. Nothing else is
+    excused. An ELF build ID is a hash of the contents, so it differs only when something
+    else does too.
     """
     if data[:2] != b"MZ":
         return data
     header = struct.unpack_from("<I", data, 0x3C)[0]
     if data[header:header + 4] != b"PE\0\0":
         return data
-    return data[:header + 8] + bytes(4) + data[header + 12:]
+    data = bytearray(data)
+
+    def clear(begin, size):
+        data[begin:begin + size] = bytes(size)
+
+    clear(header + 8, 4)
+    sections, optional_size = (struct.unpack_from("<H", data, header + at)[0] for at in (6, 20))
+    optional = header + 24
+    is_64_bit = struct.unpack_from("<H", data, optional)[0] == 0x20B
+    address, size = struct.unpack_from("<II", data, optional + (112 if is_64_bit else 96) + 6 * 8)
+    for number in range(sections):
+        start, length, position = struct.unpack_from(
+            "<III", data, optional + optional_size + 40 * number + 12)
+        if not start <= address < start + length:
+            continue
+        directory = address - start + position
+        for entry in range(directory, directory + size, 28):
+            kind, record_size, _, record = struct.unpack_from("<IIII", data, entry + 12)
+            clear(entry + 4, 4)
+            if kind == 2 and data[record:record + 4] == b"RSDS":  # CodeView: ID, age, path
+                clear(record + 4, record_size - 4)
+    return bytes(data)
 
 
 def difference(want, got):
@@ -129,22 +156,23 @@ class Bootstrap:
         """Builds the self-hosted compiler; its object file stays beside it."""
         directory.mkdir(parents=True)
         out = directory / ("anvilc" + SUFFIX)
-        self.must(f"building {directory.name} at {level}", compiler, level, "--keep-temps",
+        self.must(f"building {directory.name} at {level}", compiler, *LEVELS[level], "--keep-temps",
                   source or self.root / "self-host" / "main.anv", "-o", out)
         return out
 
     def identifies(self, compiler):
         return b"self-hosted front end" in self.must("--version", compiler, "--version").stdout
 
-    def mir(self, compiler, env):
+    def mir(self, compiler, env, flags=()):
         source = self.root / "self-host" / "main.anv"
-        return self.must("writing MIR", compiler, "--emit=mir", source, env=env).stdout
+        return self.must("writing MIR", compiler, "--emit=mir", *flags, source, env=env).stdout
 
     def chain(self, level):
         """Builds Stages 1 to 3 at one level. Gives their paths and what is wrong."""
         problems = []
         lines = []
-        base = self.workdir / level[1:]
+        base = self.workdir / level.lstrip("-")
+        flags = LEVELS[level]
         stages = [self.stage0]
         for number in (1, 2, 3):
             stages.append(self.build(stages[-1], level, base / f"stage{number}"))
@@ -152,22 +180,22 @@ class Bootstrap:
                          f"{stages[-1].stat().st_size} bytes, "
                          f"object {digest(stages[-1].with_suffix('.o'))}")
 
-        want_mir = self.mir(self.stage0, self.env)
+        want_mir = self.mir(self.stage0, self.env, flags)
         for number, stage in enumerate(stages[1:], 1):
             name = f"{level} stage {number}"
             if not self.identifies(stage):
                 problems.append(f"{name} does not identify as self-hosted")
-            got = self.mir(stage, self.alone)
+            got = self.mir(stage, self.alone, flags)
             wrong = difference(want_mir, got)
             if wrong:
                 problems.append(f"{name}: MIR unlike Stage 0's, {wrong}")
-            if level != "-O0" or number == 3:  # Stage 3 builds nothing here
+            if level == "-O2" or number == 3:  # Stage 3 builds nothing here
                 continue
             text = base / f"stage{number}.mir"
             text.write_bytes(got)
             again = base / f"stage{number}.o"
-            self.must("generating code by hand", self.stage0, "--from-mir", text, level,
-                      "--emit=obj", "-o", again)
+            self.must("generating code by hand", self.stage0, "--from-mir", text,
+                      *(flag for flag in flags if flag != "--checks"), "--emit=obj", "-o", again)
             wrong = difference(again.read_bytes(),
                                stages[number + 1].with_suffix(".o").read_bytes())
             if wrong:
@@ -187,9 +215,33 @@ class Bootstrap:
         return problems + self.compare_binaries(name, first, later)
 
     def compare_binaries(self, name, first, later):
-        wrong = difference(without_link_time(first.read_bytes()),
-                           without_link_time(later.read_bytes()))
+        wrong = difference(without_link_records(first.read_bytes()),
+                           without_link_records(later.read_bytes()))
         return [f"{name}: executable unlike Stage 1's, {wrong}"] if wrong else []
+
+    def compare_with_build(self, ours, theirs):
+        """Our Stage 1 and the one the build made. Gives problems and remarks.
+
+        The object files have to be the same. The executables need not be: anvilc links
+        with the first of clang, gcc and cc on PATH, and PATH may have changed since the
+        build. If only they differ, the other one still has to be this compiler.
+        """
+        name = "the build's Stage 1"
+        theirs_object = theirs.with_suffix(".o")
+        if not theirs_object.exists():
+            return [f"{name} has no object file {theirs_object}; build it again"], []
+        wrong = difference(ours.with_suffix(".o").read_bytes(), theirs_object.read_bytes())
+        if wrong:
+            return [f"{name}: object file unlike that of Stage 1 here, {wrong}"], []
+        if not self.compare_binaries(name, ours, theirs):
+            return [], []
+        if not self.identifies(theirs):
+            return [f"{name} does not identify as self-hosted"], []
+        if self.mir(theirs, self.alone) != self.mir(ours, self.alone):
+            return [f"{name}: its object file is Stage 1's, but the executable gives other MIR"], []
+        driver = next(filter(None, map(shutil.which, ("clang", "gcc", "cc"))), "none")
+        return [], [f"  note: {name} has the same object file as Stage 1 here but was linked "
+                    f"differently, probably because PATH had another C compiler then; now it is {driver}"]
 
     def behaviour(self, compilers, sources):
         """Runs every compiler on every source; the first one is the reference."""
@@ -224,7 +276,7 @@ class Bootstrap:
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             return len(jobs), [p for p in pool.map(one, jobs) if p]
 
-    def controls(self, stages):
+    def controls(self, stages, debug_stages):
         """Each of these must be caught. Gives the ones that were not."""
         missed = []
         base = self.workdir / "controls"
@@ -259,12 +311,13 @@ class Bootstrap:
             missed.append("a Stage 2 with one instruction changed has the same object or binary")
 
         # One byte of the executable changed, in the middle.
-        data = bytearray(stages[2].read_bytes())
-        data[len(data) // 2] ^= 1
-        flipped = base / "flipped"
-        flipped.write_bytes(data)
-        if not self.compare_binaries("flipped", stages[1], flipped):
-            missed.append("an executable with one byte changed counts as identical")
+        for chain in (stages, debug_stages):
+            data = bytearray(chain[2].read_bytes())
+            data[len(data) // 2] ^= 1
+            flipped = base / "flipped"
+            flipped.write_bytes(data)
+            if not self.compare_binaries("flipped", chain[1], flipped):
+                missed.append("an executable with one byte changed counts as identical")
 
         if self.identifies(self.stage0):
             missed.append("Stage 0 passes for a self-hosted compiler")
@@ -302,13 +355,15 @@ def main():
             print("\n".join(lines))
         plain, optimized = built["-O0"][0], built["-O2"][0]
         if args.stage1:
-            problems += boot.compare_binaries("the build's Stage 1", optimized[1],
-                                              pathlib.Path(args.stage1).resolve())
+            wrong, remarks = boot.compare_with_build(optimized[1],
+                                                     pathlib.Path(args.stage1).resolve())
+            problems += wrong
+            print("".join(remark + "\n" for remark in remarks), end="")
 
         sources = sorted(p for d in SEARCH_DIRS for p in (root / d).rglob("*.anv"))
         runs, wrong = boot.behaviour({"stage1": optimized[1], "stage2": plain[2]}, sources)
         problems += wrong
-        problems += [f"negative control: {m}" for m in boot.controls(plain)]
+        problems += [f"negative control: {m}" for m in boot.controls(plain, built["-g"][0])]
     except Failure as failure:
         problems.append(str(failure))
 
@@ -319,9 +374,9 @@ def main():
         return 1
     if args.install:
         shutil.copy2(optimized[2], args.install)
-    print(f"bootstrap OK: at {' and '.join(LEVELS)}, stages 0-3 give identical MIR and stages 1-3 "
+    print(f"bootstrap OK: with each of {', '.join(LEVELS)}, stages 0-3 give identical MIR and stages 1-3 "
           "are identical objects and executables"
-          f"{' (apart from the link time)' if WINDOWS else ''}; stage 1 and stage 2 behave the same "
+          f"{' (apart from the records of linking)' if WINDOWS else ''}; stage 1 and stage 2 behave the same "
           f"in {runs} runs over {len(sources)} files; the negative controls are caught")
     return 0
 

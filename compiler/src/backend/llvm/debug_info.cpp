@@ -86,12 +86,11 @@ llvm::DIType* DebugInfo::translate(mir::TypeRef type) {
     }
     case K::Struct: {
         auto* layout = llvm::cast<llvm::StructType>(llvmType_(type));
-        Span declaration = type->structDecl ? type->structDecl->nameSpan : Span{};
         // A struct can point to itself, so its name has to exist before its members do.
         llvm::DICompositeType* forward = di_.createReplaceableCompositeType(
             llvm::dwarf::DW_TAG_structure_type, type->name, unit_, nullptr, 0);
         types_[type] = forward;
-        llvm::DICompositeType* full = structure(type->name, declaration, type->fields, layout);
+        llvm::DICompositeType* full = structure(type->name, type->span, type->fields, layout);
         forward->replaceAllUsesWith(full);
         llvm::MDNode::deleteTemporary(forward);
         return full;
@@ -153,7 +152,7 @@ llvm::DICompositeType* DebugInfo::structure(const std::string& name, Span declar
 llvm::DICompositeType* DebugInfo::choice(mir::TypeRef type) {
     auto* layout = llvm::cast<llvm::StructType>(llvmType_(type));
     const llvm::StructLayout* offsets = module_.getDataLayout().getStructLayout(layout);
-    Span declaration = type->choiceDecl ? type->choiceDecl->nameSpan : Span{};
+    Span declaration = type->span;
     llvm::DIFile* where = declaration.isValid() ? file(declaration.file) : nullptr;
 
     std::vector<llvm::Metadata*> names;

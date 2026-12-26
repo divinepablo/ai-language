@@ -2,6 +2,7 @@
 
 #include "anvil/diagnostics/span.hpp"
 
+#include <deque>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -54,7 +55,7 @@ private:
     const File& get(FileID id) const;
     static void ensureLineOffsets(const File& file);
 
-    std::vector<File> files_;
+    std::deque<File> files_; // deque: contents stay in place as files are added
 };
 
 } // namespace anvil

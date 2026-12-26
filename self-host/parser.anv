@@ -38,6 +38,7 @@ Parser :: struct {
     just_rejected: usize        # where a rejected 'x++' ended its statement
     missing_brace: usize        # where a missing '}' was last reported
     braces_unbalanced: bool     # more '{' than '}' in the whole file
+    names_end: usize            # where join_name writes next, behind the source
     # Pairs whose '}' is indented for an outer '{': what to blame if the file
     # runs out of braces.
     misindented: ^BracePair
@@ -54,6 +55,7 @@ new_parser :: fn(lx: ^lexer.Lexer, arena: ^ast.Arena) -> Parser {
     p.last_error = NOWHERE
     p.just_rejected = NOWHERE
     p.missing_brace = NOWHERE
+    p.names_end = lx^.len
     opened := cast(usize, 0)
     closed := cast(usize, 0)
     i := cast(usize, 0)
@@ -1545,26 +1547,46 @@ parse_stmt :: fn(p: ^Parser) -> u32 {
 
 # --- declarations ----------------------------------------------------------
 
-# A dotted name (`std.io`) as one window over the source, which is exactly how
-# Stage 0's printer renders it.
+# Writes the tokens from `first` up to the current one behind the source, where
+# the loader left room for them, and gives the offset they start at.
+join_name :: fn(p: ^Parser, first: usize) -> usize {
+    begin := p^.names_end
+    for i in first..p^.pos {
+        t := token_at(p, i)
+        len := t^.end - t^.begin
+        mem.copy(p^.lx^.src + p^.names_end, p^.lx^.src + t^.begin, len)
+        p^.names_end += len
+    }
+    return begin
+}
+
+# A dotted name (`std.io`) as one window, which is exactly how Stage 0's printer
+# renders it: over the source itself, unless there is something between the parts
+# (`std . io`).
 parse_dotted_name :: fn(p: ^Parser, out: ^ast.Node, what: u32) -> bool {
     first := current(p)
+    first_pos := p^.pos
     if !expect(p, token.K_IDENTIFIER, what) {
         return false
     }
     begin := first^.begin
     end := first^.end
+    len := end - begin
     while accept(p, token.K_DOT) {
         next := current(p)
         if !expect(p, token.K_IDENTIFIER, messages.M_W_DOTTED_NAME) {
             return false
         }
         end = next^.end
+        len += 1 + next^.end - next^.begin
     }
     out^.begin = begin
     out^.end = end
     out^.name_begin = begin
-    out^.name_len = end - begin
+    out^.name_len = len
+    if len != end - begin {
+        out^.name_begin = join_name(p, first_pos)
+    }
     return true
 }
 
