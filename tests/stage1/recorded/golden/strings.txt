@@ -1,0 +1,976 @@
+=== tokens
+KwModule 0-6
+Identifier 7-14
+Terminator 14-15
+Identifier 300-304
+ColonColon 305-307
+KwExtern 308-314
+KwFn 315-317
+LParen 317-318
+Identifier 318-319
+Colon 319-320
+Caret 321-322
+KwU8 322-324
+RParen 324-325
+Arrow 326-328
+KwI32 329-332
+Terminator 332-333
+Identifier 333-340
+ColonColon 341-343
+KwExtern 344-350
+KwFn 351-353
+LParen 353-354
+Identifier 354-355
+Colon 355-356
+KwI32 357-360
+RParen 360-361
+Arrow 362-364
+KwI32 365-368
+Terminator 368-369
+Identifier 370-377
+ColonColon 378-380
+KwFn 381-383
+LParen 383-384
+Identifier 384-385
+Colon 385-386
+Identifier 387-390
+RParen 390-391
+Arrow 392-394
+KwI32 395-398
+LBrace 399-400
+Identifier 405-409
+ColonEq 410-412
+IntLit 413-414 0
+Terminator 414-415
+KwFor 419-422
+Identifier 423-424
+KwIn 425-427
+KwCast 428-432
+LParen 432-433
+KwUsize 433-438
+Comma 438-439
+IntLit 440-441 0
+RParen 441-442
+DotDot 442-444
+Identifier 444-445
+Dot 445-446
+Identifier 446-449
+LBrace 450-451
+KwIf 460-462
+Identifier 463-464
+LBracket 464-465
+Identifier 465-466
+RBracket 466-467
+EqEq 468-470
+CharLit 471-474 108
+LBrace 475-476
+Identifier 489-493
+PlusEq 494-496
+IntLit 497-498 1
+Terminator 498-499
+RBrace 507-508
+Terminator 508-509
+RBrace 513-514
+Terminator 514-515
+KwReturn 519-525
+Identifier 526-530
+Terminator 530-531
+RBrace 531-532
+Terminator 532-533
+Identifier 534-543
+ColonColon 544-546
+KwFn 547-549
+LParen 549-550
+Identifier 550-551
+Colon 551-552
+Identifier 553-556
+RParen 556-557
+LBrace 558-559
+KwFor 564-567
+Identifier 568-569
+KwIn 570-572
+KwCast 573-577
+LParen 577-578
+KwUsize 578-583
+Comma 583-584
+IntLit 585-586 0
+RParen 586-587
+DotDot 587-589
+Identifier 589-590
+Dot 590-591
+Identifier 591-594
+LBrace 595-596
+Identifier 605-612
+LParen 612-613
+KwCast 613-617
+LParen 617-618
+KwI32 618-621
+Comma 621-622
+Identifier 623-624
+LBracket 624-625
+Identifier 625-626
+RBracket 626-627
+RParen 627-628
+RParen 628-629
+Terminator 629-630
+RBrace 634-635
+Terminator 635-636
+Identifier 640-647
+LParen 647-648
+IntLit 648-650 10
+RParen 650-651
+Terminator 651-652
+RBrace 652-653
+Terminator 653-654
+Identifier 655-659
+ColonColon 660-662
+KwFn 663-665
+LParen 665-666
+RParen 666-667
+Arrow 668-670
+KwI32 671-674
+LBrace 675-676
+Identifier 681-689
+ColonEq 690-692
+StringLit 693-707 "hello, anvil"
+Terminator 734-735
+Identifier 739-744
+ColonEq 745-747
+KwCast 748-752
+LParen 752-753
+KwI32 753-756
+Comma 756-757
+Identifier 758-766
+Dot 766-767
+Identifier 767-770
+RParen 770-771
+Terminator 779-780
+Identifier 785-790
+PlusEq 791-793
+Identifier 794-801
+LParen 801-802
+Identifier 802-810
+RParen 810-811
+Terminator 831-832
+Identifier 836-841
+PlusEq 842-844
+KwCast 845-849
+LParen 849-850
+KwI32 850-853
+Comma 853-854
+Identifier 855-863
+LBracket 863-864
+IntLit 864-865 0
+RBracket 865-866
+RParen 866-867
+Terminator 891-892
+Identifier 959-963
+Colon 963-964
+Identifier 965-968
+Terminator 968-969
+Identifier 973-977
+Dot 977-978
+Identifier 978-981
+Assign 982-983
+Identifier 984-992
+Dot 992-993
+Identifier 993-996
+Plus 997-998
+IntLit 999-1000 7
+Terminator 1000-1001
+Identifier 1005-1009
+Dot 1009-1010
+Identifier 1010-1013
+Assign 1014-1015
+Identifier 1016-1024
+Dot 1024-1025
+Identifier 1025-1028
+Minus 1029-1030
+IntLit 1031-1032 7
+Terminator 1032-1033
+Identifier 1037-1042
+PlusEq 1043-1045
+Identifier 1046-1053
+LParen 1053-1054
+Identifier 1054-1058
+RParen 1058-1059
+Terminator 1084-1085
+Identifier 1089-1094
+PlusEq 1095-1097
+KwCast 1098-1102
+LParen 1102-1103
+KwI32 1103-1106
+Comma 1106-1107
+Identifier 1108-1112
+Dot 1112-1113
+Identifier 1113-1116
+RParen 1116-1117
+Terminator 1136-1137
+Identifier 1142-1151
+LParen 1151-1152
+Identifier 1152-1160
+RParen 1160-1161
+Terminator 1214-1215
+Identifier 1220-1224
+LParen 1224-1225
+StringLit 1225-1239 "hello, anvil"
+RParen 1239-1240
+Terminator 1292-1293
+KwReturn 1298-1304
+Identifier 1305-1310
+Percent 1311-1312
+IntLit 1313-1316 256
+Minus 1317-1318
+IntLit 1319-1321 75
+Terminator 1349-1350
+RBrace 1350-1351
+Terminator 1351-1352
+Eof 1352-1352
+=== ast
+(file (module strings)
+  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
+  (extern-fn putchar ((c (prim i32))) (prim i32))
+  (fn count_l ((s (named str))) (prim i32)
+    (block
+      (var hits _ (int 0))
+      (for i (cast (prim usize) (int 0)) (field (ident s) len)
+        (block
+          (if (bin eq (index (ident s) (ident i)) (char 108))
+            (block
+              (assign += (ident hits) (int 1))))))
+      (return (ident hits))))
+  (fn print_str ((s (named str))) _
+    (block
+      (for i (cast (prim usize) (int 0)) (field (ident s) len)
+        (block
+          (expr (call (ident putchar) (cast (prim i32) (index (ident s) (ident i)))))))
+      (expr (call (ident putchar) (int 10)))))
+  (fn main () (prim i32)
+    (block
+      (var greeting _ (str "hello, anvil"))
+      (var total _ (cast (prim i32) (field (ident greeting) len)))
+      (assign += (ident total) (call (ident count_l) (ident greeting)))
+      (assign += (ident total) (cast (prim i32) (index (ident greeting) (int 0))))
+      (var tail (named str) _)
+      (assign = (field (ident tail) ptr) (bin add (field (ident greeting) ptr) (int 7)))
+      (assign = (field (ident tail) len) (bin sub (field (ident greeting) len) (int 7)))
+      (assign += (ident total) (call (ident count_l) (ident tail)))
+      (assign += (ident total) (cast (prim i32) (field (ident tail) len)))
+      (expr (call (ident print_str) (ident greeting)))
+      (expr (call (ident puts) (str "hello, anvil")))
+      (return (bin sub (bin rem (ident total) (int 256)) (int 75))))))
+=== types
+D puts fn(^u8) -> i32
+D putchar fn(i32) -> i32
+D count_l fn([]u8) -> i32
+V s []u8
+V hits i32
+E 413-414 i32
+V i usize
+E 428-442 usize
+E 440-441 i32
+E 444-449 usize
+E 444-445 []u8
+E 463-474 bool
+E 463-467 u8
+E 463-464 []u8
+E 465-466 usize
+E 471-474 u8
+E 489-493 i32
+E 497-498 i32
+E 526-530 i32
+D print_str fn([]u8)
+V s []u8
+V i usize
+E 573-587 usize
+E 585-586 i32
+E 589-594 usize
+E 589-590 []u8
+E 605-629 i32
+E 605-612 fn(i32) -> i32
+E 613-628 i32
+E 623-627 u8
+E 623-624 []u8
+E 625-626 usize
+E 640-651 i32
+E 640-647 fn(i32) -> i32
+E 648-650 i32
+D main fn() -> i32
+V greeting []u8
+E 693-707 []u8
+V total i32
+E 748-771 i32
+E 758-770 usize
+E 758-766 []u8
+E 785-790 i32
+E 794-811 i32
+E 794-801 fn([]u8) -> i32
+E 802-810 []u8
+E 836-841 i32
+E 845-867 i32
+E 855-866 u8
+E 855-863 []u8
+E 864-865 usize
+V tail []u8
+E 973-981 ^u8
+E 973-977 []u8
+E 984-1000 ^u8
+E 984-996 ^u8
+E 984-992 []u8
+E 999-1000 i32
+E 1005-1013 usize
+E 1005-1009 []u8
+E 1016-1032 usize
+E 1016-1028 usize
+E 1016-1024 []u8
+E 1031-1032 usize
+E 1037-1042 i32
+E 1046-1059 i32
+E 1046-1053 fn([]u8) -> i32
+E 1054-1058 []u8
+E 1089-1094 i32
+E 1098-1117 i32
+E 1108-1116 usize
+E 1108-1112 []u8
+E 1142-1161 void
+E 1142-1151 fn([]u8)
+E 1152-1160 []u8
+E 1220-1240 i32
+E 1220-1224 fn(^u8) -> i32
+E 1225-1239 ^u8
+E 1305-1321 i32
+E 1305-1316 i32
+E 1305-1310 i32
+E 1313-1316 i32
+E 1319-1321 i32
+=== mir -g
+module strings
+file f1 "strings.anv" 15 1 75 76 52 2 30 30 18 1 33 36 1 31 14 37 25 22 10 6 16 2 1 26 37 33 6 16 2 1 22 58 45 1 51 60 1 62 14 32 32 52 52 1 77 1 77 1 56 2 0
+str s0 = "hello, anvil"
+extern fn @puts(^u8) -> i32
+extern fn @putchar(i32) -> i32
+fn @strings.count_l([]u8) -> i32 { !f1:370
+  slot %0: []u8 ; s (param) !384 399-532
+  slot %1: i32 ; hits !405 399-532
+  slot %2: usize ; i !423 419-514
+b0:
+  v1 = const.i32 0 !413
+  v2 = slotaddr %1 !405
+  store v2, v1 !405
+  v3 = const.i32 0 !440
+  v4 = cast.int.usize v3, i32 !428
+  v5 = slotaddr %2 !423
+  store v5, v4 !423
+  v6 = slotaddr %0 !444
+  v7 = fieldaddr v6, []u8.1 !446
+  v8 = load.usize v7 !444
+  br b1 !419
+b1:
+  v9 = slotaddr %2 !423
+  v10 = load.usize v9 !423
+  v11 = icmp.ult v10, v8 !419
+  condbr v11, b2, b4 !419
+b2:
+  v12 = slotaddr %0 !463
+  v13 = fieldaddr v12, []u8.0 !463
+  v14 = load.^u8 v13 !463
+  v15 = slotaddr %2 !465
+  v16 = load.usize v15 !465
+  v17 = ptradd.^u8 v14, v16 !463
+  v18 = load.u8 v17 !463
+  v19 = const.u8 108 !471
+  v20 = icmp.eq v18, v19 !468
+  condbr v20, b5, b6 !460
+b3:
+  v25 = slotaddr %2 !423
+  v26 = load.usize v25 !423
+  v27 = const.usize 1 !423
+  v28 = iadd.usize v26, v27 !423
+  store v25, v28 !423
+  br b1 !419
+b4:
+  v29 = slotaddr %1 !526
+  v30 = load.i32 v29 !526
+  ret v30 !519
+b5:
+  v21 = slotaddr %1 !489
+  v22 = load.i32 v21 !494
+  v23 = const.i32 1 !497
+  v24 = iadd.i32 v22, v23 !494
+  store v21, v24 !494
+  br b6 !460
+b6:
+  br b3 !419
+}
+fn @strings.print_str([]u8) { !f1:534
+  slot %0: []u8 ; s (param) !550 558-653
+  slot %1: usize ; i !568 564-635
+b0:
+  v1 = const.i32 0 !585
+  v2 = cast.int.usize v1, i32 !573
+  v3 = slotaddr %1 !568
+  store v3, v2 !568
+  v4 = slotaddr %0 !589
+  v5 = fieldaddr v4, []u8.1 !591
+  v6 = load.usize v5 !589
+  br b1 !564
+b1:
+  v7 = slotaddr %1 !568
+  v8 = load.usize v7 !568
+  v9 = icmp.ult v8, v6 !564
+  condbr v9, b2, b4 !564
+b2:
+  v10 = slotaddr %0 !623
+  v11 = fieldaddr v10, []u8.0 !623
+  v12 = load.^u8 v11 !623
+  v13 = slotaddr %1 !625
+  v14 = load.usize v13 !625
+  v15 = ptradd.^u8 v12, v14 !623
+  v16 = load.u8 v15 !623
+  v17 = cast.int.i32 v16, u8 !613
+  v18 = call @putchar(v17) !605
+  br b3 !564
+b3:
+  v19 = slotaddr %1 !568
+  v20 = load.usize v19 !568
+  v21 = const.usize 1 !568
+  v22 = iadd.usize v20, v21 !568
+  store v19, v22 !568
+  br b1 !564
+b4:
+  v23 = const.i32 10 !648
+  v24 = call @putchar(v23) !640
+  ret !534
+}
+fn @main() -> i32 { !f1:655
+  slot %0: []u8 ; greeting !681 675-1351
+  slot %1: []u8 ; str.tmp
+  slot %2: i32 ; total !739 675-1351
+  slot %3: []u8 ; arg.tmp
+  slot %4: []u8 ; tail !959 675-1351
+  slot %5: []u8 ; arg.tmp
+  slot %6: []u8 ; arg.tmp
+b0:
+  v1 = str s0 !693
+  v2 = slotaddr %1 !693
+  v3 = fieldaddr v2, []u8.0 !693
+  store v3, v1 !693
+  v4 = fieldaddr v2, []u8.1 !693
+  v5 = const.usize 12 !693
+  store v4, v5 !693
+  v6 = slotaddr %0 !681
+  memcopy.[]u8 v6, v2 !681
+  v7 = slotaddr %0 !758
+  v8 = fieldaddr v7, []u8.1 !767
+  v9 = load.usize v8 !758
+  v10 = cast.int.i32 v9, usize !748
+  v11 = slotaddr %2 !739
+  store v11, v10 !739
+  v12 = slotaddr %2 !785
+  v13 = load.i32 v12 !791
+  v14 = slotaddr %0 !802
+  v15 = slotaddr %3 !802
+  memcopy.[]u8 v15, v14 !802
+  v16 = call @strings.count_l(v15) !794
+  v17 = iadd.i32 v13, v16 !791
+  store v12, v17 !791
+  v18 = slotaddr %2 !836
+  v19 = load.i32 v18 !842
+  v20 = slotaddr %0 !855
+  v21 = fieldaddr v20, []u8.0 !855
+  v22 = load.^u8 v21 !855
+  v23 = const.usize 0 !864
+  v24 = ptradd.^u8 v22, v23 !855
+  v25 = load.u8 v24 !855
+  v26 = cast.int.i32 v25, u8 !845
+  v27 = iadd.i32 v19, v26 !842
+  store v18, v27 !842
+  v28 = slotaddr %4 !973
+  v29 = fieldaddr v28, []u8.0 !978
+  v30 = slotaddr %0 !984
+  v31 = fieldaddr v30, []u8.0 !993
+  v32 = load.^u8 v31 !984
+  v33 = const.i32 7 !999
+  v34 = ptradd.^u8 v32, v33 !997
+  store v29, v34 !982
+  v35 = slotaddr %4 !1005
+  v36 = fieldaddr v35, []u8.1 !1010
+  v37 = slotaddr %0 !1016
+  v38 = fieldaddr v37, []u8.1 !1025
+  v39 = load.usize v38 !1016
+  v40 = const.usize 7 !1031
+  v41 = isub.usize v39, v40 !1029
+  store v36, v41 !1014
+  v42 = slotaddr %2 !1037
+  v43 = load.i32 v42 !1043
+  v44 = slotaddr %4 !1054
+  v45 = slotaddr %5 !1054
+  memcopy.[]u8 v45, v44 !1054
+  v46 = call @strings.count_l(v45) !1046
+  v47 = iadd.i32 v43, v46 !1043
+  store v42, v47 !1043
+  v48 = slotaddr %2 !1089
+  v49 = load.i32 v48 !1095
+  v50 = slotaddr %4 !1108
+  v51 = fieldaddr v50, []u8.1 !1113
+  v52 = load.usize v51 !1108
+  v53 = cast.int.i32 v52, usize !1098
+  v54 = iadd.i32 v49, v53 !1095
+  store v48, v54 !1095
+  v55 = slotaddr %0 !1152
+  v56 = slotaddr %6 !1152
+  memcopy.[]u8 v56, v55 !1152
+  call @strings.print_str(v56) !1142
+  v57 = str s0 !1225
+  v58 = call @puts(v57) !1220
+  v59 = slotaddr %2 !1305
+  v60 = load.i32 v59 !1305
+  v61 = const.i32 256 !1313
+  v62 = srem.i32 v60, v61 !1311
+  v63 = const.i32 75 !1319
+  v64 = isub.i32 v62, v63 !1317
+  ret v64 !1298
+}
+=== mir -g --checks
+module strings
+file f1 "strings.anv" 15 1 75 76 52 2 30 30 18 1 33 36 1 31 14 37 25 22 10 6 16 2 1 26 37 33 6 16 2 1 22 58 45 1 51 60 1 62 14 32 32 52 52 1 77 1 77 1 56 2 0
+str s0 = "strings.count_l"
+str s1 = "strings.anv"
+str s2 = "strings.print_str"
+str s3 = "main"
+str s4 = "hello, anvil"
+extern fn @puts(^u8) -> i32
+extern fn @putchar(i32) -> i32
+fn @strings.count_l([]u8) -> i32 { !f1:370
+  slot %0: []u8 ; s (param) !384 399-532
+  slot %1: Frame ; panic.frame
+  slot %2: i32 ; hits !405 399-532
+  slot %3: usize ; i !423 419-514
+b0:
+  v1 = slotaddr %1 !370
+  v2 = globaladdr @std.panic.top !370
+  v3 = load.^Frame v2 !370
+  v4 = fieldaddr v1, Frame.0 !370
+  store v4, v3 !370
+  v5 = str s0 !370
+  v6 = fieldaddr v1, Frame.1 !370
+  store v6, v5 !370
+  v7 = str s1 !370
+  v8 = fieldaddr v1, Frame.2 !370
+  store v8, v7 !370
+  v9 = globaladdr @std.panic.top !370
+  store v9, v1 !370
+  v10 = const.i32 15 !405
+  v11 = fieldaddr v1, Frame.3 !405
+  store v11, v10 !405
+  v12 = const.i32 5 !405
+  v13 = fieldaddr v1, Frame.4 !405
+  store v13, v12 !405
+  v14 = const.i32 0 !413
+  v15 = slotaddr %2 !405
+  store v15, v14 !405
+  v16 = const.i32 16 !419
+  v17 = fieldaddr v1, Frame.3 !419
+  store v17, v16 !419
+  v18 = const.i32 5 !419
+  v19 = fieldaddr v1, Frame.4 !419
+  store v19, v18 !419
+  v20 = const.i32 0 !440
+  v21 = cast.int.usize v20, i32 !428
+  v22 = slotaddr %3 !423
+  store v22, v21 !423
+  v23 = slotaddr %0 !444
+  v24 = fieldaddr v23, []u8.1 !446
+  v25 = load.usize v24 !444
+  br b1 !419
+b1:
+  v26 = slotaddr %3 !423
+  v27 = load.usize v26 !423
+  v28 = icmp.ult v27, v25 !419
+  condbr v28, b2, b4 !419
+b2:
+  v29 = const.i32 17 !460
+  v30 = fieldaddr v1, Frame.3 !460
+  store v30, v29 !460
+  v31 = const.i32 9 !460
+  v32 = fieldaddr v1, Frame.4 !460
+  store v32, v31 !460
+  v33 = slotaddr %0 !463
+  v34 = fieldaddr v33, []u8.0 !463
+  v35 = load.^u8 v34 !463
+  v36 = slotaddr %3 !465
+  v37 = load.usize v36 !465
+  v38 = fieldaddr v33, []u8.1 !463
+  v39 = load.usize v38 !463
+  v40 = cast.int.u64 v39, usize !463
+  v41 = cast.int.u64 v37, usize !463
+  v42 = icmp.uge v41, v40 !463
+  v43 = const.bool 0 !463
+  condbr v42, b5, b6 !463
+b3:
+  v60 = slotaddr %3 !423
+  v61 = load.usize v60 !423
+  v62 = const.usize 1 !423
+  v63 = iadd.usize v61, v62 !423
+  store v60, v63 !423
+  br b1 !419
+b4:
+  v64 = const.i32 21 !519
+  v65 = fieldaddr v1, Frame.3 !519
+  store v65, v64 !519
+  v66 = const.i32 5 !519
+  v67 = fieldaddr v1, Frame.4 !519
+  store v67, v66 !519
+  v68 = slotaddr %2 !526
+  v69 = load.i32 v68 !526
+  v70 = fieldaddr v1, Frame.0 !519
+  v71 = load.^Frame v70 !519
+  v72 = globaladdr @std.panic.top !519
+  store v72, v71 !519
+  ret v69 !519
+b5:
+  v44 = const.i32 17 !463
+  v45 = fieldaddr v1, Frame.3 !463
+  store v45, v44 !463
+  v46 = const.i32 12 !463
+  v47 = fieldaddr v1, Frame.4 !463
+  store v47, v46 !463
+  call @std.panic.index_failed(v41, v40, v43) !463
+  unreachable !463
+b6:
+  v48 = ptradd.^u8 v35, v37 !463
+  v49 = load.u8 v48 !463
+  v50 = const.u8 108 !471
+  v51 = icmp.eq v49, v50 !468
+  condbr v51, b7, b8 !460
+b7:
+  v52 = const.i32 18 !489
+  v53 = fieldaddr v1, Frame.3 !489
+  store v53, v52 !489
+  v54 = const.i32 13 !489
+  v55 = fieldaddr v1, Frame.4 !489
+  store v55, v54 !489
+  v56 = slotaddr %2 !489
+  v57 = load.i32 v56 !494
+  v58 = const.i32 1 !497
+  v59 = iadd.i32 v57, v58 !494
+  store v56, v59 !494
+  br b8 !460
+b8:
+  br b3 !419
+}
+fn @strings.print_str([]u8) { !f1:534
+  slot %0: []u8 ; s (param) !550 558-653
+  slot %1: Frame ; panic.frame
+  slot %2: usize ; i !568 564-635
+b0:
+  v1 = slotaddr %1 !534
+  v2 = globaladdr @std.panic.top !534
+  v3 = load.^Frame v2 !534
+  v4 = fieldaddr v1, Frame.0 !534
+  store v4, v3 !534
+  v5 = str s2 !534
+  v6 = fieldaddr v1, Frame.1 !534
+  store v6, v5 !534
+  v7 = str s1 !534
+  v8 = fieldaddr v1, Frame.2 !534
+  store v8, v7 !534
+  v9 = globaladdr @std.panic.top !534
+  store v9, v1 !534
+  v10 = const.i32 25 !564
+  v11 = fieldaddr v1, Frame.3 !564
+  store v11, v10 !564
+  v12 = const.i32 5 !564
+  v13 = fieldaddr v1, Frame.4 !564
+  store v13, v12 !564
+  v14 = const.i32 0 !585
+  v15 = cast.int.usize v14, i32 !573
+  v16 = slotaddr %2 !568
+  store v16, v15 !568
+  v17 = slotaddr %0 !589
+  v18 = fieldaddr v17, []u8.1 !591
+  v19 = load.usize v18 !589
+  br b1 !564
+b1:
+  v20 = slotaddr %2 !568
+  v21 = load.usize v20 !568
+  v22 = icmp.ult v21, v19 !564
+  condbr v22, b2, b4 !564
+b2:
+  v23 = const.i32 26 !605
+  v24 = fieldaddr v1, Frame.3 !605
+  store v24, v23 !605
+  v25 = const.i32 9 !605
+  v26 = fieldaddr v1, Frame.4 !605
+  store v26, v25 !605
+  v27 = slotaddr %0 !623
+  v28 = fieldaddr v27, []u8.0 !623
+  v29 = load.^u8 v28 !623
+  v30 = slotaddr %2 !625
+  v31 = load.usize v30 !625
+  v32 = fieldaddr v27, []u8.1 !623
+  v33 = load.usize v32 !623
+  v34 = cast.int.u64 v33, usize !623
+  v35 = cast.int.u64 v31, usize !623
+  v36 = icmp.uge v35, v34 !623
+  v37 = const.bool 0 !623
+  condbr v36, b5, b6 !623
+b3:
+  v46 = slotaddr %2 !568
+  v47 = load.usize v46 !568
+  v48 = const.usize 1 !568
+  v49 = iadd.usize v47, v48 !568
+  store v46, v49 !568
+  br b1 !564
+b4:
+  v50 = const.i32 28 !640
+  v51 = fieldaddr v1, Frame.3 !640
+  store v51, v50 !640
+  v52 = const.i32 5 !640
+  v53 = fieldaddr v1, Frame.4 !640
+  store v53, v52 !640
+  v54 = const.i32 10 !648
+  v55 = call @putchar(v54) !640
+  v56 = fieldaddr v1, Frame.0 !534
+  v57 = load.^Frame v56 !534
+  v58 = globaladdr @std.panic.top !534
+  store v58, v57 !534
+  ret !534
+b5:
+  v38 = const.i32 26 !623
+  v39 = fieldaddr v1, Frame.3 !623
+  store v39, v38 !623
+  v40 = const.i32 27 !623
+  v41 = fieldaddr v1, Frame.4 !623
+  store v41, v40 !623
+  call @std.panic.index_failed(v35, v34, v37) !623
+  unreachable !623
+b6:
+  v42 = ptradd.^u8 v29, v31 !623
+  v43 = load.u8 v42 !623
+  v44 = cast.int.i32 v43, u8 !613
+  v45 = call @putchar(v44) !605
+  br b3 !564
+}
+fn @main() -> i32 { !f1:655
+  slot %0: Frame ; panic.frame
+  slot %1: []u8 ; greeting !681 675-1351
+  slot %2: []u8 ; str.tmp
+  slot %3: i32 ; total !739 675-1351
+  slot %4: []u8 ; arg.tmp
+  slot %5: []u8 ; tail !959 675-1351
+  slot %6: []u8 ; arg.tmp
+  slot %7: []u8 ; arg.tmp
+b0:
+  v1 = slotaddr %0 !655
+  v2 = globaladdr @std.panic.top !655
+  v3 = load.^Frame v2 !655
+  v4 = fieldaddr v1, Frame.0 !655
+  store v4, v3 !655
+  v5 = str s3 !655
+  v6 = fieldaddr v1, Frame.1 !655
+  store v6, v5 !655
+  v7 = str s1 !655
+  v8 = fieldaddr v1, Frame.2 !655
+  store v8, v7 !655
+  v9 = globaladdr @std.panic.top !655
+  store v9, v1 !655
+  call @std.panic.install() !655
+  v10 = const.i32 32 !681
+  v11 = fieldaddr v1, Frame.3 !681
+  store v11, v10 !681
+  v12 = const.i32 5 !681
+  v13 = fieldaddr v1, Frame.4 !681
+  store v13, v12 !681
+  v14 = str s4 !693
+  v15 = slotaddr %2 !693
+  v16 = fieldaddr v15, []u8.0 !693
+  store v16, v14 !693
+  v17 = fieldaddr v15, []u8.1 !693
+  v18 = const.usize 12 !693
+  store v17, v18 !693
+  v19 = slotaddr %1 !681
+  memcopy.[]u8 v19, v15 !681
+  v20 = const.i32 33 !739
+  v21 = fieldaddr v1, Frame.3 !739
+  store v21, v20 !739
+  v22 = const.i32 5 !739
+  v23 = fieldaddr v1, Frame.4 !739
+  store v23, v22 !739
+  v24 = slotaddr %1 !758
+  v25 = fieldaddr v24, []u8.1 !767
+  v26 = load.usize v25 !758
+  v27 = cast.int.i32 v26, usize !748
+  v28 = slotaddr %3 !739
+  store v28, v27 !739
+  v29 = const.i32 35 !785
+  v30 = fieldaddr v1, Frame.3 !785
+  store v30, v29 !785
+  v31 = const.i32 5 !785
+  v32 = fieldaddr v1, Frame.4 !785
+  store v32, v31 !785
+  v33 = slotaddr %3 !785
+  v34 = load.i32 v33 !791
+  v35 = slotaddr %1 !802
+  v36 = slotaddr %4 !802
+  memcopy.[]u8 v36, v35 !802
+  v37 = const.i32 35 !794
+  v38 = fieldaddr v1, Frame.3 !794
+  store v38, v37 !794
+  v39 = const.i32 14 !794
+  v40 = fieldaddr v1, Frame.4 !794
+  store v40, v39 !794
+  v41 = call @strings.count_l(v36) !794
+  v42 = iadd.i32 v34, v41 !791
+  store v33, v42 !791
+  v43 = const.i32 36 !836
+  v44 = fieldaddr v1, Frame.3 !836
+  store v44, v43 !836
+  v45 = const.i32 5 !836
+  v46 = fieldaddr v1, Frame.4 !836
+  store v46, v45 !836
+  v47 = slotaddr %3 !836
+  v48 = load.i32 v47 !842
+  v49 = slotaddr %1 !855
+  v50 = fieldaddr v49, []u8.0 !855
+  v51 = load.^u8 v50 !855
+  v52 = const.usize 0 !864
+  v53 = fieldaddr v49, []u8.1 !855
+  v54 = load.usize v53 !855
+  v55 = cast.int.u64 v54, usize !855
+  v56 = cast.int.u64 v52, usize !855
+  v57 = icmp.uge v56, v55 !855
+  v58 = const.bool 0 !855
+  condbr v57, b1, b2 !855
+b1:
+  v59 = const.i32 36 !855
+  v60 = fieldaddr v1, Frame.3 !855
+  store v60, v59 !855
+  v61 = const.i32 24 !855
+  v62 = fieldaddr v1, Frame.4 !855
+  store v62, v61 !855
+  call @std.panic.index_failed(v56, v55, v58) !855
+  unreachable !855
+b2:
+  v63 = ptradd.^u8 v51, v52 !855
+  v64 = load.u8 v63 !855
+  v65 = cast.int.i32 v64, u8 !845
+  v66 = iadd.i32 v48, v65 !842
+  store v47, v66 !842
+  v67 = const.i32 39 !959
+  v68 = fieldaddr v1, Frame.3 !959
+  store v68, v67 !959
+  v69 = const.i32 5 !959
+  v70 = fieldaddr v1, Frame.4 !959
+  store v70, v69 !959
+  v71 = const.i32 40 !973
+  v72 = fieldaddr v1, Frame.3 !973
+  store v72, v71 !973
+  v73 = const.i32 5 !973
+  v74 = fieldaddr v1, Frame.4 !973
+  store v74, v73 !973
+  v75 = slotaddr %5 !973
+  v76 = fieldaddr v75, []u8.0 !978
+  v77 = slotaddr %1 !984
+  v78 = fieldaddr v77, []u8.0 !993
+  v79 = load.^u8 v78 !984
+  v80 = const.i32 7 !999
+  v81 = ptradd.^u8 v79, v80 !997
+  store v76, v81 !982
+  v82 = const.i32 41 !1005
+  v83 = fieldaddr v1, Frame.3 !1005
+  store v83, v82 !1005
+  v84 = const.i32 5 !1005
+  v85 = fieldaddr v1, Frame.4 !1005
+  store v85, v84 !1005
+  v86 = slotaddr %5 !1005
+  v87 = fieldaddr v86, []u8.1 !1010
+  v88 = slotaddr %1 !1016
+  v89 = fieldaddr v88, []u8.1 !1025
+  v90 = load.usize v89 !1016
+  v91 = const.usize 7 !1031
+  v92 = isub.usize v90, v91 !1029
+  store v87, v92 !1014
+  v93 = const.i32 42 !1037
+  v94 = fieldaddr v1, Frame.3 !1037
+  store v94, v93 !1037
+  v95 = const.i32 5 !1037
+  v96 = fieldaddr v1, Frame.4 !1037
+  store v96, v95 !1037
+  v97 = slotaddr %3 !1037
+  v98 = load.i32 v97 !1043
+  v99 = slotaddr %5 !1054
+  v100 = slotaddr %6 !1054
+  memcopy.[]u8 v100, v99 !1054
+  v101 = const.i32 42 !1046
+  v102 = fieldaddr v1, Frame.3 !1046
+  store v102, v101 !1046
+  v103 = const.i32 14 !1046
+  v104 = fieldaddr v1, Frame.4 !1046
+  store v104, v103 !1046
+  v105 = call @strings.count_l(v100) !1046
+  v106 = iadd.i32 v98, v105 !1043
+  store v97, v106 !1043
+  v107 = const.i32 43 !1089
+  v108 = fieldaddr v1, Frame.3 !1089
+  store v108, v107 !1089
+  v109 = const.i32 5 !1089
+  v110 = fieldaddr v1, Frame.4 !1089
+  store v110, v109 !1089
+  v111 = slotaddr %3 !1089
+  v112 = load.i32 v111 !1095
+  v113 = slotaddr %5 !1108
+  v114 = fieldaddr v113, []u8.1 !1113
+  v115 = load.usize v114 !1108
+  v116 = cast.int.i32 v115, usize !1098
+  v117 = iadd.i32 v112, v116 !1095
+  store v111, v117 !1095
+  v118 = const.i32 45 !1142
+  v119 = fieldaddr v1, Frame.3 !1142
+  store v119, v118 !1142
+  v120 = const.i32 5 !1142
+  v121 = fieldaddr v1, Frame.4 !1142
+  store v121, v120 !1142
+  v122 = slotaddr %1 !1152
+  v123 = slotaddr %7 !1152
+  memcopy.[]u8 v123, v122 !1152
+  call @strings.print_str(v123) !1142
+  v124 = const.i32 47 !1220
+  v125 = fieldaddr v1, Frame.3 !1220
+  store v125, v124 !1220
+  v126 = const.i32 5 !1220
+  v127 = fieldaddr v1, Frame.4 !1220
+  store v127, v126 !1220
+  v128 = str s4 !1225
+  v129 = call @puts(v128) !1220
+  v130 = const.i32 49 !1298
+  v131 = fieldaddr v1, Frame.3 !1298
+  store v131, v130 !1298
+  v132 = const.i32 5 !1298
+  v133 = fieldaddr v1, Frame.4 !1298
+  store v133, v132 !1298
+  v134 = slotaddr %3 !1305
+  v135 = load.i32 v134 !1305
+  v136 = const.i32 256 !1313
+  v137 = const.i32 0 !1311
+  v138 = icmp.eq v136, v137 !1311
+  condbr v138, b3, b4 !1311
+b3:
+  v139 = const.i32 49 !1311
+  v140 = fieldaddr v1, Frame.3 !1311
+  store v140, v139 !1311
+  v141 = const.i32 18 !1311
+  v142 = fieldaddr v1, Frame.4 !1311
+  store v142, v141 !1311
+  call @std.panic.division_failed() !1311
+  unreachable !1311
+b4:
+  v143 = srem.i32 v135, v136 !1311
+  v144 = const.i32 75 !1319
+  v145 = isub.i32 v143, v144 !1317
+  v146 = fieldaddr v1, Frame.0 !1298
+  v147 = load.^Frame v146 !1298
+  v148 = globaladdr @std.panic.top !1298
+  store v148, v147 !1298
+  ret v145 !1298
+}

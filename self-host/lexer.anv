@@ -176,7 +176,7 @@ emit_simple :: fn(lx: ^Lexer, kind: u32, begin: usize) {
 
 # Whether a newline after this kind of token ends a statement
 # (LANGUAGE_REFERENCE.md S2.3).
-can_end_statement :: fn(kind: u32) -> bool {
+pub can_end_statement :: fn(kind: u32) -> bool {
     if kind == token.K_IDENTIFIER { return true }
     if kind == token.K_INT_LIT { return true }
     if kind == token.K_FLOAT_LIT { return true }

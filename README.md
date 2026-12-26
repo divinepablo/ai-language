@@ -45,7 +45,7 @@ $ anvil test && anvil fmt
 | [docs/COMING_FROM_C.md](docs/COMING_FROM_C.md)      | C on the left, Anvil on the right                              |
 | [docs/CLI.md](docs/CLI.md)                          | Every command and option of `anvil` and `anvilc`               |
 | [docs/PROJECTS.md](docs/PROJECTS.md), [TESTING.md](docs/TESTING.md), [DEBUGGING.md](docs/DEBUGGING.md), [EDITORS.md](docs/EDITORS.md), [CROSS_COMPILING.md](docs/CROSS_COMPILING.md), [C_INTEROP.md](docs/C_INTEROP.md) | Guides to one task each |
-| [playground/](playground/README.md)                | Try Anvil in the browser; runs on your machine                 |
+| [playground/](playground/README.md)                | Try Anvil in the browser: [open it](https://divinepablo.github.io/ai-language/playground/) |
 | [docs/PACKAGES.md](docs/PACKAGES.md)                | Using and publishing packages                                  |
 | [CHANGELOG.md](CHANGELOG.md), [docs/VERSIONING.md](docs/VERSIONING.md) | What changed, and what version numbers promise |
 | [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
@@ -257,6 +257,7 @@ $ code --install-extension anvil-0.2.0.vsix
 | `stdlib/`             | Anvil standard library, written in Anvil                    |
 | `self-host/`          | `anvilc1`, the compiler written in Anvil, where the language is developed |
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
+| `tests/stage1/`       | Unit tests of `anvilc1`, in Anvil, and its recorded output  |
 | `tests/golden/`       | End-to-end `.anv` programs + expected output                |
 | `tests/bootstrap/`    | Checks that the self-hosted compiler matches `anvilc` and can build itself |
 | `tools/`              | The `anvil` command, language server, VS Code extension, scripts |

@@ -603,7 +603,7 @@ print_if :: fn(p: ^Printer, index: u32, indent: i32) {
     sink.putchar(41)
 }
 
-print_stmt :: fn(p: ^Printer, index: u32, indent: i32) {
+pub print_stmt :: fn(p: ^Printer, index: u32, indent: i32) {
     n := node_at(p, index)
     k := n^.kind
 

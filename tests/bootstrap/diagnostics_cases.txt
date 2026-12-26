@@ -1062,7 +1062,6 @@ g :: fn() { }
 === private_names
 module main
 use some.lib
-use std.mem
 SIZE :: lib.HIDDEN + lib.HIDDEN
 again: [lib.HIDDEN]i32
 start: i32 = lib.HIDDEN
@@ -1083,7 +1082,6 @@ f :: fn(t: lib.Type) -> [lib.HIDDEN]lib.Choice {
     j := sizeof(lib.Type)
     k := lib.mem
     l := lib.mem.alloc(1)
-    m := mem.malloc(1)
     match lib.HIDDEN { 1 -> { } _ -> { } }
 }
 --- some/lib.anv

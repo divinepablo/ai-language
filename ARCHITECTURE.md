@@ -30,7 +30,8 @@ program itself, writes the result as MIR text to a temporary file, and runs
 never involved. Every suite that drives a compiler from outside - the golden
 tests, `driver.check_json`, `docs.guide_examples` and `cross.*` - runs a second
 time against it as `stage1.<name>`, with the same expectations. `unit_tests` does
-not: it links Stage 0's C++ internals, so it says nothing about Stage 1.
+not: it links Stage 0's C++ internals, so it says nothing about Stage 1, which has
+unit tests of its own in `tests/stage1/`, written in Anvil (D-0050).
 
 Stage 1 now also **reports errors as Stage 0 does**: same words, same places,
 same codes, notes, help and suggestions, in text and JSON (D-0032, D-0042).
@@ -132,7 +133,7 @@ module-qualified constants adapt to the expected type (D-0022).
 | Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
 | Driver            | `self-host/main.anv`      | **done**, same command line as Stage 0 |
 | Diagnostics       | `self-host/{diag,messages,suggest}.anv` | **done**, output identical to Stage 0's |
-| OS layer          | `self-host/platform/{windows,macos,posix}/` | **done**, tested on all three systems |
+| OS layer          | `self-host/platform/{windows,macos,posix,browser}/` | **done**, tested on all three systems and in Node |
 | Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
@@ -280,9 +281,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
 | `tool.playground` | The playground's server and runtime: every tour example, panics, limits |
+| `tool.browser_compiler` | The website's playground: `anvilc1` as wasm and `playground/codegen.js` give programs that behave as LLVM's do, `anvilc1` itself among them |
 | `docs.*_examples` | Compiles every example in the documents, checks that fragments parse, and runs the programs that show their output |
 | `docs.cli_reference` | `docs/CLI.md` has every command and option that the programs' own help lists |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, debug builds included, with the Stage 1 binary as the compiler (D-0038) |
+| `stage1.unit.<name>` | Stage 1's own unit tests, in Anvil (`tests/stage1/<name>_test.anv`): its lexer, parser, checker, lowering, diagnostics, suggestions and loader, called directly and built by Stage 1 (D-0050) |
+| `stage1.recorded`, `stage2.recorded` | The compiler prints what `tests/stage1/recorded/` says: tokens, trees, types and MIR of the corpus and the golden programs, and every error message (D-0050) |
 | `bootstrap.stages` | The compiler built by itself is the same compiler: MIR of Stages 1 to 3, objects and executables of Stages 2 and 3 at `-O0`, at `-O2`, with `--checks` and with `-g`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
 | `bootstrap.snapshot` | `self-host/snapshot/` is what the snapshot before it makes of the source it was committed with; needs Git history, and is skipped without Git (D-0052) |
 | `stage2.<name>`   | What `stage1.<name>` runs, plus `stage2.driver` and `stage2.diagnostics` (against Stage 1), on the compiler that Stage 1 built. `ctest` runs `bootstrap.stages` first, which builds it |
@@ -321,8 +325,8 @@ sees no LLVM type).
 - **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
   CodeView for MSVC targets. MIR text carries them when `-g` is given (D-0044).
 - **`tools/anvil/docs.cpp`** — the reference page of `anvil doc` (D-0037).
-- **`playground/`** — a Python server that compiles to wasm, and the page and C runtime
-  that run the result in the browser (D-0040).
+- **`playground/`** — an editor page and a C runtime in JavaScript, which runs programs in the browser.
+  A Python server compiles them (D-0040), or on the website `anvilc1` as wasm (D-0053).
 - **`www/`** — the documentation website (D-0048). The `Website` workflow builds the compiler
   from source, because the site needs it for the standard library's reference, the compiler
   output on the error pages and the programs behind the Run buttons.

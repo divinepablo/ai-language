@@ -1,0 +1,344 @@
+=== tokens
+KwModule 0-6
+Identifier 7-21
+Terminator 21-22
+KwUse 217-220
+Identifier 221-224
+Dot 224-225
+Identifier 225-227
+Terminator 227-228
+Identifier 229-230
+ColonColon 231-233
+IntLit 234-235 5
+Terminator 235-236
+Identifier 237-241
+ColonColon 242-244
+KwStruct 245-251
+LBrace 252-253
+Identifier 258-259
+Colon 259-260
+KwF32 261-264
+Terminator 264-265
+Identifier 269-270
+Colon 270-271
+KwF64 272-275
+Terminator 275-276
+RBrace 276-277
+Terminator 277-278
+Identifier 279-284
+Colon 284-285
+KwF64 286-289
+Assign 290-291
+IntLit 292-293 3
+Terminator 293-294
+Identifier 294-302
+Colon 302-303
+KwFn 304-306
+LParen 306-307
+KwF64 307-310
+RParen 310-311
+Arrow 312-314
+KwF64 315-318
+Terminator 318-319
+Identifier 320-324
+ColonColon 325-327
+KwFn 328-330
+LParen 330-331
+Identifier 331-332
+Colon 332-333
+KwF64 334-337
+RParen 337-338
+Arrow 339-341
+KwF64 342-345
+LBrace 346-347
+KwReturn 352-358
+Identifier 359-360
+Slash 361-362
+IntLit 363-364 2
+Terminator 364-365
+RBrace 365-366
+Terminator 366-367
+Identifier 368-372
+ColonColon 373-375
+KwFn 376-378
+LParen 378-379
+RParen 379-380
+Arrow 381-383
+KwI32 384-387
+LBrace 388-389
+Identifier 394-395
+Colon 395-396
+KwF64 397-400
+Assign 401-402
+IntLit 403-404 2
+Terminator 404-405
+Identifier 409-417
+Assign 418-419
+Identifier 420-424
+Terminator 424-425
+Identifier 429-431
+Dot 431-432
+Identifier 432-443
+LParen 443-444
+KwCast 444-448
+LParen 448-449
+KwI64 449-452
+Comma 452-453
+Identifier 454-455
+Star 456-457
+IntLit 458-460 10
+Plus 461-462
+Identifier 463-471
+LParen 471-472
+IntLit 472-476 1800
+RParen 476-477
+RParen 477-478
+RParen 478-479
+Terminator 479-480
+Identifier 484-485
+ColonEq 486-488
+Identifier 489-493
+LBrace 493-494
+Identifier 495-496
+Colon 496-497
+IntLit 498-499 1
+Comma 499-500
+Identifier 501-502
+Colon 502-503
+IntLit 504-505 4
+RBrace 506-507
+Terminator 507-508
+Identifier 512-514
+Dot 514-515
+Identifier 515-526
+LParen 526-527
+KwCast 527-531
+LParen 531-532
+KwI64 532-535
+Comma 535-536
+KwCast 537-541
+LParen 541-542
+KwF64 542-545
+Comma 545-546
+Identifier 547-548
+Dot 548-549
+Identifier 549-550
+RParen 550-551
+Plus 552-553
+Identifier 554-555
+Dot 555-556
+Identifier 556-557
+Plus 558-559
+Identifier 560-565
+RParen 565-566
+RParen 566-567
+Terminator 567-568
+Identifier 572-573
+Colon 573-574
+KwF64 575-578
+Assign 579-580
+Identifier 581-582
+Terminator 582-583
+Identifier 587-589
+Dot 589-590
+Identifier 590-601
+LParen 601-602
+KwCast 602-606
+LParen 606-607
+KwI64 607-610
+Comma 610-611
+Identifier 612-613
+RParen 613-614
+RParen 614-615
+Terminator 615-616
+Identifier 620-621
+Colon 621-622
+KwF32 623-626
+Assign 627-628
+Minus 629-630
+IntLit 630-631 2
+Terminator 631-632
+Identifier 636-638
+Dot 638-639
+Identifier 639-650
+LParen 650-651
+KwCast 651-655
+LParen 655-656
+KwI64 656-659
+Comma 659-660
+Identifier 661-662
+RParen 662-663
+RParen 663-664
+Terminator 664-665
+KwReturn 669-675
+IntLit 676-677 0
+Terminator 677-678
+RBrace 678-679
+Terminator 679-680
+Eof 680-680
+=== ast
+(file (module float_literals)
+  (use std.io)
+  (const N (int 5))
+  (struct Pair
+    (field a (prim f32))
+    (field b (prim f64)))
+  (global third (prim f64) (int 3))
+  (global callback (fnty ((prim f64)) (prim f64)) _)
+  (fn half ((x (prim f64))) (prim f64)
+    (block
+      (return (bin div (ident x) (int 2)))))
+  (fn main () (prim i32)
+    (block
+      (var x (prim f64) (int 2))
+      (assign = (ident callback) (ident half))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (bin add (bin mul (ident x) (int 10)) (call (ident callback) (int 1800))))))
+      (var p _ (structlit Pair (a (int 1)) (b (int 4))))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (bin add (bin add (cast (prim f64) (field (ident p) a)) (field (ident p) b)) (ident third)))))
+      (var y (prim f64) (ident N))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (ident y))))
+      (var z (prim f32) (un neg (int 2)))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (ident z))))
+      (return (int 0)))))
+=== types
+D N i32
+E 234-235 ?
+D Pair Pair
+F a f32
+F b f64
+D third f64
+E 292-293 f64
+D callback fn(f64) -> f64
+D half fn(f64) -> f64
+V x f64
+E 359-364 f64
+E 359-360 f64
+E 363-364 f64
+D main fn() -> i32
+V x f64
+E 403-404 f64
+E 409-417 fn(f64) -> f64
+E 420-424 fn(f64) -> f64
+E 429-479 void
+E 429-443 fn(i64)
+E 429-431 <error>
+E 444-478 i64
+E 454-477 f64
+E 454-460 f64
+E 454-455 f64
+E 458-460 f64
+E 463-477 f64
+E 463-471 fn(f64) -> f64
+E 472-476 f64
+V p Pair
+E 489-507 Pair
+E 498-499 f32
+E 504-505 f64
+E 512-567 void
+E 512-526 fn(i64)
+E 512-514 <error>
+E 527-566 i64
+E 537-565 f64
+E 537-557 f64
+E 537-551 f64
+E 547-550 f32
+E 547-548 Pair
+E 554-557 f64
+E 554-555 Pair
+E 560-565 f64
+V y f64
+E 581-582 f64
+E 587-615 void
+E 587-601 fn(i64)
+E 587-589 <error>
+E 602-614 i64
+E 612-613 f64
+V z f32
+E 629-631 f32
+E 630-631 f32
+E 636-664 void
+E 636-650 fn(i64)
+E 636-638 <error>
+E 651-663 i64
+E 661-662 f32
+E 676-677 i32
+=== mir -g
+module float_literals
+file f1 "float_literals.anv" 22 1 21 19 19 20 17 1 84 12 1 11 1 7 1 17 11 11 2 1 15 25 1 28 17 2 1 22 15 20 55 28 60 15 33 16 33 13 2 0
+type @Pair = struct { f32, f64 } !f1:237 a:258 b:269
+global @float_literals.third: f64 = 3 !f1:279
+global @float_literals.callback: fn(f64) -> f64 = 0 !f1:294
+fn @float_literals.half(f64) -> f64 { !f1:320
+  slot %0: f64 ; x (param) !331 346-366
+b0:
+  v1 = slotaddr %0 !359
+  v2 = load.f64 v1 !359
+  v3 = const.f64 2 !363
+  v4 = fdiv.f64 v2, v3 !361
+  ret v4 !352
+}
+fn @main() -> i32 { !f1:368
+  slot %0: f64 ; x !394 388-679
+  slot %1: Pair ; p !484 388-679
+  slot %2: Pair ; lit.tmp
+  slot %3: f64 ; y !572 388-679
+  slot %4: f32 ; z !620 388-679
+b0:
+  v1 = const.f64 2 !403
+  v2 = slotaddr %0 !394
+  store v2, v1 !394
+  v3 = globaladdr @float_literals.callback !409
+  v4 = fnaddr @float_literals.half !420
+  store v3, v4 !418
+  v5 = slotaddr %0 !454
+  v6 = load.f64 v5 !454
+  v7 = const.f64 10 !458
+  v8 = fmul.f64 v6, v7 !456
+  v9 = globaladdr @float_literals.callback !463
+  v10 = load.fn(f64) -> f64 v9 !463
+  v11 = const.f64 1800 !472
+  v12 = calli v10(v11), fn(f64) -> f64 !463
+  v13 = fadd.f64 v8, v12 !461
+  v14 = cast.fptosi.i64 v13 !444
+  call @std.io.println_i64(v14) !429
+  v15 = slotaddr %2 !489
+  memzero.Pair v15 !489
+  v16 = fieldaddr v15, Pair.0 !495
+  v17 = const.f32 1 !498
+  store v16, v17 !495
+  v18 = fieldaddr v15, Pair.1 !501
+  v19 = const.f64 4 !504
+  store v18, v19 !501
+  v20 = slotaddr %1 !484
+  memcopy.Pair v20, v15 !484
+  v21 = slotaddr %1 !547
+  v22 = fieldaddr v21, Pair.0 !549
+  v23 = load.f32 v22 !547
+  v24 = cast.fpext.f64 v23 !537
+  v25 = slotaddr %1 !554
+  v26 = fieldaddr v25, Pair.1 !556
+  v27 = load.f64 v26 !554
+  v28 = fadd.f64 v24, v27 !552
+  v29 = globaladdr @float_literals.third !560
+  v30 = load.f64 v29 !560
+  v31 = fadd.f64 v28, v30 !558
+  v32 = cast.fptosi.i64 v31 !527
+  call @std.io.println_i64(v32) !512
+  v33 = const.f64 5 !581
+  v34 = slotaddr %3 !572
+  store v34, v33 !572
+  v35 = slotaddr %3 !612
+  v36 = load.f64 v35 !612
+  v37 = cast.fptosi.i64 v36 !602
+  call @std.io.println_i64(v37) !587
+  v38 = const.f32 2 !630
+  v39 = fneg.f32 v38 !629
+  v40 = slotaddr %4 !620
+  store v40, v39 !620
+  v41 = slotaddr %4 !661
+  v42 = load.f32 v41 !661
+  v43 = cast.fptosi.i64 v42 !651
+  call @std.io.println_i64(v43) !636
+  v44 = const.i32 0 !676
+  ret v44 !669
+}

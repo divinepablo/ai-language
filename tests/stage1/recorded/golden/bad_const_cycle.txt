@@ -1,0 +1,101 @@
+=== tokens
+KwModule 0-6
+Identifier 7-22
+Terminator 22-23
+Identifier 481-485
+ColonColon 486-488
+Identifier 489-490
+Plus 491-492
+IntLit 493-494 1
+Terminator 494-495
+Identifier 496-500
+ColonColon 501-503
+Identifier 504-508
+Plus 509-510
+Identifier 511-515
+Terminator 515-516
+Identifier 516-517
+ColonColon 518-520
+Identifier 521-522
+Plus 523-524
+IntLit 525-526 1
+Terminator 526-527
+Identifier 527-528
+ColonColon 529-531
+Identifier 532-533
+Star 534-535
+IntLit 536-537 2
+Terminator 537-538
+Identifier 538-539
+ColonColon 540-542
+Identifier 543-544
+Minus 545-546
+IntLit 547-548 1
+Terminator 548-549
+Identifier 550-554
+Colon 554-555
+LBracket 556-557
+Identifier 557-561
+RBracket 561-562
+KwI32 562-565
+Terminator 565-566
+Identifier 566-571
+ColonEq 572-574
+Identifier 575-579
+Terminator 579-580
+Identifier 581-585
+ColonColon 586-588
+KwFn 589-591
+LParen 591-592
+RParen 592-593
+Arrow 594-596
+KwI32 597-600
+LBrace 601-602
+KwReturn 607-613
+Identifier 614-618
+Terminator 618-619
+RBrace 619-620
+Terminator 620-621
+Eof 621-621
+=== ast
+(file (module bad_const_cycle)
+  (const USER (bin add (ident A) (int 1)))
+  (const SELF (bin add (ident SELF) (ident SELF)))
+  (const A (bin add (ident B) (int 1)))
+  (const B (bin mul (ident C) (int 2)))
+  (const C (bin sub (ident A) (int 1)))
+  (global size (array (ident USER) (prim i32)) _)
+  (global value _ (ident SELF))
+  (fn main () (prim i32)
+    (block
+      (return (ident USER)))))
+=== types: exit code 1
+error[E0313]: constant 'A' is defined in terms of itself
+   --> bad_const_cycle.anv:15:1
+    |
+ 15 | A :: B + 1
+    | ^
+
+error[E0313]: constant 'SELF' is defined in terms of itself
+   --> bad_const_cycle.anv:14:1
+    |
+ 14 | SELF :: SELF + SELF
+    | ^~~~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0313'.
+=== mir -g: exit code 1
+error[E0313]: constant 'A' is defined in terms of itself
+   --> bad_const_cycle.anv:15:1
+    |
+ 15 | A :: B + 1
+    | ^
+
+error[E0313]: constant 'SELF' is defined in terms of itself
+   --> bad_const_cycle.anv:14:1
+    |
+ 14 | SELF :: SELF + SELF
+    | ^~~~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0313'.

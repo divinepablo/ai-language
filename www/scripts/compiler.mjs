@@ -6,25 +6,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { build, wasmFlags } from '../../playground/build.mjs';
 import { run } from '../../playground/runtime.js';
 
 const exec = promisify(execFile);
 const cache = path.resolve(import.meta.dirname, '../.cache/run');
 
-// What the playground's server passes, so that a program behaves the same in both.
-const flags = ['-O1', '--target=wasm32-unknown-unknown', '--checks', '-Xlink', '-z', '-Xlink',
-  'stack-size=1048576', '-Xlink', '--stack-first', '-Xlink', '--strip-all'];
+const flags = ['-O1', '--checks', ...wasmFlags];
 
 const files = ['fopen', 'fread', 'fwrite', 'remove', 'getchar'];
 
-/// { anvil, anvilc, id }, or null when there is no compiler. `id` changes with the compiler.
+/// { anvil, anvilc, anvilc1, id }, or null when there is no compiler. `id` changes with the compiler.
 export function findCompiler(root) {
   const suffix = process.platform === 'win32' ? '.exe' : '';
   const directory = path.resolve(process.env.ANVIL_BIN ?? path.join(root, 'build/compiler'));
-  const [anvil, anvilc] = ['anvil', 'anvilc'].map((name) => path.join(directory, name + suffix));
-  if (!fs.existsSync(anvil) || !fs.existsSync(anvilc)) return null;
+  const [anvil, anvilc, anvilc1] = ['anvil', 'anvilc', 'anvilc1'].map((name) => path.join(directory, name + suffix));
+  if (![anvil, anvilc, anvilc1].every((file) => fs.existsSync(file))) return null;
   const { size, mtimeMs } = fs.statSync(anvilc);
-  return { anvil, anvilc, id: `${size} ${mtimeMs} ${flags}` };
+  return { anvil, anvilc, anvilc1, id: `${size} ${mtimeMs} ${flags}` };
 }
 
 /// Compiles programs from markdown.mjs, runs each once, and checks what it prints. Returns
@@ -71,6 +70,13 @@ export async function compilePrograms(programs, compiler, document, problems) {
     return { ...program, id };
   })));
   return results.filter(Boolean);
+}
+
+/// Makes the compiler that the playground page downloads, and gives its files.
+export function browserCompiler(compiler) {
+  const directory = path.resolve(import.meta.dirname, '../.cache/compiler');
+  build(compiler.anvilc1, directory);
+  return ['anvilc1.wasm', 'library.json'].map((name) => path.join(directory, name));
 }
 
 let running = 0;
