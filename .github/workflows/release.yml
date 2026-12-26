@@ -1,0 +1,184 @@
+# Builds the downloads for a release and tries each on a machine that has nothing of
+# Anvil's (D-0049). Pushing a version tag attaches them to its release, which is created
+# from the changelog if there is none yet. Running this by hand does the same for a tag that
+# exists already, or without a tag only builds and tries them.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/release.yml, tools/release/**, tools/fetch_llvm.py, CMakeLists.txt]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to attach the downloads to. Empty only builds and tries them.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.tag }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Package ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    # A program runs on the glibc it was built with and newer ones, so Linux is built on an
+    # old one, whatever GitHub's machines have.
+    container: ${{ matrix.container }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-24.04, container: "ubuntu:22.04" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, container: "ubuntu:22.04" }
+          - { name: macos-arm64, os: macos-26 }
+          - { name: windows-x64, os: windows-2025 }
+    steps:
+      - name: Install packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git python3 cmake \
+            ninja-build clang g++ zstd xz-utils libzstd-dev libxml2-dev zlib1g-dev
+      - name: Install packages (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja zstd
+
+      # The scripts come from here and what they pack from source/, so that a tag from before
+      # a change to the scripts can still be packed.
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+      - name: Check that the tag is the version
+        if: env.TAG != ''
+        run: grep -E "^ +VERSION ${TAG#v}$" source/CMakeLists.txt
+
+      - name: Restore LLVM
+        id: llvm
+        uses: actions/cache@v6
+        with:
+          path: llvm
+          key: llvm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch_llvm.py') }}
+      - name: Fetch LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: python3 tools/fetch_llvm.py llvm
+
+      - name: Build
+        if: runner.os != 'Windows'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            options=("-DZLIB_LIBRARY=/usr/lib/$(uname -m)-linux-gnu/libz.a"
+                     "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc")
+          else
+            options=("-Dzstd_LIBRARY=$(brew --prefix zstd)/lib/libzstd.a")
+          fi
+          cmake -S source -B source/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=clang++ -DLLVM_DIR="$PWD/llvm/lib/cmake/llvm" "${options[@]}"
+          cmake --build source/build --target anvil anvilc anvilc1 anvil-lsp anvil-repl
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:GITHUB_WORKSPACE\llvm\bin;$env:PATH"
+          $llvm = "$env:GITHUB_WORKSPACE/llvm/lib/cmake/llvm" -replace '\\', '/'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 cmake -S source -B source/build -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_CXX_COMPILER=clang-cl" "-DLLVM_DIR=$llvm"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 cmake --build source/build --target anvil anvilc anvilc1 anvil-lsp anvil-repl
+          exit $LASTEXITCODE
+
+      - name: Package
+        run: python3 tools/release/package.py --source source --build source/build --output dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: anvil-${{ matrix.name }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
+  try:
+    name: Try ${{ matrix.name }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-24.04, container: "debian:12" }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, container: "debian:12" }
+          - { name: macos-arm64, os: macos-26 }
+          - { name: windows-x64, os: windows-2022, exe: .exe }
+    steps:
+      # A C toolchain to link with, as users need, and what the tests themselves use.
+      - name: Install packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev git python3 nodejs
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: anvil-${{ matrix.name }}
+          path: download
+      # Away from the checkout, where the programs could find its stdlib/.
+      - name: Unpack
+        run: |
+          home="$(mktemp -d)/some programs"
+          mkdir "$home"
+          if [ "$RUNNER_OS" = Windows ]; then
+            home="$(cygpath -m "$home")"
+            7z x download/*.zip "-o$home"
+          else
+            tar -xzf download/*.tar.gz -C "$home"
+          fi
+          echo "ANVIL_HOME=$home/anvil" >> "$GITHUB_ENV"
+          "$home/anvil/anvil" version
+      - name: Test anvil
+        run: python3 tests/tool/anvil_tool_test.py --anvil "$ANVIL_HOME/anvil${{ matrix.exe }}" --workdir work/tool
+      - name: Test the language server
+        run: node tests/tool/lsp_test.mjs "$ANVIL_HOME/anvil-lsp${{ matrix.exe }}"
+      - name: Test the REPL
+        if: runner.os != 'Windows'
+        run: python3 tests/tool/repl_test.py --anvil "$ANVIL_HOME/anvil" --workdir work/repl
+
+  publish:
+    name: Attach to the release
+    if: github.event_name == 'push' || inputs.tag
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          if ! gh release view "$TAG" > /dev/null; then
+            awk -v v="${TAG#v}" '/^## /{on = $2 == v; next} on' CHANGELOG.md > notes.md
+            gh release create "$TAG" --verify-tag --title "Anvil ${TAG#v}" --notes-file notes.md
+          fi
+          gh release upload "$TAG" dist/* --clobber
