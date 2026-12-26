@@ -24,6 +24,10 @@ else()
     add_compile_options(-fno-rtti)
 endif()
 
+# On macOS, LLVM's CMake files look for libedit, which takes a C compiler.
+if(APPLE)
+    enable_language(C)
+endif()
 find_package(LLVM 22.1 REQUIRED CONFIG)
 message(STATUS "Building against LLVM ${LLVM_PACKAGE_VERSION} (${LLVM_DIR})")
 
