@@ -30,6 +30,9 @@ why token emission happens before the parser runs.
 What invalid programs print is compared by diagnostics_test.py, and what `-g` and
 `--checks` add by flags_test.py.
 
+Stage 0 is frozen (D-0052). A file with a line `# after-freeze` uses something newer.
+It is left out, with everything that uses it, here and in the other comparisons with Stage 0.
+
 Usage: stage1_diff_test.py --anvilc <stage0> --stage1 <stage1> --root <repo>
                            --platform <dir>
 """
@@ -43,6 +46,26 @@ import subprocess
 import sys
 
 SEARCH_DIRS = ["stdlib", "self-host", "tests", "docs"]
+AFTER_FREEZE = re.compile(rb"^# after-freeze\b", re.MULTILINE)
+USE = re.compile(rb"^use\s+([\w.]+)", re.MULTILINE)
+
+
+def shared_sources(root):
+    """Every .anv file in the tree that Stage 0 is meant to understand.
+
+    That leaves out the marked ones and whatever uses them, directly or not.
+    """
+    texts = {path: path.read_bytes() for directory in SEARCH_DIRS
+             for path in (root / directory).rglob("*.anv")}
+    newer = {path for path, text in texts.items() if AFTER_FREEZE.search(text)}
+    fresh = newer
+    while fresh:
+        names = [path.relative_to(root).with_suffix("").as_posix() for path in fresh]
+        fresh = {path for path, text in texts.items() if path not in newer
+                 and any(f"/{name}".endswith("/" + used.decode().replace(".", "/"))
+                         for used in USE.findall(text) for name in names)}
+        newer = newer | fresh
+    return sorted(texts.keys() - newer)
 
 
 FLOAT = re.compile(r"\(float [^)]*\)")
@@ -113,11 +136,7 @@ def main() -> int:
     # self-host/ needs its platform layer; both sides get the same path.
     env = dict(os.environ, ANVIL_PATH=str(pathlib.Path(args.platform).resolve()))
 
-    sources = sorted(
-        path
-        for directory in SEARCH_DIRS
-        for path in (root / directory).rglob("*.anv")
-    )
+    sources = shared_sources(root)
     if not sources:
         print("FAIL: no .anv sources found to compare", file=sys.stderr)
         return 1

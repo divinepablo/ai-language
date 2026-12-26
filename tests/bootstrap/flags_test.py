@@ -27,7 +27,7 @@ import shutil
 import subprocess
 import sys
 
-from stage1_diff_test import SEARCH_DIRS, mir_line_agrees, mir_lines_agree
+from stage1_diff_test import mir_line_agrees, mir_lines_agree, shared_sources
 
 SUFFIX = ".exe" if sys.platform == "win32" else ""
 FLAGS = [["-g"], ["--checks"], ["-g", "--checks"]]
@@ -171,7 +171,7 @@ class Comparison:
         env = {k: v for k, v in os.environ.items() if not k.startswith("ANVIL_STAGE1")}
         # Compilers built here do not live beside anvilc and stdlib/. Always ';'.
         self.env = dict(env, ANVIL_PATH=f"{platform};{root / 'stdlib'}", ANVIL_BACKEND=stage0)
-        self.sources = sorted(p for d in SEARCH_DIRS for p in (root / d).rglob("*.anv"))
+        self.sources = shared_sources(root)
         self.compared = {"mir": 0, "ir": 0, "debug info": 0}
 
     def run(self, *command, cwd=None):
@@ -310,7 +310,7 @@ def main():
             return f"{file} no longer has the line that the control '{what}' changes"
         target.write_bytes(text.replace(right, wrong).encode())
         bad = directory / ("anvilc" + SUFFIX)
-        done = both.run(stage0, directory / "self-host" / "main.anv", "-o", bad)
+        done = both.run(stage1, directory / "self-host" / "main.anv", "-o", bad)
         if done.returncode != 0:
             return f"control '{what}' does not build: {done.stderr}"
         if kind == "failures":

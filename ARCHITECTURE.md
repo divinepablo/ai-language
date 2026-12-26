@@ -7,17 +7,23 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 ## Current state
 
 **Phase 8: the compiler compiles itself, and the result is the same compiler
-(D-0043).** Stage 0 builds `self-host/` into Stage 1, Stage 1 builds it into
-Stage 2, and Stage 2 into Stage 3. Stages 1 to 3 are the same bytes, at `-O0`, at
+(D-0043).** The snapshot, an earlier version of the compiler, builds `self-host/` into
+Stage 1, Stage 1 builds it into Stage 2, and Stage 2 into Stage 3. Stages 1 to 3 give the
+same MIR for the compiler, and Stages 2 and 3 are the same bytes, at `-O0`, at
 `-O2`, with `--checks` and with `-g`, apart from what the linker records about itself
-in a Windows executable, and Stage 0 gives the same MIR for the compiler as they do. `bootstrap.stages` checks this, and the
+in a Windows executable. `bootstrap.stages` checks this, and the
 suite runs a third time against Stage 2 as `stage2.<name>`. Code generation is not
-self-hosted: every stage uses Stage 0's C++ backend through `--from-mir`. Stage 0 is
-still where the language is developed; the charter's step of freezing it has not been
-taken.
+self-hosted: every stage uses Stage 0's C++ backend through `--from-mir`.
+
+**Stage 0's front end is frozen (D-0052).** The language is developed in `self-host/`, which is
+built from `self-host/snapshot/`: the compiler as MIR text, which `anvilc --from-mir` turns
+into a program. The C++ lexer, parser, sema, loader and lowering get bug fixes only and
+know the language up to `pub` (D-0051). The backend, the MIR reader, the driver and the tools are C++
+that every build uses, and go on as before. [self-host/snapshot/README.md](self-host/snapshot/README.md)
+says how a new feature reaches the compiler's own source.
 
 **Phase 7: the Stage 1 `anvilc` exists.** `anvilc1` is a compiler whose whole
-front end is Anvil (`self-host/`), built by Stage 0 as part of the normal build
+front end is Anvil (`self-host/`), built from its snapshot as part of the normal build
 and taking the same command line (D-0038). It loads, parses, checks and lowers a
 program itself, writes the result as MIR text to a temporary file, and runs
 `anvilc --from-mir` on it for code generation and linking; Stage 0's front end is
@@ -247,7 +253,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_platform`    | static lib | the only code that branches on OS: subprocess, exe path, linker discovery |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver: parse → sema → MIR → backend → link                  |
-| `anvilc1`           | custom     | the self-hosted compiler (`self-host/`), built by `anvilc`   |
+| `anvilc1`           | custom     | the self-hosted compiler (`self-host/`), built by `anvilc-snapshot` |
+| `anvilc-snapshot`   | custom     | `self-host/snapshot/` turned into a program by `anvilc --from-mir`; only builds `anvilc1` (D-0052) |
 | `anvil_tool`        | static lib | what the tools share: asking `anvilc1`, JSON, manifest, reference pages (no front end, D-0046) |
 | `anvil`             | executable | project tool; runs the `anvilc1` beside it (D-0033) |
 | `anvil-lsp`         | executable | language server over stdio (LLVM-free) |
@@ -276,7 +283,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `docs.*_examples` | Compiles every example in the documents, checks that fragments parse, and runs the programs that show their output |
 | `docs.cli_reference` | `docs/CLI.md` has every command and option that the programs' own help lists |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, debug builds included, with the Stage 1 binary as the compiler (D-0038) |
-| `bootstrap.stages` | The compiler built by itself is the same compiler: MIR, objects and executables of Stages 0 to 3 at `-O0`, at `-O2`, with `--checks` and with `-g`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
+| `bootstrap.stages` | The compiler built by itself is the same compiler: MIR of Stages 1 to 3, objects and executables of Stages 2 and 3 at `-O0`, at `-O2`, with `--checks` and with `-g`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
+| `bootstrap.snapshot` | `self-host/snapshot/` is what the snapshot before it makes of the source it was committed with; needs Git history, and is skipped without Git (D-0052) |
 | `stage2.<name>`   | What `stage1.<name>` runs, plus `stage2.driver` and `stage2.diagnostics` (against Stage 1), on the compiler that Stage 1 built. `ctest` runs `bootstrap.stages` first, which builds it |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
 | `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 64 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |

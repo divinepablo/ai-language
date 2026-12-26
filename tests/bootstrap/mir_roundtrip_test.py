@@ -32,7 +32,8 @@ import pathlib
 import subprocess
 import sys
 
-SEARCH_DIRS = ["stdlib", "self-host", "tests", "docs"]
+from stage1_diff_test import AFTER_FREEZE, shared_sources
+
 EXE_SUFFIX = ".exe" if sys.platform == "win32" else ""
 
 
@@ -59,11 +60,7 @@ def main() -> int:
     failures = []
 
     # --- 1. round-trip --------------------------------------------------
-    sources = sorted(
-        path
-        for directory in SEARCH_DIRS
-        for path in (root / directory).rglob("*.anv")
-    )
+    sources = shared_sources(root)
     if not sources:
         print("FAIL: no .anv sources found", file=sys.stderr)
         return 1
@@ -129,6 +126,8 @@ def main() -> int:
     # compiling each one both ways and comparing is the real check.
     compared = 0
     for source in sorted((root / "tests" / "golden").glob("*.anv")):
+        if AFTER_FREEZE.search(source.read_bytes()):
+            continue
         name = source.stem
         direct = workdir / (name + "-direct" + EXE_SUFFIX)
         built = run([anvilc, str(source), "-o", str(direct)])

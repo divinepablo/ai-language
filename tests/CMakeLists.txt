@@ -25,6 +25,16 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     file(GLOB ANVIL_GOLDEN_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/golden/*.anv")
 
+    # Stage 0 is frozen (D-0052), so it does not get the programs that say they are newer.
+    set(ANVIL_STAGE0_GOLDEN_TESTS "")
+    foreach(golden_test IN LISTS ANVIL_GOLDEN_TESTS)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${golden_test}")
+        file(STRINGS "${golden_test}" golden_is_newer REGEX "^# after-freeze")
+        if(NOT golden_is_newer)
+            list(APPEND ANVIL_STAGE0_GOLDEN_TESTS "${golden_test}")
+        endif()
+    endforeach()
+
     # Phase 8: the compiler built by itself is the same compiler (D-0043). This
     # builds Stages 1 to 3 and puts Stage 2 next to anvilc, where it looks for its
     # code generator. The stage2.* tests need it, so ctest runs this before any of
@@ -34,14 +44,25 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/bootstrap_test.py"
                      --anvilc $<TARGET_FILE:anvilc>
+                     --snapshot "${ANVIL_SNAPSHOT}"
                      --stage1 "${ANVIL_STAGE1}"
                      --root "${CMAKE_SOURCE_DIR}"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/bootstrap"
                      --install "${ANVIL_STAGE2}")
     set_tests_properties(bootstrap.stages PROPERTIES FIXTURES_SETUP stage2)
 
+    # The snapshot is what the one before it makes of the source (D-0052). Skipped
+    # where there is no Git history, except on GitHub.
+    add_test(NAME bootstrap.snapshot
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_SOURCE_DIR}/tools/snapshot.py" check
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/snapshot")
+    set_tests_properties(bootstrap.snapshot PROPERTIES SKIP_RETURN_CODE 77)
+
     # The suite runs against three compilers: `<test>` is Stage 0, `stage1.<test>`
-    # the self-hosted compiler built by Stage 0 (D-0038) and `stage2.<test>` the one
+    # the self-hosted compiler built by its snapshot (D-0052) and `stage2.<test>` the one
     # built by Stage 1, with identical expectations. Only the C++ unit tests are
     # Stage 0's alone.
     set(ANVIL_COMPILERS "$<TARGET_FILE:anvilc>" "${ANVIL_STAGE1}" "${ANVIL_STAGE2}")
@@ -49,7 +70,11 @@ if(Python3_Interpreter_FOUND)
     foreach(anvil_compiler prefix IN ZIP_LISTS ANVIL_COMPILERS ANVIL_PREFIXES)
         set(work_dir "${CMAKE_CURRENT_BINARY_DIR}/${prefix}")
 
-        foreach(golden_test IN LISTS ANVIL_GOLDEN_TESTS)
+        set(golden_tests "${ANVIL_GOLDEN_TESTS}")
+        if(NOT prefix)
+            set(golden_tests "${ANVIL_STAGE0_GOLDEN_TESTS}")
+        endif()
+        foreach(golden_test IN LISTS golden_tests)
             get_filename_component(golden_name "${golden_test}" NAME_WE)
             add_test(NAME "${prefix}golden.${golden_name}"
                      COMMAND ${Python3_EXECUTABLE}
@@ -240,7 +265,7 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME tool.playground
                  COMMAND "${ANVIL_NODE_EXECUTABLE}"
                          "${CMAKE_CURRENT_SOURCE_DIR}/tool/playground_test.mjs"
-                         "${Python3_EXECUTABLE}" $<TARGET_FILE:anvilc>)
+                         "${Python3_EXECUTABLE}" "${ANVIL_STAGE1}")
         file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")
         foreach(cross_test IN LISTS ANVIL_CROSS_TESTS)

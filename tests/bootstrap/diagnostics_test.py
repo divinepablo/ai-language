@@ -14,6 +14,9 @@ Two sources of invalid programs:
     with a fixed seed. These mostly exercise recovery - which further errors
     are reported after the first - where hand-written cases are weakest.
 
+A case whose name starts with `after_freeze_` is about something Stage 0 does not have
+(D-0052). It is not run on Stage 0, but counts as printing its messages.
+
 Usage: diagnostics_test.py --anvilc <stage0> --stage1 <stage1> --root <repo>
                            --workdir <dir> [--mutants N] [--seed N]
                            [--names stage0,stage1]
@@ -193,9 +196,12 @@ def main():
         (target / "main.anv").write_bytes(source.encode("utf-8"))
         jobs.append((f"mutant {number:04d}", target))
 
+    def reference(name):
+        return stage1 if name.startswith("after_freeze_") and NAMES[0] == "stage0" else stage0
+
     # Each comparison is four short processes; leave room for other tests.
     with concurrent.futures.ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as pool:
-        results = list(pool.map(lambda j: compare(j[0], j[1], stage0, stage1, env), jobs))
+        results = list(pool.map(lambda j: compare(j[0], j[1], reference(j[0]), stage1, env), jobs))
 
     problems = [problem for problem, _, _ in results if problem]
     printed = "\n".join(text for _, text, _ in results[: len(cases)])

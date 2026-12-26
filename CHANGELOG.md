@@ -23,6 +23,8 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ### Changed
 
+- New language features will only be added to `anvilc1`, which `anvil` and the editor
+  already use. `anvilc` keeps compiling the language as it is now.
 - `anvil doc`, completion and suggestions leave out private names of other modules.
 
 ### Fixed

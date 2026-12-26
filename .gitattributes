@@ -1,4 +1,6 @@
 * text=auto eol=lf
+# Made by tools/snapshot.py; nothing to read in a diff.
+self-host/snapshot/*.mir -diff linguist-generated
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
 *.bat text eol=crlf
