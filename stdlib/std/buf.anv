@@ -11,14 +11,14 @@ module std.buf
 use std.mem
 
 # `len` bytes of content in memory with room for `cap`. Make one with `new_buf`.
-ByteBuf :: struct {
+pub ByteBuf :: struct {
     data: ^u8
     len: usize
     cap: usize
 }
 
 # An empty buffer. Free it with `release`.
-new_buf :: fn() -> ByteBuf {
+pub new_buf :: fn() -> ByteBuf {
     b: ByteBuf
     b.cap = 16
     b.data = mem.alloc(b.cap)
@@ -26,7 +26,7 @@ new_buf :: fn() -> ByteBuf {
 }
 
 # Makes room for `extra` more bytes, so that adding them does not allocate.
-reserve :: fn(b: ^ByteBuf, extra: usize) {
+pub reserve :: fn(b: ^ByteBuf, extra: usize) {
     needed := b^.len + extra
     if needed <= b^.cap {
         return
@@ -43,14 +43,14 @@ reserve :: fn(b: ^ByteBuf, extra: usize) {
 }
 
 # Appends one byte.
-push :: fn(b: ^ByteBuf, byte: u8) {
+pub push :: fn(b: ^ByteBuf, byte: u8) {
     reserve(b, 1)
     b^.data[b^.len] = byte
     b^.len += 1
 }
 
 # Appends every byte of `s`.
-push_str :: fn(b: ^ByteBuf, s: str) {
+pub push_str :: fn(b: ^ByteBuf, s: str) {
     reserve(b, s.len)
     mem.copy(b^.data + b^.len, s.ptr, s.len)
     b^.len += s.len
@@ -58,7 +58,7 @@ push_str :: fn(b: ^ByteBuf, s: str) {
 
 # The contents, not copied. Valid until the next `push`, `push_str`, `reserve` or
 # `release`.
-view :: fn(b: ^ByteBuf) -> str {
+pub view :: fn(b: ^ByteBuf) -> str {
     out: str
     out.ptr = b^.data
     out.len = b^.len
@@ -66,7 +66,7 @@ view :: fn(b: ^ByteBuf) -> str {
 }
 
 # Frees the memory. The buffer must not be used again.
-release :: fn(b: ^ByteBuf) {
+pub release :: fn(b: ^ByteBuf) {
     mem.free(b^.data)
     b^.len = 0
     b^.cap = 0

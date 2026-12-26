@@ -65,6 +65,7 @@ $ anvilc explain E0303
 | E0202 | name declared twice |
 | E0203 | no such field, case or module member |
 | E0204 | name used as the wrong kind of thing |
+| E0205 | name is private to its module |
 | E0300 | type mismatch |
 | E0301 | operator cannot take these operands |
 | E0302 | literal does not fit its type |

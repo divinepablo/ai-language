@@ -38,6 +38,18 @@ std::string stmtSexpr(const std::string& stmt) {
 
 } // namespace
 
+TEST_CASE("pub marks the declaration it stands in front of", "[parser]") {
+    Parsed p("module t\npub f :: fn() {\n}\ng :: 1\npub x: i32\npub pub :: 2\npub :: 3\n");
+    INFO("diagnostics:\n" << p.diags.renderAll());
+    REQUIRE_FALSE(p.diags.hadError());
+    REQUIRE(p.unit.decls.size() == 5);
+    REQUIRE(ast::print(p.unit.decls[1]) == "(const g (int 1))");
+    REQUIRE(ast::print(p.unit.decls[2]) == "(pub (global x (prim i32) _))");
+    REQUIRE(ast::print(p.unit.decls[3]) == "(pub (const pub (int 2)))");
+    REQUIRE(ast::print(p.unit.decls[4]) == "(const pub (int 3))");
+    REQUIRE(p.sm.text(p.unit.decls[0].span) == "pub f :: fn() {\n}");
+}
+
 // ---------------------------------------------------------------------------
 // Expression precedence and shape
 // ---------------------------------------------------------------------------

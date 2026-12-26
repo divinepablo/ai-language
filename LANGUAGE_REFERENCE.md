@@ -33,9 +33,8 @@ use std.io
 # ... declarations ...
 ```
 
-The module system replaces C's textual `#include`; its full semantics (multi-file
-modules, visibility, name lookup through `use`) are specified in §8 when implemented
-(Phase 5).
+The module system replaces C's textual `#include`. Its full semantics (multi-file
+modules, visibility, name lookup through `use`) are in §8.
 
 ## 2. Lexical structure
 
@@ -439,8 +438,8 @@ library shipped next to the compiler. Compilation is whole-program: the driver l
 the transitive import graph and compiles it as one unit, so declaration order never
 matters, within or across modules. Cyclic imports are an error.
 
-The last path segment becomes the module alias. Through it, every top-level name of
-the imported module is accessible (v1 has no visibility control):
+The last path segment becomes the module alias. Through it, every public top-level name
+of the imported module is accessible:
 
 ```anvil sketch
 use std.io
@@ -452,6 +451,21 @@ match io.read_file(path) {  # qualified function
 }
 x := io.ReadResult.Err(2)   # qualified choice construction
 ```
+
+**Visibility** (D-0051). A top-level name is private to its module unless its declaration
+starts with `pub`. Using another module's private name is an error (E0205).
+
+```anvil
+pub area :: fn(s: Square) -> i32 { return scale(s.side) }   # for everyone
+scale :: fn(n: i32) -> i32 { return n * n }                 # for this module
+```
+
+- The fields of a struct and the cases of a choice are as visible as the type itself.
+- Visibility is about writing a name. A public declaration may mention a private type;
+  other modules can then hold and pass on values of it.
+- A module's imports are not among its names: `a.io` does not reach what `a` imports.
+- `main` needs no `pub` to be the program's entry point.
+- `pub` is not a keyword. It has this meaning only in front of a top-level declaration.
 
 v1 restriction: cross-module *struct literals* (`io.Point{ ... }`) are not
 supported — construct such values through a function in the owning module.
@@ -477,8 +491,8 @@ module_decl  = "module" dotted_name term ;
 use_decl     = "use" dotted_name term ;
 dotted_name  = identifier { "." identifier } ;
 
-decl         = fn_decl | extern_decl | struct_decl | choice_decl | const_decl
-             | global_decl ;
+decl         = [ "pub" ] ( fn_decl | extern_decl | struct_decl | choice_decl
+             | const_decl | global_decl ) ;
 fn_decl      = identifier "::" "fn" "(" [ params ] ")" [ "->" type ] block ;
 extern_decl  = identifier "::" "extern" "fn" "(" [ params ] ")" [ "->" type ] term ;
 params       = param { "," param } [ "," ] ;

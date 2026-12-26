@@ -225,10 +225,10 @@ Eof 938-938
       (var total _ (bin add (bin add (bin add (bin add (ident NEXT) (ident MIDDLE)) (ident OTHER)) (ident MIXED)) (ident early)))
       (return (bin add (bin add (bin add (bin add (ident total) (cast (prim i32) (bin mul (ident half) (float 2.0)))) (cast (prim i32) (call (ident last) (ident cells)))) (cast (prim i32) (sizeof (named Grid)))) (cast (prim i32) (sizeof (array (ident STEP) (prim u8)))))))))
 (file (module parts.backwards)
-  (const NEXT (bin mul (ident LAST) (ident STEP)))
+  (pub (const NEXT (bin mul (ident LAST) (ident STEP))))
   (const LAST (bin add (ident STEP) (int 100)))
-  (const STEP (int 3))
-  (const HALF (float 0.5)))
+  (pub (const STEP (int 3)))
+  (pub (const HALF (float 0.5))))
 === types
 D NEXT i32
 E 365-373 ?
@@ -313,7 +313,7 @@ E 918-934 usize
 === mir -g
 module corpus.const_order
 file f1 "const_order.anv" 26 1 77 78 79 74 1 20 1 17 22 11 10 1 31 38 1 25 15 1 17 24 2 1 36 27 2 27 1 22 31 20 24 51 122 2 0
-file f2 "parts/backwards.anv" 23 1 20 19 10 12 0
+file f2 "parts/backwards.anv" 23 1 24 19 14 16 0
 type @Grid = struct { [3]i64 } !f1:529 row:550
 global @corpus.const_order.pair: [3]u8 = 0 !f1:488
 global @corpus.const_order.early: i32 = 311 !f1:513

@@ -14,76 +14,76 @@ use diag
 use sink
 use types
 
-OP_CONST_INT     :: 0
-OP_CONST_FLOAT   :: 1
-OP_CONST_STRING  :: 2
-OP_IADD          :: 3
-OP_ISUB          :: 4
-OP_IMUL          :: 5
-OP_SDIV          :: 6
-OP_UDIV          :: 7
-OP_SREM          :: 8
-OP_UREM          :: 9
-OP_FADD          :: 10
-OP_FSUB          :: 11
-OP_FMUL          :: 12
-OP_FDIV          :: 13
-OP_FNEG          :: 14
-OP_AND           :: 15
-OP_OR            :: 16
-OP_XOR           :: 17
-OP_SHL           :: 18
-OP_LSHR          :: 19
-OP_ASHR          :: 20
-OP_ICMP          :: 21
-OP_FCMP          :: 22
-OP_CAST          :: 23
-OP_SLOT_ADDR     :: 24
-OP_GLOBAL_ADDR   :: 25
-OP_FN_ADDR       :: 26
-OP_LOAD          :: 27
-OP_STORE         :: 28
-OP_PTR_ADD       :: 29
-OP_FIELD_ADDR    :: 30
-OP_MEM_COPY      :: 31
-OP_MEM_ZERO      :: 32
-OP_SIZE_OF       :: 33
-OP_CALL_DIRECT   :: 34
-OP_CALL_INDIRECT :: 35
-OP_BR            :: 36
-OP_COND_BR       :: 37
-OP_RET           :: 38
-OP_RET_VOID      :: 39
-OP_UNREACHABLE   :: 40
+pub OP_CONST_INT     :: 0
+pub OP_CONST_FLOAT   :: 1
+pub OP_CONST_STRING  :: 2
+pub OP_IADD          :: 3
+pub OP_ISUB          :: 4
+pub OP_IMUL          :: 5
+pub OP_SDIV          :: 6
+pub OP_UDIV          :: 7
+pub OP_SREM          :: 8
+pub OP_UREM          :: 9
+pub OP_FADD          :: 10
+pub OP_FSUB          :: 11
+pub OP_FMUL          :: 12
+pub OP_FDIV          :: 13
+pub OP_FNEG          :: 14
+pub OP_AND           :: 15
+pub OP_OR            :: 16
+pub OP_XOR           :: 17
+pub OP_SHL           :: 18
+pub OP_LSHR          :: 19
+pub OP_ASHR          :: 20
+pub OP_ICMP          :: 21
+pub OP_FCMP          :: 22
+pub OP_CAST          :: 23
+pub OP_SLOT_ADDR     :: 24
+pub OP_GLOBAL_ADDR   :: 25
+pub OP_FN_ADDR       :: 26
+pub OP_LOAD          :: 27
+pub OP_STORE         :: 28
+pub OP_PTR_ADD       :: 29
+pub OP_FIELD_ADDR    :: 30
+pub OP_MEM_COPY      :: 31
+pub OP_MEM_ZERO      :: 32
+pub OP_SIZE_OF       :: 33
+pub OP_CALL_DIRECT   :: 34
+pub OP_CALL_INDIRECT :: 35
+pub OP_BR            :: 36
+pub OP_COND_BR       :: 37
+pub OP_RET           :: 38
+pub OP_RET_VOID      :: 39
+pub OP_UNREACHABLE   :: 40
 
-PRED_EQ  :: 0
-PRED_NE  :: 1
-PRED_SLT :: 2
-PRED_SLE :: 3
-PRED_SGT :: 4
-PRED_SGE :: 5
-PRED_ULT :: 6
-PRED_ULE :: 7
-PRED_UGT :: 8
-PRED_UGE :: 9
+pub PRED_EQ  :: 0
+pub PRED_NE  :: 1
+pub PRED_SLT :: 2
+pub PRED_SLE :: 3
+pub PRED_SGT :: 4
+pub PRED_SGE :: 5
+pub PRED_ULT :: 6
+pub PRED_ULE :: 7
+pub PRED_UGT :: 8
+pub PRED_UGE :: 9
 
-CAST_SAME      :: 0
-CAST_INT       :: 1
-CAST_BOOL_EXT  :: 2
-CAST_FP_EXT    :: 3
-CAST_FP_TRUNC  :: 4
-CAST_SITOFP    :: 5
-CAST_UITOFP    :: 6
-CAST_FPTOSI    :: 7
-CAST_FPTOUI    :: 8
-CAST_PTRTOINT  :: 9
-CAST_INTTOPTR  :: 10
-CAST_PTRCAST   :: 11
+pub CAST_SAME      :: 0
+pub CAST_INT       :: 1
+pub CAST_BOOL_EXT  :: 2
+pub CAST_FP_EXT    :: 3
+pub CAST_FP_TRUNC  :: 4
+pub CAST_SITOFP    :: 5
+pub CAST_UITOFP    :: 6
+pub CAST_FPTOSI    :: 7
+pub CAST_FPTOUI    :: 8
+pub CAST_PTRTOINT  :: 9
+pub CAST_INTTOPTR  :: 10
+pub CAST_PTRCAST   :: 11
 
 # A window into some module's source buffer. With one buffer per module (D-0029)
 # an offset alone identifies nothing, so every name and literal spelling the
 # printer needs carries the buffer it points into.
-Text :: struct {
+pub Text :: struct {
     src: ^u8
     begin: usize
     len: usize
@@ -91,18 +91,18 @@ Text :: struct {
 
 # A float constant, kept as the literal it was written as plus a sign: Stage 0
 # folds `-1.5` into a number, and here the minus is all there is to fold.
-Float :: struct {
+pub Float :: struct {
     text: Text
     negative: bool
 }
 
 # A link name, "<owner>.<name>"; an empty owner means the name stands bare.
-Link :: struct {
+pub Link :: struct {
     owner: Text
     name: Text
 }
 
-Inst :: struct {
+pub Inst :: struct {
     op: u32
     type: u32                 # result type, or the operand type for stores
     result: u32               # value id; 0 when the instruction yields nothing
@@ -121,13 +121,13 @@ Inst :: struct {
     at: usize                 # where it comes from, in the function's source file
 }
 
-Block :: struct {
+pub Block :: struct {
     id: u32
     first: u32
     last: u32
 }
 
-Slot :: struct {
+pub Slot :: struct {
     name: Text                # may be a literal ("lit.tmp"), not source text
     type: u32
     # Temporaries come from nowhere in particular.
@@ -137,7 +137,7 @@ Slot :: struct {
     scope_end: usize
 }
 
-Func :: struct {
+pub Func :: struct {
     name: Link
     type: u32
     is_extern: bool
@@ -151,7 +151,7 @@ Func :: struct {
     at: usize
 }
 
-Global :: struct {
+pub Global :: struct {
     name: Link
     type: u32
     init_is_float: bool
@@ -169,7 +169,7 @@ StrEntry :: struct {
     len: usize
 }
 
-Module :: struct {
+pub Module :: struct {
     name: Text                # the root module's name
 
     insts: ^Inst
@@ -205,7 +205,7 @@ Module :: struct {
     text_cap: usize
 }
 
-new_module :: fn() -> Module {
+pub new_module :: fn() -> Module {
     m: Module
     m.inst_cap = cast(usize, 256)
     m.insts = cast(^Inst, mem.alloc_zeroed(m.inst_cap * sizeof(Inst)))
@@ -241,11 +241,11 @@ release :: fn(m: ^Module) {
     mem.free(m^.text)
 }
 
-inst_at :: fn(m: ^Module, id: u32) -> ^Inst {
+pub inst_at :: fn(m: ^Module, id: u32) -> ^Inst {
     return m^.insts + cast(usize, id)
 }
 
-add_inst :: fn(m: ^Module, n: Inst) -> u32 {
+pub add_inst :: fn(m: ^Module, n: Inst) -> u32 {
     if m^.inst_count == m^.inst_cap {
         bigger_cap := m^.inst_cap * 2
         bigger := cast(^Inst, mem.alloc_zeroed(bigger_cap * sizeof(Inst)))
@@ -260,7 +260,7 @@ add_inst :: fn(m: ^Module, n: Inst) -> u32 {
     return id
 }
 
-add_arg :: fn(m: ^Module, value: u32) {
+pub add_arg :: fn(m: ^Module, value: u32) {
     if m^.arg_count == m^.arg_cap {
         bigger_cap := m^.arg_cap * 2
         bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
@@ -278,7 +278,7 @@ ArgSpan :: struct {
     count: u32
 }
 
-push_scratch :: fn(m: ^Module, value: u32) {
+pub push_scratch :: fn(m: ^Module, value: u32) {
     if m^.scratch_count == m^.scratch_cap {
         bigger_cap := m^.scratch_cap * 2
         bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
@@ -292,7 +292,7 @@ push_scratch :: fn(m: ^Module, value: u32) {
 }
 
 # Moves the operands pushed since `mark` into the permanent list.
-take_scratch :: fn(m: ^Module, mark: usize) -> ArgSpan {
+pub take_scratch :: fn(m: ^Module, mark: usize) -> ArgSpan {
     span: ArgSpan
     span.begin = cast(u32, m^.arg_count)
     span.count = cast(u32, m^.scratch_count - mark)
@@ -305,7 +305,7 @@ take_scratch :: fn(m: ^Module, mark: usize) -> ArgSpan {
     return span
 }
 
-add_block :: fn(m: ^Module, b: Block) -> u32 {
+pub add_block :: fn(m: ^Module, b: Block) -> u32 {
     if m^.block_count == m^.block_cap {
         bigger_cap := m^.block_cap * 2
         bigger := cast(^Block, mem.alloc_zeroed(bigger_cap * sizeof(Block)))
@@ -320,7 +320,7 @@ add_block :: fn(m: ^Module, b: Block) -> u32 {
     return index
 }
 
-add_slot :: fn(m: ^Module, s: Slot) -> u32 {
+pub add_slot :: fn(m: ^Module, s: Slot) -> u32 {
     if m^.slot_count == m^.slot_cap {
         bigger_cap := m^.slot_cap * 2
         bigger := cast(^Slot, mem.alloc_zeroed(bigger_cap * sizeof(Slot)))
@@ -335,7 +335,7 @@ add_slot :: fn(m: ^Module, s: Slot) -> u32 {
     return index
 }
 
-add_func :: fn(m: ^Module, f: Func) -> u32 {
+pub add_func :: fn(m: ^Module, f: Func) -> u32 {
     if m^.func_count == m^.func_cap {
         bigger_cap := m^.func_cap * 2
         bigger := cast(^Func, mem.alloc_zeroed(bigger_cap * sizeof(Func)))
@@ -350,7 +350,7 @@ add_func :: fn(m: ^Module, f: Func) -> u32 {
     return index
 }
 
-add_global :: fn(m: ^Module, g: Global) {
+pub add_global :: fn(m: ^Module, g: Global) {
     if m^.global_count == m^.global_cap {
         bigger_cap := m^.global_cap * 2
         bigger := cast(^Global, mem.alloc_zeroed(bigger_cap * sizeof(Global)))
@@ -378,7 +378,7 @@ push_text :: fn(m: ^Module, byte: u8) {
 
 # Interns a string literal's bytes, returning its index. Equal contents share
 # one entry, as in Stage 0.
-intern_string :: fn(m: ^Module, src: ^u8, begin: usize, len: usize) -> u64 {
+pub intern_string :: fn(m: ^Module, src: ^u8, begin: usize, len: usize) -> u64 {
     i := cast(usize, 0)
     while i < m^.string_count {
         e := m^.strings + i
@@ -487,7 +487,7 @@ cast_name :: fn(kind: u32) -> str {
     return "?"
 }
 
-text_of :: fn(src: ^u8, begin: usize, len: usize) -> Text {
+pub text_of :: fn(src: ^u8, begin: usize, len: usize) -> Text {
     t: Text
     t.src = src
     t.begin = begin
@@ -1128,7 +1128,7 @@ print_escaped :: fn(text: ^u8, len: usize) {
 
 # `sources` has the program's files, a unit's at the unit's index. It is null
 # when the text is to be without positions.
-print_module :: fn(m: ^Module, table: ^types.Table, sources: ^diag.Engine) {
+pub print_module :: fn(m: ^Module, table: ^types.Table, sources: ^diag.Engine) {
     positions := cast(usize, sources) != 0
     sink.print("module ")
     print_text(m^.name)

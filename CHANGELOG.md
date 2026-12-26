@@ -5,6 +5,15 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ## Unreleased
 
+### Breaking
+
+- Top-level names are private to their module. Write `pub` in front of a declaration that
+  other modules use: `pub area :: fn(...)`. The compiler names each one that is missing it
+  (E0205). Programs of a single file, `main` and `test_` functions need no change.
+- `malloc`, `memcpy` and `memset` in `std.mem`, the counter `failures` in `std.testing`, and
+  the parts of `std.panic` that the compiler calls are private. Use `alloc`, `copy`,
+  `alloc_zeroed` and `failed`, or declare the C function yourself.
+
 ### Added
 
 - Downloads for Linux on x86-64 and ARM64, macOS on ARM64 and Windows on x86-64. Installing
@@ -15,6 +24,15 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 - A playground on the website, where the compiler itself runs in the browser.
 - New documents: a first project from start to finish, a command reference, and guides to
   projects, testing, debugging, editors, other systems and calling C.
+
+### Changed
+
+- `anvil doc`, completion and suggestions leave out private names of other modules.
+
+### Fixed
+
+- Reaching through a module to one it imports, as in `a.io.print`, is now an error. The
+  compiler used to accept it and then fail without a useful message.
 
 ## 0.1.0 — 2026-12-26
 

@@ -359,16 +359,16 @@ A module is a file, and its name is its path: `use shapes.square` reads
 ```anvil file=shapes/square.anv
 module shapes.square
 
-Square :: struct {
+pub Square :: struct {
     side: i32
 }
 
-make :: fn(side: i32) -> Square {
+pub make :: fn(side: i32) -> Square {
     return Square{ side: side }
 }
 
 # The area of `s`.
-area :: fn(s: Square) -> i32 {
+pub area :: fn(s: Square) -> i32 {
     return s.side * s.side
 }
 ```
@@ -390,6 +390,8 @@ main :: fn() -> i32 {
 ```text output
 49
 ```
+
+`pub` lets other modules use a name. Without it a name is private to its file.
 
 There are no headers and no forward declarations, and the order of declarations does
 not matter. `make` is there because `square.Square{ side: 7 }` cannot be written from
@@ -443,22 +445,22 @@ $ cd tally
 module words
 
 # Walks through a text word by word.
-Reader :: struct {
+pub Reader :: struct {
     text: str
     at: usize
 }
 
-Next :: choice {
+pub Next :: choice {
     Word(text: str)
     End
 }
 
-reader :: fn(text: str) -> Reader {
+pub reader :: fn(text: str) -> Reader {
     return Reader{ text: text, at: 0 }
 }
 
 # The next word, or `End`. A word is a run of letters.
-next :: fn(r: ^Reader) -> Next {
+pub next :: fn(r: ^Reader) -> Next {
     while r^.at < r^.text.len && !is_letter(r^.text[r^.at]) {
         r^.at += 1
     }
@@ -494,12 +496,12 @@ Entry :: struct {
     next: ^Entry
 }
 
-Counts :: struct {
+pub Counts :: struct {
     first: ^Entry
 }
 
 # Counts one more `word`. The text behind it must outlive `c`.
-add :: fn(c: ^Counts, word: []u8) {
+pub add :: fn(c: ^Counts, word: []u8) {
     e := c^.first
     while cast(usize, e) != 0 {
         if str.eq(e^.word, word) {
@@ -513,7 +515,7 @@ add :: fn(c: ^Counts, word: []u8) {
     c^.first = entry
 }
 
-release :: fn(c: ^Counts) {
+pub release :: fn(c: ^Counts) {
     while cast(usize, c^.first) != 0 {
         rest := c^.first^.next
         mem.free(cast(^u8, c^.first))

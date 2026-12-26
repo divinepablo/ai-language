@@ -5,34 +5,34 @@ module std.io
 
 use std.mem
 
-putchar :: extern fn(c: i32) -> i32
-getchar :: extern fn() -> i32
-fopen :: extern fn(path: ^u8, mode: ^u8) -> ^u8
-fclose :: extern fn(f: ^u8) -> i32
-fread :: extern fn(buf: ^u8, size: usize, count: usize, f: ^u8) -> usize
-fwrite :: extern fn(buf: ^u8, size: usize, count: usize, f: ^u8) -> usize
-remove :: extern fn(path: ^u8) -> i32
+pub putchar :: extern fn(c: i32) -> i32
+pub getchar :: extern fn() -> i32
+pub fopen :: extern fn(path: ^u8, mode: ^u8) -> ^u8
+pub fclose :: extern fn(f: ^u8) -> i32
+pub fread :: extern fn(buf: ^u8, size: usize, count: usize, f: ^u8) -> usize
+pub fwrite :: extern fn(buf: ^u8, size: usize, count: usize, f: ^u8) -> usize
+pub remove :: extern fn(path: ^u8) -> i32
 
 # Writes `s` to standard output.
-print :: fn(s: str) {
+pub print :: fn(s: str) {
     for i in cast(usize, 0)..s.len {
         putchar(cast(i32, s[i]))
     }
 }
 
 # Ends the line.
-newline :: fn() {
+pub newline :: fn() {
     putchar(10)
 }
 
 # Writes `s` and ends the line.
-println :: fn(s: str) {
+pub println :: fn(s: str) {
     print(s)
     newline()
 }
 
 # Writes `value` in decimal.
-print_u64 :: fn(value: u64) {
+pub print_u64 :: fn(value: u64) {
     if value >= 10 {
         print_u64(value / 10)
     }
@@ -40,7 +40,7 @@ print_u64 :: fn(value: u64) {
 }
 
 # Writes `value` in decimal.
-print_i64 :: fn(value: i64) {
+pub print_i64 :: fn(value: i64) {
     if value < 0 {
         putchar(45)  # '-'
         print_u64(cast(u64, -value))
@@ -50,18 +50,18 @@ print_i64 :: fn(value: i64) {
 }
 
 # Writes `value` in decimal.
-print_i32 :: fn(value: i32) {
+pub print_i32 :: fn(value: i32) {
     print_i64(cast(i64, value))
 }
 
 # Writes `value` in decimal and ends the line.
-println_i64 :: fn(value: i64) {
+pub println_i64 :: fn(value: i64) {
     print_i64(value)
     newline()
 }
 
 # What `read_file` found: the contents, or an error.
-ReadResult :: choice {
+pub ReadResult :: choice {
     Ok(data: str)
     Err(code: i32)
 }
@@ -75,7 +75,7 @@ ReadResult :: choice {
 #         }
 #         Err(code) -> { io.println("cannot read notes.txt") }
 #     }
-read_file :: fn(path: ^u8) -> ReadResult {
+pub read_file :: fn(path: ^u8) -> ReadResult {
     f := fopen(path, "rb")
     if cast(usize, f) == 0 {
         return ReadResult.Err(1)
@@ -105,7 +105,7 @@ read_file :: fn(path: ^u8) -> ReadResult {
 }
 
 # Replaces the contents of a file, creating it if needed. False if that failed.
-write_file :: fn(path: ^u8, data: str) -> bool {
+pub write_file :: fn(path: ^u8, data: str) -> bool {
     f := fopen(path, "wb")
     if cast(usize, f) == 0 {
         return false

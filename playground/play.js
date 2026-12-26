@@ -21,7 +21,7 @@ const Markup = `
 <pre class="output" role="region" tabindex="0" aria-live="polite" aria-label="Output"></pre>`;
 
 // Colours only. What a program means is the compiler's business.
-const Tokens = /(#.*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(module|use|fn|struct|choice|extern|if|else|while|for|in|match|return|break|continue|cast|sizeof|true|false|bool|str|[iu](?:8|16|32|64|size)|f32|f64)\b/g;
+const Tokens = /(#.*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|\b(module|use|pub(?=[ \t]+\w)|fn|struct|choice|extern|if|else|while|for|in|match|return|break|continue|cast|sizeof|true|false|bool|str|[iu](?:8|16|32|64|size)|f32|f64)\b/g;
 const escape = (text) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 // A link carries the whole program, so nothing is stored anywhere.

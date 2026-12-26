@@ -48,9 +48,9 @@ Q_STATEMENTS :: 4
 Q_MIR        :: 5
 
 # What `Request.at` is without an --at.
-NOWHERE :: 18446744073709551615
+pub NOWHERE :: 18446744073709551615
 
-Request :: struct {
+pub Request :: struct {
     kind: i32
     path: ^u8
     at: usize
@@ -59,7 +59,7 @@ Request :: struct {
 }
 
 # The number behind a query's name, or -1.
-kind_of :: fn(name: str) -> i32 {
+pub kind_of :: fn(name: str) -> i32 {
     if same(name, "outline") { return Q_OUTLINE }
     if same(name, "format") { return Q_FORMAT }
     if same(name, "index") { return Q_INDEX }
@@ -91,7 +91,7 @@ Query :: struct {
 }
 
 # Answers a request on the sink.
-run :: fn(r: ^Request, d: ^diag.Engine) {
+pub run :: fn(r: ^Request, d: ^diag.Engine) {
     q: Query
     q.out = buf.new_buf()
     q.w = json.new_writer(&q.out)
@@ -471,6 +471,10 @@ write_declaration :: fn(q: ^Query, index: u32) {
     json.open(&q^.w, '{')
     write_named(q, declaration_kind(n^.kind), named, n^.begin, n^.end)
     write_doc(&q^.w, root_src(q), n^.begin)
+    if n^.is_pub {
+        json.key(&q^.w, "public")
+        json.yes(&q^.w)
+    }
     if n^.kind == ast.N_FN {
         if n^.aux == 1 {
             json.key(&q^.w, "extern")
@@ -717,6 +721,12 @@ write_index :: fn(q: ^Query) {
         t := lx^.tokens + i
         if t^.kind >= token.K_KW_MODULE && t^.kind <= token.K_KW_ISIZE {
             write_span(q, t^.begin, t^.end)
+        }
+    }
+    for i in cast(usize, f^.aux)..cast(usize, f^.nkids) {
+        n := node(q, kid(q, f, i))
+        if n^.is_pub {
+            write_span(q, n^.begin, n^.begin + 3)
         }
     }
     json.close(&q^.w, ']')
@@ -1007,8 +1017,7 @@ write_members_of :: fn(q: ^Query, owner: u32, value_type: u32) {
         if s^.kind == sema.SYM_MODULE {
             for i in cast(usize, 1)..q^.ck.sym_count {
                 m := q^.ck.symbols + i
-                if m^.unit == s^.module_unit && !is_builtin(q, m) &&
-                        (m^.is_global || m^.kind == sema.SYM_TYPENAME) {
+                if m^.unit == s^.module_unit && m^.is_pub {
                     write_symbol(q, cast(u32, i))
                 }
             }

@@ -29,12 +29,12 @@ use ast
 use parser
 use types
 
-SYM_VAR      :: 0
-SYM_PARAM    :: 1
-SYM_FN       :: 2
-SYM_CONST    :: 3
-SYM_TYPENAME :: 4
-SYM_MODULE   :: 5
+pub SYM_VAR      :: 0
+pub SYM_PARAM    :: 1
+pub SYM_FN       :: 2
+pub SYM_CONST    :: 3
+pub SYM_TYPENAME :: 4
+pub SYM_MODULE   :: 5
 
 # Constants are evaluated when first needed, so that their order does not matter
 # (D-0041). FAILED means its error has been reported.
@@ -43,7 +43,7 @@ CONST_ACTIVE  :: 1
 CONST_DONE    :: 2
 CONST_FAILED  :: 3
 
-Symbol :: struct {
+pub Symbol :: struct {
     kind: u32
     name_src: ^u8           # buffer the name window refers to
     name_begin: usize
@@ -55,6 +55,7 @@ Symbol :: struct {
     span_begin: usize
     span_end: usize
     is_global: bool
+    is_pub: bool            # top-level names: other modules may use it
     const_is_float: bool
     const_int: u64
     fn_node: u32            # for SYM_FN: the declaring AST node
@@ -63,7 +64,7 @@ Symbol :: struct {
     module_unit: u32        # for SYM_MODULE: the unit the alias names
 }
 
-Checker :: struct {
+pub Checker :: struct {
     arena: ^ast.Arena
     table: ^types.Table
     # The module currently being worked on. Every name window resolved by this
@@ -102,6 +103,7 @@ Checker :: struct {
     # Per-node results, indexed by AST node id.
     expr_types: ^u32
     node_syms: ^u32
+    private_told: ^bool     # where require_public() has reported
     node_count: usize
 
     builtin_names: ^u8      # names not present in the source (just "str")
@@ -115,10 +117,13 @@ Checker :: struct {
     # a '.', which changes what an undeclared name most likely means; 0 for none.
     assign_target: u32
     member_base: u32
+    # The one module that may use the private names of others, or empty. `anvil test`
+    # calls test functions from a module it generates.
+    insider: str
     diags: ^diag.Engine
 }
 
-new_checker :: fn(arena: ^ast.Arena, table: ^types.Table, diags: ^diag.Engine) -> Checker {
+pub new_checker :: fn(arena: ^ast.Arena, table: ^types.Table, diags: ^diag.Engine) -> Checker {
     c: Checker
     c.arena = arena
     c.table = table
@@ -134,6 +139,7 @@ new_checker :: fn(arena: ^ast.Arena, table: ^types.Table, diags: ^diag.Engine) -
     c.node_count = arena^.count
     c.expr_types = cast(^u32, mem.alloc_zeroed(c.node_count * sizeof(u32)))
     c.node_syms = cast(^u32, mem.alloc_zeroed(c.node_count * sizeof(u32)))
+    c.private_told = cast(^bool, mem.alloc_zeroed(c.node_count * sizeof(bool)))
     units := arena^.unit_count + cast(usize, 1)
     c.unit_scope_begin = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
     c.unit_scope_end = cast(^usize, mem.alloc_zeroed(units * sizeof(usize)))
@@ -154,6 +160,7 @@ release :: fn(c: ^Checker) {
     mem.free(cast(^u8, c^.scope_marks))
     mem.free(cast(^u8, c^.expr_types))
     mem.free(cast(^u8, c^.node_syms))
+    mem.free(cast(^u8, c^.private_told))
     mem.free(cast(^u8, c^.unit_scope_begin))
     mem.free(cast(^u8, c^.unit_scope_end))
     mem.free(cast(^u8, c^.unit_alias_begin))
@@ -399,11 +406,15 @@ suggest_type :: fn(c: ^Checker, n: ^ast.Node) {
     add_suggestion(c, &s)
 }
 
-# Over what another module declares, for a name after `io.`.
+# Over what another module makes public, for a name after `io.`.
 suggest_from_module :: fn(c: ^Checker, n: ^ast.Node, unit: u32, want_types: bool) {
     s := suggest.search_for(window(c^.cur_src, n^.name_begin, n^.name_len))
     u := cast(usize, unit)
-    consider_range(c, &s, want_types, c^.unit_scope_begin[u], c^.unit_scope_end[u])
+    for i in c^.unit_scope_begin[u]..c^.unit_scope_end[u] {
+        if sym(c, c^.scope_syms[i])^.is_pub {
+            consider_range(c, &s, want_types, i, i + 1)
+        }
+    }
     add_suggestion(c, &s)
 }
 
@@ -446,7 +457,7 @@ annotate :: fn(c: ^Checker, index: u32, type_id: u32) -> u32 {
 
 # --- symbols and scopes ----------------------------------------------------
 
-sym :: fn(c: ^Checker, id: u32) -> ^Symbol {
+pub sym :: fn(c: ^Checker, id: u32) -> ^Symbol {
     return c^.symbols + cast(usize, id)
 }
 
@@ -514,7 +525,7 @@ bytes_equal :: fn(a: ^u8, a_begin: usize, a_len: usize,
     return true
 }
 
-name_is :: fn(c: ^Checker, src: ^u8, begin: usize, len: usize, word: str) -> bool {
+pub name_is :: fn(c: ^Checker, src: ^u8, begin: usize, len: usize, word: str) -> bool {
     if len != word.len {
         return false
     }
@@ -534,15 +545,54 @@ sym_name_is :: fn(c: ^Checker, s: ^Symbol, begin: usize, len: usize) -> bool {
                        c^.cur_src, begin, len)
 }
 
-# A top-level name of one module, or 0. This is the only way into another
-# module's scope, and `use` is the only thing that hands out the unit index.
-module_member :: fn(c: ^Checker, unit: u32, begin: usize, len: usize) -> u32 {
+# A name at the top level of one module, its imports included, or 0.
+pub module_member :: fn(c: ^Checker, unit: u32, begin: usize, len: usize) -> u32 {
     u := cast(usize, unit)
     found := find_in_range(c, c^.unit_scope_begin[u], c^.unit_scope_end[u], begin, len)
     if found != 0 {
         return found
     }
     return find_in_range(c, c^.unit_alias_begin[u], c^.unit_alias_end[u], begin, len)
+}
+
+# What another module declares under a name, private or not, or 0. The modules it
+# imports are not among its declarations.
+imported_member :: fn(c: ^Checker, alias: u32, n: ^ast.Node) -> u32 {
+    u := cast(usize, sym(c, alias)^.module_unit)
+    return find_in_range(c, c^.unit_scope_begin[u], c^.unit_scope_end[u],
+                         n^.name_begin, n^.name_len)
+}
+
+# Reports the use of another module's private name, once per node: folding and
+# checking can both come by. The caller goes on as if it were public, so that this
+# stays the only error. False when the name is private.
+require_public :: fn(c: ^Checker, member: u32, index: u32, begin: usize, end: usize) -> bool {
+    if member == 0 || sym(c, member)^.is_pub {
+        return true
+    }
+    user := ast.unit_at(c^.arena, c^.cur_unit)
+    if c^.insider.len > 0 &&
+            name_is(c, user^.src, user^.name_begin, user^.name_len, c^.insider) {
+        return true
+    }
+    if c^.private_told[index] {
+        return false
+    }
+    c^.private_told[index] = true
+    s := sym(c, member)
+    unit := ast.unit_at(c^.arena, s^.unit)
+    diag.arg_window(c^.diags, s^.name_src, s^.name_begin, s^.name_len)
+    diag.arg_window(c^.diags, unit^.src, unit^.name_begin, unit^.name_len)
+    fail(c, messages.M_PRIVATE, begin, end)
+    help(c, messages.M_H_PUB)
+    diag.arg_window(c^.diags, s^.name_src, s^.name_begin, s^.name_len)
+    diag.note(c^.diags, messages.M_FN_HERE, s^.unit + 1, s^.span_begin, s^.span_end)
+    return false
+}
+
+# At the field of `module.name`.
+require_public_name :: fn(c: ^Checker, member: u32, index: u32, n: ^ast.Node) -> bool {
+    return require_public(c, member, index, n^.name_begin, n^.name_begin + n^.name_len)
 }
 
 # The last symbol of this name in one stretch of the scope array, or 0.
@@ -651,7 +701,7 @@ declare_local :: fn(c: ^Checker, kind: u32, n: ^ast.Node, type_id: u32) -> u32 {
 
 # --- resolving type expressions --------------------------------------------
 
-resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
+pub resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
     if index == 0 {
         return types.TY_ERROR
     }
@@ -674,8 +724,7 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
                 help(c, messages.M_H_IMPORT)
                 return types.TY_ERROR
             }
-            member := module_member(c, sym(c, alias)^.module_unit,
-                                    n^.name_begin, n^.name_len)
+            member := imported_member(c, alias, n)
             is_type := false
             if member != 0 {
                 is_type = sym(c, member)^.kind == SYM_TYPENAME
@@ -687,6 +736,7 @@ resolve_type :: fn(c: ^Checker, index: u32) -> u32 {
                 suggest_from_module(c, n, sym(c, alias)^.module_unit, true)
                 return types.TY_ERROR
             }
+            require_public(c, member, index, n^.begin, n^.end)
             c^.node_syms[cast(usize, index)] = member
             return sym(c, member)^.type
         }
@@ -805,8 +855,9 @@ fold_int :: fn(c: ^Checker, index: u32) -> Folded {
         if sym(c, alias)^.kind != SYM_MODULE {
             return r
         }
-        return fold_symbol(c, module_member(c, sym(c, alias)^.module_unit,
-                                            n^.name_begin, n^.name_len))
+        member := imported_member(c, alias, n)
+        require_public_name(c, member, index, n)
+        return fold_symbol(c, member)
     }
     if k == ast.N_UNARY {
         inner := fold_int(c, kid(c, n, cast(usize, 0)))
@@ -1289,7 +1340,7 @@ check_binary :: fn(c: ^Checker, n: ^ast.Node, expected: u32) -> u32 {
 # Finds a case of a choice by name; returns its index + 1, or 0. The name
 # being looked for lives in `src`, the case's own in the table's name pool,
 # because the two can come from different modules.
-find_case :: fn(c: ^Checker, src: ^u8, choice_id: u32, begin: usize, len: usize) -> u32 {
+pub find_case :: fn(c: ^Checker, src: ^u8, choice_id: u32, begin: usize, len: usize) -> u32 {
     e := types.at(c^.table, choice_id)
     i := cast(usize, 0)
     while i < cast(usize, e^.ncases) {
@@ -1302,7 +1353,7 @@ find_case :: fn(c: ^Checker, src: ^u8, choice_id: u32, begin: usize, len: usize)
     return 0
 }
 
-find_member :: fn(c: ^Checker, src: ^u8, owner: u32, begin: usize, len: usize) -> u32 {
+pub find_member :: fn(c: ^Checker, src: ^u8, owner: u32, begin: usize, len: usize) -> u32 {
     e := types.at(c^.table, owner)
     i := cast(usize, 0)
     while i < cast(usize, e^.nmembers) {
@@ -1347,13 +1398,14 @@ resolve_type_name_expr :: fn(c: ^Checker, index: u32) -> u32 {
     if sym(c, alias)^.kind != SYM_MODULE {
         return 0
     }
-    member := module_member(c, sym(c, alias)^.module_unit, n^.name_begin, n^.name_len)
+    member := imported_member(c, alias, n)
     if member == 0 {
         return 0
     }
     if sym(c, member)^.kind != SYM_TYPENAME {
         return 0
     }
+    require_public_name(c, member, index, n)
     # The module alias itself has no value type, so it carries the error type;
     # the dump compares that, so it is not an implementation detail.
     c^.node_syms[cast(usize, base_index)] = alias
@@ -1593,8 +1645,7 @@ check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node, expected: u32) -> u32 {
         if alias != 0 && sym(c, alias)^.kind == SYM_MODULE {
             c^.node_syms[cast(usize, base_index)] = alias
             annotate(c, base_index, types.TY_ERROR)
-            member := module_member(c, sym(c, alias)^.module_unit,
-                                    n^.name_begin, n^.name_len)
+            member := imported_member(c, alias, n)
             if member == 0 {
                 arg_name(c, base_node)
                 arg_name(c, n)
@@ -1603,8 +1654,12 @@ check_field :: fn(c: ^Checker, index: u32, n: ^ast.Node, expected: u32) -> u32 {
                 return types.TY_ERROR
             }
             c^.node_syms[cast(usize, index)] = member
+            is_public := require_public_name(c, member, index, n)
             m := sym(c, member)
             if m^.kind == SYM_TYPENAME {
+                if !is_public {
+                    return types.TY_ERROR
+                }
                 arg_name(c, base_node)
                 arg_name(c, n)
                 fail_name(c, messages.M_QUALIFIED_TYPE_AS_VALUE, n)
@@ -2277,7 +2332,7 @@ unit_root :: fn(c: ^Checker, unit: u32) -> u32 {
 }
 
 # Points the checker at one module: its source buffer and its top-level scope.
-enter_module :: fn(c: ^Checker, unit: u32) {
+pub enter_module :: fn(c: ^Checker, unit: u32) {
     c^.cur_unit = unit
     c^.cur_src = ast.unit_at(c^.arena, unit)^.src
 }
@@ -2346,6 +2401,7 @@ collect_type :: fn(c: ^Checker, decl_index: u32, kind: u32) {
     id := declare_named(c, SYM_TYPENAME, d)
     type_id := types.add(c^.table, n)
     sym(c, id)^.type = type_id
+    sym(c, id)^.is_pub = d^.is_pub
     c^.node_syms[cast(usize, decl_index)] = id
     annotate(c, decl_index, type_id)
 }
@@ -2361,6 +2417,7 @@ collect_top_level :: fn(c: ^Checker) {
         if k == ast.N_FN {
             id := declare_named(c, SYM_FN, d)
             sym(c, id)^.is_global = true
+            sym(c, id)^.is_pub = d^.is_pub
             sym(c, id)^.fn_node = decl_index
             c^.node_syms[cast(usize, decl_index)] = id
         }
@@ -2376,12 +2433,14 @@ collect_top_level :: fn(c: ^Checker) {
                 sym(c, id)^.decl_node = decl_index
             }
             sym(c, id)^.is_global = true
+            sym(c, id)^.is_pub = d^.is_pub
             c^.node_syms[cast(usize, decl_index)] = id
         }
         if k == ast.N_GLOBAL {
             var_index := kid(c, d, cast(usize, 0))
             id := declare_named(c, SYM_VAR, node(c, var_index))
             sym(c, id)^.is_global = true
+            sym(c, id)^.is_pub = d^.is_pub
             c^.node_syms[cast(usize, var_index)] = id
         }
         i += cast(usize, 1)
@@ -2803,7 +2862,7 @@ run_pass :: fn(c: ^Checker, pass: u32, state: ^u8) {
     }
 }
 
-run :: fn(c: ^Checker) {
+pub run :: fn(c: ^Checker) {
     # `str` is the builtin name for []u8. Builtins live below every module
     # scope, so they come first and are never popped.
     str_type := types.slice_of(c^.table, types.TY_U8)
@@ -3150,7 +3209,7 @@ dump_decl :: fn(c: ^Checker, index: u32) {
 
 # The root module only, as Stage 0's TypeDumper does, even though the whole
 # program was checked.
-dump_types :: fn(c: ^Checker) {
+pub dump_types :: fn(c: ^Checker) {
     enter_module(c, cast(u32, 0))
     f := node(c, unit_root(c, cast(u32, 0)))
     i := cast(usize, f^.aux)

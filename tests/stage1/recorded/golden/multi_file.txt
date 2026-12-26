@@ -413,13 +413,13 @@ Eof 1977-1977
     (field data (ptr (prim i32)))
     (field len (prim usize))
     (field cap (prim usize)))
-  (fn new_list () (named IntList)
+  (pub (fn new_list () (named IntList)
     (block
       (var l (named IntList) _)
       (assign = (field (ident l) cap) (int 4))
       (assign = (field (ident l) data) (cast (ptr (prim i32)) (call (field (ident mem) alloc) (bin mul (field (ident l) cap) (int 4)))))
-      (return (ident l))))
-  (fn push ((l (ptr (named IntList))) (value (prim i32))) _
+      (return (ident l)))))
+  (pub (fn push ((l (ptr (named IntList))) (value (prim i32))) _
     (block
       (if (bin eq (field (deref (ident l)) len) (field (deref (ident l)) cap))
         (block
@@ -430,11 +430,11 @@ Eof 1977-1977
           (assign = (field (deref (ident l)) data) (ident bigger))
           (assign = (field (deref (ident l)) cap) (ident newcap))))
       (assign = (index (field (deref (ident l)) data) (field (deref (ident l)) len)) (ident value))
-      (assign += (field (deref (ident l)) len) (int 1))))
-  (fn get ((l (ptr (named IntList))) (index (prim usize))) (prim i32)
+      (assign += (field (deref (ident l)) len) (int 1)))))
+  (pub (fn get ((l (ptr (named IntList))) (index (prim usize))) (prim i32)
     (block
-      (return (index (field (deref (ident l)) data) (ident index)))))
-  (fn sort ((l (ptr (named IntList))) (before (fnty ((prim i32) (prim i32)) (prim bool)))) _
+      (return (index (field (deref (ident l)) data) (ident index))))))
+  (pub (fn sort ((l (ptr (named IntList))) (before (fnty ((prim i32) (prim i32)) (prim bool)))) _
     (block
       (var i _ (cast (prim usize) (int 1)))
       (while (bin lt (ident i) (field (deref (ident l)) len))
@@ -446,19 +446,19 @@ Eof 1977-1977
               (assign = (index (field (deref (ident l)) data) (ident j)) (index (field (deref (ident l)) data) (bin sub (ident j) (int 1))))
               (assign -= (ident j) (int 1))))
           (assign = (index (field (deref (ident l)) data) (ident j)) (ident current))
-          (assign += (ident i) (int 1))))))
-  (fn sum ((l (ptr (named IntList)))) (prim i32)
+          (assign += (ident i) (int 1)))))))
+  (pub (fn sum ((l (ptr (named IntList)))) (prim i32)
     (block
       (var total _ (int 0))
       (for i (cast (prim usize) (int 0)) (field (deref (ident l)) len)
         (block
           (assign += (ident total) (index (field (deref (ident l)) data) (ident i)))))
-      (return (ident total))))
-  (fn release ((l (ptr (named IntList)))) _
+      (return (ident total)))))
+  (pub (fn release ((l (ptr (named IntList)))) _
     (block
       (expr (call (field (ident mem) free) (cast (ptr (prim u8)) (field (deref (ident l)) data))))
       (assign = (field (deref (ident l)) len) (int 0))
-      (assign = (field (deref (ident l)) cap) (int 0)))))
+      (assign = (field (deref (ident l)) cap) (int 0))))))
 === types
 D asc fn(i32, i32) -> bool
 V a i32
@@ -617,7 +617,7 @@ E 1969-1974 i32
 === mir -g
 module multi_file
 file f1 "multi_file.anv" 18 1 78 80 77 66 2 19 19 19 19 21 20 30 35 18 1 11 12 12 20 1 36 17 2 1 22 54 34 30 30 30 30 32 1 33 60 6 1 45 22 37 1 28 26 36 43 42 46 6 32 1 52 92 50 23 12 35 26 61 14 27 34 14 10 6 20 19 40 6 1 23 30 17 2 0
-file f6 "modules/intlist.anv" 23 1 75 60 1 12 1 20 15 15 15 2 1 30 15 14 46 13 2 1 38 26 29 52 68 37 25 24 6 28 16 2 1 46 26 2 1 65 56 24 23 30 15 57 40 19 10 29 15 6 2 1 32 15 38 28 6 17 2 1 29 33 15 15 2 0
+file f6 "modules/intlist.anv" 23 1 75 60 1 12 1 20 15 15 15 2 1 34 15 14 46 13 2 1 42 26 29 52 68 37 25 24 6 28 16 2 1 50 26 2 1 65 60 24 23 30 15 57 40 19 10 29 15 6 2 1 36 15 38 28 6 17 2 1 33 33 15 15 2 0
 type @IntList = struct { ^i32, usize, usize } !f6:173 data:197 len:212 cap:227
 str s0 = "sum"
 str s1 = "digits: "
@@ -879,309 +879,309 @@ b17:
 }
 extern fn @remove(^u8) -> i32
 extern fn @free(^u8)
-fn @modules.intlist.new_list() -> IntList { !f6:241
-  slot %0: IntList ; l !275 269-360
+fn @modules.intlist.new_list() -> IntList { !f6:245
+  slot %0: IntList ; l !279 273-364
 b0:
-  v1 = slotaddr %0 !290
-  v2 = fieldaddr v1, IntList.2 !292
-  v3 = const.usize 4 !298
-  store v2, v3 !296
-  v4 = slotaddr %0 !304
-  v5 = fieldaddr v4, IntList.0 !306
-  v6 = slotaddr %0 !334
-  v7 = fieldaddr v6, IntList.2 !336
-  v8 = load.usize v7 !334
-  v9 = const.usize 4 !342
-  v10 = imul.usize v8, v9 !340
-  v11 = call @std.mem.alloc(v10) !324
-  v12 = cast.ptrcast.^i32 v11 !313
-  store v5, v12 !311
-  v13 = slotaddr %0 !357
-  ret v13 !350
+  v1 = slotaddr %0 !294
+  v2 = fieldaddr v1, IntList.2 !296
+  v3 = const.usize 4 !302
+  store v2, v3 !300
+  v4 = slotaddr %0 !308
+  v5 = fieldaddr v4, IntList.0 !310
+  v6 = slotaddr %0 !338
+  v7 = fieldaddr v6, IntList.2 !340
+  v8 = load.usize v7 !338
+  v9 = const.usize 4 !346
+  v10 = imul.usize v8, v9 !344
+  v11 = call @std.mem.alloc(v10) !328
+  v12 = cast.ptrcast.^i32 v11 !317
+  store v5, v12 !315
+  v13 = slotaddr %0 !361
+  ret v13 !354
 }
-fn @modules.intlist.push(^IntList, i32) { !f6:362
-  slot %0: ^IntList ; l (param) !373 398-712
-  slot %1: i32 ; value (param) !386 398-712
-  slot %2: usize ; newcap !434 424-666
-  slot %3: ^i32 ; bigger !463 424-666
+fn @modules.intlist.push(^IntList, i32) { !f6:370
+  slot %0: ^IntList ; l (param) !381 406-720
+  slot %1: i32 ; value (param) !394 406-720
+  slot %2: usize ; newcap !442 432-674
+  slot %3: ^i32 ; bigger !471 432-674
 b0:
-  v1 = slotaddr %0 !407
-  v2 = load.^IntList v1 !407
-  v3 = fieldaddr v2, IntList.1 !410
-  v4 = load.usize v3 !407
-  v5 = slotaddr %0 !417
-  v6 = load.^IntList v5 !417
-  v7 = fieldaddr v6, IntList.2 !420
-  v8 = load.usize v7 !417
-  v9 = icmp.eq v4, v8 !414
-  condbr v9, b1, b2 !404
+  v1 = slotaddr %0 !415
+  v2 = load.^IntList v1 !415
+  v3 = fieldaddr v2, IntList.1 !418
+  v4 = load.usize v3 !415
+  v5 = slotaddr %0 !425
+  v6 = load.^IntList v5 !425
+  v7 = fieldaddr v6, IntList.2 !428
+  v8 = load.usize v7 !425
+  v9 = icmp.eq v4, v8 !422
+  condbr v9, b1, b2 !412
 b1:
-  v10 = slotaddr %0 !444
-  v11 = load.^IntList v10 !444
-  v12 = fieldaddr v11, IntList.2 !447
-  v13 = load.usize v12 !444
-  v14 = const.usize 2 !453
-  v15 = imul.usize v13, v14 !451
-  v16 = slotaddr %2 !434
-  store v16, v15 !434
-  v17 = slotaddr %2 !494
-  v18 = load.usize v17 !494
-  v19 = const.usize 4 !503
-  v20 = imul.usize v18, v19 !501
-  v21 = call @std.mem.alloc(v20) !484
-  v22 = cast.ptrcast.^i32 v21 !473
-  v23 = slotaddr %3 !463
-  store v23, v22 !463
-  v24 = slotaddr %3 !534
-  v25 = load.^i32 v24 !534
-  v26 = cast.ptrcast.^u8 v25 !524
-  v27 = slotaddr %0 !553
-  v28 = load.^IntList v27 !553
-  v29 = fieldaddr v28, IntList.0 !556
-  v30 = load.^i32 v29 !553
-  v31 = cast.ptrcast.^u8 v30 !543
-  v32 = slotaddr %0 !563
-  v33 = load.^IntList v32 !563
-  v34 = fieldaddr v33, IntList.1 !566
-  v35 = load.usize v34 !563
-  v36 = const.usize 4 !572
-  v37 = imul.usize v35, v36 !570
-  call @std.mem.copy(v26, v31, v37) !515
-  v38 = slotaddr %0 !602
-  v39 = load.^IntList v38 !602
-  v40 = fieldaddr v39, IntList.0 !605
-  v41 = load.^i32 v40 !602
-  v42 = cast.ptrcast.^u8 v41 !592
-  call @free(v42) !583
-  v43 = slotaddr %0 !620
-  v44 = load.^IntList v43 !620
-  v45 = fieldaddr v44, IntList.0 !623
-  v46 = slotaddr %3 !630
-  v47 = load.^i32 v46 !630
-  store v45, v47 !628
-  v48 = slotaddr %0 !645
-  v49 = load.^IntList v48 !645
-  v50 = fieldaddr v49, IntList.2 !648
-  v51 = slotaddr %2 !654
-  v52 = load.usize v51 !654
-  store v50, v52 !652
-  br b2 !404
+  v10 = slotaddr %0 !452
+  v11 = load.^IntList v10 !452
+  v12 = fieldaddr v11, IntList.2 !455
+  v13 = load.usize v12 !452
+  v14 = const.usize 2 !461
+  v15 = imul.usize v13, v14 !459
+  v16 = slotaddr %2 !442
+  store v16, v15 !442
+  v17 = slotaddr %2 !502
+  v18 = load.usize v17 !502
+  v19 = const.usize 4 !511
+  v20 = imul.usize v18, v19 !509
+  v21 = call @std.mem.alloc(v20) !492
+  v22 = cast.ptrcast.^i32 v21 !481
+  v23 = slotaddr %3 !471
+  store v23, v22 !471
+  v24 = slotaddr %3 !542
+  v25 = load.^i32 v24 !542
+  v26 = cast.ptrcast.^u8 v25 !532
+  v27 = slotaddr %0 !561
+  v28 = load.^IntList v27 !561
+  v29 = fieldaddr v28, IntList.0 !564
+  v30 = load.^i32 v29 !561
+  v31 = cast.ptrcast.^u8 v30 !551
+  v32 = slotaddr %0 !571
+  v33 = load.^IntList v32 !571
+  v34 = fieldaddr v33, IntList.1 !574
+  v35 = load.usize v34 !571
+  v36 = const.usize 4 !580
+  v37 = imul.usize v35, v36 !578
+  call @std.mem.copy(v26, v31, v37) !523
+  v38 = slotaddr %0 !610
+  v39 = load.^IntList v38 !610
+  v40 = fieldaddr v39, IntList.0 !613
+  v41 = load.^i32 v40 !610
+  v42 = cast.ptrcast.^u8 v41 !600
+  call @free(v42) !591
+  v43 = slotaddr %0 !628
+  v44 = load.^IntList v43 !628
+  v45 = fieldaddr v44, IntList.0 !631
+  v46 = slotaddr %3 !638
+  v47 = load.^i32 v46 !638
+  store v45, v47 !636
+  v48 = slotaddr %0 !653
+  v49 = load.^IntList v48 !653
+  v50 = fieldaddr v49, IntList.2 !656
+  v51 = slotaddr %2 !662
+  v52 = load.usize v51 !662
+  store v50, v52 !660
+  br b2 !412
 b2:
-  v53 = slotaddr %0 !671
-  v54 = load.^IntList v53 !671
-  v55 = fieldaddr v54, IntList.0 !674
-  v56 = load.^i32 v55 !671
-  v57 = slotaddr %0 !679
-  v58 = load.^IntList v57 !679
-  v59 = fieldaddr v58, IntList.1 !682
-  v60 = load.usize v59 !679
-  v61 = ptradd.^i32 v56, v60 !671
-  v62 = slotaddr %1 !689
-  v63 = load.i32 v62 !689
-  store v61, v63 !687
-  v64 = slotaddr %0 !699
-  v65 = load.^IntList v64 !699
-  v66 = fieldaddr v65, IntList.1 !702
-  v67 = load.usize v66 !706
-  v68 = const.usize 1 !709
-  v69 = iadd.usize v67, v68 !706
-  store v66, v69 !706
-  ret !362
+  v53 = slotaddr %0 !679
+  v54 = load.^IntList v53 !679
+  v55 = fieldaddr v54, IntList.0 !682
+  v56 = load.^i32 v55 !679
+  v57 = slotaddr %0 !687
+  v58 = load.^IntList v57 !687
+  v59 = fieldaddr v58, IntList.1 !690
+  v60 = load.usize v59 !687
+  v61 = ptradd.^i32 v56, v60 !679
+  v62 = slotaddr %1 !697
+  v63 = load.i32 v62 !697
+  store v61, v63 !695
+  v64 = slotaddr %0 !707
+  v65 = load.^IntList v64 !707
+  v66 = fieldaddr v65, IntList.1 !710
+  v67 = load.usize v66 !714
+  v68 = const.usize 1 !717
+  v69 = iadd.usize v67, v68 !714
+  store v66, v69 !714
+  ret !370
 }
-fn @modules.intlist.get(^IntList, usize) -> i32 { !f6:714
-  slot %0: ^IntList ; l (param) !724 758-787
-  slot %1: usize ; index (param) !737 758-787
+fn @modules.intlist.get(^IntList, usize) -> i32 { !f6:726
+  slot %0: ^IntList ; l (param) !736 770-799
+  slot %1: usize ; index (param) !749 770-799
 b0:
-  v1 = slotaddr %0 !771
-  v2 = load.^IntList v1 !771
-  v3 = fieldaddr v2, IntList.0 !774
-  v4 = load.^i32 v3 !771
-  v5 = slotaddr %1 !779
-  v6 = load.usize v5 !779
-  v7 = ptradd.^i32 v4, v6 !771
-  v8 = load.i32 v7 !771
-  ret v8 !764
+  v1 = slotaddr %0 !783
+  v2 = load.^IntList v1 !783
+  v3 = fieldaddr v2, IntList.0 !786
+  v4 = load.^i32 v3 !783
+  v5 = slotaddr %1 !791
+  v6 = load.usize v5 !791
+  v7 = ptradd.^i32 v4, v6 !783
+  v8 = load.i32 v7 !783
+  ret v8 !776
 }
-fn @modules.intlist.sort(^IntList, fn(i32, i32) -> bool) { !f6:854
-  slot %0: ^IntList ; l (param) !865 908-1179
-  slot %1: fn(i32, i32) -> bool ; before (param) !878 908-1179
-  slot %2: usize ; i !914 908-1179
-  slot %3: i32 ; current !965 955-1177
-  slot %4: usize ; j !995 955-1177
+fn @modules.intlist.sort(^IntList, fn(i32, i32) -> bool) { !f6:870
+  slot %0: ^IntList ; l (param) !881 924-1195
+  slot %1: fn(i32, i32) -> bool ; before (param) !894 924-1195
+  slot %2: usize ; i !930 924-1195
+  slot %3: i32 ; current !981 971-1193
+  slot %4: usize ; j !1011 971-1193
   slot %5: bool ; and.tmp
 b0:
-  v1 = const.i32 1 !931
-  v2 = cast.int.usize v1, i32 !919
-  v3 = slotaddr %2 !914
-  store v3, v2 !914
-  br b1 !938
+  v1 = const.i32 1 !947
+  v2 = cast.int.usize v1, i32 !935
+  v3 = slotaddr %2 !930
+  store v3, v2 !930
+  br b1 !954
 b1:
-  v4 = slotaddr %2 !944
-  v5 = load.usize v4 !944
-  v6 = slotaddr %0 !948
-  v7 = load.^IntList v6 !948
-  v8 = fieldaddr v7, IntList.1 !951
-  v9 = load.usize v8 !948
-  v10 = icmp.ult v5, v9 !946
-  condbr v10, b2, b3 !938
+  v4 = slotaddr %2 !960
+  v5 = load.usize v4 !960
+  v6 = slotaddr %0 !964
+  v7 = load.^IntList v6 !964
+  v8 = fieldaddr v7, IntList.1 !967
+  v9 = load.usize v8 !964
+  v10 = icmp.ult v5, v9 !962
+  condbr v10, b2, b3 !954
 b2:
-  v11 = slotaddr %0 !976
-  v12 = load.^IntList v11 !976
-  v13 = fieldaddr v12, IntList.0 !979
-  v14 = load.^i32 v13 !976
-  v15 = slotaddr %2 !984
-  v16 = load.usize v15 !984
-  v17 = ptradd.^i32 v14, v16 !976
-  v18 = load.i32 v17 !976
-  v19 = slotaddr %3 !965
-  store v19, v18 !965
-  v20 = slotaddr %2 !1000
-  v21 = load.usize v20 !1000
-  v22 = slotaddr %4 !995
-  store v22, v21 !995
-  br b4 !1010
+  v11 = slotaddr %0 !992
+  v12 = load.^IntList v11 !992
+  v13 = fieldaddr v12, IntList.0 !995
+  v14 = load.^i32 v13 !992
+  v15 = slotaddr %2 !1000
+  v16 = load.usize v15 !1000
+  v17 = ptradd.^i32 v14, v16 !992
+  v18 = load.i32 v17 !992
+  v19 = slotaddr %3 !981
+  store v19, v18 !981
+  v20 = slotaddr %2 !1016
+  v21 = load.usize v20 !1016
+  v22 = slotaddr %4 !1011
+  store v22, v21 !1011
+  br b4 !1026
 b3:
-  ret !854
+  ret !870
 b4:
-  v23 = slotaddr %4 !1016
-  v24 = load.usize v23 !1016
-  v25 = const.usize 0 !1020
-  v26 = icmp.ugt v24, v25 !1018
-  v27 = slotaddr %5 !1016
-  store v27, v26 !1016
-  condbr v26, b7, b8 !1016
+  v23 = slotaddr %4 !1032
+  v24 = load.usize v23 !1032
+  v25 = const.usize 0 !1036
+  v26 = icmp.ugt v24, v25 !1034
+  v27 = slotaddr %5 !1032
+  store v27, v26 !1032
+  condbr v26, b7, b8 !1032
 b5:
-  v46 = slotaddr %0 !1071
-  v47 = load.^IntList v46 !1071
-  v48 = fieldaddr v47, IntList.0 !1074
-  v49 = load.^i32 v48 !1071
-  v50 = slotaddr %4 !1079
-  v51 = load.usize v50 !1079
-  v52 = ptradd.^i32 v49, v51 !1071
-  v53 = slotaddr %0 !1084
-  v54 = load.^IntList v53 !1084
-  v55 = fieldaddr v54, IntList.0 !1087
-  v56 = load.^i32 v55 !1084
-  v57 = slotaddr %4 !1092
-  v58 = load.usize v57 !1092
-  v59 = const.usize 1 !1096
-  v60 = isub.usize v58, v59 !1094
-  v61 = ptradd.^i32 v56, v60 !1084
-  v62 = load.i32 v61 !1084
-  store v52, v62 !1082
-  v63 = slotaddr %4 !1111
-  v64 = load.usize v63 !1113
-  v65 = const.usize 1 !1116
-  v66 = isub.usize v64, v65 !1113
-  store v63, v66 !1113
-  br b4 !1010
+  v46 = slotaddr %0 !1087
+  v47 = load.^IntList v46 !1087
+  v48 = fieldaddr v47, IntList.0 !1090
+  v49 = load.^i32 v48 !1087
+  v50 = slotaddr %4 !1095
+  v51 = load.usize v50 !1095
+  v52 = ptradd.^i32 v49, v51 !1087
+  v53 = slotaddr %0 !1100
+  v54 = load.^IntList v53 !1100
+  v55 = fieldaddr v54, IntList.0 !1103
+  v56 = load.^i32 v55 !1100
+  v57 = slotaddr %4 !1108
+  v58 = load.usize v57 !1108
+  v59 = const.usize 1 !1112
+  v60 = isub.usize v58, v59 !1110
+  v61 = ptradd.^i32 v56, v60 !1100
+  v62 = load.i32 v61 !1100
+  store v52, v62 !1098
+  v63 = slotaddr %4 !1127
+  v64 = load.usize v63 !1129
+  v65 = const.usize 1 !1132
+  v66 = isub.usize v64, v65 !1129
+  store v63, v66 !1129
+  br b4 !1026
 b6:
-  v67 = slotaddr %0 !1136
-  v68 = load.^IntList v67 !1136
-  v69 = fieldaddr v68, IntList.0 !1139
-  v70 = load.^i32 v69 !1136
-  v71 = slotaddr %4 !1144
-  v72 = load.usize v71 !1144
-  v73 = ptradd.^i32 v70, v72 !1136
-  v74 = slotaddr %3 !1149
-  v75 = load.i32 v74 !1149
-  store v73, v75 !1147
-  v76 = slotaddr %2 !1165
-  v77 = load.usize v76 !1167
-  v78 = const.usize 1 !1170
-  v79 = iadd.usize v77, v78 !1167
-  store v76, v79 !1167
-  br b1 !938
+  v67 = slotaddr %0 !1152
+  v68 = load.^IntList v67 !1152
+  v69 = fieldaddr v68, IntList.0 !1155
+  v70 = load.^i32 v69 !1152
+  v71 = slotaddr %4 !1160
+  v72 = load.usize v71 !1160
+  v73 = ptradd.^i32 v70, v72 !1152
+  v74 = slotaddr %3 !1165
+  v75 = load.i32 v74 !1165
+  store v73, v75 !1163
+  v76 = slotaddr %2 !1181
+  v77 = load.usize v76 !1183
+  v78 = const.usize 1 !1186
+  v79 = iadd.usize v77, v78 !1183
+  store v76, v79 !1183
+  br b1 !954
 b7:
-  v28 = slotaddr %1 !1025
-  v29 = load.fn(i32, i32) -> bool v28 !1025
-  v30 = slotaddr %3 !1032
-  v31 = load.i32 v30 !1032
-  v32 = slotaddr %0 !1041
-  v33 = load.^IntList v32 !1041
-  v34 = fieldaddr v33, IntList.0 !1044
-  v35 = load.^i32 v34 !1041
-  v36 = slotaddr %4 !1049
-  v37 = load.usize v36 !1049
-  v38 = const.usize 1 !1053
-  v39 = isub.usize v37, v38 !1051
-  v40 = ptradd.^i32 v35, v39 !1041
-  v41 = load.i32 v40 !1041
-  v42 = calli v29(v31, v41), fn(i32, i32) -> bool !1025
-  v43 = slotaddr %5 !1016
-  store v43, v42 !1016
-  br b8 !1016
+  v28 = slotaddr %1 !1041
+  v29 = load.fn(i32, i32) -> bool v28 !1041
+  v30 = slotaddr %3 !1048
+  v31 = load.i32 v30 !1048
+  v32 = slotaddr %0 !1057
+  v33 = load.^IntList v32 !1057
+  v34 = fieldaddr v33, IntList.0 !1060
+  v35 = load.^i32 v34 !1057
+  v36 = slotaddr %4 !1065
+  v37 = load.usize v36 !1065
+  v38 = const.usize 1 !1069
+  v39 = isub.usize v37, v38 !1067
+  v40 = ptradd.^i32 v35, v39 !1057
+  v41 = load.i32 v40 !1057
+  v42 = calli v29(v31, v41), fn(i32, i32) -> bool !1041
+  v43 = slotaddr %5 !1032
+  store v43, v42 !1032
+  br b8 !1032
 b8:
-  v44 = slotaddr %5 !1016
-  v45 = load.bool v44 !1016
-  condbr v45, b5, b6 !1010
+  v44 = slotaddr %5 !1032
+  v45 = load.bool v44 !1032
+  condbr v45, b5, b6 !1026
 }
-fn @modules.intlist.sum(^IntList) -> i32 { !f6:1181
-  slot %0: ^IntList ; l (param) !1191 1211-1318
-  slot %1: i32 ; total !1217 1211-1318
-  slot %2: usize ; i !1236 1232-1299
+fn @modules.intlist.sum(^IntList) -> i32 { !f6:1201
+  slot %0: ^IntList ; l (param) !1211 1231-1338
+  slot %1: i32 ; total !1237 1231-1338
+  slot %2: usize ; i !1256 1252-1319
 b0:
-  v1 = const.i32 0 !1226
-  v2 = slotaddr %1 !1217
-  store v2, v1 !1217
-  v3 = const.i32 0 !1253
-  v4 = cast.int.usize v3, i32 !1241
-  v5 = slotaddr %2 !1236
-  store v5, v4 !1236
-  v6 = slotaddr %0 !1257
-  v7 = load.^IntList v6 !1257
-  v8 = fieldaddr v7, IntList.1 !1260
-  v9 = load.usize v8 !1257
-  br b1 !1232
+  v1 = const.i32 0 !1246
+  v2 = slotaddr %1 !1237
+  store v2, v1 !1237
+  v3 = const.i32 0 !1273
+  v4 = cast.int.usize v3, i32 !1261
+  v5 = slotaddr %2 !1256
+  store v5, v4 !1256
+  v6 = slotaddr %0 !1277
+  v7 = load.^IntList v6 !1277
+  v8 = fieldaddr v7, IntList.1 !1280
+  v9 = load.usize v8 !1277
+  br b1 !1252
 b1:
-  v10 = slotaddr %2 !1236
-  v11 = load.usize v10 !1236
-  v12 = icmp.ult v11, v9 !1232
-  condbr v12, b2, b4 !1232
+  v10 = slotaddr %2 !1256
+  v11 = load.usize v10 !1256
+  v12 = icmp.ult v11, v9 !1252
+  condbr v12, b2, b4 !1252
 b2:
-  v13 = slotaddr %1 !1274
-  v14 = load.i32 v13 !1280
-  v15 = slotaddr %0 !1283
-  v16 = load.^IntList v15 !1283
-  v17 = fieldaddr v16, IntList.0 !1286
-  v18 = load.^i32 v17 !1283
-  v19 = slotaddr %2 !1291
-  v20 = load.usize v19 !1291
-  v21 = ptradd.^i32 v18, v20 !1283
-  v22 = load.i32 v21 !1283
-  v23 = iadd.i32 v14, v22 !1280
-  store v13, v23 !1280
-  br b3 !1232
+  v13 = slotaddr %1 !1294
+  v14 = load.i32 v13 !1300
+  v15 = slotaddr %0 !1303
+  v16 = load.^IntList v15 !1303
+  v17 = fieldaddr v16, IntList.0 !1306
+  v18 = load.^i32 v17 !1303
+  v19 = slotaddr %2 !1311
+  v20 = load.usize v19 !1311
+  v21 = ptradd.^i32 v18, v20 !1303
+  v22 = load.i32 v21 !1303
+  v23 = iadd.i32 v14, v22 !1300
+  store v13, v23 !1300
+  br b3 !1252
 b3:
-  v24 = slotaddr %2 !1236
-  v25 = load.usize v24 !1236
-  v26 = const.usize 1 !1236
-  v27 = iadd.usize v25, v26 !1236
-  store v24, v27 !1236
-  br b1 !1232
+  v24 = slotaddr %2 !1256
+  v25 = load.usize v24 !1256
+  v26 = const.usize 1 !1256
+  v27 = iadd.usize v25, v26 !1256
+  store v24, v27 !1256
+  br b1 !1252
 b4:
-  v28 = slotaddr %1 !1311
-  v29 = load.i32 v28 !1311
-  ret v29 !1304
+  v28 = slotaddr %1 !1331
+  v29 = load.i32 v28 !1331
+  ret v29 !1324
 }
-fn @modules.intlist.release(^IntList) { !f6:1320
-  slot %0: ^IntList ; l (param) !1334 1347-1413
+fn @modules.intlist.release(^IntList) { !f6:1344
+  slot %0: ^IntList ; l (param) !1358 1371-1437
 b0:
-  v1 = slotaddr %0 !1372
-  v2 = load.^IntList v1 !1372
-  v3 = fieldaddr v2, IntList.0 !1375
-  v4 = load.^i32 v3 !1372
-  v5 = cast.ptrcast.^u8 v4 !1362
-  call @free(v5) !1353
-  v6 = slotaddr %0 !1386
-  v7 = load.^IntList v6 !1386
-  v8 = fieldaddr v7, IntList.1 !1389
-  v9 = const.usize 0 !1395
-  store v8, v9 !1393
-  v10 = slotaddr %0 !1401
-  v11 = load.^IntList v10 !1401
-  v12 = fieldaddr v11, IntList.2 !1404
-  v13 = const.usize 0 !1410
-  store v12, v13 !1408
-  ret !1320
+  v1 = slotaddr %0 !1396
+  v2 = load.^IntList v1 !1396
+  v3 = fieldaddr v2, IntList.0 !1399
+  v4 = load.^i32 v3 !1396
+  v5 = cast.ptrcast.^u8 v4 !1386
+  call @free(v5) !1377
+  v6 = slotaddr %0 !1410
+  v7 = load.^IntList v6 !1410
+  v8 = fieldaddr v7, IntList.1 !1413
+  v9 = const.usize 0 !1419
+  store v8, v9 !1417
+  v10 = slotaddr %0 !1425
+  v11 = load.^IntList v10 !1425
+  v12 = fieldaddr v11, IntList.2 !1428
+  v13 = const.usize 0 !1434
+  store v12, v13 !1432
+  ret !1344
 }

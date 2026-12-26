@@ -7,7 +7,7 @@ module platform
 use std.buf
 use std.mem
 
-SEPARATOR :: 92                 # '\'
+pub SEPARATOR :: 92                 # '\'
 
 _write :: extern fn(fd: i32, data: ^u8, count: u32) -> i32
 _spawnvp :: extern fn(mode: i32, program: ^u8, argv: ^^u8) -> isize
@@ -17,27 +17,27 @@ GetModuleFileNameA :: extern fn(handle: ^u8, out: ^u8, size: u32) -> u32
 GetTempPathA :: extern fn(size: u32, out: ^u8) -> u32
 GetTempFileNameA :: extern fn(dir: ^u8, prefix: ^u8, unique: u32, out: ^u8) -> u32
 
-exe_suffix :: fn() -> str {
+pub exe_suffix :: fn() -> str {
     return ".exe"
 }
 
-is_separator :: fn(c: u8) -> bool {
+pub is_separator :: fn(c: u8) -> bool {
     return c == '/' || c == '\\'
 }
 
 # Whether a directory path already ends where a file name can follow: at a
 # separator, or at a drive ("C:" means that drive's current directory).
-ends_open :: fn(dir: str) -> bool {
+pub ends_open :: fn(dir: str) -> bool {
     last := dir[dir.len - 1]
     return is_separator(last) || last == ':'
 }
 
-write_stderr :: fn(s: str) {
+pub write_stderr :: fn(s: str) {
     _write(2, s.ptr, cast(u32, s.len))
 }
 
 # The running executable's full path, NUL-terminated; false when unknown.
-executable_path :: fn(out: ^buf.ByteBuf) -> bool {
+pub executable_path :: fn(out: ^buf.ByteBuf) -> bool {
     size := cast(usize, 32768)
     buf.reserve(out, size)
     got := GetModuleFileNameA(cast(^u8, cast(usize, 0)), out^.data, cast(u32, size))
@@ -50,7 +50,7 @@ executable_path :: fn(out: ^buf.ByteBuf) -> bool {
 
 # Appends the one spelling that every path to the same file has, or `path` itself
 # when it is no path. File names are not case-sensitive, so it is in lower case.
-real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+pub real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
     found := _fullpath(cast(^u8, cast(usize, 0)), path, 0)
     from := found
     if cast(usize, found) == 0 {
@@ -70,7 +70,7 @@ real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
 
 # Creates a new empty file in the temporary directory and gives its path,
 # NUL-terminated.
-temp_file :: fn(out: ^buf.ByteBuf) -> bool {
+pub temp_file :: fn(out: ^buf.ByteBuf) -> bool {
     dir: [512]u8
     got := GetTempPathA(512, &dir[0])
     if got == 0 || got >= 512 {
@@ -87,7 +87,7 @@ temp_file :: fn(out: ^buf.ByteBuf) -> bool {
     return true
 }
 
-set_env :: fn(assignment: ^u8) {
+pub set_env :: fn(assignment: ^u8) {
     _putenv(assignment)
 }
 
@@ -130,7 +130,7 @@ push_slashes :: fn(b: ^buf.ByteBuf, count: usize) {
 # Runs argv[0] with a NULL-terminated argument vector and waits for it. The
 # child shares this process's stdout and stderr. Returns its exit code, or -1
 # when it could not be started.
-run :: fn(argv: ^^u8) -> i32 {
+pub run :: fn(argv: ^^u8) -> i32 {
     count := cast(usize, 0)
     while cast(usize, argv[count]) != 0 {
         count += 1

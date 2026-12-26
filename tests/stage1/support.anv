@@ -21,7 +21,7 @@ use token
 use types
 
 # Source text on its way through the compiler, as one file called test.anv.
-Unit :: struct {
+pub Unit :: struct {
     source: str
     diags: diag.Engine
     lx: lexer.Lexer
@@ -33,7 +33,7 @@ Unit :: struct {
 
 # --- the stages ------------------------------------------------------------
 
-lex :: fn(source: str) -> ^Unit {
+pub lex :: fn(source: str) -> ^Unit {
     u := cast(^Unit, mem.alloc_zeroed(sizeof(Unit)))
     # Room behind the text for the parser, as loader.with_room gives it.
     u^.source.ptr = mem.alloc_zeroed(source.len * 2 + 1)
@@ -46,7 +46,7 @@ lex :: fn(source: str) -> ^Unit {
     return u
 }
 
-parse :: fn(source: str) -> ^Unit {
+pub parse :: fn(source: str) -> ^Unit {
     u := lex(source)
     u^.arena = ast.new_arena()
     ps := parser.new_parser(&u^.lx, &u^.arena)
@@ -90,7 +90,7 @@ tokens :: fn(source: str) -> str {
 }
 
 # The whole file as --emit=ast prints it. There may be syntax errors.
-file_ast :: fn(source: str) -> str {
+pub file_ast :: fn(source: str) -> str {
     u := parse(source)
     start_output()
     pr: ast.Printer
@@ -119,7 +119,7 @@ stmt_ast :: fn(stmt: str) -> str {
 }
 
 # What --emit=types prints for the file.
-file_types :: fn(source: str) -> str {
+pub file_types :: fn(source: str) -> str {
     u := check(source)
     expect_clean(u, source)
     start_output()
@@ -128,7 +128,7 @@ file_types :: fn(source: str) -> str {
 }
 
 # What --emit=mir prints for the file, with positions as under -g if asked for.
-file_mir :: fn(source: str, positions: bool) -> str {
+pub file_mir :: fn(source: str, positions: bool) -> str {
     u := check(source)
     expect_clean(u, source)
     m := mir.new_module()
@@ -146,7 +146,7 @@ file_mir :: fn(source: str, positions: bool) -> str {
 
 # The MIR of these statements as the body of `main :: fn() -> i32`, from its first
 # line to its last, and without the module line in front.
-body_mir :: fn(body: str) -> str {
+pub body_mir :: fn(body: str) -> str {
     return after(file_mir(joined("module t\nmain :: fn() -> i32 {\n", body, "\n}\n"), false),
         "module t\n")
 }
@@ -161,7 +161,7 @@ errors :: fn(source: str) -> str {
     return listed(check(source))
 }
 
-listed :: fn(u: ^Unit) -> str {
+pub listed :: fn(u: ^Unit) -> str {
     out := buf.new_buf()
     d := &u^.diags
     for i in cast(usize, 0)..d^.count {
@@ -195,34 +195,34 @@ body_errors :: fn(body: str) -> str {
 
 # --- expectations ----------------------------------------------------------
 
-expect_clean :: fn(u: ^Unit, what: str) {
+pub expect_clean :: fn(u: ^Unit, what: str) {
     testing.expect_str(listed(u), "", what)
 }
 
-expect_tokens :: fn(source: str, want: str) {
+pub expect_tokens :: fn(source: str, want: str) {
     testing.expect_str(tokens(source), want, source)
 }
 
-expect_stmt :: fn(stmt: str, want: str) {
+pub expect_stmt :: fn(stmt: str, want: str) {
     testing.expect_str(stmt_ast(stmt), want, stmt)
 }
 
-expect_errors :: fn(source: str, want: str) {
+pub expect_errors :: fn(source: str, want: str) {
     testing.expect_str(errors(source), want, source)
 }
 
-expect_body_errors :: fn(body: str, want: str) {
+pub expect_body_errors :: fn(body: str, want: str) {
     testing.expect_str(body_errors(body), want, body)
 }
 
 # Fails the test unless `piece` is somewhere in `text`.
-expect_has :: fn(text: str, piece: str) {
+pub expect_has :: fn(text: str, piece: str) {
     if !has(text, piece) {
         testing.expect_str(text, piece, "should contain")
     }
 }
 
-expect_lacks :: fn(text: str, piece: str) {
+pub expect_lacks :: fn(text: str, piece: str) {
     if has(text, piece) {
         testing.expect_str(text, piece, "should not contain")
     }
@@ -230,11 +230,11 @@ expect_lacks :: fn(text: str, piece: str) {
 
 # --- text ------------------------------------------------------------------
 
-in_function :: fn(body: str) -> str {
+pub in_function :: fn(body: str) -> str {
     return joined("module t\nmain :: fn() {\n", body, "\n}\n")
 }
 
-joined :: fn(a: str, b: str, c: str) -> str {
+pub joined :: fn(a: str, b: str, c: str) -> str {
     out := buf.new_buf()
     buf.push_str(&out, a)
     buf.push_str(&out, b)
@@ -242,7 +242,7 @@ joined :: fn(a: str, b: str, c: str) -> str {
     return buf.view(&out)
 }
 
-window :: fn(s: str, begin: usize, end: usize) -> str {
+pub window :: fn(s: str, begin: usize, end: usize) -> str {
     out: str
     out.ptr = s.ptr + begin
     out.len = end - begin
@@ -262,7 +262,7 @@ equal :: fn(a: str, b: str) -> bool {
 }
 
 # Where `piece` first is in `text`, or the length of `text` if it is not there.
-find :: fn(text: str, piece: str) -> usize {
+pub find :: fn(text: str, piece: str) -> usize {
     i := cast(usize, 0)
     while i + piece.len <= text.len {
         if equal(window(text, i, i + piece.len), piece) {

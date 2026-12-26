@@ -2,6 +2,6 @@ module modules.limits
 
 # Constants for tests/golden/const_order.anv, deliberately defined backwards.
 
-TOTAL :: BASE * COUNT
-COUNT :: BASE - 3
+pub TOTAL :: BASE * COUNT
+pub COUNT :: BASE - 3
 BASE :: 10

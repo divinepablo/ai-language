@@ -268,6 +268,8 @@ private:
     // Set when folding fails because of a constant in the Failed state; the
     // expression using it then needs no error of its own.
     bool foldBlocked_ = false;
+    // Where requirePublic() has reported.
+    std::unordered_set<const void*> privateReported_;
 
     static std::string joinPath(const std::vector<std::string>& parts) {
         std::string out;
@@ -463,11 +465,11 @@ private:
         return out;
     }
 
-    /// Names declared in another module, for suggestions after 'io.'.
+    /// Names another module makes public, for suggestions after 'io.'.
     std::vector<std::string> memberNames(uint32_t moduleIndex, bool types) const {
         std::vector<std::string> names;
         for (const auto& [name, sym] : moduleScopes_[moduleIndex]) {
-            if (sym->kind != Symbol::Kind::Module && (sym->kind == Symbol::Kind::TypeName) == types)
+            if (sym->isPub && (sym->kind == Symbol::Kind::TypeName) == types)
                 names.push_back(name);
         }
         return names;
@@ -514,9 +516,15 @@ private:
         };
 
         for (const ast::Decl& decl : file.decls) {
+            auto declareTop = [&](Symbol::Kind kind, const std::string& name, Span span) {
+                Symbol* sym = declare(kind, name, span);
+                sym->isPub = decl.isPub;
+                sym->moduleIndex = fileIndex;
+                return sym;
+            };
             std::visit(Overloaded{
                            [&](const ast::FnDecl& fn) {
-                               Symbol* sym = declare(Symbol::Kind::Fn, fn.name, fn.nameSpan);
+                               Symbol* sym = declareTop(Symbol::Kind::Fn, fn.name, fn.nameSpan);
                                sym->fnDecl = &fn;
                                sym->isGlobal = true;
                                sym->linkName = linkNameFor(fn.name, fn.isExtern);
@@ -526,7 +534,7 @@ private:
                            },
                            [&](const ast::StructDecl& s) {
                                Symbol* sym =
-                                   declare(Symbol::Kind::TypeName, s.name, s.nameSpan);
+                                   declareTop(Symbol::Kind::TypeName, s.name, s.nameSpan);
                                Type* type = ctx_.declareStruct(&s, s.name);
                                sym->type = type;
                                structs_.push_back({&s, type});
@@ -534,14 +542,14 @@ private:
                            },
                            [&](const ast::ChoiceDecl& c) {
                                Symbol* sym =
-                                   declare(Symbol::Kind::TypeName, c.name, c.nameSpan);
+                                   declareTop(Symbol::Kind::TypeName, c.name, c.nameSpan);
                                Type* type = ctx_.declareChoice(&c, c.name);
                                sym->type = type;
                                choices_.push_back({&c, type});
                                choiceFiles_.push_back(fileIndex);
                            },
                            [&](const ast::ConstDecl& c) {
-                               Symbol* sym = declare(Symbol::Kind::Const, c.name, c.nameSpan);
+                               Symbol* sym = declareTop(Symbol::Kind::Const, c.name, c.nameSpan);
                                sym->isGlobal = true;
                                consts_.push_back({&c, sym});
                                constFiles_.push_back(fileIndex);
@@ -550,7 +558,7 @@ private:
                            },
                            [&](const ast::GlobalDecl& g) {
                                Symbol* sym =
-                                   declare(Symbol::Kind::Var, g.decl.name, g.decl.nameSpan);
+                                   declareTop(Symbol::Kind::Var, g.decl.name, g.decl.nameSpan);
                                sym->isGlobal = true;
                                sym->linkName = linkNameFor(g.decl.name, false);
                                globals_.push_back({&g.decl, sym});
@@ -854,7 +862,9 @@ private:
                     Symbol* moduleSym = base ? lookup(base->name) : nullptr;
                     if (!moduleSym || moduleSym->kind != Symbol::Kind::Module)
                         return std::nullopt;
-                    return foldSymbol(moduleMember(moduleSym->moduleIndex, e.field));
+                    Symbol* member = moduleMember(moduleSym->moduleIndex, e.field);
+                    requirePublic(member, e.fieldSpan, &expr);
+                    return foldSymbol(member);
                 },
                 [&](const ast::UnaryExpr& e) -> std::optional<uint64_t> {
                     auto v = foldInt(*e.operand);
@@ -922,6 +932,7 @@ private:
                                                   memberNames(moduleSym->moduleIndex, true))));
                             return ctx_.errorType();
                         }
+                        requirePublic(member, typeExpr.span, &typeExpr);
                         return member->type;
                     }
                     Symbol* sym = lookup(t.name);
@@ -1726,6 +1737,7 @@ private:
                 return nullptr;
             Symbol* member = moduleMember(moduleSym->moduleIndex, field->field);
             if (member && member->kind == Symbol::Kind::TypeName) {
+                requirePublic(member, field->fieldSpan, &expr);
                 r_.identRefs[field->base.get()] = moduleSym;
                 annotate(*field->base, ctx_.errorType());
                 r_.identRefs[&expr] = member;
@@ -1737,9 +1749,28 @@ private:
         return nullptr;
     }
 
+    /// What another module declares under a name, private or not. The modules it
+    /// imports are not among its declarations.
     Symbol* moduleMember(uint32_t moduleIndex, const std::string& name) {
         auto it = moduleScopes_[moduleIndex].find(name);
-        return it == moduleScopes_[moduleIndex].end() ? nullptr : it->second;
+        if (it == moduleScopes_[moduleIndex].end() || it->second->kind == Symbol::Kind::Module)
+            return nullptr;
+        return it->second;
+    }
+
+    /// Reports the use of another module's private name, once per node: folding and
+    /// checking can both come by. The caller goes on as if it were public, so that
+    /// this stays the only error. False when the name is private.
+    bool requirePublic(const Symbol* member, Span span, const void* node) {
+        if (!member || member->isPub)
+            return true;
+        if (privateReported_.insert(node).second)
+            error(DiagCode::PrivateName, span,
+                  "'" + member->name + "' is private to module '" +
+                      joinPath(files_[member->moduleIndex]->moduleName) + "'")
+                .help("write 'pub' in front of its declaration to use it from other modules")
+                .note(member->span, "'" + member->name + "' is declared here");
+        return false;
     }
 
     static std::vector<std::string> caseNamesOf(const Type& choice) {
@@ -1896,7 +1927,10 @@ private:
                     return ctx_.errorType();
                 }
                 r_.identRefs[&expr] = member;
+                bool isPublic = requirePublic(member, e.fieldSpan, &expr);
                 if (member->kind == Symbol::Kind::TypeName) {
+                    if (!isPublic)
+                        return ctx_.errorType();
                     error(DiagCode::WrongKindOfName, e.fieldSpan,
                           "type '" + baseIdent->name + "." + e.field +
                               "' cannot be used as a value");

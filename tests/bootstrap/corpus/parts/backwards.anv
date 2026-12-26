@@ -1,6 +1,6 @@
 module parts.backwards
 
-NEXT :: LAST * STEP
+pub NEXT :: LAST * STEP
 LAST :: STEP + 100
-STEP :: 3
-HALF :: 0.5
+pub STEP :: 3
+pub HALF :: 0.5

@@ -26,14 +26,14 @@ Frame :: struct {
 top: ^Frame
 
 # Prints `message` and how the program got here, then aborts.
-panic :: fn(message: str) {
+pub panic :: fn(message: str) {
     begin()
     put(message)
     end()
 }
 
 # Panics unless `ok` holds.
-assert :: fn(ok: bool, message: str) {
+pub assert :: fn(ok: bool, message: str) {
     if !ok {
         panic(message)
     }

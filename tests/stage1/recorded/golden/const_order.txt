@@ -242,8 +242,8 @@ Eof 933-933
       (expr (call (field (ident io) println_i64) (cast (prim i64) (call (ident length) (un addrof (ident buffer))))))
       (return (ident B)))))
 (file (module modules.limits)
-  (const TOTAL (bin mul (ident BASE) (ident COUNT)))
-  (const COUNT (bin sub (ident BASE) (int 3)))
+  (pub (const TOTAL (bin mul (ident BASE) (ident COUNT))))
+  (pub (const COUNT (bin sub (ident BASE) (int 3))))
   (const BASE (int 10)))
 === types
 D B i32
@@ -338,7 +338,7 @@ E 929-930 i32
 === mir -g
 module const_order
 file f1 "const_order.anv" 19 1 79 77 2 19 20 20 21 20 19 17 1 11 19 1 11 7 1 24 25 20 13 1 24 1 17 1 16 22 2 26 1 40 25 32 2 18 1 22 22 26 24 37 43 21 47 13 2 0
-file f4 "modules/limits.anv" 22 1 78 1 22 18 11 0
+file f4 "modules/limits.anv" 22 1 78 1 26 22 11 0
 type @Row = struct { [3]i32 } !f1:491 cells:511
 global @const_order.start: i32 = 142 !f1:473
 fn @const_order.length(^[4]u8) -> i32 { !f1:558

@@ -9,6 +9,9 @@ const std::vector<KeywordDoc>& keywordDocs() {
                       "\n```anvil\nmodule geometry\n```"},
         {"use", false, "Imports a module, which is then named by the last part of its path."
                    "\n```anvil\nuse std.io\n```"},
+        {"pub", false, "Lets other modules use the declaration it stands in front of. Without it a "
+                   "name is private to its module."
+                   "\n```anvil\npub area :: fn(w: i32, h: i32) -> i32 {\n    return w * h\n}\n```"},
         {"fn", false, "Function definition, bound with `::`."
                   "\n```anvil\nadd :: fn(a: i32, b: i32) -> i32 {\n    return a + b\n}\n```"},
         {"struct", false, "Nominal product type with C-compatible layout."

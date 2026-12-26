@@ -29,8 +29,9 @@ struct Symbol {
     Span span;            // declaration site
     const Type* type = nullptr; // Var/Param/Fn/Const: value type; TypeName: the named type
     bool isGlobal = false;
+    bool isPub = false; // top-level names: other modules may use it
     const ast::FnDecl* fnDecl = nullptr; // Kind::Fn
-    uint32_t moduleIndex = 0;            // Kind::Module: which file/module the alias names
+    uint32_t moduleIndex = 0; // Kind::Module: the module the alias names; else the declaring one
 
     // Kind::Const payload (also used for constant-folded global initializers).
     bool constIsFloat = false;

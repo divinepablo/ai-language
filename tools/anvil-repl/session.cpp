@@ -307,6 +307,11 @@ Session::Result Session::eval(const std::string& text) {
 Session::Result Session::evalOne(const Statement& statement) {
     const std::string& text = statement.text;
     const std::vector<Token>& tokens = statement.tokens;
+    // 'pub' means nothing here, but pasted code has it.
+    if (tokens.size() > 1 && tokens[1].is("Identifier") && text.rfind("pub ", 0) == 0) {
+        size_t skip = tokens[1].range.begin - tokens[0].range.begin;
+        return evalOne({text.substr(skip), {tokens.begin() + 1, tokens.end()}});
+    }
     if (tokens[0].is("KwUse"))
         return evalUse(text);
     if (tokens.size() > 1 && tokens[0].is("Identifier") && tokens[1].is("ColonColon"))

@@ -9,7 +9,7 @@ use std.io
 failures: i32
 
 # Fails the test unless `ok` holds. `what` says what was expected.
-expect :: fn(ok: bool, what: str) {
+pub expect :: fn(ok: bool, what: str) {
     if !ok {
         fail(what)
         io.newline()
@@ -17,7 +17,7 @@ expect :: fn(ok: bool, what: str) {
 }
 
 # Fails the test unless the numbers are equal, and prints both.
-expect_eq :: fn(got: i64, want: i64, what: str) {
+pub expect_eq :: fn(got: i64, want: i64, what: str) {
     if got != want {
         fail(what)
         io.print(": got ")
@@ -28,7 +28,7 @@ expect_eq :: fn(got: i64, want: i64, what: str) {
 }
 
 # Fails the test unless the strings are equal, and prints both.
-expect_str :: fn(got: str, want: str, what: str) {
+pub expect_str :: fn(got: str, want: str, what: str) {
     same := got.len == want.len
     if same {
         for i in cast(usize, 0)..got.len {
@@ -48,12 +48,12 @@ expect_str :: fn(got: str, want: str, what: str) {
 }
 
 # How many checks have failed so far.
-failed :: fn() -> i32 {
+pub failed :: fn() -> i32 {
     return failures
 }
 
 # Records a failure and prints `what`, without ending the line, so that more can follow.
-fail :: fn(what: str) {
+pub fail :: fn(what: str) {
     failures += 1
     io.print("check failed: ")
     io.print(what)

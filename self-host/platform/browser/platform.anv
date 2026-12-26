@@ -7,33 +7,33 @@ module platform
 
 use std.buf
 
-SEPARATOR :: 47                 # '/'
+pub SEPARATOR :: 47                 # '/'
 
 write :: extern fn(fd: i32, data: ^u8, count: usize) -> isize
 
-exe_suffix :: fn() -> str {
+pub exe_suffix :: fn() -> str {
     return ""
 }
 
-is_separator :: fn(c: u8) -> bool {
+pub is_separator :: fn(c: u8) -> bool {
     return c == '/'
 }
 
-ends_open :: fn(dir: str) -> bool {
+pub ends_open :: fn(dir: str) -> bool {
     return is_separator(dir[dir.len - 1])
 }
 
-write_stderr :: fn(s: str) {
+pub write_stderr :: fn(s: str) {
     write(2, s.ptr, s.len)
 }
 
 # Unknown, so the standard library is found through ANVIL_PATH.
-executable_path :: fn(out: ^buf.ByteBuf) -> bool {
+pub executable_path :: fn(out: ^buf.ByteBuf) -> bool {
     return false
 }
 
 # Every file has one path.
-real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+pub real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
     i := 0
     while path[i] != 0 {
         buf.push(out, path[i])
@@ -41,13 +41,13 @@ real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
     }
 }
 
-temp_file :: fn(out: ^buf.ByteBuf) -> bool {
+pub temp_file :: fn(out: ^buf.ByteBuf) -> bool {
     return false
 }
 
-set_env :: fn(assignment: ^u8) {
+pub set_env :: fn(assignment: ^u8) {
 }
 
-run :: fn(argv: ^^u8) -> i32 {
+pub run :: fn(argv: ^^u8) -> i32 {
     return -1
 }

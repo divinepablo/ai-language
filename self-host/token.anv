@@ -8,94 +8,94 @@ module token
 # byte for byte (D-0022). Keep this list in step with
 # compiler/include/anvil/lexer/token.hpp; the test fails loudly if it drifts.
 
-K_EOF         :: 0
-K_TERMINATOR  :: 1
-K_IDENTIFIER  :: 2
-K_INT_LIT     :: 3
-K_FLOAT_LIT   :: 4
-K_STRING_LIT  :: 5
-K_CHAR_LIT    :: 6
-K_KW_MODULE   :: 7
-K_KW_USE      :: 8
-K_KW_FN       :: 9
-K_KW_STRUCT   :: 10
-K_KW_CHOICE   :: 11
-K_KW_EXTERN   :: 12
-K_KW_RETURN   :: 13
-K_KW_IF       :: 14
-K_KW_ELSE     :: 15
-K_KW_WHILE    :: 16
-K_KW_FOR      :: 17
-K_KW_IN       :: 18
-K_KW_MATCH    :: 19
-K_KW_BREAK    :: 20
-K_KW_CONTINUE :: 21
-K_KW_TRUE     :: 22
-K_KW_FALSE    :: 23
-K_KW_CAST     :: 24
-K_KW_SIZEOF   :: 25
-K_KW_I8       :: 26
-K_KW_I16      :: 27
-K_KW_I32      :: 28
-K_KW_I64      :: 29
-K_KW_U8       :: 30
-K_KW_U16      :: 31
-K_KW_U32      :: 32
-K_KW_U64      :: 33
-K_KW_F32      :: 34
-K_KW_F64      :: 35
-K_KW_BOOL     :: 36
-K_KW_USIZE    :: 37
-K_KW_ISIZE    :: 38
-K_COLON       :: 39
-K_COLON_EQ    :: 40
-K_COLON_COLON :: 41
-K_ASSIGN      :: 42
-K_ARROW       :: 43
-K_DOT_DOT     :: 44
-K_DOT         :: 45
-K_COMMA       :: 46
-K_PLUS        :: 47
-K_MINUS       :: 48
-K_STAR        :: 49
-K_SLASH       :: 50
-K_PERCENT     :: 51
-K_PLUS_EQ     :: 52
-K_MINUS_EQ    :: 53
-K_STAR_EQ     :: 54
-K_SLASH_EQ    :: 55
-K_PERCENT_EQ  :: 56
-K_EQ_EQ       :: 57
-K_NOT_EQ      :: 58
-K_LT          :: 59
-K_LT_EQ       :: 60
-K_GT          :: 61
-K_GT_EQ       :: 62
-K_AND_AND     :: 63
-K_OR_OR       :: 64
-K_BANG        :: 65
-K_AMP         :: 66
-K_PIPE        :: 67
-K_TILDE       :: 68
-K_SHL         :: 69
-K_SHR         :: 70
-K_AMP_EQ      :: 71
-K_PIPE_EQ     :: 72
-K_TILDE_EQ    :: 73
-K_SHL_EQ      :: 74
-K_SHR_EQ      :: 75
-K_CARET       :: 76
-K_L_PAREN     :: 77
-K_R_PAREN     :: 78
-K_L_BRACKET   :: 79
-K_R_BRACKET   :: 80
-K_L_BRACE     :: 81
-K_R_BRACE     :: 82
+pub K_EOF         :: 0
+pub K_TERMINATOR  :: 1
+pub K_IDENTIFIER  :: 2
+pub K_INT_LIT     :: 3
+pub K_FLOAT_LIT   :: 4
+pub K_STRING_LIT  :: 5
+pub K_CHAR_LIT    :: 6
+pub K_KW_MODULE   :: 7
+pub K_KW_USE      :: 8
+pub K_KW_FN       :: 9
+pub K_KW_STRUCT   :: 10
+pub K_KW_CHOICE   :: 11
+pub K_KW_EXTERN   :: 12
+pub K_KW_RETURN   :: 13
+pub K_KW_IF       :: 14
+pub K_KW_ELSE     :: 15
+pub K_KW_WHILE    :: 16
+pub K_KW_FOR      :: 17
+pub K_KW_IN       :: 18
+pub K_KW_MATCH    :: 19
+pub K_KW_BREAK    :: 20
+pub K_KW_CONTINUE :: 21
+pub K_KW_TRUE     :: 22
+pub K_KW_FALSE    :: 23
+pub K_KW_CAST     :: 24
+pub K_KW_SIZEOF   :: 25
+pub K_KW_I8       :: 26
+pub K_KW_I16      :: 27
+pub K_KW_I32      :: 28
+pub K_KW_I64      :: 29
+pub K_KW_U8       :: 30
+pub K_KW_U16      :: 31
+pub K_KW_U32      :: 32
+pub K_KW_U64      :: 33
+pub K_KW_F32      :: 34
+pub K_KW_F64      :: 35
+pub K_KW_BOOL     :: 36
+pub K_KW_USIZE    :: 37
+pub K_KW_ISIZE    :: 38
+pub K_COLON       :: 39
+pub K_COLON_EQ    :: 40
+pub K_COLON_COLON :: 41
+pub K_ASSIGN      :: 42
+pub K_ARROW       :: 43
+pub K_DOT_DOT     :: 44
+pub K_DOT         :: 45
+pub K_COMMA       :: 46
+pub K_PLUS        :: 47
+pub K_MINUS       :: 48
+pub K_STAR        :: 49
+pub K_SLASH       :: 50
+pub K_PERCENT     :: 51
+pub K_PLUS_EQ     :: 52
+pub K_MINUS_EQ    :: 53
+pub K_STAR_EQ     :: 54
+pub K_SLASH_EQ    :: 55
+pub K_PERCENT_EQ  :: 56
+pub K_EQ_EQ       :: 57
+pub K_NOT_EQ      :: 58
+pub K_LT          :: 59
+pub K_LT_EQ       :: 60
+pub K_GT          :: 61
+pub K_GT_EQ       :: 62
+pub K_AND_AND     :: 63
+pub K_OR_OR       :: 64
+pub K_BANG        :: 65
+pub K_AMP         :: 66
+pub K_PIPE        :: 67
+pub K_TILDE       :: 68
+pub K_SHL         :: 69
+pub K_SHR         :: 70
+pub K_AMP_EQ      :: 71
+pub K_PIPE_EQ     :: 72
+pub K_TILDE_EQ    :: 73
+pub K_SHL_EQ      :: 74
+pub K_SHR_EQ      :: 75
+pub K_CARET       :: 76
+pub K_L_PAREN     :: 77
+pub K_R_PAREN     :: 78
+pub K_L_BRACKET   :: 79
+pub K_R_BRACKET   :: 80
+pub K_L_BRACE     :: 81
+pub K_R_BRACE     :: 82
 
 KIND_COUNT :: 83
 
 # The spelling Stage 0 prints for each kind.
-name_of :: fn(kind: u32) -> str {
+pub name_of :: fn(kind: u32) -> str {
     match kind {
         0 -> { return "Eof" }
         1 -> { return "Terminator" }
@@ -188,7 +188,7 @@ name_of :: fn(kind: u32) -> str {
 # The spelling Stage 0's tokenKindName() returns: the operator or keyword
 # itself for fixed tokens, a description for the open classes. The AST
 # printer uses these for assignment operators and primitive type names.
-display_of :: fn(kind: u32) -> str {
+pub display_of :: fn(kind: u32) -> str {
     match kind {
         0 -> { return "end of file" }
         1 -> { return "end of statement" }
@@ -279,7 +279,7 @@ display_of :: fn(kind: u32) -> str {
 }
 
 # How a kind reads in a message (tokenKindName in Stage 0).
-display :: fn(kind: u32) -> str {
+pub display :: fn(kind: u32) -> str {
     match kind {
         0 -> { return "end of file" }
         1 -> { return "end of statement" }

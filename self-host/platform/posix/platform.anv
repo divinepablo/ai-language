@@ -7,7 +7,7 @@ module platform
 use std.buf
 use std.mem
 
-SEPARATOR :: 47                 # '/'
+pub SEPARATOR :: 47                 # '/'
 
 write :: extern fn(fd: i32, data: ^u8, count: usize) -> isize
 close :: extern fn(fd: i32) -> i32
@@ -21,20 +21,20 @@ execvp :: extern fn(program: ^u8, argv: ^^u8) -> i32
 waitpid :: extern fn(pid: i32, status: ^i32, options: i32) -> i32
 _exit :: extern fn(code: i32)
 
-exe_suffix :: fn() -> str {
+pub exe_suffix :: fn() -> str {
     return ""
 }
 
-is_separator :: fn(c: u8) -> bool {
+pub is_separator :: fn(c: u8) -> bool {
     return c == '/'
 }
 
 # Whether a directory path already ends where a file name can follow.
-ends_open :: fn(dir: str) -> bool {
+pub ends_open :: fn(dir: str) -> bool {
     return is_separator(dir[dir.len - 1])
 }
 
-write_stderr :: fn(s: str) {
+pub write_stderr :: fn(s: str) {
     done := cast(usize, 0)
     while done < s.len {
         got := write(2, s.ptr + done, s.len - done)
@@ -46,7 +46,7 @@ write_stderr :: fn(s: str) {
 }
 
 # The running executable's full path, NUL-terminated; false when unknown.
-executable_path :: fn(out: ^buf.ByteBuf) -> bool {
+pub executable_path :: fn(out: ^buf.ByteBuf) -> bool {
     size := cast(usize, 4096)
     buf.reserve(out, size)
     got := readlink("/proc/self/exe", out^.data, size - 1)
@@ -60,7 +60,7 @@ executable_path :: fn(out: ^buf.ByteBuf) -> bool {
 
 # Appends the one spelling that every path to the same file has, or `path` itself
 # when there is no such file.
-real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+pub real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
     found := realpath(path, cast(^u8, cast(usize, 0)))
     from := found
     if cast(usize, found) == 0 {
@@ -76,7 +76,7 @@ real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
 
 # Creates a new empty file in the temporary directory and gives its path,
 # NUL-terminated.
-temp_file :: fn(out: ^buf.ByteBuf) -> bool {
+pub temp_file :: fn(out: ^buf.ByteBuf) -> bool {
     out^.len = 0
     dir := getenv("TMPDIR")
     if cast(usize, dir) == 0 {
@@ -100,14 +100,14 @@ temp_file :: fn(out: ^buf.ByteBuf) -> bool {
 }
 
 # The string becomes part of the environment, so it must stay alive.
-set_env :: fn(assignment: ^u8) {
+pub set_env :: fn(assignment: ^u8) {
     putenv(assignment)
 }
 
 # Runs argv[0] with a NULL-terminated argument vector and waits for it. The
 # child shares this process's stdout and stderr. Returns its exit code, or -1
 # when it could not be started.
-run :: fn(argv: ^^u8) -> i32 {
+pub run :: fn(argv: ^^u8) -> i32 {
     pid := fork()
     if pid < 0 {
         return -1

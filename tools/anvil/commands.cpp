@@ -152,7 +152,8 @@ std::string compiler() {
 constexpr int SegmentationFault = 128 + 11;
 
 /// Compiles `source` to `output`, passing the compiler's own messages through.
-bool compileTo(const fs::path& source, const fs::path& output, bool release) {
+bool compileTo(const fs::path& source, const fs::path& output, bool release,
+               const Args& options = {}) {
     std::string anvilc = compiler();
     if (anvilc.empty())
         return false;
@@ -163,6 +164,7 @@ bool compileTo(const fs::path& source, const fs::path& output, bool release) {
         args.push_back("-O2");
     else
         args.insert(args.end(), {"-g", "--checks"});
+    args.insert(args.end(), options.begin(), options.end());
     auto result = platform::runInteractive(anvilc, args);
     return result.launched && result.exitCode == 0;
 }
@@ -279,7 +281,7 @@ int cmdNew(const Args& args) {
               writeFile(root / "src" / "greeting.anv", "module greeting\n"
                                                        "\n"
                                                        "# What the program says.\n"
-                                                       "text :: fn() -> str {\n"
+                                                       "pub text :: fn() -> str {\n"
                                                        "    return \"Hello from Anvil!\"\n"
                                                        "}\n") &&
               writeFile(root / "tests" / "greeting_test.anv",
@@ -454,11 +456,12 @@ bool discover(const fs::path& path, const std::string& filter, TestFile& out) {
 }
 
 /// Two generated modules drive a test file. The calls sit in their own module because
-/// the tested one may be called 'main', which the program's root cannot import.
+/// the tested one may be called 'main', which the program's root cannot import. The
+/// compiler lets that module call private functions, so tests need no 'pub'.
 bool writeRunner(const TestFile& file, const fs::path& dir) {
     std::string alias = file.module.substr(file.module.rfind('.') + 1);
     std::string calls = "module anvil_test_calls\n\nuse " + file.module +
-                        "\n\nanvil_call :: fn(index: i32) {\n    match index {\n";
+                        "\n\npub anvil_call :: fn(index: i32) {\n    match index {\n";
     for (size_t i = 0; i < file.tests.size(); ++i)
         calls += "        " + std::to_string(i) + " -> { " + alias + "." + file.tests[i] + "() }\n";
     calls += "        _ -> { }\n    }\n}\n";
@@ -524,7 +527,8 @@ int cmdTest(const Args& given) {
         useSearchPath(dirs);
         if (!writeRunner(tests, dir))
             return failure("cannot write to " + dir.string());
-        if (!compileTo(dir / "anvil_test_main.anv", exe, /*release=*/false)) {
+        if (!compileTo(dir / "anvil_test_main.anv", exe, /*release=*/false,
+                       {"--insider=anvil_test_calls"})) {
             std::printf("FAIL  %s does not compile\n", displayPath(path).c_str());
             broken = true;
             continue;

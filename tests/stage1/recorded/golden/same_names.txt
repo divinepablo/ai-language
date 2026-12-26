@@ -232,13 +232,13 @@ Eof 815-815
   (choice Shape
     (case Box (node (named Node)))
     (case Line (from (prim i64)) (to (prim i64))))
-  (fn node ((a (prim i64)) (b (prim i64))) (named Node)
+  (pub (fn node ((a (prim i64)) (b (prim i64))) (named Node)
     (block
-      (return (structlit Node (a (ident a)) (b (ident b))))))
-  (fn boxed ((n (named Node))) (named Shape)
+      (return (structlit Node (a (ident a)) (b (ident b)))))))
+  (pub (fn boxed ((n (named Node))) (named Shape)
     (block
-      (return (call (field (ident Shape) Box) (ident n)))))
-  (fn total ((s (named Shape))) (prim i64)
+      (return (call (field (ident Shape) Box) (ident n))))))
+  (pub (fn total ((s (named Shape))) (prim i64)
     (block
       (match (ident s)
         (arm (pat case Box (n))
@@ -247,7 +247,7 @@ Eof 815-815
         (arm (pat case Line (from to))
           (block
             (return (bin sub (ident to) (ident from))))))
-      (return (int 0)))))
+      (return (int 0))))))
 === types
 D Node Node
 F x i32
@@ -317,7 +317,7 @@ E 806-810 Node
 === mir -g
 module same_names
 file f1 "same_names.anv" 18 1 20 19 20 17 1 82 54 1 11 21 1 17 11 2 1 18 34 19 2 1 30 14 62 37 6 13 2 1 22 35 59 67 51 25 18 2 0
-file f4 "modules/namesake.anv" 24 1 70 1 17 11 11 2 1 18 20 29 2 1 37 30 2 1 32 24 2 1 31 14 39 47 6 13 2 0
+file f4 "modules/namesake.anv" 24 1 70 1 17 11 11 2 1 18 20 29 2 1 41 30 2 1 36 24 2 1 35 14 39 47 6 13 2 0
 type @Shape = choice { Line(f64, Node), Box(i32) } !f1:297 Line:319 length:324 node:337 Box:353 side:357
 type @Node = struct { i32 } !f1:266 x:287
 type @Shape.Line = struct { f64, Node }
@@ -446,86 +446,86 @@ b0:
   v38 = load.i32 v37 !806
   ret v38 !799
 }
-fn @modules.namesake.node(i64, i64) -> Node'2 { !f4:208
-  slot %0: i64 ; a (param) !219 243-276
-  slot %1: i64 ; b (param) !227 243-276
+fn @modules.namesake.node(i64, i64) -> Node'2 { !f4:212
+  slot %0: i64 ; a (param) !223 247-280
+  slot %1: i64 ; b (param) !231 247-280
   slot %2: Node'2 ; lit.tmp
 b0:
-  v1 = slotaddr %2 !256
-  memzero.Node'2 v1 !256
-  v2 = fieldaddr v1, Node'2.0 !262
-  v3 = slotaddr %0 !265
-  v4 = load.i64 v3 !265
-  store v2, v4 !262
-  v5 = fieldaddr v1, Node'2.1 !268
-  v6 = slotaddr %1 !271
-  v7 = load.i64 v6 !271
-  store v5, v7 !268
-  ret v1 !249
+  v1 = slotaddr %2 !260
+  memzero.Node'2 v1 !260
+  v2 = fieldaddr v1, Node'2.0 !266
+  v3 = slotaddr %0 !269
+  v4 = load.i64 v3 !269
+  store v2, v4 !266
+  v5 = fieldaddr v1, Node'2.1 !272
+  v6 = slotaddr %1 !275
+  v7 = load.i64 v6 !275
+  store v5, v7 !272
+  ret v1 !253
 }
-fn @modules.namesake.boxed(Node'2) -> Shape'2 { !f4:278
-  slot %0: Node'2 ; n (param) !290 308-335
+fn @modules.namesake.boxed(Node'2) -> Shape'2 { !f4:286
+  slot %0: Node'2 ; n (param) !298 316-343
   slot %1: Shape'2 ; choice.tmp
 b0:
-  v1 = slotaddr %1 !321
-  memzero.Shape'2 v1 !321
-  v2 = fieldaddr v1, Shape'2.0 !321
-  v3 = const.u32 0 !321
-  store v2, v3 !321
-  v4 = fieldaddr v1, Shape'2.1 !321
-  v5 = fieldaddr v4, Shape.Box'2.0 !331
-  v6 = slotaddr %0 !331
-  memcopy.Node'2 v5, v6 !331
-  ret v1 !314
+  v1 = slotaddr %1 !329
+  memzero.Shape'2 v1 !329
+  v2 = fieldaddr v1, Shape'2.0 !329
+  v3 = const.u32 0 !329
+  store v2, v3 !329
+  v4 = fieldaddr v1, Shape'2.1 !329
+  v5 = fieldaddr v4, Shape.Box'2.0 !339
+  v6 = slotaddr %0 !339
+  memcopy.Node'2 v5, v6 !339
+  ret v1 !322
 }
-fn @modules.namesake.total(Shape'2) -> i64 { !f4:337
-  slot %0: Shape'2 ; s (param) !349 366-488
-  slot %1: Node'2 ; n !390 400-420
-  slot %2: i64 ; from !429 447-467
-  slot %3: i64 ; to !429 447-467
+fn @modules.namesake.total(Shape'2) -> i64 { !f4:349
+  slot %0: Shape'2 ; s (param) !361 378-500
+  slot %1: Node'2 ; n !402 412-432
+  slot %2: i64 ; from !441 459-479
+  slot %3: i64 ; to !441 459-479
 b0:
-  v1 = slotaddr %0 !378
-  v2 = fieldaddr v1, Shape'2.0 !372
-  v3 = load.u32 v2 !372
-  v4 = const.u32 0 !390
-  v5 = icmp.eq v3, v4 !390
-  condbr v5, b2, b3 !390
+  v1 = slotaddr %0 !390
+  v2 = fieldaddr v1, Shape'2.0 !384
+  v3 = load.u32 v2 !384
+  v4 = const.u32 0 !402
+  v5 = icmp.eq v3, v4 !402
+  condbr v5, b2, b3 !402
 b1:
-  v30 = const.i64 0 !485
-  ret v30 !478
+  v30 = const.i64 0 !497
+  ret v30 !490
 b2:
-  v6 = fieldaddr v1, Shape'2.1 !390
-  v7 = fieldaddr v6, Shape.Box'2.0 !390
-  v8 = slotaddr %1 !390
-  memcopy.Node'2 v8, v7 !390
-  v9 = slotaddr %1 !409
-  v10 = fieldaddr v9, Node'2.0 !411
-  v11 = load.i64 v10 !409
-  v12 = slotaddr %1 !415
-  v13 = fieldaddr v12, Node'2.1 !417
-  v14 = load.i64 v13 !415
-  v15 = iadd.i64 v11, v14 !413
-  ret v15 !402
+  v6 = fieldaddr v1, Shape'2.1 !402
+  v7 = fieldaddr v6, Shape.Box'2.0 !402
+  v8 = slotaddr %1 !402
+  memcopy.Node'2 v8, v7 !402
+  v9 = slotaddr %1 !421
+  v10 = fieldaddr v9, Node'2.0 !423
+  v11 = load.i64 v10 !421
+  v12 = slotaddr %1 !427
+  v13 = fieldaddr v12, Node'2.1 !429
+  v14 = load.i64 v13 !427
+  v15 = iadd.i64 v11, v14 !425
+  ret v15 !414
 b3:
-  v16 = const.u32 1 !429
-  v17 = icmp.eq v3, v16 !429
-  condbr v17, b4, b5 !429
+  v16 = const.u32 1 !441
+  v17 = icmp.eq v3, v16 !441
+  condbr v17, b4, b5 !441
 b4:
-  v18 = fieldaddr v1, Shape'2.1 !429
-  v19 = fieldaddr v18, Shape.Line'2.0 !429
-  v20 = slotaddr %2 !429
-  v21 = load.i64 v19 !429
-  store v20, v21 !429
-  v22 = fieldaddr v18, Shape.Line'2.1 !429
-  v23 = slotaddr %3 !429
-  v24 = load.i64 v22 !429
-  store v23, v24 !429
-  v25 = slotaddr %3 !456
-  v26 = load.i64 v25 !456
-  v27 = slotaddr %2 !461
-  v28 = load.i64 v27 !461
-  v29 = isub.i64 v26, v28 !459
-  ret v29 !449
+  v18 = fieldaddr v1, Shape'2.1 !441
+  v19 = fieldaddr v18, Shape.Line'2.0 !441
+  v20 = slotaddr %2 !441
+  v21 = load.i64 v19 !441
+  store v20, v21 !441
+  v22 = fieldaddr v18, Shape.Line'2.1 !441
+  v23 = slotaddr %3 !441
+  v24 = load.i64 v22 !441
+  store v23, v24 !441
+  v25 = slotaddr %3 !468
+  v26 = load.i64 v25 !468
+  v27 = slotaddr %2 !473
+  v28 = load.i64 v27 !473
+  v29 = isub.i64 v26, v28 !471
+  ret v29 !461
 b5:
-  br b1 !372
+  br b1 !384
 }

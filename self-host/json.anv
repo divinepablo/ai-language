@@ -12,12 +12,12 @@ use std.buf
 use diag
 use sink
 
-Writer :: struct {
+pub Writer :: struct {
     out: ^buf.ByteBuf
     comma: bool             # whether another value here needs one in front
 }
 
-new_writer :: fn(out: ^buf.ByteBuf) -> Writer {
+pub new_writer :: fn(out: ^buf.ByteBuf) -> Writer {
     w: Writer
     w.out = out
     return w
@@ -30,35 +30,35 @@ separate :: fn(w: ^Writer) {
     w^.comma = true
 }
 
-open :: fn(w: ^Writer, bracket: u8) {
+pub open :: fn(w: ^Writer, bracket: u8) {
     separate(w)
     buf.push(w^.out, bracket)
     w^.comma = false
 }
 
-close :: fn(w: ^Writer, bracket: u8) {
+pub close :: fn(w: ^Writer, bracket: u8) {
     buf.push(w^.out, bracket)
     w^.comma = true
 }
 
-key :: fn(w: ^Writer, name: str) {
+pub key :: fn(w: ^Writer, name: str) {
     separate(w)
     diag.json_string(w^.out, name)
     buf.push(w^.out, ':')
     w^.comma = false
 }
 
-string :: fn(w: ^Writer, value: str) {
+pub string :: fn(w: ^Writer, value: str) {
     separate(w)
     diag.json_string(w^.out, value)
 }
 
-number :: fn(w: ^Writer, value: u64) {
+pub number :: fn(w: ^Writer, value: u64) {
     separate(w)
     sink.write_u64(w^.out, value)
 }
 
-yes :: fn(w: ^Writer) {
+pub yes :: fn(w: ^Writer) {
     separate(w)
     buf.push_str(w^.out, "true")
 }

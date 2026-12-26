@@ -464,36 +464,36 @@ Eof 2194-2194
 (file (module parts.palette)
   (use parts.chain)
   (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
-  (struct Spot
+  (pub (struct Spot
     (field x (prim i32))
-    (field y (prim i32)))
+    (field y (prim i32))))
   (struct Hidden
     (field spot (named Spot))
     (field weight (prim f64)))
-  (choice Paint
+  (pub (choice Paint
     (case None)
     (case Mix (amount (prim i32)) (at (named Spot)))
-    (case Named (label (named str))))
-  (const LIMIT (int 40))
-  (const FACTOR (float 12.75))
-  (const RATIO (float 0.5))
-  (global counter (prim i32) (int 11))
-  (global bias (prim f64) (float 6.25))
-  (global origin (named Spot) _)
-  (fn scale ((x (prim f64))) (prim f64)
+    (case Named (label (named str)))))
+  (pub (const LIMIT (int 40)))
+  (pub (const FACTOR (float 12.75)))
+  (pub (const RATIO (float 0.5)))
+  (pub (global counter (prim i32) (int 11)))
+  (pub (global bias (prim f64) (float 6.25)))
+  (pub (global origin (named Spot) _))
+  (pub (fn scale ((x (prim f64))) (prim f64)
     (block
-      (return (bin add (bin mul (ident x) (ident FACTOR)) (bin mul (ident bias) (ident RATIO))))))
-  (fn make ((x (prim i32)) (y (prim i32))) (named Spot)
+      (return (bin add (bin mul (ident x) (ident FACTOR)) (bin mul (ident bias) (ident RATIO)))))))
+  (pub (fn make ((x (prim i32)) (y (prim i32))) (named Spot)
     (block
-      (return (structlit Spot (y (ident y)) (x (ident x))))))
-  (fn sum ((s (named Spot)) (extra (prim i32))) (prim i32)
+      (return (structlit Spot (y (ident y)) (x (ident x)))))))
+  (pub (fn sum ((s (named Spot)) (extra (prim i32))) (prim i32)
     (block
-      (return (bin add (bin add (bin add (field (ident s) x) (field (ident s) y)) (ident extra)) (ident counter)))))
-  (fn label () (named str)
+      (return (bin add (bin add (bin add (field (ident s) x) (field (ident s) y)) (ident extra)) (ident counter))))))
+  (pub (fn label () (named str)
     (block
       (expr (call (ident puts) (str "shared")))
-      (return (str "palette\nonly \"quoted\""))))
-  (fn weigh ((p (named Paint))) (prim i32)
+      (return (str "palette\nonly \"quoted\"")))))
+  (pub (fn weigh ((p (named Paint))) (prim i32)
     (block
       (match (ident p)
         (arm (pat case None)
@@ -505,17 +505,17 @@ Eof 2194-2194
         (arm (pat _)
           (block
             (return (ident LIMIT)))))
-      (return (int 0))))
-  (fn main () (prim i32)
+      (return (int 0)))))
+  (pub (fn main () (prim i32)
     (block
-      (return (cast (prim i32) (call (field (ident chain) through) (ident counter)))))))
+      (return (cast (prim i32) (call (field (ident chain) through) (ident counter))))))))
 (file (module parts.chain)
   (const STEP (float 0.125))
   (global calls (prim usize) (int 2))
-  (fn through ((value (prim i32))) (prim f64)
+  (pub (fn through ((value (prim i32))) (prim f64)
     (block
       (assign += (ident calls) (int 1))
-      (return (bin mul (cast (prim f64) (ident value)) (ident STEP))))))
+      (return (bin mul (cast (prim f64) (ident value)) (ident STEP)))))))
 === types
 D puts fn(^u8) -> i32
 D RATIO f64
@@ -673,21 +673,21 @@ E 2182-2189 fn() -> i32
 === mir -g
 module corpus.cross_module
 file f1 "cross_module.anv" 27 1 77 71 2 79 71 75 71 1 18 16 1 33 1 14 17 16 1 29 28 2 1 48 16 2 1 68 25 48 37 30 15 25 29 30 35 44 6 33 2 1 79 52 23 28 69 91 2 1 73 25 54 18 29 52 56 6 45 2 1 75 42 27 19 25 65 2 1 22 14 12 14 21 2 0
-file f2 "parts/palette.anv" 21 1 78 76 70 1 16 1 33 1 17 11 11 2 1 67 19 15 16 2 1 18 9 31 22 2 1 12 16 13 1 18 17 13 1 29 37 2 1 37 30 2 1 40 39 2 1 23 19 38 2 1 31 14 53 52 30 6 13 2 1 22 45 2 0
-file f3 "parts/chain.anv" 19 1 75 78 1 14 17 1 35 15 35 2 0
-type @Spot = struct { i32, i32 } !f2:298 x:319 y:330
-type @Paint = choice { None(), Mix(i32, Spot), Named([]u8) } !f2:460 None:482 Mix:491 amount:495 at:508 Named:522 label:528
+file f2 "parts/palette.anv" 21 1 78 76 70 1 16 1 33 1 21 11 11 2 1 67 19 15 16 2 1 22 9 31 22 2 1 16 20 17 1 22 21 17 1 33 37 2 1 41 30 2 1 44 39 2 1 27 19 38 2 1 35 14 53 52 30 6 13 2 1 26 45 2 0
+file f3 "parts/chain.anv" 19 1 75 78 1 14 17 1 39 15 35 2 0
+type @Spot = struct { i32, i32 } !f2:302 x:323 y:334
+type @Paint = choice { None(), Mix(i32, Spot), Named([]u8) } !f2:468 None:490 Mix:499 amount:503 at:516 Named:530 label:536
 type @Paint.Mix = struct { i32, Spot }
 type @Paint.Named = struct { []u8 }
-type @Hidden = struct { Spot, f64 } !f2:407 spot:430 weight:445
+type @Hidden = struct { Spot, f64 } !f2:411 spot:434 weight:449
 str s0 = "shared"
 str s1 = "root\x09only"
 str s2 = "palette\nonly \"quoted\""
 global @corpus.cross_module.counter: i32 = 3 !f1:558
 global @corpus.cross_module.bias: f64 = 1.5 !f1:575
-global @parts.palette.counter: i32 = 11 !f2:585
-global @parts.palette.bias: f64 = 6.25 !f2:603
-global @parts.palette.origin: Spot = 0 !f2:620
+global @parts.palette.counter: i32 = 11 !f2:609
+global @parts.palette.bias: f64 = 6.25 !f2:631
+global @parts.palette.origin: Spot = 0 !f2:652
 global @parts.chain.calls: usize = 2 !f3:188
 extern fn @puts(^u8) -> i32
 fn @corpus.cross_module.scale(f64) -> f64 { !f1:592
@@ -929,131 +929,131 @@ b0:
   ret v4 !2175
 }
 extern fn @puts(^u8) -> i32
-fn @parts.palette.scale(f64) -> f64 { !f2:634
-  slot %0: f64 ; x (param) !646 661-701
+fn @parts.palette.scale(f64) -> f64 { !f2:670
+  slot %0: f64 ; x (param) !682 697-737
 b0:
-  v1 = slotaddr %0 !674
-  v2 = load.f64 v1 !674
-  v3 = fconst.f64 12.75 !678
-  v4 = fmul.f64 v2, v3 !676
-  v5 = globaladdr @parts.palette.bias !687
-  v6 = load.f64 v5 !687
-  v7 = fconst.f64 0.5 !694
-  v8 = fmul.f64 v6, v7 !692
-  v9 = fadd.f64 v4, v8 !685
-  ret v9 !667
+  v1 = slotaddr %0 !710
+  v2 = load.f64 v1 !710
+  v3 = fconst.f64 12.75 !714
+  v4 = fmul.f64 v2, v3 !712
+  v5 = globaladdr @parts.palette.bias !723
+  v6 = load.f64 v5 !723
+  v7 = fconst.f64 0.5 !730
+  v8 = fmul.f64 v6, v7 !728
+  v9 = fadd.f64 v4, v8 !721
+  ret v9 !703
 }
-fn @parts.palette.make(i32, i32) -> Spot { !f2:703
-  slot %0: i32 ; x (param) !714 738-771
-  slot %1: i32 ; y (param) !722 738-771
+fn @parts.palette.make(i32, i32) -> Spot { !f2:743
+  slot %0: i32 ; x (param) !754 778-811
+  slot %1: i32 ; y (param) !762 778-811
   slot %2: Spot ; lit.tmp
 b0:
-  v1 = slotaddr %2 !751
-  memzero.Spot v1 !751
-  v2 = fieldaddr v1, Spot.1 !757
-  v3 = slotaddr %1 !760
-  v4 = load.i32 v3 !760
-  store v2, v4 !757
-  v5 = fieldaddr v1, Spot.0 !763
-  v6 = slotaddr %0 !766
-  v7 = load.i32 v6 !766
-  store v5, v7 !763
-  ret v1 !744
+  v1 = slotaddr %2 !791
+  memzero.Spot v1 !791
+  v2 = fieldaddr v1, Spot.1 !797
+  v3 = slotaddr %1 !800
+  v4 = load.i32 v3 !800
+  store v2, v4 !797
+  v5 = fieldaddr v1, Spot.0 !803
+  v6 = slotaddr %0 !806
+  v7 = load.i32 v6 !806
+  store v5, v7 !803
+  ret v1 !784
 }
-fn @parts.palette.sum(Spot, i32) -> i32 { !f2:773
-  slot %0: Spot ; s (param) !783 811-853
-  slot %1: i32 ; extra (param) !792 811-853
+fn @parts.palette.sum(Spot, i32) -> i32 { !f2:817
+  slot %0: Spot ; s (param) !827 855-897
+  slot %1: i32 ; extra (param) !836 855-897
 b0:
-  v1 = slotaddr %0 !824
-  v2 = fieldaddr v1, Spot.0 !826
-  v3 = load.i32 v2 !824
-  v4 = slotaddr %0 !830
-  v5 = fieldaddr v4, Spot.1 !832
-  v6 = load.i32 v5 !830
-  v7 = iadd.i32 v3, v6 !828
-  v8 = slotaddr %1 !836
-  v9 = load.i32 v8 !836
-  v10 = iadd.i32 v7, v9 !834
-  v11 = globaladdr @parts.palette.counter !844
-  v12 = load.i32 v11 !844
-  v13 = iadd.i32 v10, v12 !842
-  ret v13 !817
+  v1 = slotaddr %0 !868
+  v2 = fieldaddr v1, Spot.0 !870
+  v3 = load.i32 v2 !868
+  v4 = slotaddr %0 !874
+  v5 = fieldaddr v4, Spot.1 !876
+  v6 = load.i32 v5 !874
+  v7 = iadd.i32 v3, v6 !872
+  v8 = slotaddr %1 !880
+  v9 = load.i32 v8 !880
+  v10 = iadd.i32 v7, v9 !878
+  v11 = globaladdr @parts.palette.counter !888
+  v12 = load.i32 v11 !888
+  v13 = iadd.i32 v10, v12 !886
+  ret v13 !861
 }
-fn @parts.palette.label() -> []u8 { !f2:855
+fn @parts.palette.label() -> []u8 { !f2:903
   slot %0: []u8 ; str.tmp
 b0:
-  v1 = str s0 !887
-  v2 = call @puts(v1) !882
-  v3 = str s2 !908
-  v4 = slotaddr %0 !908
-  v5 = fieldaddr v4, []u8.0 !908
-  store v5, v3 !908
-  v6 = fieldaddr v4, []u8.1 !908
-  v7 = const.usize 21 !908
-  store v6, v7 !908
-  ret v4 !901
+  v1 = str s0 !935
+  v2 = call @puts(v1) !930
+  v3 = str s2 !956
+  v4 = slotaddr %0 !956
+  v5 = fieldaddr v4, []u8.0 !956
+  store v5, v3 !956
+  v6 = fieldaddr v4, []u8.1 !956
+  v7 = const.usize 21 !956
+  store v6, v7 !956
+  ret v4 !949
 }
-fn @parts.palette.weigh(Paint) -> i32 { !f2:938
-  slot %0: Paint ; p (param) !950 967-1138
-  slot %1: i32 ; amount !1044 1063-1087
-  slot %2: Spot ; at !1044 1063-1087
+fn @parts.palette.weigh(Paint) -> i32 { !f2:990
+  slot %0: Paint ; p (param) !1002 1019-1190
+  slot %1: i32 ; amount !1096 1115-1139
+  slot %2: Spot ; at !1096 1115-1139
 b0:
-  v1 = slotaddr %0 !979
-  v2 = fieldaddr v1, Paint.0 !973
-  v3 = load.u32 v2 !973
-  v4 = const.u32 0 !991
-  v5 = icmp.eq v3, v4 !991
-  condbr v5, b1, b2 !991
+  v1 = slotaddr %0 !1031
+  v2 = fieldaddr v1, Paint.0 !1025
+  v3 = load.u32 v2 !1025
+  v4 = const.u32 0 !1043
+  v5 = icmp.eq v3, v4 !1043
+  condbr v5, b1, b2 !1043
 b1:
-  v6 = sizeof Hidden !1018
-  v7 = cast.int.i32 v6, usize !1008
-  ret v7 !1001
+  v6 = sizeof Hidden !1070
+  v7 = cast.int.i32 v6, usize !1060
+  ret v7 !1053
 b2:
-  v8 = const.u32 1 !1044
-  v9 = icmp.eq v3, v8 !1044
-  condbr v9, b3, b4 !1044
+  v8 = const.u32 1 !1096
+  v9 = icmp.eq v3, v8 !1096
+  condbr v9, b3, b4 !1096
 b3:
-  v10 = fieldaddr v1, Paint.1 !1044
-  v11 = fieldaddr v10, Paint.Mix.0 !1044
-  v12 = slotaddr %1 !1044
-  v13 = load.i32 v11 !1044
-  store v12, v13 !1044
-  v14 = fieldaddr v10, Paint.Mix.1 !1044
-  v15 = slotaddr %2 !1044
-  memcopy.Spot v15, v14 !1044
-  v16 = slotaddr %1 !1072
-  v17 = load.i32 v16 !1072
-  v18 = slotaddr %2 !1081
-  v19 = fieldaddr v18, Spot.0 !1084
-  v20 = load.i32 v19 !1081
-  v21 = imul.i32 v17, v20 !1079
-  ret v21 !1065
+  v10 = fieldaddr v1, Paint.1 !1096
+  v11 = fieldaddr v10, Paint.Mix.0 !1096
+  v12 = slotaddr %1 !1096
+  v13 = load.i32 v11 !1096
+  store v12, v13 !1096
+  v14 = fieldaddr v10, Paint.Mix.1 !1096
+  v15 = slotaddr %2 !1096
+  memcopy.Spot v15, v14 !1096
+  v16 = slotaddr %1 !1124
+  v17 = load.i32 v16 !1124
+  v18 = slotaddr %2 !1133
+  v19 = fieldaddr v18, Spot.0 !1136
+  v20 = load.i32 v19 !1133
+  v21 = imul.i32 v17, v20 !1131
+  ret v21 !1117
 b4:
-  br b5 !1096
+  br b5 !1148
 b5:
-  v22 = const.i32 40 !1110
-  ret v22 !1103
+  v22 = const.i32 40 !1162
+  ret v22 !1155
 }
-fn @parts.palette.main() -> i32 { !f2:1140
+fn @parts.palette.main() -> i32 { !f2:1196
 b0:
-  v1 = globaladdr @parts.palette.counter !1197
-  v2 = load.i32 v1 !1197
-  v3 = call @parts.chain.through(v2) !1183
-  v4 = cast.fptosi.i32 v3 !1173
-  ret v4 !1166
+  v1 = globaladdr @parts.palette.counter !1253
+  v2 = load.i32 v1 !1253
+  v3 = call @parts.chain.through(v2) !1239
+  v4 = cast.fptosi.i32 v3 !1229
+  ret v4 !1222
 }
-fn @parts.chain.through(i32) -> f64 { !f3:206
-  slot %0: i32 ; value (param) !220 239-292
+fn @parts.chain.through(i32) -> f64 { !f3:210
+  slot %0: i32 ; value (param) !224 243-296
 b0:
-  v1 = globaladdr @parts.chain.calls !245
-  v2 = load.usize v1 !251
-  v3 = const.usize 1 !254
-  v4 = iadd.usize v2, v3 !251
-  store v1, v4 !251
-  v5 = slotaddr %0 !277
-  v6 = load.i32 v5 !277
-  v7 = cast.sitofp.f64 v6 !267
-  v8 = fconst.f64 0.125 !286
-  v9 = fmul.f64 v7, v8 !284
-  ret v9 !260
+  v1 = globaladdr @parts.chain.calls !249
+  v2 = load.usize v1 !255
+  v3 = const.usize 1 !258
+  v4 = iadd.usize v2, v3 !255
+  store v1, v4 !255
+  v5 = slotaddr %0 !281
+  v6 = load.i32 v5 !281
+  v7 = cast.sitofp.f64 v6 !271
+  v8 = fconst.f64 0.125 !290
+  v9 = fmul.f64 v7, v8 !288
+  ret v9 !264
 }

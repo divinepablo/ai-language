@@ -55,6 +55,8 @@ SESSION = [
     ("P :: struct {\n    only: i32\n}", "'p' is gone, because 'P' changed"),
     ("P{ only: 5 }", "P{ only: 5 }  # P"),
     ("abs :: extern fn(n: i32) -> i32", ""),
+    ("pub half :: fn(n: i32) -> i32 { return n / 2 }", ""),
+    ("half(8)", "4  # i32"),
     ("abs(-4)", "4  # i32"),
     (":type abs(3)", "i32"),
     (":bogus", "error: unknown command; ':help' lists them"),
@@ -77,7 +79,7 @@ def main() -> int:
     (work / "src").mkdir(parents=True, exist_ok=True)
     (work / "anvil.toml").write_text('[package]\nname = "demo"\n')
     (work / "src/main.anv").write_text("module main\n\nmain :: fn() {\n}\n")
-    (work / "src/shapes.anv").write_text("module shapes\n\nside :: fn() -> i32 {\n    return 9\n}\n")
+    (work / "src/shapes.anv").write_text("module shapes\n\npub side :: fn() -> i32 {\n    return 9\n}\n")
 
     def repl(text: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run([args.anvil, "repl"], input=text, stdout=subprocess.PIPE,

@@ -276,6 +276,7 @@ struct GlobalDecl {
 
 struct Decl {
     Span span;
+    bool isPub = false; // `pub`: other modules may use the name
     std::variant<FnDecl, StructDecl, ChoiceDecl, ConstDecl, GlobalDecl> node;
 };
 
