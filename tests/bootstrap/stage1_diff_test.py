@@ -66,8 +66,8 @@ def float_operand(line: str):
 def mir_lines_agree(expected: str, actual: str) -> bool:
     """Compares MIR line by line, float operands numerically.
 
-    Stage 0 prints a float with %g ("2", "1e+06") and Stage 1 prints the
-    literal's source spelling ("2.0", "1000000.0"). Reimplementing %g in Anvil
+    Stage 0 prints the fewest digits that are exact ("2", "1e+06", D-0045) and
+    Stage 1 the literal's source spelling ("2.0", "1000000.0"). Printf in Anvil
     would test formatting rather than lowering, so these are parsed and
     compared as numbers -- which keeps the value itself under test, unlike
     eliding it (D-0025).

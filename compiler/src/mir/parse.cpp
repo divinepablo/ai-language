@@ -576,7 +576,7 @@ private:
             return;
         }
         std::string value(cur.rest());
-        // Floats print through %g, so anything not purely digits is one.
+        // Floats print as fmtFloat writes them; anything not purely digits is one.
         if (value.find_first_not_of("0123456789") == std::string::npos) {
             global.initInt = std::strtoull(value.c_str(), nullptr, 10);
         } else {

@@ -89,6 +89,23 @@ TEST_CASE("float arithmetic uses float opcodes", "[mir]") {
     REQUIRE(text.find("fneg.f64") != std::string::npos);
 }
 
+TEST_CASE("float constants print as many digits as their value needs", "[mir]") {
+    auto constant = [](const std::string& literal) {
+        std::string text = mirOf("x := " + literal + "\nreturn 0");
+        std::string marker = "fconst.f64 ";
+        size_t begin = text.find(marker);
+        REQUIRE(begin != std::string::npos);
+        begin += marker.size();
+        return text.substr(begin, text.find('\n', begin) - begin);
+    };
+    REQUIRE(constant("2.0") == "2");
+    REQUIRE(constant("0.1") == "0.1");
+    REQUIRE(constant("1000000.0") == "1e+06");
+    REQUIRE(constant("1.23456789") == "1.23456789");
+    REQUIRE(constant("3.141592653589793") == "3.141592653589793");
+    REQUIRE(constant("0.30000000000000004") == "0.30000000000000004");
+}
+
 TEST_CASE("if/else produces a diamond", "[mir]") {
     REQUIRE(mirOf("if true {\nreturn 1\n} else {\nreturn 2\n}") ==
             "fn @main() -> i32 {\n"
