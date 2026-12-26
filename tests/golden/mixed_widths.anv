@@ -1,0 +1,55 @@
+module mixed_widths
+
+# Offsets and shift counts whose type is not that of what they apply to. An unsigned
+# offset must not turn negative on the way to a pointer's width, and the most negative
+# one must survive being subtracted.
+#
+# expect-stdout: array ok
+# expect-stdout: slice ok
+# expect-stdout: pointer ok
+# expect-stdout: shifts ok
+# expect-exit: 42
+
+puts :: extern fn(s: ^u8) -> i32
+calloc :: extern fn(count: usize, size: usize) -> ^u8
+
+check :: fn(ok: bool, name: ^u8) {
+    if ok {
+        puts(name)
+    } else {
+        puts("wrong")
+    }
+}
+
+main :: fn() -> i32 {
+    a: [300]i32
+    byte: u8 = 200
+    wide := 200
+    a[byte] = 5
+    check(a[wide] == 5 && a[byte] == 5, "array ok")
+
+    s: []i32
+    s.ptr = cast(^i32, calloc(40000, 4))
+    s.len = 40000
+    short: u16 = 39999
+    s[byte] = 7
+    s[short] = 6
+    check(s[wide] == 7 && s[byte] == 7 && s[39999] == 6 && s[short] == 6, "slice ok")
+
+    p := s.ptr
+    q := p + short
+    back: i8 = -128
+    ok := p[byte] == 7 && (p + byte)^ == 7 && (q - short + byte)^ == 7
+    ok = ok && (p + 72 - back)^ == 7 && (p + 400 - byte)^ == 7
+    check(ok, "pointer ok")
+
+    x: i64 = -1024
+    y: u8 = 128
+    count: u8 = 40
+    big: u64 = 1
+    big <<= count
+    ok = x >> 7 == -8 && x << count == -1125899906842624
+    ok = ok && y >> cast(i64, 7) == 1 && big == 1099511627776
+    check(ok, "shifts ok")
+    return 42
+}

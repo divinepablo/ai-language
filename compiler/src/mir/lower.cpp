@@ -996,16 +996,40 @@ private:
         return load(mergeAddr, type, expr.span);
     }
 
+    /// The backend sign-extends an offset to the width of a pointer, which is wrong for an
+    /// unsigned one. Changes `type` to that of the result.
+    ValueId widenOffset(ValueId offset, TypeRef& type, Span span) {
+        using P = sema::PrimKind;
+        P to;
+        switch (type->prim) {
+        case P::U8:
+        case P::U16:
+        case P::U32: to = P::Usize; break;
+        case P::I8:
+        case P::I16:
+        case P::I32: to = P::Isize; break;
+        default: return offset;
+        }
+        TypeRef from = type;
+        type = types().prim(to);
+        return cast(offset, from, type, span);
+    }
+
+    /// The two operands of a shift can have different types in Anvil, but not in MIR.
+    ValueId shiftCount(ValueId count, TypeRef from, TypeRef to, Span span) {
+        return from == to ? count : cast(count, from, to, span);
+    }
+
     ValueId applyBinary(ast::BinaryOp op, TypeRef lhsType, TypeRef rhsType, ValueId lhs,
                         ValueId rhs, Span span) {
         using B = ast::BinaryOp;
 
         // Pointer arithmetic: p + n / p - n scale by the pointee size.
         if (lhsType->kind == sema::Type::Kind::Pointer && (op == B::Add || op == B::Sub)) {
-            ValueId index = rhs;
+            ValueId index = widenOffset(rhs, rhsType, span);
             if (op == B::Sub) {
                 ValueId zero = constInt(rhsType, 0, span);
-                index = emitValue(Op::ISub, rhsType, {zero, rhs}, span);
+                index = emitValue(Op::ISub, rhsType, {zero, index}, span);
             }
             return emitValue(Op::PtrAdd, lhsType, {lhs, index}, span);
         }
@@ -1035,9 +1059,11 @@ private:
         case B::BitXor:
             return emitValue(Op::Xor, lhsType, {lhs, rhs}, span);
         case B::Shl:
-            return emitValue(Op::Shl, lhsType, {lhs, rhs}, span);
+            return emitValue(Op::Shl, lhsType, {lhs, shiftCount(rhs, rhsType, lhsType, span)},
+                             span);
         case B::Shr:
-            return emitValue(signd ? Op::AShr : Op::LShr, lhsType, {lhs, rhs}, span);
+            return emitValue(signd ? Op::AShr : Op::LShr, lhsType,
+                             {lhs, shiftCount(rhs, rhsType, lhsType, span)}, span);
         case B::Eq:
         case B::Ne:
         case B::Lt:
@@ -1240,19 +1266,23 @@ private:
         TypeRef baseType = typeOf(*e.base);
         if (baseType->kind == sema::Type::Kind::Pointer) {
             ValueId base = lowerExpr(*e.base);
+            TypeRef indexType = typeOf(*e.index);
             ValueId index = lowerExpr(*e.index);
             checkPointer(base, baseType, span);
-            return emitValue(Op::PtrAdd, baseType, {base, index}, span);
+            return emitValue(Op::PtrAdd, baseType, {base, widenOffset(index, indexType, span)},
+                             span);
         }
         TypeRef elemPtrType = types().pointerTo(baseType->element);
+        TypeRef indexType = typeOf(*e.index);
         ValueId base = lowerExpr(*e.base); // array storage, or a slice's header
         if (baseType->kind == sema::Type::Kind::Array) {
             ValueId index = lowerExpr(*e.index);
             if (instrument_)
-                checkIndex(index, typeOf(*e.index),
+                checkIndex(index, indexType,
                            constInt(types().prim(sema::PrimKind::U64), baseType->arraySize, span),
                            span, allowEnd);
-            return emitValue(Op::PtrAdd, elemPtrType, {base, index}, span);
+            return emitValue(Op::PtrAdd, elemPtrType, {base, widenOffset(index, indexType, span)},
+                             span);
         }
         ValueId ptrField = fieldAddr(base, baseType, 0, elemPtrType, span);
         ValueId data = load(ptrField, elemPtrType, span);
@@ -1260,11 +1290,12 @@ private:
         if (instrument_) {
             TypeRef usize = types().prim(sema::PrimKind::Usize);
             ValueId len = load(fieldAddr(base, baseType, 1, usize, span), usize, span);
-            checkIndex(index, typeOf(*e.index),
+            checkIndex(index, indexType,
                        cast(len, usize, types().prim(sema::PrimKind::U64), span), span,
                        allowEnd);
         }
-        return emitValue(Op::PtrAdd, elemPtrType, {data, index}, span);
+        return emitValue(Op::PtrAdd, elemPtrType, {data, widenOffset(index, indexType, span)},
+                         span);
     }
 
     // -----------------------------------------------------------------------

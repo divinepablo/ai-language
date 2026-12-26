@@ -35,6 +35,9 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 - Reaching through a module to one it imports, as in `a.io.print`, is now an error. The
   compiler used to accept it and then fail without a useful message.
+- An unsigned index of a type narrower than a pointer, such as a `u8` of 128 or more, could
+  access memory in front of the array, even with `--checks`.
+- Shifting by an integer of another type, as in `x >> 7` with an `i64`, failed with E0603.
 
 ## 0.1.0 — 2026-12-26
 
