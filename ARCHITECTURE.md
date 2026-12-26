@@ -243,15 +243,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `anvil_parser`      | static lib | recursive-descent + Pratt `Parser` with error recovery (LLVM-free) |
 | `anvil_sema`        | static lib | interned `Type`s, symbol tables, checker producing `SemaResult` (LLVM-free) |
 | `anvil_mir`         | static lib | `mir::Module`, AST→MIR lowering, MIR text printer (LLVM-free) |
-| `anvil_loader`      | static lib | `ModuleLoader`: follows `use` from a root file to a whole parsed program; shared by the driver and tools (LLVM-free) |
+| `anvil_loader`      | static lib | `ModuleLoader`: follows `use` from a root file to a whole parsed program (LLVM-free) |
 | `anvil_platform`    | static lib | the only code that branches on OS: subprocess, exe path, linker discovery |
 | `anvil_backend_llvm`| static lib | the only code allowed to include LLVM headers; links LLVM component libs |
 | `anvilc`            | executable | driver: parse → sema → MIR → backend → link                  |
-| `anvil_tool`        | static lib | the `anvil` command's parts: manifest, formatter, commands (LLVM-free) |
-| `anvil`             | executable | project tool; runs the `anvilc` beside it to compile (D-0033) |
+| `anvilc1`           | custom     | the self-hosted compiler (`self-host/`), built by `anvilc`   |
+| `anvil_tool`        | static lib | what the tools share: asking `anvilc1`, JSON, manifest, reference pages (no front end, D-0046) |
+| `anvil`             | executable | project tool; runs the `anvilc1` beside it (D-0033) |
 | `anvil-lsp`         | executable | language server over stdio (LLVM-free) |
-| `anvil_repl`        | static lib | REPL session: entries to whole programs to JIT-compiled modules; value printing |
-| `anvil-repl`        | executable | `anvil repl`; links the backend, unlike `anvil` |
+| `anvil-repl`        | executable | `anvil repl`: entries to whole programs to JIT-compiled modules; links the backend, unlike `anvil` |
 | `catch2`            | static lib | vendored Catch2 amalgamated                                  |
 | `anvil_unit_tests`  | executable | Catch2 unit tests (`tests/unit/*.cpp`); registered with CTest |
 
@@ -263,9 +263,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
 | `golden_debug.<name>` | The `golden` programs built with `-g --checks`, which must not change what they do |
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
-| `layering`        | The portability boundary (invariant 1)                               |
+| `layering`        | The portability boundary (invariant 1), and that no tool includes the C++ front end (D-0046) |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
 | `driver.explain`  | Every error code's wrong/right examples, and that DIAGNOSTICS.md is current |
+| `tool.query`      | What `anvilc1 query` answers: the formatter's rules, every kind of question, and that damaged sources get an answer too |
 | `tool.anvil`      | The `anvil` command end to end: new, run, test, fmt, watch, dependencies, exit codes |
 | `tool.lsp`        | The language server over its real protocol: diagnostics, hover, definition, completion, and every prefix of a program as if typed (needs `node`) |
 | `tool.fmt_sources` | `anvil fmt` over every `.anv` file here: no token changes, a second pass changes nothing, and `stdlib/` is already formatted |
@@ -302,19 +303,22 @@ sees no LLVM type).
 - **`anvilc --check --diagnostics=json`** — the machine-readable interface for
   editors and tools (D-0016): parse + sema only (never lowering, so no false
   "Phase 5" errors), versioned JSON diagnostics on stdout with 1-based positions.
-- **`tools/anvil/`** — the `anvil` command. Formatting and test discovery use the
-  compiler's own lexer and parser; compiling runs `anvilc` as a separate process.
+- **`anvilc1 query`** — how the tools learn about source code (D-0046): one question, one
+  JSON object. `self-host/query.anv` describes it, `tools/anvil/compiler.hpp` asks.
+- **`tools/anvil/`** — the `anvil` command. Compiling, formatting and finding tests all
+  run `anvilc1` as a separate process.
 - **`anvilc --checks`** — lowering adds bounds, null and division checks, plus a chain of
   frames for traces, as ordinary MIR calling `std.panic` (D-0035). No backend knows of it.
 - **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
   CodeView for MSVC targets. MIR text carries them when `-g` is given (D-0044).
-- **`tools/anvil/docs.cpp`** — doc comments, for `anvil doc` and the language server (D-0037).
+- **`tools/anvil/docs.cpp`** — the reference page of `anvil doc` (D-0037).
 - **`playground/`** — a Python server that compiles to wasm, and the page and C runtime
   that run the result in the browser (D-0040).
-- **`tools/anvil-repl/`** — `anvil repl`, on `backend::JitSession` (LLVM ORC; D-0036).
-- **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` runs the loader,
-  parser and sema on the file being edited and answers from their results;
-  `server.cpp` is only the protocol.
+- **`tools/anvil-repl/`** — `anvil repl`: MIR from `anvilc1`, run on `backend::JitSession`
+  (LLVM ORC; D-0036).
+- **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` answers from
+  what `anvilc1` says about the file being edited, `buffers.cpp` shows it the unsaved
+  text, and `server.cpp` is only the protocol.
 - **`tools/vscode-anvil/`** — the VS Code extension: TextMate highlighting, snippets,
   and a client that finds and starts `anvil-lsp`.
 
