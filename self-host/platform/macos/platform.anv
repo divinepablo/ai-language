@@ -5,6 +5,7 @@ module platform
 # /proc: keep the rest of the two the same.
 
 use std.buf
+use std.mem
 
 SEPARATOR :: 47  # '/'
 
@@ -65,6 +66,22 @@ executable_path :: fn(out: ^buf.ByteBuf) -> bool {
         out^.len += 1
     }
     return true
+}
+
+# Appends the one spelling that every path to the same file has, or `path` itself
+# when there is no such file.
+real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+    found := realpath(path, cast(^u8, cast(usize, 0)))
+    from := found
+    if cast(usize, found) == 0 {
+        from = path
+    }
+    i := 0
+    while from[i] != 0 {
+        buf.push(out, from[i])
+        i += 1
+    }
+    mem.free(found)
 }
 
 # Creates a new empty file in the temporary directory and gives its path,
