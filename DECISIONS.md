@@ -1509,7 +1509,7 @@ Material for MkDocs is in maintenance mode.
   `anvil doc --std` writes, so both say what the tools say.
 - **Run buttons need no server.** Every complete example is compiled to WebAssembly when
   the site is built, run once to check its output, and runs in the reader's browser with the
-  playground's runtime. Changing a program takes a compiler; D-0049 brings one.
+  playground's runtime. Changing a program takes a compiler; D-0053 brings one.
 - **Every `anvil` block in the documents is checked** by `docs.*_examples`, for all three
   compilers. Fragments, which were skipped before, have to parse. A block that shows a
   mistake names its error with `should_fail=`, and one that cannot be checked says `sketch`.
@@ -1523,7 +1523,7 @@ the address of an error's page either, since the address should be final first.
 
 ---
 
-## D-0049 — The website's playground compiles in the browser (2026-12-26)
+## D-0053 — The website's playground compiles in the browser (2026-12-26)
 
 **Context.** The site is static files, and D-0040's playground needs a server that compiles
 strangers' programs: something to pay for, keep up and protect. That decision left the

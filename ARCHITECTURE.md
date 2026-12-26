@@ -315,7 +315,7 @@ sees no LLVM type).
   CodeView for MSVC targets. MIR text carries them when `-g` is given (D-0044).
 - **`tools/anvil/docs.cpp`** — the reference page of `anvil doc` (D-0037).
 - **`playground/`** — an editor page and a C runtime in JavaScript, which runs programs in the browser.
-  A Python server compiles them (D-0040), or on the website `anvilc1` as wasm (D-0049).
+  A Python server compiles them (D-0040), or on the website `anvilc1` as wasm (D-0053).
 - **`www/`** — the documentation website (D-0048). The `Website` workflow builds the compiler
   from source, because the site needs it for the standard library's reference, the compiler
   output on the error pages and the programs behind the Run buttons.
