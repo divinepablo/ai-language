@@ -1,17 +1,19 @@
-# `anvil`, the everyday command: projects, tests, formatting, reference pages. It uses the compiler's
-# own front-end libraries to read source and runs the `anvilc` next to it to compile.
+# `anvil`, the everyday command: projects, tests, formatting, reference pages. It knows
+# nothing about Anvil itself: it runs `anvilc1` to compile, and asks it about source
+# (D-0046). anvil_tool is what it shares with the language server and the REPL.
 add_library(anvil_tool STATIC
-    manifest.cpp
+    compiler.cpp
     docs.cpp
-    format.cpp)
+    json.cpp
+    manifest.cpp)
 target_include_directories(anvil_tool PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(anvil_tool PUBLIC anvil_parser anvil_platform)
+target_link_libraries(anvil_tool PUBLIC anvil_diagnostics anvil_platform)
 
 add_executable(anvil
     commands.cpp
     main.cpp)
-target_link_libraries(anvil PRIVATE anvil_tool anvil_loader)
-# Beside anvilc, which is how it finds the compiler and the standard library.
+target_link_libraries(anvil PRIVATE anvil_tool)
+# Beside anvilc1, which is how it finds the compiler and the standard library.
 set_target_properties(anvil PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:anvilc>)
-add_dependencies(anvil anvilc)
+add_dependencies(anvil anvilc1)

@@ -1,13 +1,13 @@
-# `anvil-lsp`, the language server. It is a front end user, not a second front end:
-# everything it knows about Anvil comes from the compiler's libraries.
+# `anvil-lsp`, the language server. Everything it knows about Anvil it asks `anvilc1`
+# (D-0046).
 find_package(Threads REQUIRED)
 
 add_executable(anvil-lsp
     analysis.cpp
-    json.cpp
+    buffers.cpp
     keywords.cpp
     server.cpp)
-target_link_libraries(anvil-lsp PRIVATE anvil_tool anvil_loader anvil_sema anvil_platform
-                                        Threads::Threads)
+target_link_libraries(anvil-lsp PRIVATE anvil_tool Threads::Threads)
 set_target_properties(anvil-lsp PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:anvilc>)
+add_dependencies(anvil-lsp anvilc1)

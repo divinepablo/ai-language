@@ -56,4 +56,7 @@ std::string findLinkerDriver();
 /// then PATH. Returns an empty string if not found.
 std::string findTool(const std::string& name, const char* envVar = nullptr);
 
+/// Where the standard library can be, in order, for a program next to anvilc.
+std::vector<std::filesystem::path> standardLibraryDirs();
+
 } // namespace anvil::platform

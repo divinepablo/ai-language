@@ -10,19 +10,6 @@ namespace anvil {
 
 namespace fs = std::filesystem;
 
-namespace {
-
-std::vector<fs::path> stdlibCandidates() {
-    fs::path exe = platform::executablePath();
-    if (exe.empty())
-        return {};
-    // Build layout (build/compiler/anvilc -> repo/stdlib), then a conventional
-    // installed layout (anvilc next to stdlib/).
-    return {exe.parent_path() / ".." / ".." / "stdlib", exe.parent_path() / "stdlib"};
-}
-
-} // namespace
-
 std::string joinModulePath(const std::vector<std::string>& parts) {
     std::string out;
     for (size_t i = 0; i < parts.size(); ++i) {
@@ -33,17 +20,9 @@ std::string joinModulePath(const std::vector<std::string>& parts) {
     return out;
 }
 
-std::optional<fs::path> findStdlib() {
-    std::error_code ec;
-    for (const fs::path& dir : stdlibCandidates())
-        if (fs::is_directory(dir / "std", ec))
-            return dir.lexically_normal();
-    return std::nullopt;
-}
-
 ModuleLoader::ModuleLoader(SourceManager& sources, DiagnosticEngine& diags, Options options)
     : sources_(sources), diags_(diags), options_(std::move(options)),
-      stdlibDirs_(stdlibCandidates()) {
+      stdlibDirs_(platform::standardLibraryDirs()) {
     if (const char* env = std::getenv("ANVIL_PATH")) {
         std::string paths = env;
         size_t start = 0;
@@ -84,19 +63,13 @@ bool ModuleLoader::load(const std::string& rootPath, std::vector<ast::SourceFile
 
 std::vector<fs::path> ModuleLoader::searchDirs(const fs::path& unitDir) const {
     std::vector<fs::path> dirs{unitDir, rootDir_};
-    dirs.insert(dirs.end(), options_.extraDirs.begin(), options_.extraDirs.end());
     dirs.insert(dirs.end(), envDirs_.begin(), envDirs_.end());
     dirs.insert(dirs.end(), stdlibDirs_.begin(), stdlibDirs_.end());
     return dirs;
 }
 
 std::optional<ast::SourceFile> ModuleLoader::parseFile(const fs::path& path) {
-    std::optional<FileID> fileId;
-    if (options_.overlay)
-        if (auto contents = options_.overlay(path))
-            fileId = sources_.addFile(path.string(), std::move(*contents));
-    if (!fileId)
-        fileId = sources_.addFileFromDisk(path.string());
+    std::optional<FileID> fileId = sources_.addFileFromDisk(path.string());
     if (!fileId) {
         diags_.error(DiagCode::CannotOpenFile, {}, "cannot open '" + path.string() + "'");
         return std::nullopt;

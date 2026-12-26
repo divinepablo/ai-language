@@ -1,7 +1,8 @@
 #include "docs.hpp"
 
-#include "anvil/lexer/lexer.hpp"
-#include "anvil/parser/parser.hpp"
+#include "compiler.hpp"
+
+#include "anvil/diagnostics/source_manager.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -13,22 +14,11 @@ namespace anvil::tool {
 
 namespace {
 
-using K = TokenKind;
-
 std::string_view trimmed(std::string_view text) {
     size_t begin = text.find_first_not_of(" \t\r\n");
     if (begin == std::string_view::npos)
         return {};
     return text.substr(begin, text.find_last_not_of(" \t\r\n") - begin + 1);
-}
-
-/// The comment on a line that holds nothing else, without its '#'.
-std::optional<std::string> commentLine(const SourceManager& sources, FileID file, uint32_t line) {
-    std::string_view text = trimmed(sources.lineText(file, line));
-    if (text.empty() || text[0] != '#')
-        return std::nullopt;
-    text.remove_prefix(text.size() > 1 && text[1] == ' ' ? 2 : 1);
-    return std::string(text);
 }
 
 std::string escaped(std::string_view text) {
@@ -54,60 +44,67 @@ std::string escaped(std::string_view text) {
     return out;
 }
 
-std::string joined(const std::vector<std::string>& parts) {
-    std::string out;
-    for (const std::string& part : parts)
-        out += (out.empty() ? "" : ".") + part;
-    return out;
-}
+/// What the page shows of a declaration: its source up to the body.
+struct Entry {
+    std::string name;
+    std::string doc;
+    Range signature;
+};
 
 struct Module {
-    // Moved only, never copied, and said so: a map's move may throw in some standard
-    // libraries, and a growing vector then tries to copy the syntax tree.
-    Module() = default;
-    Module(Module&&) = default;
-    Module& operator=(Module&&) = default;
-
-    FileID file;
-    ast::SourceFile ast;
     std::string name;
+    std::string doc;
+    std::string text;
+    std::vector<Token> tokens;
+    std::vector<Entry> entries;
     std::map<std::string, std::string> aliases; // import name -> module name
     std::set<std::string> symbols;
 };
 
-/// What the page shows of a declaration: its source up to the body.
-struct Entry {
-    std::string name;
-    Span signature;
-    bool isExtern = false;
-};
-
-Entry entryOf(const ast::Decl& decl) {
-    Entry entry;
-    entry.signature = decl.span;
-    std::visit(
-        [&](const auto& node) {
-            using T = std::decay_t<decltype(node)>;
-            if constexpr (std::is_same_v<T, ast::GlobalDecl>) {
-                entry.name = node.decl.name;
-            } else {
-                entry.name = node.name;
-            }
-            if constexpr (std::is_same_v<T, ast::FnDecl>) {
-                entry.isExtern = node.isExtern;
-                if (node.body)
-                    entry.signature.end = node.body->span.begin;
-            }
-        },
-        decl.node);
-    return entry;
+/// What the compiler says about a file; nullopt, with the reason in `errors`, if it does
+/// not parse. Counts what is wrong in `errorCount`.
+std::optional<Module> readModule(const std::filesystem::path& path, std::string& errors,
+                                 size_t& errorCount) {
+    std::string error;
+    auto outline = ask("outline", path, error);
+    // Offsets count from behind a byte order mark, which this knows to skip.
+    SourceManager sources;
+    auto file = sources.addFileFromDisk(path.string());
+    if (!outline || !file) {
+        errors += "anvil: " + (outline ? "cannot read " + path.string() : error) + "\n";
+        return std::nullopt;
+    }
+    if (hasErrors(*outline)) {
+        errors += errorText(*outline);
+        errorCount += (*outline)["diagnostics"].array().size();
+        return std::nullopt;
+    }
+    Module module;
+    const Json& unit = (*outline)["files"].at(0);
+    module.name = unit["module"].str();
+    module.doc = (*outline)["doc"].str();
+    module.text = sources.contents(*file);
+    for (Token& token : tokensOf(*outline))
+        if (std::string_view text = token.range.of(module.text); !text.empty() && text != "\n")
+            module.tokens.push_back(std::move(token));
+    for (const Json& use : unit["uses"].array()) {
+        const std::string& name = use["module"].str();
+        module.aliases[name.substr(name.rfind('.') + 1)] = name;
+    }
+    for (const Json& declaration : (*outline)["declarations"].array()) {
+        Entry entry{declaration["name"].str(), declaration["doc"].str(),
+                    Range(declaration["span"])};
+        if (!declaration["body"].isNull())
+            entry.signature.end = Range(declaration["body"]).begin;
+        module.symbols.insert(entry.name);
+        module.entries.push_back(std::move(entry));
+    }
+    return module;
 }
 
 class Renderer {
   public:
-    Renderer(SourceManager& sources, DiagnosticEngine& diags) : sources_(sources), diags_(diags) {}
-
-    bool load(const std::vector<DocGroup>& groups);
+    bool load(const std::vector<DocGroup>& groups, std::string& errors);
     std::string page(const std::string& title) const;
 
   private:
@@ -117,51 +114,32 @@ class Renderer {
     };
 
     std::string link(const Module& from, std::string_view reference) const;
-    std::string code(const Module& module, Span span, std::string_view declared) const;
+    std::string code(const Module& module, Range range, std::string_view declared) const;
     std::string inlineText(const Module& module, std::string_view text) const;
     std::string prose(const Module& module, const std::string& comment) const;
-    std::string moduleComment(const Module& module) const;
     void addModule(const Module& module, std::string& nav, std::string& body) const;
 
-    SourceManager& sources_;
-    DiagnosticEngine& diags_;
     std::vector<Group> groups_;
     std::map<std::string, std::set<std::string>> symbols_; // by module name
 };
 
-bool Renderer::load(const std::vector<DocGroup>& groups) {
-    bool ok = true;
+bool Renderer::load(const std::vector<DocGroup>& groups, std::string& errors) {
+    size_t errorCount = 0;
     for (const DocGroup& group : groups) {
         Group loaded{group.heading, {}};
         for (const std::filesystem::path& path : group.files) {
-            auto file = sources_.addFileFromDisk(path.string());
-            if (!file) {
-                std::fprintf(stderr, "anvil: cannot read %s\n", path.string().c_str());
-                ok = false;
+            auto module = readModule(path, errors, errorCount);
+            if (!module)
                 continue;
-            }
-            Module module;
-            module.file = *file;
-            size_t before = diags_.errorCount();
-            Parser parser(sources_, *file, diags_);
-            module.ast = parser.parseFile();
-            if (diags_.errorCount() != before) {
-                ok = false;
-                continue;
-            }
-            module.name = joined(module.ast.moduleName);
-            for (const ast::UseDecl& use : module.ast.uses)
-                module.aliases[use.path.back()] = joined(use.path);
-            for (const ast::Decl& decl : module.ast.decls)
-                module.symbols.insert(entryOf(decl).name);
-            symbols_[module.name] = module.symbols;
-            loaded.modules.push_back(std::move(module));
+            symbols_[module->name] = module->symbols;
+            loaded.modules.push_back(std::move(*module));
         }
         std::sort(loaded.modules.begin(), loaded.modules.end(),
                   [](const Module& a, const Module& b) { return a.name < b.name; });
         groups_.push_back(std::move(loaded));
     }
-    return ok;
+    errors += errorTotal(errorCount);
+    return errors.empty();
 }
 
 /// The anchor that `name`, `alias.name`, `a.b.name` or `a.b` refers to; empty if none.
@@ -182,10 +160,10 @@ std::string Renderer::link(const Module& from, std::string_view reference) const
 
 /// Source text as HTML: keywords and comments marked, names linked to where they are
 /// declared. `declared` is the name this code declares.
-std::string Renderer::code(const Module& module, Span span, std::string_view declared) const {
-    std::string_view text = sources_.contents(module.file);
+std::string Renderer::code(const Module& module, Range range, std::string_view declared) const {
+    std::string_view text = module.text;
     std::string out;
-    uint32_t at = span.begin;
+    uint32_t at = range.begin;
     auto gap = [&](uint32_t end) { // whitespace and comments
         while (at < end) {
             size_t hash = std::min<size_t>(text.find('#', at), end);
@@ -198,35 +176,32 @@ std::string Renderer::code(const Module& module, Span span, std::string_view dec
     };
 
     std::vector<Token> tokens;
-    DiagnosticEngine ignored(sources_);
-    Lexer lexer(sources_, module.file, ignored);
-    for (Token token = lexer.next(); !token.is(K::Eof); token = lexer.next())
-        if (token.span.begin >= span.begin && token.span.end <= span.end &&
-            token.span.end > token.span.begin && sources_.text(token.span) != "\n")
+    for (const Token& token : module.tokens)
+        if (token.range.begin >= range.begin && token.range.end <= range.end)
             tokens.push_back(token);
 
     for (size_t i = 0; i < tokens.size(); ++i) {
         const Token& token = tokens[i];
-        gap(token.span.begin);
-        std::string_view word = sources_.text(token.span);
+        gap(token.range.begin);
+        std::string_view word = token.range.of(text);
         std::string target;
-        if (token.is(K::Identifier)) {
-            bool names = i + 1 < tokens.size() && tokens[i + 1].is(K::Colon); // field, parameter
-            if (i >= 2 && tokens[i - 1].is(K::Dot))
-                target = link(module, std::string(sources_.text(tokens[i - 2].span)) + "." +
+        if (token.is("Identifier")) {
+            bool names = i + 1 < tokens.size() && tokens[i + 1].is("Colon"); // field, parameter
+            if (i >= 2 && tokens[i - 1].is("Dot"))
+                target = link(module, std::string(tokens[i - 2].range.of(text)) + "." +
                                           std::string(word));
             else if (!names && word != declared)
                 target = link(module, word);
         }
         if (!target.empty())
             out += "<a href=\"#" + escaped(target) + "\">" + escaped(word) + "</a>";
-        else if (!token.is(K::Identifier) && std::isalpha(static_cast<unsigned char>(word[0])))
+        else if (!token.is("Identifier") && std::isalpha(static_cast<unsigned char>(word[0])))
             out += "<b>" + escaped(word) + "</b>";
         else
             out += escaped(word);
-        at = token.span.end;
+        at = token.range.end;
     }
-    size_t end = text.substr(0, span.end).find_last_not_of(" \t\r\n") + 1;
+    size_t end = text.substr(0, range.end).find_last_not_of(" \t\r\n") + 1;
     if (end > at)
         gap(static_cast<uint32_t>(end));
     return out;
@@ -297,46 +272,23 @@ std::string Renderer::prose(const Module& module, const std::string& comment) co
     return out;
 }
 
-/// The comment above 'module', or else the one below it that a blank line separates
-/// from the first declaration.
-std::string Renderer::moduleComment(const Module& module) const {
-    std::string above = docComment(sources_, module.ast.moduleSpan);
-    if (!above.empty())
-        return above;
-    std::string_view text = sources_.contents(module.file);
-    uint32_t last = sources_.lineCol(module.file, static_cast<uint32_t>(text.size())).line;
-    uint32_t line = sources_.lineCol(module.file, module.ast.moduleSpan.begin).line + 1;
-    while (line <= last && trimmed(sources_.lineText(module.file, line)).empty())
-        ++line;
-    std::string out;
-    for (; line <= last; ++line) {
-        auto comment = commentLine(sources_, module.file, line);
-        if (!comment)
-            return trimmed(sources_.lineText(module.file, line)).empty() ? out : "";
-        out += (out.empty() ? "" : "\n") + *comment;
-    }
-    return out;
-}
-
 void Renderer::addModule(const Module& module, std::string& nav, std::string& body) const {
     std::string documented, others, names;
-    for (const ast::Decl& decl : module.ast.decls) {
-        Entry entry = entryOf(decl);
+    for (const Entry& entry : module.entries) {
         if (entry.name.rfind("test_", 0) == 0)
             continue;
         std::string anchor = escaped(module.name + "." + entry.name);
-        std::string comment = docComment(sources_, decl.span);
         std::string item = "<div class=\"item\" id=\"" + anchor + "\"><pre class=\"sig\">" +
                            code(module, entry.signature, entry.name) + "</pre>\n" +
-                           prose(module, comment) + "</div>\n";
-        if (comment.empty()) {
+                           prose(module, entry.doc) + "</div>\n";
+        if (entry.doc.empty()) {
             others += item;
             continue;
         }
         documented += item;
         names += "<li><a href=\"#" + anchor + "\">" + escaped(entry.name) + "</a></li>\n";
     }
-    std::string intro = prose(module, moduleComment(module));
+    std::string intro = prose(module, module.doc);
     if (intro.empty() && documented.empty() && others.empty())
         return;
     std::string name = escaped(module.name);
@@ -466,27 +418,10 @@ std::string Renderer::page(const std::string& title) const {
 
 } // namespace
 
-std::string docComment(const SourceManager& sources, Span declaration) {
-    if (!declaration.isValid())
-        return {};
-    std::vector<std::string> lines;
-    uint32_t line = sources.lineCol(declaration.file, declaration.begin).line;
-    while (--line > 0) {
-        auto comment = commentLine(sources, declaration.file, line);
-        if (!comment)
-            break;
-        lines.push_back(std::move(*comment));
-    }
-    std::string out;
-    for (auto it = lines.rbegin(); it != lines.rend(); ++it)
-        out += (out.empty() ? "" : "\n") + *it;
-    return out;
-}
-
 std::optional<std::string> renderDocs(const std::string& title, const std::vector<DocGroup>& groups,
-                                      SourceManager& sources, DiagnosticEngine& diags) {
-    Renderer renderer(sources, diags);
-    if (!renderer.load(groups))
+                                      std::string& errors) {
+    Renderer renderer;
+    if (!renderer.load(groups, errors))
         return std::nullopt;
     return renderer.page(title);
 }
