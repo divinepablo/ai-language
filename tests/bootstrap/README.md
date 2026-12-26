@@ -2,13 +2,17 @@
 
 The compiler built by itself:
 
-- `bootstrap_test.py`: builds Stage 1 with Stage 0, Stage 2 with Stage 1 and Stage 3
+- `bootstrap_test.py`: builds Stage 1 with the snapshot, Stage 2 with Stage 1 and Stage 3
   with Stage 2, and requires them to be the same compiler, at `-O0`, at `-O2`, with
   `--checks` and with `-g`. Run it by hand with no
   arguments after a build. In `ctest` it is `bootstrap.stages`, and it provides the
   Stage 2 binary that the `stage2.*` tests use.
 
-Stage 0 (C++) against Stage 1 (`self-host/`):
+`bootstrap.snapshot` is `tools/snapshot.py check`: the snapshot was made from its source.
+
+Stage 0 (C++) against Stage 1 (`self-host/`). Stage 0 is frozen (D-0052): a source with a line
+`# after-freeze` is left out, with whatever uses it, and so is a case named `after_freeze_...`
+in `diagnostics_cases.txt`.
 
 - `stage1_diff_test.py`: identical tokens, ASTs, types and MIR; `corpus/` holds
   inputs the real sources do not reach.

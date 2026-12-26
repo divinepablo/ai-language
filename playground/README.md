@@ -9,14 +9,14 @@ $ python3 playground/server.py
 Anvil playground: http://127.0.0.1:8000/
 ```
 
-It needs a built `anvilc` (found in `build/compiler/`, on `PATH`, or given with
-`--anvilc`), `wasm-ld`, and Python 3.10 or later. There is nothing to install.
+It needs a built `anvilc1` (found in `build/compiler/`, on `PATH`, or given with
+`--anvilc`) with `anvilc` next to it, `wasm-ld`, and Python 3.10 or later. There is nothing to install.
 
 ## Two ways to compile
 
 | | on the website | `server.py` |
 | --- | --- | --- |
-| compiler | `anvilc1` as WebAssembly, in the browser | your `anvilc`, on the server |
+| compiler | `anvilc1` as WebAssembly, in the browser | your `anvilc1`, on the server |
 | code generator | `codegen.js` | LLVM |
 | to host it | files | a process that reads strangers' programs |
 

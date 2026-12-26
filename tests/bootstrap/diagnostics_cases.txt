@@ -1,7 +1,7 @@
 Invalid programs for diagnostics_test.py. Each case starts with `=== name`; a
 line `--- path` starts another file of the same case. The first file is
 main.anv and is the one compiled. `module` lines are written out because their
-absence is itself a case.
+absence is itself a case. A case named `after_freeze_...` is not run on Stage 0.
 
 === lexer
 module main

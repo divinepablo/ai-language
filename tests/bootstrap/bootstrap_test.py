@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """The bootstrap: the compiler, compiled by itself, is the same compiler.
 
-    Stage 0   the C++ anvilc
-    Stage 1   self-host/ compiled by Stage 0
+    Stage 1   self-host/ compiled by the snapshot, an earlier version of it (D-0052)
     Stage 2   self-host/ compiled by Stage 1
     Stage 3   self-host/ compiled by Stage 2
 
@@ -17,22 +16,24 @@ this requires:
      compiler's MIR with no code generator to run, so no other compiler can have
      done it. Generating code from that text by hand gives the object file that the
      stage's ordinary build gave.
-  2. **MIR.** All four stages give byte-identical MIR for the compiler, with the checks
+  2. **MIR.** All stages give byte-identical MIR for the compiler, with the checks
      or the positions in it if it was built with them.
-  3. **Objects.** The object files of Stages 1, 2 and 3 are byte-identical.
+  3. **Objects.** The object files of Stages 2 and 3 are byte-identical. Stage 1's may
+     differ, because the snapshot may lower the same source in another way.
   4. **Binaries.** So are the linked compilers, apart from what a Windows executable
      records about its linking: the time, and with -g the ID and path of its .pdb file.
   5. **Behaviour.** For every .anv file in the tree and every kind of output, Stage 1
      and Stage 2 agree on exit code, stdout, stderr and the file written. Stage 1 is
-     the -O2 build here and Stage 2 the -O0 one: two builds of the same level are the
-     same bytes, by check 4, and would agree whatever they did.
+     the -O2 build here and Stage 2 the -O0 one: two builds of the same level can be
+     the same bytes, and would then agree whatever they did.
   6. **Negative controls.** The same checks reject a compiler that miscompiles, a
-     Stage 2 with one instruction changed, a binary with one byte changed, and
+     Stage 3 with one instruction changed, a binary with one byte changed, and
      Stage 0 posing as a later stage.
 
 By hand, after a build: python tests/bootstrap/bootstrap_test.py
 
-Usage: bootstrap_test.py [--anvilc <stage0>] [--stage1 <the build's Stage 1>]
+Usage: bootstrap_test.py [--anvilc <the code generator>] [--snapshot <the build's>]
+                         [--stage1 <the build's Stage 1>]
                          [--root <repo>] [--workdir <dir>] [--install <path>]
 
 --install puts the -O2 Stage 2 at <path>, for the stage2.* tests.
@@ -167,8 +168,9 @@ def difference(want, got):
 
 
 class Bootstrap:
-    def __init__(self, stage0, root, workdir):
-        self.stage0 = stage0
+    def __init__(self, generator, snapshot, root, workdir):
+        self.generator = generator
+        self.snapshot = snapshot
         self.root = root
         self.workdir = workdir
         system = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "posix")
@@ -176,7 +178,7 @@ class Bootstrap:
         # Always ';', on every system. The stages do not live beside stdlib/.
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("ANVIL_")}
         self.env["ANVIL_PATH"] = f"{platform};{root / 'stdlib'}"
-        self.env["ANVIL_BACKEND"] = str(stage0)
+        self.env["ANVIL_BACKEND"] = str(generator)
         self.alone = dict(self.env, ANVIL_BACKEND=str(workdir / "no code generator"))
 
     def run(self, compiler, *args, cwd=None, env=None):
@@ -211,37 +213,36 @@ class Bootstrap:
         lines = []
         base = self.workdir / level.lstrip("-")
         flags = LEVELS[level]
-        stages = [self.stage0]
+        stages = [self.snapshot]
         for number in (1, 2, 3):
             stages.append(self.build(stages[-1], level, base / f"stage{number}"))
-            lines.append(f"  stage {number} {level}: built by stage {number - 1}, "
+            lines.append(f"  stage {number} {level}: built by {'the snapshot' if number == 1 else f'stage {number - 1}'}, "
                          f"{stages[-1].stat().st_size} bytes, "
                          f"object {digest(stages[-1].with_suffix('.o'))}")
 
-        want_mir = self.mir(self.stage0, self.env, flags)
+        want_mir = self.mir(stages[1], self.alone, flags)
         for number, stage in enumerate(stages[1:], 1):
             name = f"{level} stage {number}"
             if not self.identifies(stage):
                 problems.append(f"{name} does not identify as self-hosted")
-            got = self.mir(stage, self.alone, flags)
+            got = self.mir(stage, self.alone, flags) if number > 1 else want_mir
             wrong = difference(want_mir, got)
             if wrong:
-                problems.append(f"{name}: MIR unlike Stage 0's, {wrong}")
+                problems.append(f"{name}: MIR unlike Stage 1's, {wrong}")
             if level == "-O2" or number == 3:  # Stage 3 builds nothing here
                 continue
             text = base / f"stage{number}.mir"
             text.write_bytes(got)
             again = base / f"stage{number}.o"
-            self.must("generating code by hand", self.stage0, "--from-mir", text,
+            self.must("generating code by hand", self.generator, "--from-mir", text,
                       *(flag for flag in flags if flag != "--checks"), "--emit=obj", "-o", again)
             wrong = difference(again.read_bytes(),
                                stages[number + 1].with_suffix(".o").read_bytes())
             if wrong:
                 problems.append(f"{name} did not build stage {number + 1} from its own MIR, {wrong}")
 
-        for number in (2, 3):
-            problems += self.compare_builds(f"{level} stage {number}", stages[1], stages[number])
-        lines.append(f"  stages 0-3 {level}: MIR of the compiler {hashlib.sha256(want_mir).hexdigest()[:16]}, "
+        problems += self.compare_builds(f"{level} stage 3", stages[2], stages[3])
+        lines.append(f"  stages 1-3 {level}: MIR of the compiler {hashlib.sha256(want_mir).hexdigest()[:16]}, "
                      f"{len(want_mir)} bytes")
         return stages, problems, lines
 
@@ -249,13 +250,13 @@ class Bootstrap:
         problems = []
         wrong = difference(first.with_suffix(".o").read_bytes(), later.with_suffix(".o").read_bytes())
         if wrong:
-            problems.append(f"{name}: object file unlike Stage 1's, {wrong}")
+            problems.append(f"{name}: object file unlike the stage's before, {wrong}")
         return problems + self.compare_binaries(name, first, later)
 
     def compare_binaries(self, name, first, later):
         wrong = difference(without_link_records(first.read_bytes()),
                            without_link_records(later.read_bytes()))
-        return [f"{name}: executable unlike Stage 1's, {wrong}"] if wrong else []
+        return [f"{name}: executable unlike the one before, {wrong}"] if wrong else []
 
     def compare_with_build(self, ours, theirs):
         """Our Stage 1 and the one the build made. Gives problems and remarks.
@@ -321,7 +322,7 @@ class Bootstrap:
         missed = []
         base = self.workdir / "controls"
 
-        # A compiler that miscompiles. Stage 0 builds it correctly, so it runs.
+        # A compiler that miscompiles. The snapshot builds it correctly, so it runs.
         shutil.copytree(self.root / "self-host", base / "self-host")
         file, right, wrong = SABOTAGE
         target = base / "self-host" / file
@@ -329,38 +330,38 @@ class Bootstrap:
         if text.count(right) != 1:
             raise Failure(f"{file} no longer has the line that the negative control changes")
         target.write_bytes(text.replace(right, wrong).encode())
-        bad = self.build(self.stage0, "-O0", base / "stage1", base / "self-host" / "main.anv")
-        if not difference(self.mir(self.stage0, self.env), self.mir(bad, self.alone)):
+        bad = self.build(self.snapshot, "-O0", base / "stage1", base / "self-host" / "main.anv")
+        if not difference(self.mir(stages[1], self.alone), self.mir(bad, self.alone)):
             missed.append("a compiler that adds instead of subtracting gives the right MIR")
         sample = [self.root / "tests" / "golden" / "hello_arith.anv",
                   self.root / "stdlib" / "std" / "io.anv"]
         if not self.behaviour({"stage1": stages[1], "miscompiling": bad}, sample)[1]:
             missed.append("a compiler that adds instead of subtracting behaves like Stage 1")
 
-        # One instruction of Stage 2 changed.
+        # One instruction of Stage 3 changed.
         mir = self.mir(stages[1], self.alone).decode()
         changed, count = re.subn(r"= isub\.", "= iadd.", mir, count=1)
         if count != 1:
             raise Failure("the compiler's MIR has no subtraction for the negative control to change")
-        (base / "stage2").mkdir()
-        (base / "stage2" / "changed.mir").write_bytes(changed.encode())
-        altered = base / "stage2" / ("anvilc" + SUFFIX)
-        self.must("building an altered Stage 2", self.stage0, "--from-mir", "-O0", "--keep-temps",
-                  base / "stage2" / "changed.mir", "-o", altered)
-        if len(self.compare_builds("altered", stages[1], altered)) != 2:
-            missed.append("a Stage 2 with one instruction changed has the same object or binary")
+        (base / "stage3").mkdir()
+        (base / "stage3" / "changed.mir").write_bytes(changed.encode())
+        altered = base / "stage3" / ("anvilc" + SUFFIX)
+        self.must("building an altered Stage 3", self.generator, "--from-mir", "-O0", "--keep-temps",
+                  base / "stage3" / "changed.mir", "-o", altered)
+        if len(self.compare_builds("altered", stages[2], altered)) != 2:
+            missed.append("a Stage 3 with one instruction changed has the same object or binary")
 
         # One byte of the executable changed, in the middle.
         for chain in (stages, debug_stages):
-            data = bytearray(chain[2].read_bytes())
+            data = bytearray(chain[3].read_bytes())
             data[len(data) // 2] ^= 1
             flipped = base / "flipped"
             flipped.write_bytes(data)
-            if not self.compare_binaries("flipped", chain[1], flipped):
+            if not self.compare_binaries("flipped", chain[2], flipped):
                 missed.append("an executable with one byte changed counts as identical")
 
-        if self.identifies(self.stage0):
-            missed.append("Stage 0 passes for a self-hosted compiler")
+        if self.identifies(self.generator):
+            missed.append("the C++ compiler passes for a self-hosted compiler")
         return missed
 
 
@@ -368,14 +369,18 @@ def main():
     here = pathlib.Path(__file__).resolve()
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default=here.parents[2])
-    parser.add_argument("--anvilc", help="Stage 0; default: build/compiler/anvilc")
+    parser.add_argument("--anvilc", help="the C++ compiler, which generates the code; "
+                        "default: build/compiler/anvilc")
+    parser.add_argument("--snapshot", help="default: build/compiler/anvilc-snapshot")
     parser.add_argument("--stage1", help="the build's own Stage 1, to be compared with this one")
     parser.add_argument("--workdir", help="default: build/bootstrap")
     parser.add_argument("--install")
     args = parser.parse_args()
 
     root = pathlib.Path(args.root).resolve()
-    stage0 = pathlib.Path(args.anvilc or root / "build" / "compiler" / ("anvilc" + SUFFIX)).resolve()
+    built = root / "build" / "compiler"
+    generator = pathlib.Path(args.anvilc or built / ("anvilc" + SUFFIX)).resolve()
+    snapshot = pathlib.Path(args.snapshot or built / ("anvilc-snapshot" + SUFFIX)).resolve()
     workdir = pathlib.Path(args.workdir or root / "build" / "bootstrap").resolve()
     if workdir.exists():
         shutil.rmtree(workdir)
@@ -384,10 +389,10 @@ def main():
     if args.install:
         pathlib.Path(args.install).unlink(missing_ok=True)
 
-    boot = Bootstrap(stage0, root, workdir)
+    boot = Bootstrap(generator, snapshot, root, workdir)
     problems = []
     try:
-        print(f"  stage 0: {stage0} (C++); it generates the code for every stage")
+        print(f"  code generator, for every stage: {generator}\n  snapshot: {snapshot}")
         with concurrent.futures.ThreadPoolExecutor(len(LEVELS)) as pool:
             built = dict(zip(LEVELS, pool.map(boot.chain, LEVELS)))
         for _, wrong, lines in built.values():
@@ -414,7 +419,7 @@ def main():
         return 1
     if args.install:
         shutil.copy2(optimized[2], args.install)
-    print(f"bootstrap OK: with each of {', '.join(LEVELS)}, stages 0-3 give identical MIR and stages 1-3 "
+    print(f"bootstrap OK: with each of {', '.join(LEVELS)}, stages 1-3 give identical MIR and stages 2-3 "
           "are identical objects and executables"
           f"{' (apart from the records of linking)' if WINDOWS else ''}; stage 1 and stage 2 behave the same "
           f"in {runs} runs over {len(sources)} files; the negative controls are caught")
