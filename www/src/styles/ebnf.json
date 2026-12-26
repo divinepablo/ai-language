@@ -1,0 +1,10 @@
+{
+  "name": "ebnf",
+  "scopeName": "source.ebnf",
+  "patterns": [
+    { "name": "comment.block.ebnf", "begin": "\\(\\*", "end": "\\*\\)" },
+    { "name": "string.quoted.ebnf", "match": "\"[^\"]*\"|'[^']*'" },
+    { "match": "^\\s*([a-z_]+)\\s*(?==)", "captures": { "1": { "name": "entity.name.function.ebnf" } } },
+    { "name": "keyword.operator.ebnf", "match": "[=|;{}\\[\\]()]" }
+  ]
+}

@@ -44,7 +44,7 @@ Anvil is a young language: §12 lists the rough edges you will actually hit, and
 
 ## 1. Getting started
 
-Build the compiler first — see [README.md](../README.md#building-windows-host)
+Build the compiler first — see [README.md](../README.md#building)
 for prerequisites and the exact commands. That gives you `anvil`, the command
 you will use every day, in `build/compiler/`, next to the compilers it runs. Put that
 directory on your `PATH`, then:
@@ -55,7 +55,7 @@ $ cd hello
 $ anvil run
 Hello from Anvil!
 $ anvil test
-ok    greeting_test.test_greeting_has_text
+ok    greeting_test.test_greeting
 
 1 passed, 0 failed
 ```

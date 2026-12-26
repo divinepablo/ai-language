@@ -1,0 +1,45 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+
+// The landing page brings its own heading.
+const { entry } = Astro.locals.starlightRoute;
+const landing = entry.id === '' || entry.id === 'index';
+const { crumbs } = entry.data;
+---
+
+{!landing && (
+	<>
+		{crumbs.length > 0 && (
+			<nav class="crumbs" aria-label="Breadcrumbs">
+				<ol>
+					{crumbs.map(({ label, href }) => <li>{href ? <a href={href}>{label}</a> : label}</li>)}
+				</ol>
+			</nav>
+		)}
+		<Default />
+	</>
+)}
+
+<style>
+	ol {
+		display: flex;
+		flex-wrap: wrap;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	li + li::before {
+		content: '/';
+		margin-inline: 0.5rem;
+	}
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+	a:hover {
+		color: var(--sl-color-white);
+		text-decoration: underline;
+	}
+</style>

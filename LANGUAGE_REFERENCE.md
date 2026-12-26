@@ -265,7 +265,7 @@ arithmetic/bitwise operator with `=`.
 
 ## 5. Functions
 
-```anvil
+```anvil sketch
 distance_sq :: fn(a: Point, b: Point) -> i32 {
     dx := a.x - b.x
     dy := a.y - b.y
@@ -442,7 +442,7 @@ matters, within or across modules. Cyclic imports are an error.
 The last path segment becomes the module alias. Through it, every top-level name of
 the imported module is accessible (v1 has no visibility control):
 
-```anvil
+```anvil sketch
 use std.io
 
 r: io.ReadResult            # qualified type

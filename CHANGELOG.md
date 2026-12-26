@@ -5,6 +5,13 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ## Unreleased
 
+### Added
+
+- A website with all of the documentation, a page for every error code, and examples that run
+  in the browser.
+- New documents: a first project from start to finish, a command reference, and guides to
+  projects, testing, debugging, editors, other systems and calling C.
+
 ## 0.1.0 — 2026-12-26
 
 The first numbered release.

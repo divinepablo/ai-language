@@ -1,0 +1,198 @@
+/* Iron greys and one ember orange, the colours of the playground and of `anvil doc`. */
+
+:root {
+  --sl-font: 'Archivo Variable';
+  --sl-font-mono: 'JetBrains Mono Variable';
+  --sl-content-width: 46rem;
+  --sl-sidebar-width: 17.5rem;
+  --sl-text-h1: 2rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.2rem;
+  --sl-text-h4: 1.05rem;
+  --sl-line-height: 1.65;
+
+  --sl-color-white: #f4f4f3;
+  --sl-color-gray-1: #e4e5e6;
+  --sl-color-gray-2: #c5c9cd;
+  --sl-color-gray-3: #9aa1a8;
+  --sl-color-gray-4: #5d646c;
+  --sl-color-gray-5: #363a3f;
+  --sl-color-gray-6: #24272a;
+  --sl-color-black: #151719;
+  --sl-color-accent-low: #3d2012;
+  --sl-color-accent: #c4511c;
+  --sl-color-accent-high: #f2a477;
+  --sl-color-bg-nav: #151719;
+  --sl-color-bg-sidebar: #151719;
+  --code-background: #1b1d20;
+}
+
+:root[data-theme='light'] {
+  --sl-color-white: #1b1d20;
+  --sl-color-gray-1: #24272b;
+  --sl-color-gray-2: #383d43;
+  --sl-color-gray-3: #596068;
+  --sl-color-gray-4: #858c94;
+  --sl-color-gray-5: #c6cacd;
+  --sl-color-gray-6: #ebebe9;
+  --sl-color-gray-7: #f6f6f4;
+  --sl-color-black: #ffffff;
+  --sl-color-accent-low: #fbe6da;
+  --sl-color-accent: #a03c0d;
+  --sl-color-accent-high: #6f2807;
+  --sl-color-text-accent: #a03c0d;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #ffffff;
+  --code-background: #f6f6f4;
+}
+
+@media (min-width: 50em) {
+  :root {
+    --sl-text-h1: 2.5rem;
+    --sl-text-h2: 1.65rem;
+    --sl-text-h3: 1.25rem;
+    --sl-text-h4: 1.1rem;
+  }
+}
+
+/* --- Every page ----------------------------------------------------------------------- */
+
+h1, h2, h3, h4 {
+  font-stretch: 108%;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.site-title {
+  color: var(--sl-color-white);
+  font-stretch: 112%;
+  font-weight: 700;
+}
+.site-title img { height: 1.35rem; }
+
+.content-panel + .content-panel { border-top: 0; padding-top: 0; }
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.sl-markdown-content :is(td, th) { vertical-align: top; }
+.sl-markdown-content td:first-child code { overflow-wrap: normal; }
+.sl-markdown-content :not(pre) > code { font-size: 0.86em; border-radius: 3px; }
+
+/* `->` and `::` are two characters each, and someone learning them should see that. */
+pre, code, .expressive-code { font-variant-ligatures: none; }
+
+.header .right a, .mobile-preferences a { color: var(--sl-color-gray-3); }
+
+.sidebar-content ul ul .large { font-size: var(--sl-text-sm); font-weight: 600; }
+
+/* In the sidebar the current page is marked at its edge, not filled. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:is(:hover, :focus) {
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-gray-6);
+}
+
+.expressive-code .frame.has-title .title {
+  color: var(--sl-color-gray-3) !important;
+  font-family: var(--__sl-font-mono);
+  font-size: 0.8rem;
+}
+
+/* --- Run buttons ---------------------------------------------------------------------- */
+
+anvil-run:not(:defined) { display: none; }
+.sl-markdown-content anvil-run { display: block; margin-top: 0.5rem; }
+anvil-run > div { display: flex; align-items: center; gap: 1rem; }
+anvil-run button {
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--sl-color-accent);
+  border-radius: 6px;
+  color: #fff;
+  background: var(--sl-color-accent);
+  font: 600 var(--sl-text-sm) / 1.4 var(--__sl-font);
+  cursor: pointer;
+}
+anvil-run button:hover { filter: brightness(1.1); }
+anvil-run[running] button { color: var(--sl-color-text-accent); background: transparent; }
+anvil-run a { font-size: var(--sl-text-sm); }
+.sl-markdown-content anvil-run pre {
+  max-height: 20rem;
+  margin: 0.5rem 0 0;
+  padding: 0.7rem 1rem;
+  overflow: auto;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 6px;
+  color: var(--sl-color-gray-1);
+  background: var(--code-background);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+anvil-run .note { color: var(--sl-color-gray-3); }
+anvil-run .bad { color: var(--sl-color-red-high); }
+
+/* --- The landing page ----------------------------------------------------------------- */
+
+.landing { --gap: clamp(1.5rem, 4vw, 3.5rem); }
+.landing > section { margin-top: 0; }
+
+.landing .opening {
+  display: grid;
+  gap: var(--gap);
+  padding-bottom: clamp(2.5rem, 6vw, 5rem);
+}
+.landing h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2.3rem, 1.3rem + 4.2vw, 3.7rem);
+  font-weight: 750;
+  font-stretch: 116%;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: var(--sl-color-white);
+}
+.landing .pitch > p { font-size: 1.125rem; max-width: 34rem; }
+.landing .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block: 1.75rem; }
+.landing .actions a {
+  padding: 0.65rem 1.3rem;
+  border: 1px solid var(--sl-color-gray-4);
+  border-radius: 6px;
+  color: var(--sl-color-white);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.landing .actions a:hover { border-color: var(--sl-color-white); }
+.landing .actions .primary {
+  border-color: var(--sl-color-accent);
+  color: #fff;
+  background: var(--sl-color-accent);
+}
+.landing .actions .primary:hover { filter: brightness(1.1); }
+.landing .pitch > .status { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+
+.landing .point {
+  display: grid;
+  gap: 1.25rem var(--gap);
+  padding-block: clamp(1.75rem, 4vw, 3rem);
+  border-top: 1px solid var(--sl-color-hairline-light);
+}
+.landing .point h2, .landing .closing h2 { margin-top: 0; }
+.landing .point p { max-width: 34rem; }
+.landing .closing {
+  padding-top: clamp(1.75rem, 4vw, 3rem);
+  border-top: 1px solid var(--sl-color-hairline-light);
+}
+.landing .closing p { max-width: 42rem; }
+.landing section > div { min-width: 0; margin-top: 0; }
+
+@media (min-width: 60rem) {
+  .landing .opening { grid-template-columns: 1fr minmax(0, 31rem); align-items: start; }
+  .landing .pitch { padding-top: 1.5rem; }
+  .landing .point { grid-template-columns: 5fr 7fr; align-items: start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
