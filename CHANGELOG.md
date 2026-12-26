@@ -9,6 +9,7 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 - A website with all of the documentation, a page for every error code, and examples that run
   in the browser.
+- A playground on the website, where the compiler itself runs in the browser.
 - New documents: a first project from start to finish, a command reference, and guides to
   projects, testing, debugging, editors, other systems and calling C.
 

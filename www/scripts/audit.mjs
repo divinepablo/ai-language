@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Opens the finished site in Chrome: Lighthouse's scores have to stay above a minimum, search
-// has to find exact names, and a Run button has to run its program.
+// has to find exact names, and a Run button has to run its program,
+// and the playground has to compile.
 //
 // Uses the Chrome on this machine, or the one in CHROME_PATH.
 
@@ -12,7 +13,7 @@ import puppeteer from 'puppeteer-core';
 import { base } from '../site.mjs';
 
 const minimum = { performance: 90, accessibility: 100, 'best-practices': 95, seo: 95 };
-const pages = ['/', '/learn/tour/choices/', '/reference/grammar/', '/errors/E0403/'];
+const pages = ['/', '/learn/tour/choices/', '/reference/grammar/', '/errors/E0403/', '/playground/'];
 
 /// What someone types, and a page that has to be among the first results.
 const searches = {
@@ -40,6 +41,20 @@ try {
     .catch(() => {});
   const printed = await page.$eval('anvil-run pre', (output) => output.textContent);
   if (printed !== 'Hello from Anvil!\n') problems.push(`Run on the tour's first page gives '${printed}'`);
+
+  // The playground has to compile and run what the example's link carries, and find mistakes.
+  const play = async () => {
+    await page.click('.play .run');
+    await page.waitForFunction(() => document.querySelector('.play .run').textContent === 'Run', { timeout: 15_000 });
+    return page.$eval('.play .output', (output) => output.textContent);
+  };
+  await Promise.all([page.waitForNavigation(), page.click('anvil-run a')]);
+  await page.waitForSelector('.play .run');
+  const played = await play();
+  if (played !== 'Hello from Anvil!\n\nExit code 0') problems.push(`the playground gives '${played}'`);
+  await page.$eval('.play textarea', (source) => { source.value = source.value.replace('io.println', 'io.printn'); });
+  const refused = await play();
+  if (!/^error\[E\d+\].*no member 'printn'/.test(refused)) problems.push(`the playground says '${refused}' to a mistake`);
 
   for (const [words, wanted] of Object.entries(searches)) {
     const found = await page.evaluate(async (base, words) => {

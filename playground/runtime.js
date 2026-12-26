@@ -56,10 +56,11 @@ class Heap {
 const MaxMemory = 256 * 1024 * 1024;
 const MaxOutput = 200_000;
 
-/// Runs `wasm` (bytes) and returns { code, problem }: main's result as an exit code, and
-/// what stopped the program if it did not get there. Output goes to `write`, in chunks of
-/// bytes.
-export async function run(wasm, write) {
+/// Runs `wasm` (bytes, or a compiled module) and returns { code, problem }: main's result as
+/// an exit code, and what stopped the program if it did not get there. Output goes to
+/// `write`, in chunks of bytes. `system` gives a program more than the playground does:
+/// `args` for main, `env`, `files` (path -> bytes) that can be read, `maxOutput`.
+export async function run(wasm, write, { args = [], env = {}, files = {}, maxOutput = MaxOutput } = {}) {
   let heap, exports;
   let pending = [], written = 0;
   const flush = () => {
@@ -67,7 +68,7 @@ export async function run(wasm, write) {
     pending = [];
   };
   const emit = (byte) => {
-    if (++written > MaxOutput) throw new Error('stopped: too much output');
+    if (++written > maxOutput) throw new Error('stopped: too much output');
     pending.push(byte);
     if (byte === 10 || pending.length >= 4096) flush();
   };
@@ -77,6 +78,13 @@ export async function run(wasm, write) {
     for (const byte of bytes().slice(p, p + count)) emit(byte);
     return count;
   };
+  const string = (p) => new TextDecoder().decode(bytes().slice(p, p + length(p)));
+  const place = (text) => {
+    const encoded = new TextEncoder().encode(text + '\0'), p = heap.allocate(encoded.length);
+    bytes().set(encoded, p);
+    return p;
+  };
+  const open = []; // files; a FILE pointer is the place in here, from 1
   const compare = (a, b, count, text) => {
     const m = bytes();
     for (let i = 0; i < count; i++) {
@@ -91,9 +99,20 @@ export async function run(wasm, write) {
     puts: (s) => (send(s, length(s)), emit(10), 0),
     write: (file, p, count) => send(p, count),
     getchar: () => -1,
-    fopen: () => 0,
-    fclose: () => -1,
-    fread: () => 0,
+    fopen: (path, mode) => {
+      const contents = bytes()[mode] === 114 && files[string(path)]; // 'r'
+      return contents ? open.push({ contents, at: 0 }) : 0;
+    },
+    fclose: (file) => (open[file - 1] ? 0 : -1),
+    fread: (p, size, count, file) => {
+      const from = open[file - 1];
+      if (!from) return 0;
+      const part = from.contents.subarray(from.at, from.at + (size >>> 0) * (count >>> 0));
+      bytes().set(part, p);
+      from.at += part.length;
+      return Math.floor(part.length / size);
+    },
+    getenv: (name) => (Object.hasOwn(env, string(name)) ? place(env[string(name)]) : 0),
     fwrite: () => 0,
     fflush: () => 0,
     remove: () => -1,
@@ -128,15 +147,17 @@ export async function run(wasm, write) {
     libc[name] = name === 'fabs' ? Math.abs : Math[name];
 
   try {
-    const module = await WebAssembly.compile(wasm);
-    const env = {};
+    const module = wasm instanceof WebAssembly.Module ? wasm : await WebAssembly.compile(wasm);
+    const imports = {};
     for (const { name } of WebAssembly.Module.imports(module))
-      env[name] = libc[name] ?? (() => {
+      imports[name] = libc[name] ?? (() => {
         throw new Error(`the C function '${name}' is not available in the playground`);
       });
-    exports = (await WebAssembly.instantiate(module, { env })).exports;
+    exports = (await WebAssembly.instantiate(module, { env: imports })).exports;
     heap = new Heap(exports.memory);
-    const code = (exports.main(0, 0) ?? 0) & 255;
+    const argv = args.length ? heap.allocate(4 * args.length + 4) : 0;
+    args.map(place).concat(args.length ? 0 : []).forEach((p, i) => heap.view().setUint32(argv + 4 * i, p, true));
+    const code = (exports.main(args.length, argv) ?? 0) & 255;
     flush();
     return { code };
   } catch (error) {
