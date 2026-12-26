@@ -152,7 +152,10 @@ def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:
 
 
 def works(debugger: str) -> bool:
-    """Being installed is not enough: lldb on Windows needs one exact Python version."""
+    """Being installed is not enough: lldb on Windows needs one exact Python version, and
+    gdb there reads DWARF, not the CodeView that Anvil writes for Windows."""
+    if debugger == "gdb" and platform.system() == "Windows":
+        return False
     return shutil.which(debugger) is not None and run(debugger, "--version").returncode == 0
 
 
