@@ -1521,3 +1521,35 @@ Material for MkDocs is in maintenance mode.
 [the versioning policy](docs/VERSIONING.md) allows changes at every 0.x, so a version switch
 is due with 0.2: build the tag with `SITE_URL` ending in `/0.1`. The compiler does not print
 the address of an error's page either, since the address should be final first.
+
+---
+
+## D-0051 — Names are private unless marked `pub` (2026-12-26)
+
+**Status:** accepted; Divine chose it. Supersedes "everything is exported" in D-0018.
+
+- **Private is the default.** A forgotten `pub` is noticed by whoever needs the name, and
+  adding it breaks nobody. A forgotten `private` turns an accident into something others
+  rely on. The default cannot change after 1.0, and 0.1.0 had no downloads yet.
+- **`pub` is not a keyword.** A top-level declaration cannot start with two names, so the
+  parser tells it from a name by what follows. Programs that use `pub` as a name keep
+  working, and the token stream is unchanged.
+- **The AST dump wraps a public declaration in `(pub ...)`,** so `bootstrap.stage1_diff`
+  compares it. MIR does not mention visibility: both link names and code are the same.
+- **It is checked where a name is looked up in another module, and nowhere else.** Public
+  declarations may mention private types. A rule against that would need a second pass, and
+  would forbid handles that callers hold without knowing what is inside.
+- **A private name costs one error.** The checker goes on as if it were public.
+- **Fields follow their type.** Hiding single fields can be added without breaking anything.
+- **`anvil test` calls private `test_` functions** through `anvilc1 --insider=<module>`,
+  which lets the one module it generates use private names. Like `query`, it is between
+  programs that are shipped together and not in the usage text.
+- **A module's imports are not its members.** Both checkers found them there by accident,
+  without an error, and code generation then failed.
+- **Both compilers have it.** Stage 0 builds `self-host/` and `stdlib/`, so neither could
+  use `pub` until Stage 0 knew it. It is meant to be Stage 0's last language feature.
+
+**Verification.** `golden.visibility` for what is allowed, on all three compilers;
+`private_names`, `pub_syntax` and `pub_missing_brace` in `diagnostics_cases.txt` for what is
+not. The marks in `self-host/` and `tests/` were set where the compiler asked for them;
+tables of constants are public as a whole.

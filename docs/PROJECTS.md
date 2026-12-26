@@ -55,5 +55,5 @@ changed.
 
 Comment lines directly above a declaration are its documentation. A comment below the
 `module` line, with an empty line after it, describes the module. `anvil doc` collects them
-into `build/doc/index.html`, together with those of the standard library and of your
-dependencies. [The guide](GUIDE.md#documenting-code) shows what you can write in them.
+for all names marked `pub` into `build/doc/index.html`, together with those of the standard
+library and of your dependencies. [The guide](GUIDE.md#documenting-code) shows what you can write in them.

@@ -48,7 +48,7 @@ Parser :: struct {
     misindented_cap: usize
 }
 
-new_parser :: fn(lx: ^lexer.Lexer, arena: ^ast.Arena) -> Parser {
+pub new_parser :: fn(lx: ^lexer.Lexer, arena: ^ast.Arena) -> Parser {
     p: Parser
     p.lx = lx
     p.arena = arena
@@ -229,8 +229,9 @@ synchronize :: fn(p: ^Parser) {
 synchronize_top_level :: fn(p: ^Parser) {
     depth := 0
     while !check(p, token.K_EOF) {
-        if p^.pos != p^.last_error && peek_kind(p, 1) == token.K_COLON_COLON {
-            if check(p, token.K_IDENTIFIER) && first_column(p, current(p)^.begin) {
+        name := name_offset(p)
+        if p^.pos != p^.last_error && peek_kind(p, name + 1) == token.K_COLON_COLON {
+            if peek_kind(p, name) == token.K_IDENTIFIER && first_column(p, current(p)^.begin) {
                 return
             }
         }
@@ -341,10 +342,12 @@ at_missing_brace :: fn(p: ^Parser) -> bool {
     if check(p, token.K_EOF) {
         return true
     }
-    if !p^.braces_unbalanced || !check(p, token.K_IDENTIFIER) {
+    name := name_offset(p)
+    if !p^.braces_unbalanced || peek_kind(p, name) != token.K_IDENTIFIER {
         return false
     }
-    if peek_kind(p, 1) != token.K_COLON_COLON || !starts_declaration(peek_kind(p, 2)) {
+    if peek_kind(p, name + 1) != token.K_COLON_COLON ||
+            !starts_declaration(peek_kind(p, name + 2)) {
         return false
     }
     return first_column(p, current(p)^.begin)
@@ -1799,7 +1802,40 @@ parse_named_decl :: fn(p: ^Parser) -> u32 {
     return index
 }
 
+# `pub` is an ordinary name everywhere else, so what follows decides: a name, or a
+# keyword that parse_bare_decl() explains belongs after the name.
+at_pub :: fn(p: ^Parser) -> bool {
+    if !check(p, token.K_IDENTIFIER) || !window_is(p, current(p), "pub") {
+        return false
+    }
+    next := peek_kind(p, 1)
+    return next == token.K_IDENTIFIER || starts_declaration(next)
+}
+
+# How many tokens ahead the name of a declaration starting here would be.
+name_offset :: fn(p: ^Parser) -> usize {
+    if at_pub(p) {
+        return 1
+    }
+    return 0
+}
+
 parse_decl :: fn(p: ^Parser) -> u32 {
+    if !at_pub(p) {
+        return parse_bare_decl(p)
+    }
+    begin := current(p)^.begin
+    advance(p)
+    index := parse_bare_decl(p)
+    if index != 0 {
+        n := p^.arena^.nodes + cast(usize, index)
+        n^.begin = begin
+        n^.is_pub = true
+    }
+    return index
+}
+
+parse_bare_decl :: fn(p: ^Parser) -> u32 {
     if check(p, token.K_IDENTIFIER) {
         after := peek_kind(p, cast(usize, 1))
         if after == token.K_COLON_COLON || after == token.K_COLON || after == token.K_COLON_EQ {
@@ -1855,7 +1891,7 @@ insert_use :: fn(p: ^Parser, at: usize, use_node: u32) {
     kids[at] = use_node
 }
 
-parse_file :: fn(p: ^Parser) -> u32 {
+pub parse_file :: fn(p: ^Parser) -> u32 {
     file_node := blank(ast.N_FILE)
 
     skip_terminators(p)

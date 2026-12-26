@@ -93,6 +93,8 @@ FILES = [
     ("# header\nmodule t\nA :: 1 # one\n       # more\nLONG :: 2\n",
      "# header\nmodule t\nA    :: 1  # one\n           # more\nLONG :: 2\n"),
     ("module t\r\nA::1\r\n", "module t\nA :: 1\n"),
+    ("module t\npub   f::fn( ){\n}\npub x:i32\npub A::1\nLONG::2\n",
+     "module t\npub f :: fn() {\n}\npub x: i32\npub A :: 1\nLONG  :: 2\n"),
 ]
 
 
@@ -118,7 +120,7 @@ use parts.size
 
 # An area.
 #   Indented.
-area :: fn(w: i32, h: i32) -> i32 {
+pub area :: fn(w: i32, h: i32) -> i32 {
     return size.twice(w) * h
 }
 
@@ -136,7 +138,7 @@ Point :: struct {
 LIMIT :: 10
 count: i32
 """
-SIZE = "module parts.size\n\ntwice :: fn(n: i32) -> i32 {\n    return n * 2\n}\n"
+SIZE = "module parts.size\n\npub twice :: fn(n: i32) -> i32 {\n    return n * 2\n}\n"
 
 
 def test_outline(c: Compiler) -> None:
@@ -147,6 +149,7 @@ def test_outline(c: Compiler) -> None:
     check([(d["kind"], text(d["nameSpan"])) for d in answer["declarations"]],
           [("function", "area"), ("function", "puts"), ("choice", "Shape"),
            ("struct", "Point"), ("constant", "LIMIT"), ("variable", "count")], "declarations")
+    check([d["name"] for d in answer["declarations"] if d.get("public")], ["area"], "public")
     area, puts, shape, point = answer["declarations"][:4]
     check(area["doc"], "An area.\n  Indented.", "a declaration's doc")
     check((area["parameters"], area.get("returns"), text(area["body"])[0]), (2, True, "{"),

@@ -77,7 +77,8 @@ private:
     // --- declarations ---
     std::optional<ast::UseDecl> parseUseDecl();
     std::optional<ast::Decl> parseDecl();
-    std::optional<ast::Decl> parseNamedDecl();
+    std::optional<ast::Decl> parseNamedDecl(uint32_t begin, bool isPub);
+    bool atPub() const;
     std::optional<ast::FnDecl> parseFnSignatureAndBody(const Token& name, bool isExtern);
     std::optional<ast::StructDecl> parseStructDecl(const Token& name);
     std::optional<ast::ChoiceDecl> parseChoiceDecl(const Token& name);

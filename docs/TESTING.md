@@ -50,10 +50,13 @@ does not stop the test, so you see every one that fails. For other integer types
 
 ## Where tests go
 
-- **Next to the code**, as above. They can use everything in the module. `anvil run` and
+- **Next to the code**, as above. They can use everything in the module, private names too. `anvil run` and
   `anvil build` compile them along with the rest.
 - **In `tests/`**, in a module of its own that imports the one it tests. The file must be
-  named after its module: `tests/clamp_test.anv` declares `module clamp_test`.
+  named after its module: `tests/clamp_test.anv` declares `module clamp_test`. It sees what
+  any other module sees, which is what the tested one marks with `pub`.
+
+The tests themselves need no `pub`.
 
 In a project, `anvil test` finds both. Outside of one, name the file.
 

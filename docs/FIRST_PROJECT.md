@@ -46,14 +46,14 @@ module entry
 
 # One line of a budget file, such as `food 120`.
 
-Line :: choice {
+pub Line :: choice {
     Entry(name: str, amount: i64)
     Blank
     Bad
 }
 
 # Takes a line apart: a name, one space, and a whole number.
-parse :: fn(line: str) -> Line {
+pub parse :: fn(line: str) -> Line {
     if line.len == 0 {
         return Line.Blank
     }
@@ -79,8 +79,9 @@ parse :: fn(line: str) -> Line {
 }
 ```
 
-Three things to notice:
+Four things to notice:
 
+- `pub` lets other modules use a name. Without it, a name is private to its file.
 - `amount: i64` has no value, so it starts as zero.
 - Characters are numbers of type `u8`, which is why `c - '0'` works. The `cast` makes the
   result fit `amount`.
@@ -147,20 +148,20 @@ module totals
 use std.mem
 use std.str
 
-Total :: struct {
+pub Total :: struct {
     name: []u8
     amount: i64
 }
 
 # A growing array of totals, one for each name.
-Totals :: struct {
+pub Totals :: struct {
     items: ^Total
     len: usize
     cap: usize
 }
 
 # Adds `amount` to the total for `name`. The text behind `name` must outlive `t`.
-add :: fn(t: ^Totals, name: []u8, amount: i64) {
+pub add :: fn(t: ^Totals, name: []u8, amount: i64) {
     for i in cast(usize, 0)..t^.len {
         if str.eq(t^.items[i].name, name) {
             t^.items[i].amount += amount
@@ -174,7 +175,7 @@ add :: fn(t: ^Totals, name: []u8, amount: i64) {
     t^.len += 1
 }
 
-release :: fn(t: ^Totals) {
+pub release :: fn(t: ^Totals) {
     mem.free(cast(^u8, t^.items))
 }
 
@@ -192,7 +193,7 @@ grow :: fn(t: ^Totals) {
 
 This is the pattern for memory in Anvil. One struct owns the memory, one function makes room,
 and one function gives everything back. There is no `new_totals`, because a `Totals` that
-starts as all zeros is already an empty list.
+starts as all zeros is already an empty list. `grow` has no `pub`, because only `add` needs it.
 
 `std.str` is imported here for `str.eq`. That makes `str` the name of the module, so the type
 is written `[]u8`, which means the same.

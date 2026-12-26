@@ -1,0 +1,35 @@
+module modules.vault
+
+# The half of ../visibility.anv that keeps things to itself.
+
+opened: i32
+
+# A public function may take and return a private type: others can hold one, but
+# not name it.
+Lock :: struct {
+    code: i32
+    pub: i32
+}
+
+pub lock :: fn(code: i32) -> Lock {
+    return Lock{ code: code, pub: STEP }
+}
+
+pub open :: fn(l: Lock, code: i32) -> bool {
+    if l.code != code {
+        return false
+    }
+    count_opening()
+    return true
+}
+
+pub times_opened :: fn() -> i32 {
+    return opened
+}
+
+pub STEP :: SECRET - 39
+SECRET   :: 42
+
+count_opening :: fn() {
+    opened += STEP
+}

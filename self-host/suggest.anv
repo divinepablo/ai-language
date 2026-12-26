@@ -9,14 +9,14 @@ module suggest
 
 use std.mem
 
-Search :: struct {
+pub Search :: struct {
     typed: str
     limit: usize
     best: str               # empty when nothing is close enough
     distance: usize
 }
 
-search_for :: fn(typed: str) -> Search {
+pub search_for :: fn(typed: str) -> Search {
     s: Search
     s.typed = typed
     s.limit = 3
@@ -29,7 +29,7 @@ search_for :: fn(typed: str) -> Search {
     return s
 }
 
-consider :: fn(s: ^Search, candidate: str) {
+pub consider :: fn(s: ^Search, candidate: str) {
     d := edit_distance(s^.typed, candidate, s^.limit)
     if d < s^.distance || (d == s^.distance && less(candidate, s^.best)) {
         s^.distance = d
@@ -48,12 +48,12 @@ less :: fn(a: str, b: str) -> bool {
     return a.len < b.len
 }
 
-same :: fn(a: str, b: str) -> bool {
+pub same :: fn(a: str, b: str) -> bool {
     return !less(a, b) && !less(b, a)
 }
 
 # What Anvil calls a type that other languages name `name`, or an empty string.
-builtin_type_for :: fn(name: str) -> str {
+pub builtin_type_for :: fn(name: str) -> str {
     if same(name, "int") { return "i32" }
     if same(name, "long") { return "i64" }
     if same(name, "short") { return "i16" }

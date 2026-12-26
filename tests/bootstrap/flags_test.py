@@ -86,7 +86,7 @@ CASES
 
 DEEPER = """module parts.deeper
 
-halve :: fn(by: i32) -> i32 {
+pub halve :: fn(by: i32) -> i32 {
     total := 7
     while total / by > 1 {
         total -= 1
@@ -94,7 +94,7 @@ halve :: fn(by: i32) -> i32 {
     return total
 }
 
-each :: fn(count: usize, f: fn(i32) -> i32) -> i32 {
+pub each :: fn(count: usize, f: fn(i32) -> i32) -> i32 {
     sum := 0
     for i in cast(usize, 0)..count {
         sum += f(cast(i32, i) - 1)

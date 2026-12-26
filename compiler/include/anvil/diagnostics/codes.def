@@ -475,6 +475,35 @@ main :: fn() -> i32 {
 }
 )")
 
+ANVIL_DIAG(PrivateName, 205, "name is private to its module",
+R"(
+Other modules can only use the names a module marks with 'pub'. The rest are its own
+business and may change at any time. If the module is yours, write 'pub' in front of the
+declaration; if not, look for a public name that does what you need.
+)",
+R"(
+module example
+
+use std.mem
+
+main :: fn() -> i32 {
+    p := mem.malloc(16)
+    mem.free(p)
+    return 0
+}
+)",
+R"(
+module example
+
+use std.mem
+
+main :: fn() -> i32 {
+    p := mem.alloc(16)
+    mem.free(p)
+    return 0
+}
+)")
+
 ANVIL_DIAG(TypeMismatch, 300, "type mismatch",
 R"(
 A value has a different type than the place it goes to. Anvil never converts

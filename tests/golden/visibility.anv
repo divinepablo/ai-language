@@ -1,0 +1,44 @@
+module visibility
+
+# Public and private names (D-0051). What the compiler refuses is in
+# ../bootstrap/diagnostics_cases.txt; this is what it must still allow.
+#
+# expect-stdout: 2
+# expect-stdout: 3
+# expect-stdout: 11
+# expect-exit: 0
+
+use std.io
+use modules.vault
+
+# The same names as the module's private ones.
+SECRET :: 1
+opened: i32 = 10
+
+# `pub` is a name like any other where no declaration starts with it.
+pub pub :: fn(pub: i32) -> i32 {
+    return pub
+}
+
+pub Room :: struct {
+    size: [vault.STEP]i32
+}
+
+main :: fn() -> i32 {
+    l := vault.lock(7)  # its type is private, and this does not name it
+    if vault.open(l, 7) {
+        opened += SECRET
+    }
+    vault.open(l, 8)
+    vault.open(l, l.code)
+    times := vault.times_opened()
+    io.print_i32(times / vault.STEP)
+    io.newline()
+    room: Room
+    room.size[2] = l.pub
+    io.print_i32(pub(room.size[2]))
+    io.newline()
+    io.print_i32(opened)
+    io.newline()
+    return 0
+}

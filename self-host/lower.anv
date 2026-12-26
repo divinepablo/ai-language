@@ -74,12 +74,12 @@ Runtime :: struct {
 }
 
 # The module that `--checks` adds to every program.
-runtime_module :: fn() -> str {
+pub runtime_module :: fn() -> str {
     return "std.panic"
 }
 
-new_lowerer :: fn(m: ^mir.Module, arena: ^ast.Arena, ck: ^sema.Checker,
-                  table: ^types.Table, checks: bool) -> Lowerer {
+pub new_lowerer :: fn(m: ^mir.Module, arena: ^ast.Arena, ck: ^sema.Checker,
+                      table: ^types.Table, checks: bool) -> Lowerer {
     l: Lowerer
     l.m = m
     l.arena = arena
@@ -1866,7 +1866,7 @@ lower_decls :: fn(l: ^Lowerer, unit: u32, kind: u32) {
 
 # The whole program, in Stage 0's order: every module's globals, then every
 # module's functions, each in load order with the root first.
-run :: fn(l: ^Lowerer) {
+pub run :: fn(l: ^Lowerer) {
     root := ast.unit_at(l^.arena, cast(u32, 0))
     l^.m^.name = mir.text_of(root^.src, root^.name_begin, root^.name_len)
 

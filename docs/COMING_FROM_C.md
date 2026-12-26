@@ -18,7 +18,7 @@ start, take the [tour](TOUR.md).
 | `typedef struct { int x; } Point;`  | `Point :: struct { x: i32 }`                      |
 | `struct` with a tag and a `union`   | `Shape :: choice { Circle(r: i32), Empty }`       |
 | `int (*op)(int, int)`               | `op: fn(i32, i32) -> i32`                         |
-| `static`                            | nothing; every name belongs to its module         |
+| `static`                            | the default; `pub` makes a name visible outside   |
 
 ## Types
 

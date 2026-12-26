@@ -7,17 +7,17 @@ module std.mem
 
 malloc :: extern fn(size: usize) -> ^u8
 # Frees memory from `alloc` or `alloc_zeroed`. Null is allowed.
-free :: extern fn(p: ^u8)
+pub free :: extern fn(p: ^u8)
 memcpy :: extern fn(dst: ^u8, src: ^u8, n: usize) -> ^u8
 memset :: extern fn(p: ^u8, value: i32, n: usize) -> ^u8
 
 # `size` bytes with undefined contents, or null when there is no memory left.
-alloc :: fn(size: usize) -> ^u8 {
+pub alloc :: fn(size: usize) -> ^u8 {
     return malloc(size)
 }
 
 # `size` bytes set to zero, or null when there is no memory left.
-alloc_zeroed :: fn(size: usize) -> ^u8 {
+pub alloc_zeroed :: fn(size: usize) -> ^u8 {
     p := malloc(size)
     if cast(usize, p) != 0 {
         memset(p, 0, size)
@@ -26,6 +26,6 @@ alloc_zeroed :: fn(size: usize) -> ^u8 {
 }
 
 # Copies `n` bytes. The two areas must not overlap.
-copy :: fn(dst: ^u8, src: ^u8, n: usize) {
+pub copy :: fn(dst: ^u8, src: ^u8, n: usize) {
     memcpy(dst, src, n)
 }

@@ -12,7 +12,7 @@ use std.buf
 pending: buf.ByteBuf
 started: bool
 
-buffer :: fn() -> ^buf.ByteBuf {
+pub buffer :: fn() -> ^buf.ByteBuf {
     if !started {
         pending = buf.new_buf()
         started = true
@@ -20,23 +20,23 @@ buffer :: fn() -> ^buf.ByteBuf {
     return &pending
 }
 
-putchar :: fn(c: i32) {
+pub putchar :: fn(c: i32) {
     buf.push(buffer(), cast(u8, c))
 }
 
-print :: fn(s: str) {
+pub print :: fn(s: str) {
     buf.push_str(buffer(), s)
 }
 
-newline :: fn() {
+pub newline :: fn() {
     putchar(10)
 }
 
-print_u64 :: fn(value: u64) {
+pub print_u64 :: fn(value: u64) {
     write_u64(buffer(), value)
 }
 
-write_u64 :: fn(b: ^buf.ByteBuf, value: u64) {
+pub write_u64 :: fn(b: ^buf.ByteBuf, value: u64) {
     if value >= 10 {
         write_u64(b, value / 10)
     }
@@ -44,10 +44,10 @@ write_u64 :: fn(b: ^buf.ByteBuf, value: u64) {
 }
 
 # Writes everything collected so far to a file. False when it cannot be written.
-save :: fn(path: ^u8) -> bool {
+pub save :: fn(path: ^u8) -> bool {
     return io.write_file(path, buf.view(buffer()))
 }
 
-to_stdout :: fn() {
+pub to_stdout :: fn() {
     io.print(buf.view(buffer()))
 }

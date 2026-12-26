@@ -231,7 +231,7 @@ Editors show the text when you point at the name. `anvil doc` collects everythin
 your project, its dependencies and the standard library into `build/doc/index.html`, one
 page with a search box that works offline. Text in backquotes is code, and becomes a link
 when it names a declaration. Lines indented by four spaces are a code example, and lines
-starting with `- ` are a list. `anvil doc --std` documents the standard library alone.
+starting with `- ` are a list. Only names marked `pub` are listed. `anvil doc --std` documents the standard library alone.
 
 ### The compiler, `anvilc`
 
@@ -983,21 +983,23 @@ Here is a two-file program. The module lives in `shapes/area.anv`:
 ```anvil file=shapes/area.anv
 module shapes.area
 
-Shape :: choice {
+pub Shape :: choice {
     Circle(radius: i32)
     Rect(w: i32, h: i32)
     Empty
 }
 
-of :: fn(s: Shape) -> i32 {
+pub of :: fn(s: Shape) -> i32 {
     result := 0
     match s {
-        Circle(r)  -> { result = 3 * r * r }
+        Circle(r)  -> { result = PI * r * r }
         Rect(w, h) -> { result = w * h }
         Empty      -> { result = 0 }
     }
     return result
 }
+
+PI :: 3    # close enough, and nobody else's business
 ```
 
 and the program that uses it in `app.anv` beside the `shapes/` directory:
@@ -1023,23 +1025,36 @@ anvilc app.anv -o app.exe
 ```
 
 Notice that the alias is the **last path segment** — `use shapes.area` gives you
-`area`, and qualified names reach everything the module declares: functions
+`area`, and qualified names reach everything the module makes public: functions
 (`area.of`), types (`area.Shape`), constants, globals, and choice cases
 (`area.Shape.Rect(3, 4)`).
 
-There is no visibility control in v1 — every top-level name in a module is
-importable.
+### Public and private names
+
+A top-level name is private to its module unless `pub` stands in front of it. Using
+`area.PI` in `app.anv` is an error:
+
+```text
+error[E0205]: 'PI' is private to module 'shapes.area'
+```
+
+- `pub` goes in front of any top-level declaration: a function, an `extern fn`, a type, a
+  constant or a variable.
+- The fields of a public struct and the cases of a public choice are public too.
+- A public function may take or return a private type. Others can then hold such a value,
+  and pass it back, but not write the name of its type.
+- `main` needs no `pub`, and neither do the `test_` functions that `anvil test` runs.
 
 **One restriction to know:** a *struct literal* cannot be written with a
 qualified type name. `point.Point{ x: 1 }` does not parse. Either annotate and
-assign fields, or — better — have the owning module export a constructor:
+assign fields, or — better — have the owning module make a constructor public:
 
 ```anvil file=geom/point.anv
 module geom.point
 
-Point :: struct { x: i32, y: i32 }
+pub Point :: struct { x: i32, y: i32 }
 
-make :: fn(x: i32, y: i32) -> Point {
+pub make :: fn(x: i32, y: i32) -> Point {
     p: Point
     p.x = x
     p.y = y
@@ -1299,7 +1314,7 @@ possible future extensions, not oversights:
 - closures and lambdas that capture — plain function pointers instead
 - async and coroutines
 - a large standard library
-- visibility control (`pub`/private)
+- private fields in a public struct
 - bounds checking in release builds, variadic FFI, `null` as a literal
 
 ### Where to look next

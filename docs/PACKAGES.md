@@ -39,8 +39,8 @@ Bring them in line by changing one of the requests.
    `src/main.anv`.
 2. Put the modules in `src/`. All packages share one space of module names, so start with
    the package's own: `src/shapes.anv`, or `src/shapes/circle.anv` for `shapes.circle`.
-3. Write a comment above everything others should use. `anvil doc` shows it, and there is
-   no other mark for what is public.
+3. Mark what others should use with `pub`, and write a comment above it for `anvil doc`.
+   Everything else stays private to its module.
 4. Run `anvil test` and `anvil fmt --check`.
 5. Tag and push:
 

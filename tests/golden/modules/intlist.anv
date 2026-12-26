@@ -11,14 +11,14 @@ IntList :: struct {
     cap: usize
 }
 
-new_list :: fn() -> IntList {
+pub new_list :: fn() -> IntList {
     l: IntList
     l.cap = 4
     l.data = cast(^i32, mem.alloc(l.cap * 4))
     return l
 }
 
-push :: fn(l: ^IntList, value: i32) {
+pub push :: fn(l: ^IntList, value: i32) {
     if l^.len == l^.cap {
         newcap := l^.cap * 2
         bigger := cast(^i32, mem.alloc(newcap * 4))
@@ -31,12 +31,12 @@ push :: fn(l: ^IntList, value: i32) {
     l^.len += 1
 }
 
-get :: fn(l: ^IntList, index: usize) -> i32 {
+pub get :: fn(l: ^IntList, index: usize) -> i32 {
     return l^.data[index]
 }
 
 # Insertion sort; `before` decides the order (function pointer).
-sort :: fn(l: ^IntList, before: fn(i32, i32) -> bool) {
+pub sort :: fn(l: ^IntList, before: fn(i32, i32) -> bool) {
     i := cast(usize, 1)
     while i < l^.len {
         current := l^.data[i]
@@ -50,7 +50,7 @@ sort :: fn(l: ^IntList, before: fn(i32, i32) -> bool) {
     }
 }
 
-sum :: fn(l: ^IntList) -> i32 {
+pub sum :: fn(l: ^IntList) -> i32 {
     total := 0
     for i in cast(usize, 0)..l^.len {
         total += l^.data[i]
@@ -58,7 +58,7 @@ sum :: fn(l: ^IntList) -> i32 {
     return total
 }
 
-release :: fn(l: ^IntList) {
+pub release :: fn(l: ^IntList) {
     mem.free(cast(^u8, l^.data))
     l^.len = 0
     l^.cap = 0
