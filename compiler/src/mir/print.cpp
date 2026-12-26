@@ -87,7 +87,34 @@ std::string symName(const sema::Symbol* symbol) {
     return symbol->linkName.empty() ? symbol->name : symbol->linkName;
 }
 
-void printInst(std::string& out, const Inst& inst, const TypeNames& names) {
+std::string escaped(const std::string& text) {
+    std::string out;
+    for (char c : text) {
+        if (c == '\n')
+            out += "\\n";
+        else if (c == '\\')
+            out += "\\\\";
+        else if (c == '"')
+            out += "\\\"";
+        else if (static_cast<unsigned char>(c) < 0x20) {
+            char buf[8];
+            std::snprintf(buf, sizeof buf, "\\x%02X", static_cast<unsigned char>(c));
+            out += buf;
+        } else
+            out += c;
+    }
+    return out;
+}
+
+/// "f2:130", with the file's place in Module::files.
+std::string location(const std::vector<FileID>& files, Span span) {
+    size_t index = 0;
+    while (index < files.size() && files[index] != span.file)
+        ++index;
+    return "f" + std::to_string(index + 1) + ":" + std::to_string(span.begin);
+}
+
+void printInst(std::string& out, const Inst& inst, const TypeNames& names, bool positions) {
     auto typeSuffix = [&](TypeRef type) { return typeText(type, names); };
     auto v = [](ValueId id) { return "v" + std::to_string(id); };
     auto args = [&](size_t from = 0) {
@@ -214,10 +241,14 @@ void printInst(std::string& out, const Inst& inst, const TypeNames& names) {
         out += "unreachable";
         break;
     }
+    if (positions && inst.span.isValid())
+        out += " !" + std::to_string(inst.span.begin);
     out += "\n";
 }
 
-void printFunction(std::string& out, const Function& function, const TypeNames& names) {
+/// `files` is null when positions are not wanted.
+void printFunction(std::string& out, const Function& function, const TypeNames& names,
+                   const std::vector<FileID>* files) {
     const sema::Type* fnType = function.type;
     out += function.isExtern ? "extern fn @" : "fn @";
     out += function.name + "(";
@@ -233,19 +264,25 @@ void printFunction(std::string& out, const Function& function, const TypeNames& 
         out += "\n";
         return;
     }
-    out += " {\n";
+    out += " {";
+    if (files)
+        out += " !" + location(*files, function.symbol->span);
+    out += "\n";
     for (size_t i = 0; i < function.slots.size(); ++i) {
         out += "  slot %" + std::to_string(i) + ": " + typeText(function.slots[i].type, names);
         if (!function.slots[i].name.empty())
             out += " ; " + function.slots[i].name;
         if (i < function.numParams)
             out += " (param)";
+        if (const Slot& slot = function.slots[i]; files && slot.span.isValid())
+            out += " !" + std::to_string(slot.span.begin) + " " + std::to_string(slot.scope.begin) +
+                   "-" + std::to_string(slot.scope.end);
         out += "\n";
     }
     for (const Block& block : function.blocks) {
         out += "b" + std::to_string(block.id) + ":\n";
         for (const Inst& inst : block.insts)
-            printInst(out, inst, names);
+            printInst(out, inst, names, files != nullptr);
     }
     out += "}\n";
 }
@@ -346,14 +383,29 @@ TypeNames distinctNames(const std::vector<TypeRef>& ordered) {
 /// Field names are deliberately absent: MIR addresses fields positionally, so
 /// a name would be surface the backend cannot use. Case names stay, because
 /// they make the tag order legible and tie each case to its payload struct.
-std::string printTypeDecl(TypeRef type, const TypeNames& names) {
+std::string printTypeDecl(TypeRef type, const TypeNames& names, const std::vector<FileID>* files) {
+    // Payload structs have no declaration, so no position.
+    std::string positions;
+    if (files && type->span.isValid()) {
+        positions = " !" + location(*files, type->span);
+        auto add = [&](const std::string& name, Span span) {
+            positions += " " + name + ":" + std::to_string(span.begin);
+        };
+        for (const sema::Type::Field& field : type->fields)
+            add(field.name, field.span);
+        for (const sema::Type::Case& c : type->cases) {
+            add(c.name, c.span);
+            for (const sema::Type::Field& field : c.fields)
+                add(field.name, field.span);
+        }
+    }
     std::string out = "type @" + typeText(type, names) + " = ";
     if (type->kind == sema::Type::Kind::Struct) {
         out += "struct {";
         for (size_t i = 0; i < type->fields.size(); ++i)
             out += (i ? ", " : " ") + typeText(type->fields[i].type, names);
         out += type->fields.empty() ? "}" : " }";
-        return out + "\n";
+        return out + positions + "\n";
     }
     out += "choice {";
     for (size_t i = 0; i < type->cases.size(); ++i) {
@@ -364,48 +416,50 @@ std::string printTypeDecl(TypeRef type, const TypeNames& names) {
         out += ")";
     }
     out += type->cases.empty() ? "}" : " }";
-    return out + "\n";
+    return out + positions + "\n";
 }
 
 } // namespace
 
 std::string print(const Function& function) {
     std::string out;
-    printFunction(out, function, {});
+    printFunction(out, function, {}, nullptr);
     return out;
 }
 
-std::string print(const Module& module) {
+std::string print(const Module& module, const SourceManager* positions) {
+    const std::vector<FileID>* files = positions ? &module.files : nullptr;
     std::string out = "module " + module.name + "\n";
+    for (size_t i = 0; files && i < files->size(); ++i) {
+        FileID file = (*files)[i];
+        out += "file f" + std::to_string(i + 1) + " \"" +
+               escaped(std::string(positions->fileName(file))) + "\"";
+        std::string_view text = positions->contents(file);
+        while (true) {
+            size_t end = text.find('\n');
+            out += " " + std::to_string(end == std::string_view::npos ? text.size() : end + 1);
+            if (end == std::string_view::npos)
+                break;
+            text.remove_prefix(end + 1);
+        }
+        out += "\n";
+    }
     NominalTypeCollector collector;
     collector.walk(module);
     const TypeNames names = distinctNames(collector.ordered());
     for (TypeRef type : collector.ordered())
-        out += printTypeDecl(type, names);
-    for (size_t i = 0; i < module.strings.size(); ++i) {
-        out += "str s" + std::to_string(i) + " = \"";
-        for (char c : module.strings[i]) {
-            if (c == '\n')
-                out += "\\n";
-            else if (c == '\\')
-                out += "\\\\";
-            else if (c == '"')
-                out += "\\\"";
-            else if (static_cast<unsigned char>(c) < 0x20) {
-                char buf[8];
-                std::snprintf(buf, sizeof buf, "\\x%02X", static_cast<unsigned char>(c));
-                out += buf;
-            } else
-                out += c;
-        }
-        out += "\"\n";
-    }
+        out += printTypeDecl(type, names, files);
+    for (size_t i = 0; i < module.strings.size(); ++i)
+        out += "str s" + std::to_string(i) + " = \"" + escaped(module.strings[i]) + "\"\n";
     for (const GlobalVar& g : module.globals) {
         out += "global @" + g.name + ": " + typeText(g.type, names) + " = " +
-               (g.initIsFloat ? fmtFloat(g.initFloat) : std::to_string(g.initInt)) + "\n";
+               (g.initIsFloat ? fmtFloat(g.initFloat) : std::to_string(g.initInt));
+        if (files)
+            out += " !" + location(*files, g.symbol->span);
+        out += "\n";
     }
     for (const Function& fn : module.functions)
-        printFunction(out, fn, names);
+        printFunction(out, fn, names, files);
     return out;
 }
 

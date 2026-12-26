@@ -185,6 +185,8 @@ Type* TypeContext::declareStruct(const ast::StructDecl* decl, std::string name) 
     Type* t = fresh();
     t->kind = Type::Kind::Struct;
     t->structDecl = decl;
+    if (decl)
+        t->span = decl->nameSpan;
     t->name = std::move(name);
     return t;
 }
@@ -193,6 +195,8 @@ Type* TypeContext::declareChoice(const ast::ChoiceDecl* decl, std::string name) 
     Type* t = fresh();
     t->kind = Type::Kind::Choice;
     t->choiceDecl = decl;
+    if (decl)
+        t->span = decl->nameSpan;
     t->name = std::move(name);
     return t;
 }

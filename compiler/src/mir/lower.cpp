@@ -48,6 +48,8 @@ public:
 
     void run(const std::vector<const ast::SourceFile*>& files) {
         m_.name = files[0]->moduleName.empty() ? "main" : joined(files[0]->moduleName);
+        for (const ast::SourceFile* file : files)
+            m_.files.push_back(file->moduleSpan.file);
 
         for (const ast::SourceFile* file : files) {
             for (const ast::Decl& decl : file->decls) {

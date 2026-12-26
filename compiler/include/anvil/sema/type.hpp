@@ -41,6 +41,7 @@ struct Type {
     std::vector<const Type*> fnParams;  // Kind::Fn
     const Type* fnReturn = nullptr;     // Kind::Fn (the Void type when none)
     std::string name;                   // Struct/Choice nominal name
+    Span span;                          // Struct/Choice: the name in the declaration
     const ast::StructDecl* structDecl = nullptr;
     std::vector<Field> fields;          // Kind::Struct (filled during sema)
     const ast::ChoiceDecl* choiceDecl = nullptr;

@@ -8,6 +8,7 @@ Usage: debug_test.py --anvilc <path> --workdir <dir>
 import argparse
 import pathlib
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -142,12 +143,21 @@ def test_panics(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
                "--target=wasm32-unknown-unknown")
 
 
+def without_positions(mir: str) -> str:
+    lines = [line for line in mir.splitlines(True) if not line.startswith("file f")]
+    return "".join(line if line.startswith("str s") else re.sub(r" !.*", "", line)
+                   for line in lines)
+
+
 def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:
     """Without the flags, no trace of them: the MIR text is what Stage 1 is compared to."""
     text = run(anvilc, "--emit=mir", str(source)).stdout
     check("panic.frame" not in text and "index_failed" not in run(
         anvilc, "--emit=mir", str(source.parent / "deep.anv")).stdout, "checks leaked")
-    check(text == run(anvilc, "--emit=mir", "-g", str(source)).stdout, "-g changes MIR")
+    # -g adds where things are and nothing else (D-0044).
+    located = run(anvilc, "--emit=mir", "-g", str(source)).stdout
+    check(" !f1:" in located, "-g puts no positions in MIR")
+    check(text == without_positions(located), "-g changes MIR")
     check("!dbg" not in run(anvilc, "--emit=llvm-ir", str(source)).stdout, "debug info leaked")
 
 
