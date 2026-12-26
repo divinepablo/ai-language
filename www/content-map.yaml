@@ -1,0 +1,122 @@
+# Which document becomes which page. scripts/sync-content.mjs reads this.
+#
+# The order here is the order on the site. A page has a `route`, and either
+#   source:    a Markdown file, from the root of the repository
+#   generate:  errors or stdlib, made by scripts/gen-*.mjs
+# and may have
+#   split:     one page for each second-level heading
+#   numbers:   keep the numbers in the headings of a split document, where the text cites them
+#   list:      end the first page of a split document with links to the others
+#   pages:     changes to single pages of a split document, by the heading's anchor;
+#              `skip` leaves one out
+#   label:     the name in the sidebar
+#   title, description: instead of the document's own
+
+sections:
+  - label: Learn
+    route: learn
+    pages:
+      - { source: www/content/learn.md, route: learn, label: Start here }
+      - { source: www/content/install.md, route: learn/install }
+      - source: docs/TOUR.md
+        route: learn/tour
+        label: Tour
+        split: true
+      - { source: docs/FIRST_PROJECT.md, route: learn/first-project }
+      - { source: docs/COMING_FROM_C.md, route: learn/from-c }
+      - source: docs/GUIDE.md
+        route: learn/guide
+        label: The guide, in depth
+        split: true
+        numbers: true
+        list: true
+        collapsed: true
+        pages:
+          table-of-contents: { skip: true }
+
+  - label: Guides
+    route: guides
+    pages:
+      - { source: www/content/guides.md, route: guides, label: Overview }
+      - { source: docs/PROJECTS.md, route: guides/projects }
+      - { source: docs/TESTING.md, route: guides/testing }
+      - { source: docs/DEBUGGING.md, route: guides/debugging }
+      - { source: docs/EDITORS.md, route: guides/editors }
+      - { source: docs/CROSS_COMPILING.md, route: guides/cross-compiling }
+      - { source: docs/PACKAGES.md, route: guides/packages, label: Packages }
+
+  - label: Reference
+    route: reference
+    pages:
+      - { source: www/content/reference.md, route: reference, label: Overview }
+      - source: LANGUAGE_REFERENCE.md
+        route: reference/language
+        label: Language
+        split: true
+        numbers: true
+        list: true
+        pages:
+          appendix-a--collected-grammar-ebnf:
+            route: reference/grammar
+            title: Grammar
+            label: Grammar
+      - generate: stdlib
+        route: reference/stdlib
+        label: Standard library
+        title: Standard library
+        description: Every module of the Anvil standard library, from the comments in its source.
+      - { source: docs/CLI.md, route: reference/cli }
+      - { source: docs/C_INTEROP.md, route: reference/abi-ffi }
+
+  - label: Errors
+    route: errors
+    pages:
+      - generate: errors
+        route: errors
+        label: Errors
+        title: Error codes
+        description: Every error the Anvil compiler reports, with a wrong and a corrected program.
+
+  - label: Design
+    route: design
+    pages:
+      - source: DECISIONS.md
+        route: design
+        label: Design
+        title: Design decisions
+        split: true
+        list: true
+
+  - label: Internals
+    route: internals
+    pages:
+      - source: ARCHITECTURE.md
+        route: internals
+        label: Internals
+        title: How Anvil works
+        split: true
+        list: true
+      - { source: self-host/README.md, route: internals/self-hosting, label: Self-hosted compiler }
+      - { source: tests/bootstrap/README.md, route: internals/bootstrap }
+      - { source: DIAGNOSTICS.md, route: internals/diagnostics, label: Writing diagnostics, title: Writing diagnostics }
+
+  - label: Project
+    route: community
+    pages:
+      - { source: CONTRIBUTING.md, route: community }
+      - { source: CHANGELOG.md, route: changelog }
+      - { source: docs/VERSIONING.md, route: changelog/versioning }
+      - { source: www/content/playground.md, route: playground }
+
+# Pages outside of the navigation.
+unlisted:
+  - { source: www/content/index.mdx, route: '' }
+  - { source: www/content/404.md, route: '404' }
+
+# Where links to a document lead when that is not the page made from it.
+links:
+  README.md: ''
+  DIAGNOSTICS.md: errors
+  playground/README.md: playground
+  playground: playground
+  LANGUAGE_REFERENCE.md: reference/language

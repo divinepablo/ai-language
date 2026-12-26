@@ -218,7 +218,7 @@ source (.anv files)
 
 | Item            | Pin                                                                 |
 | --------------- | ------------------------------------------------------------------- |
-| LLVM            | **22.1.5**, official `clang+llvm-22.1.5-x86_64-pc-windows-msvc` dev archive, at `C:\Users\divine\toolchains\clang+llvm-22.1.5-x86_64-pc-windows-msvc` |
+| LLVM            | **22.1.5**, official `clang+llvm-22.1.5-x86_64-pc-windows-msvc` dev archive |
 | C++ compiler    | clang-cl 22.1.5 (`C:\Program Files\LLVM\bin`), MSVC ABI, C++20      |
 | Build           | CMake ≥ 3.21 + Ninja, presets in `CMakePresets.json` (+ git-ignored `CMakeUserPresets.json` carrying the machine-local `LLVM_DIR`) |
 | VS environment  | Visual Studio 2026 (18) Community; `tools/build.ps1` imports the x64 dev env via vswhere before running any build command |
@@ -273,7 +273,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
 | `tool.playground` | The playground's server and runtime: every tour example, panics, limits |
-| `docs.*_examples` | Compiles every example in the guide, the tour and the C comparison, and runs those that show their output |
+| `docs.*_examples` | Compiles every example in the documents, checks that fragments parse, and runs the programs that show their output |
+| `docs.cli_reference` | `docs/CLI.md` has every command and option that the programs' own help lists |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, debug builds included, with the Stage 1 binary as the compiler (D-0038) |
 | `bootstrap.stages` | The compiler built by itself is the same compiler: MIR, objects and executables of Stages 0 to 3 at `-O0`, at `-O2`, with `--checks` and with `-g`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
 | `stage2.<name>`   | What `stage1.<name>` runs, plus `stage2.driver` and `stage2.diagnostics` (against Stage 1), on the compiler that Stage 1 built. `ctest` runs `bootstrap.stages` first, which builds it |
@@ -314,6 +315,12 @@ sees no LLVM type).
 - **`tools/anvil/docs.cpp`** — the reference page of `anvil doc` (D-0037).
 - **`playground/`** — a Python server that compiles to wasm, and the page and C runtime
   that run the result in the browser (D-0040).
+- **`www/`** — the documentation website (D-0048). The `Website` workflow builds the compiler
+  from source, because the site needs it for the standard library's reference, the compiler
+  output on the error pages and the programs behind the Run buttons.
+- **`tools/release/`** — `package.py` packs a build into the download for its system. The
+  `Release` workflow runs it, tries the result on a fresh machine and attaches it to the
+  release (D-0049).
 - **`tools/anvil-repl/`** — `anvil repl`: MIR from `anvilc1`, run on `backend::JitSession`
   (LLVM ORC; D-0036).
 - **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` answers from

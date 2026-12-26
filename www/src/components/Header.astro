@@ -1,0 +1,77 @@
+---
+import Search from 'virtual:starlight/components/Search';
+import SiteTitle from 'virtual:starlight/components/SiteTitle';
+import SocialIcons from 'virtual:starlight/components/SocialIcons';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import site from '../generated/site.json';
+
+const inSection = (href: string) => {
+	const { sidebar } = Astro.locals.starlightRoute;
+	return !sidebar.some((entry) => entry.type === 'link' && entry.href === href);
+};
+const onPage = Astro.locals.starlightRoute.hasSidebar;
+---
+
+<div class="header">
+	<div class="title"><SiteTitle /></div>
+	<nav aria-label="Sections">
+		{site.sections.map(({ label, href }) => (
+			<a href={href} aria-current={onPage && inSection(href) ? 'true' : undefined}>{label}</a>
+		))}
+	</nav>
+	<div class="search"><Search /></div>
+	<div class="right">
+		<SocialIcons />
+		<ThemeSelect />
+	</div>
+</div>
+
+<style>
+	.header {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		height: 100%;
+	}
+	.title {
+		min-width: 0;
+	}
+	nav {
+		display: none;
+		gap: 0.25rem;
+		margin-inline-start: 1rem;
+	}
+	nav a {
+		padding: 0.35rem 0.6rem;
+		border-radius: 0.25rem;
+		font-size: var(--sl-text-sm);
+		font-weight: 500;
+		color: var(--sl-color-gray-2);
+		text-decoration: none;
+	}
+	nav a:hover {
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+	}
+	nav a[aria-current] {
+		color: var(--sl-color-text-accent);
+	}
+	.search {
+		margin-inline-start: auto;
+	}
+	.right {
+		display: none;
+		align-items: center;
+		gap: 1rem;
+	}
+	@media (min-width: 50rem) {
+		.right {
+			display: flex;
+		}
+	}
+	@media (min-width: 72rem) {
+		nav {
+			display: flex;
+		}
+	}
+</style>

@@ -1,0 +1,180 @@
+---
+title: Anvil
+description: A compiled systems programming language with manual memory, pointers and direct calls to C, and a syntax of its own.
+template: splash
+tableOfContents: false
+editUrl: false
+---
+
+<div class="landing">
+
+<section class="opening">
+<div class="pitch">
+
+<h1 id="_top">The reach of C, in a syntax of its own</h1>
+
+Anvil is a compiled, statically typed language for systems programming. You manage memory
+yourself and call C directly. There is no garbage collector, there are no exceptions, and
+nothing converts behind your back.
+
+<p class="actions">
+<a class="primary" href="/learn/">Start learning</a>
+<a href="/reference/">Reference</a>
+</p>
+
+<p class="status">Version %VERSION%, for Linux, macOS and Windows. The language is
+young and <a href="/changelog/versioning/">may still change</a>.</p>
+
+</div>
+<div class="example">
+
+```anvil
+module shapes
+
+use std.io
+
+Shape :: choice {
+    Square(side: i32)
+    Rect(w: i32, h: i32)
+}
+
+area :: fn(s: Shape) -> i32 {
+    match s {
+        Square(side) -> { return side * side }
+        Rect(w, h) -> { return w * h }
+    }
+}
+
+main :: fn() -> i32 {
+    io.print("The area is ")
+    io.print_i32(area(Shape.Rect(6, 7)))
+    io.newline()
+    return 0
+}
+```
+
+</div>
+</section>
+
+<section class="point">
+<div>
+
+## Memory is yours
+
+Pointers, allocation and layout work as they do in C. Types read from left to right: `^Node`
+is a pointer to a `Node`, and `list^.next^.value` follows two of them. Variables start as
+zero.
+
+[Pointers](/learn/tour/pointers/) and [memory](/learn/tour/memory/) in the tour
+
+</div>
+<div>
+
+```anvil
+push :: fn(head: ^Node, value: i32) -> ^Node {
+    node := cast(^Node, mem.alloc(sizeof(Node)))
+    node^ = Node{ value: value, next: head }
+    return node
+}
+```
+
+</div>
+</section>
+
+<section class="point">
+<div>
+
+## C is one line away
+
+Declare a C function and call it. There are no bindings to generate and nothing sits in
+between. C can call Anvil functions too.
+
+[Calling C](/reference/abi-ffi/)
+
+</div>
+<div>
+
+```anvil
+module lengths
+
+use std.io
+
+strlen :: extern fn(s: ^u8) -> usize
+
+main :: fn() -> i32 {
+    io.println_i64(cast(i64, strlen("anvil")))
+    return 0
+}
+```
+
+</div>
+</section>
+
+<section class="point">
+<div>
+
+## Errors that help
+
+A forgotten case does not compile, and the message says which one. Every error has a number
+and [a page that explains it](/errors/). Debug builds also stop at a bad index or a null
+pointer, and show how the program got there.
+
+</div>
+<div>
+
+```anvil should_fail=E0403
+module signal
+
+Light :: choice { Red, Amber, Green }
+
+may_go :: fn(light: Light) -> bool {
+    match light {
+        Green -> { return true }
+        Red -> { return false }
+    }
+}
+```
+
+```text diagnostics
+```
+
+</div>
+</section>
+
+<section class="point">
+<div>
+
+## It compiles itself
+
+One compiler is written in C++ and one in Anvil. The one in Anvil, compiled by itself, comes
+out the same, byte for byte. Both use LLVM to generate machine code and WebAssembly.
+
+[How Anvil works](/internals/)
+
+</div>
+<div>
+
+```console
+$ anvil new hello
+$ cd hello
+$ anvil run
+Hello from Anvil!
+$ anvil test
+ok    greeting_test.test_greeting
+
+1 passed, 0 failed in 0.1 s
+```
+
+</div>
+</section>
+
+<section class="closing">
+
+## Where to begin
+
+[Installing Anvil](/learn/install/) is a download and a line in your shell's startup file. You can take [the tour](/learn/tour/) first, because its programs run in your browser.
+If you write C, [Coming from C](/learn/from-c/) shows both languages side by side.
+
+</section>
+
+</div>

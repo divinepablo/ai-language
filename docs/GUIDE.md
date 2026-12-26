@@ -53,7 +53,7 @@ $ cd hello
 $ anvil run
 Hello from Anvil!
 $ anvil test
-ok    greeting_test.test_greeting_has_text
+ok    greeting_test.test_greeting
 
 1 passed, 0 failed
 ```
