@@ -282,4 +282,13 @@ std::string findLinkerDriver() {
     return {};
 }
 
+std::vector<std::filesystem::path> standardLibraryDirs() {
+    std::filesystem::path exe = executablePath();
+    if (exe.empty())
+        return {};
+    // Build layout (build/compiler/anvilc -> repo/stdlib), then a conventional
+    // installed layout (anvilc next to stdlib/).
+    return {exe.parent_path() / ".." / ".." / "stdlib", exe.parent_path() / "stdlib"};
+}
+
 } // namespace anvil::platform

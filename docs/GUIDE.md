@@ -45,9 +45,9 @@ Anvil is a young language: §12 lists the rough edges you will actually hit, and
 ## 1. Getting started
 
 Build the compiler first — see [README.md](../README.md#building-windows-host)
-for prerequisites and the exact commands. That gives you two programs in
-`build/compiler/`: `anvil`, the command you will use every day, and `anvilc`,
-the compiler it runs. Put that directory on your `PATH`, then:
+for prerequisites and the exact commands. That gives you `anvil`, the command
+you will use every day, in `build/compiler/`, next to the compilers it runs. Put that
+directory on your `PATH`, then:
 
 ```console
 $ anvil new hello
@@ -235,8 +235,9 @@ starting with `- ` are a list. `anvil doc --std` documents the standard library 
 
 ### The compiler, `anvilc`
 
-`anvil` runs `anvilc` for you. Used directly, it compiles and links one
-program:
+`anvil` runs the compiler for you. There are two that do the same: `anvilc`, and
+`anvilc1`, which is written in Anvil and is the one `anvil` uses. Used directly, either
+compiles and links one program:
 
 ```powershell
 anvilc program.anv -o program.exe

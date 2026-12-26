@@ -5,8 +5,10 @@ module parser
 # closely enough that the two can be compared (D-0023).
 #
 # Recovery after an error skips exactly what Stage 0 skips, because that decides
-# which further errors are reported; bootstrap.diagnostics compares them. The
-# tree built for a file that does not parse is never looked at again.
+# which further errors are reported; bootstrap.diagnostics compares them. What
+# could be parsed of a broken file is still a well-formed tree, because query.anv
+# answers an editor from it: whatever fails takes the children it has collected
+# with it (`drop_kids`), so that they do not end up in the node around it.
 
 use std.buf
 use std.mem
@@ -503,6 +505,11 @@ mark_kids :: fn(p: ^Parser) -> usize {
     return p^.arena^.scratch_count
 }
 
+# Forgets the children collected since `mark` for a node that was given up on.
+drop_kids :: fn(p: ^Parser, mark: usize) {
+    p^.arena^.scratch_count = mark
+}
+
 # --- types -----------------------------------------------------------------
 
 is_primitive_kind :: fn(kind: u32) -> bool {
@@ -511,8 +518,10 @@ is_primitive_kind :: fn(kind: u32) -> bool {
 
 parse_type :: fn(p: ^Parser) -> u32 {
     begin := current(p)^.begin
+    mark := mark_kids(p)
     index := parse_type_core(p)
     if index == 0 {
+        drop_kids(p, mark)
         return 0
     }
     # Neither token can follow a type, so these are C declarators: 'i32*' and
@@ -1169,7 +1178,9 @@ parse_block :: fn(p: ^Parser) -> u32 {
             break
         }
         before := p^.pos
+        kids := mark_kids(p)
         s := parse_stmt(p)
+        drop_kids(p, kids)
         if s != 0 {
             ast.push_kid(p^.arena, s)
         }
@@ -1849,8 +1860,11 @@ parse_file :: fn(p: ^Parser) -> u32 {
 
     skip_terminators(p)
     if check(p, token.K_KW_MODULE) {
+        keyword := current(p)^.begin
         advance(p)
         if parse_dotted_name(p, &file_node, messages.M_W_MODULE_NAME) {
+            file_node.qual_begin = keyword
+            file_node.qual_len = file_node.end - keyword
             statement_end(p)
         } else {
             synchronize(p)
@@ -1894,7 +1908,9 @@ parse_file :: fn(p: ^Parser) -> u32 {
             }
             continue
         }
+        kids := mark_kids(p)
         d := parse_decl(p)
+        drop_kids(p, kids)
         if d != 0 {
             ast.push_kid(p^.arena, d)
         }

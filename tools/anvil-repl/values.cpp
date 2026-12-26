@@ -3,12 +3,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace anvil::repl {
-
-using sema::PrimKind;
-using sema::Type;
 
 namespace {
 
@@ -28,9 +26,9 @@ uint64_t alignTo(uint64_t offset, uint64_t align) {
 // with a choice being { i32 tag, payload in 8-byte words } (D-0017).
 Layout layoutOf(const Type* type);
 
-Layout layoutOf(const std::vector<Type::Field>& fields) {
+Layout layoutOf(const std::vector<Field>& fields) {
     Layout out{0, 1};
-    for (const Type::Field& field : fields) {
+    for (const Field& field : fields) {
         Layout part = layoutOf(field.type);
         out.size = alignTo(out.size, part.align) + part.size;
         out.align = std::max(out.align, part.align);
@@ -41,31 +39,17 @@ Layout layoutOf(const std::vector<Type::Field>& fields) {
 
 Layout layoutOf(const Type* type) {
     switch (type->kind) {
-    case Type::Kind::Prim:
-        switch (type->prim) {
-        case PrimKind::I8:
-        case PrimKind::U8:
-        case PrimKind::Bool:
-            return {1, 1};
-        case PrimKind::I16:
-        case PrimKind::U16:
-            return {2, 2};
-        case PrimKind::I32:
-        case PrimKind::U32:
-        case PrimKind::F32:
-            return {4, 4};
-        case PrimKind::I64:
-        case PrimKind::U64:
-        case PrimKind::F64:
-            return {8, 8};
-        case PrimKind::Usize:
-        case PrimKind::Isize:
-            return {sizeof(void*), sizeof(void*)};
-        }
-        return {4, 4};
+    case Type::Kind::Primitive: {
+        const std::string& name = type->name;
+        uint64_t size = name == "bool" ? 1
+                        : name == "usize" || name == "isize"
+                            ? sizeof(void*)
+                            : std::strtoul(name.c_str() + 1, nullptr, 10) / 8; // "i32"
+        return {size, size};
+    }
     case Type::Kind::Array: {
         Layout element = layoutOf(type->element);
-        return {element.size * type->arraySize, element.align};
+        return {element.size * type->size, element.align};
     }
     case Type::Kind::Slice:
         return {2 * sizeof(void*), sizeof(void*)};
@@ -73,7 +57,7 @@ Layout layoutOf(const Type* type) {
         return layoutOf(type->fields);
     case Type::Kind::Choice: {
         uint64_t payload = 0;
-        for (const Type::Case& c : type->cases)
+        for (const Case& c : type->cases)
             payload = std::max(payload, layoutOf(c.fields).size);
         return payload == 0 ? Layout{4, 4} : Layout{8 + alignTo(payload, 8), 8};
     }
@@ -107,38 +91,36 @@ std::string number(double value) {
     return text.find_first_of(".en") == std::string::npos ? text + ".0" : text;
 }
 
-std::string primitive(const void* data, PrimKind kind) {
-    switch (kind) {
-    case PrimKind::I8:
+std::string primitive(const void* data, const std::string& name) {
+    if (name == "bool")
+        return read<uint8_t>(data) & 1 ? "true" : "false";
+    if (name == "i8")
         return std::to_string(read<int8_t>(data));
-    case PrimKind::I16:
+    if (name == "i16")
         return std::to_string(read<int16_t>(data));
-    case PrimKind::I32:
+    if (name == "i32")
         return std::to_string(read<int32_t>(data));
-    case PrimKind::I64:
+    if (name == "i64")
         return std::to_string(read<int64_t>(data));
-    case PrimKind::U8:
+    if (name == "u8")
         return std::to_string(read<uint8_t>(data));
-    case PrimKind::U16:
+    if (name == "u16")
         return std::to_string(read<uint16_t>(data));
-    case PrimKind::U32:
+    if (name == "u32")
         return std::to_string(read<uint32_t>(data));
-    case PrimKind::U64:
+    if (name == "u64")
         return std::to_string(read<uint64_t>(data));
-    case PrimKind::Usize:
+    if (name == "usize")
         return std::to_string(read<uintptr_t>(data));
-    case PrimKind::Isize:
+    if (name == "isize")
         return std::to_string(read<intptr_t>(data));
-    case PrimKind::F32: {
+    if (name == "f64")
+        return number(read<double>(data));
+    if (name == "f32") {
         char buffer[40];
         std::snprintf(buffer, sizeof buffer, "%.7g", double(read<float>(data)));
         std::string text = buffer;
         return text.find_first_of(".en") == std::string::npos ? text + ".0" : text;
-    }
-    case PrimKind::F64:
-        return number(read<double>(data));
-    case PrimKind::Bool:
-        return read<uint8_t>(data) & 1 ? "true" : "false";
     }
     return "?";
 }
@@ -171,10 +153,10 @@ std::string elements(const char* data, const Type* element, uint64_t count) {
 }
 
 /// "x: 1, y: 2", or without the names.
-std::string members(const char* data, const std::vector<Type::Field>& fields, bool named) {
+std::string members(const char* data, const std::vector<Field>& fields, bool named) {
     std::string out;
     uint64_t offset = 0;
-    for (const Type::Field& field : fields) {
+    for (const Field& field : fields) {
         Layout part = layoutOf(field.type);
         offset = alignTo(offset, part.align);
         out += (out.empty() ? "" : ", ") + (named ? field.name + ": " : "") +
@@ -189,15 +171,14 @@ std::string members(const char* data, const std::vector<Type::Field>& fields, bo
 std::string formatValue(const void* data, const Type* type) {
     const char* bytes = static_cast<const char*>(data);
     switch (type->kind) {
-    case Type::Kind::Prim:
-        return primitive(data, type->prim);
+    case Type::Kind::Primitive:
+        return primitive(data, type->name);
     case Type::Kind::Array:
-        return elements(bytes, type->element, type->arraySize);
+        return elements(bytes, type->element, type->size);
     case Type::Kind::Slice: {
         const char* start = read<const char*>(bytes);
         uint64_t length = read<uintptr_t>(bytes + sizeof(void*));
-        bool isStr = type->element->kind == Type::Kind::Prim && type->element->prim == PrimKind::U8;
-        return isStr ? text(start, length) : elements(start, type->element, length);
+        return type->isStr() ? text(start, length) : elements(start, type->element, length);
     }
     case Type::Kind::Struct:
         return type->name + "{ " + members(bytes, type->fields, true) + " }";
@@ -205,7 +186,7 @@ std::string formatValue(const void* data, const Type* type) {
         uint32_t tag = read<uint32_t>(data);
         if (tag >= type->cases.size())
             return type->name + ".<invalid case " + std::to_string(tag) + ">";
-        const Type::Case& c = type->cases[tag];
+        const Case& c = type->cases[tag];
         std::string name = type->name + "." + c.name;
         return c.fields.empty() ? name : name + "(" + members(bytes + 8, c.fields, false) + ")";
     }

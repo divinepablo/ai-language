@@ -94,7 +94,8 @@ if(Python3_Interpreter_FOUND)
         endforeach()
     endforeach()
 
-    # Architectural guard: no LLVM header may appear outside backend/llvm/.
+    # Architectural guards: no LLVM header may appear outside backend/llvm/, and nothing
+    # of the C++ front end in the tools.
     add_test(NAME layering
              COMMAND ${Python3_EXECUTABLE}
                      "${CMAKE_SOURCE_DIR}/tools/check_layering.py"
@@ -116,6 +117,15 @@ if(Python3_Interpreter_FOUND)
                          --anvil $<TARGET_FILE:anvil>
                          --workdir "${CMAKE_CURRENT_BINARY_DIR}/repl")
     endif()
+
+    # What the tools know about Anvil they ask the compiler (D-0046): the formatter's
+    # rules, the answers to the other questions, and that there always is an answer.
+    add_test(NAME tool.query
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tool/query_test.py"
+                     --anvilc1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/query")
 
     # The `anvil` command, end to end, and the formatter over every source here.
     add_test(NAME tool.anvil

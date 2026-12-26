@@ -5,6 +5,7 @@ module platform
 # ANVIL_PATH, because Anvil has no conditional compilation (D-0038).
 
 use std.buf
+use std.mem
 
 SEPARATOR :: 47                 # '/'
 
@@ -14,6 +15,7 @@ readlink :: extern fn(path: ^u8, out: ^u8, size: usize) -> isize
 mkstemp :: extern fn(template: ^u8) -> i32
 putenv :: extern fn(assignment: ^u8) -> i32
 getenv :: extern fn(name: ^u8) -> ^u8
+realpath :: extern fn(path: ^u8, out: ^u8) -> ^u8
 fork :: extern fn() -> i32
 execvp :: extern fn(program: ^u8, argv: ^^u8) -> i32
 waitpid :: extern fn(pid: i32, status: ^i32, options: i32) -> i32
@@ -54,6 +56,22 @@ executable_path :: fn(out: ^buf.ByteBuf) -> bool {
     out^.len = cast(usize, got)
     out^.data[out^.len] = 0
     return true
+}
+
+# Appends the one spelling that every path to the same file has, or `path` itself
+# when there is no such file.
+real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+    found := realpath(path, cast(^u8, cast(usize, 0)))
+    from := found
+    if cast(usize, found) == 0 {
+        from = path
+    }
+    i := 0
+    while from[i] != 0 {
+        buf.push(out, from[i])
+        i += 1
+    }
+    mem.free(found)
 }
 
 # Creates a new empty file in the temporary directory and gives its path,

@@ -10,6 +10,7 @@ different one.
 | `main.anv` | the driver |
 | `token`, `lexer`, `ast`, `parser`, `loader`, `types`, `sema`, `mir`, `lower` | the front end, one module per stage |
 | `diag`, `messages`, `suggest` | diagnostics; every message text is in `messages.anv` |
+| `query`, `format`, `json` | answers for `anvil`, the language server and the REPL, and the formatter (D-0046) |
 | `sink` | collects printed output |
 | `platform/windows`, `platform/macos`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
 

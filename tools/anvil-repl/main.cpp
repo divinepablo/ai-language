@@ -29,7 +29,7 @@ int main() {
     std::string error;
     auto session = std::make_unique<Session>(error);
     if (!error.empty()) {
-        std::fprintf(stderr, "anvil: cannot run code on this machine: %s\n", error.c_str());
+        std::fprintf(stderr, "anvil: %s\n", error.c_str());
         return 1;
     }
     if (interactive)
@@ -73,7 +73,7 @@ int main() {
 
         bool abandoned = !entry.empty() && line.empty() && interactive;
         entry += line + "\n";
-        if (!abandoned && isIncomplete(entry))
+        if (!abandoned && session->isIncomplete(entry))
             continue;
         if (!abandoned) {
             Session::Result result = session->eval(entry);

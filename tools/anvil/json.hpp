@@ -1,7 +1,7 @@
 #pragma once
 
-// Just enough JSON for the language server protocol: a value type, a parser that
-// rejects malformed input, and a compact writer.
+// Just enough JSON for the language server protocol and for the compiler's answers: a value
+// type, a parser that rejects malformed input, and a compact writer.
 
 #include <cstdint>
 #include <map>
@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace anvil::lsp {
+namespace anvil::tool {
 
 class Json {
   public:
@@ -41,6 +41,7 @@ class Json {
     const std::string& str() const;
     double number() const;
     const Array& array() const;
+    const Json& at(size_t index) const; // of an array
 
   private:
     void write(std::string& out) const;
@@ -48,4 +49,4 @@ class Json {
     std::variant<std::monostate, bool, double, std::string, Array, Object> value_;
 };
 
-} // namespace anvil::lsp
+} // namespace anvil::tool

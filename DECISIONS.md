@@ -1409,6 +1409,53 @@ spellings differ, but no longer fails on a literal with more than six digits.
 
 ---
 
+## D-0046 — The tools ask `anvilc1`
+
+**Context.** `anvil`, `anvil-lsp` and `anvil-repl` were linked against the C++ front
+end. As long as they are, every change to the language has to be made twice, and Stage 0
+cannot be frozen. They could be rewritten in Anvil, or go on as C++ programs that get
+what they know about Anvil from Stage 1.
+
+**Decision.** The second. Most of their code is processes, Git, JSON-RPC, HTML and the
+JIT, none of which is about the language. What is about the language is now
+`anvilc1 query <kind> <file>`, which prints one JSON object. `self-host/query.anv`
+describes the questions: `outline`, `format`, `index`, `names`, `statements`, `mir`.
+
+- **A question is a process.** The largest files here take under 20 ms, so a server that
+  stays up would gain little, and a compiler that crashes on half-typed code costs the
+  editor one answer and not the session.
+- **Answers are about names and places, not syntax trees.** A tool that walked the tree
+  would have to know what it means, which is the second front end again.
+- **The formatter is part of the compiler now,** in `self-host/format.anv`. It works on
+  tokens and needs nothing that a tool has.
+- **`--overlay <path> <contents>` stands in for a file,** for unsaved buffers and for the
+  REPL's entries. Contents go through files because a command line is too short. The
+  language server passes only files that differ from what is on disk.
+- **There is an answer for any input,** with exit code 0. After a syntax error the rest is
+  still checked, silently, as in D-0034.
+- **The REPL reads MIR as text** and gives it to the JIT, as `--from-mir` does. Its session
+  works as in D-0036.
+- **`query` is not in the usage text,** and its answers may change with any version. It is
+  between programs that are built and shipped together.
+
+**What stays in C++.** The three programs, the backend, and the reader of MIR text.
+`layering` fails when a file under `tools/` includes the C++ lexer, parser, sema, loader
+or lowering. The playground still runs `anvilc`; it uses nothing that is Stage 0's alone.
+
+**Consequences.** The tools need `anvilc1` next to them, and `ANVILC` now has to name a
+Stage 1 compiler. `anvil fmt` is slower by about 2 ms for a file and the REPL by about
+10 ms for an entry, measured on Linux. The loader's overlay and the C++ formatter are gone.
+
+**Verification.** `tool.query` tests the answers, and asks all six questions about 300
+damaged sources. The existing tests of the three tools pass unchanged. Before the C++
+versions were removed, old and new were compared directly: the formatter on 9,500 files,
+most of them damaged, without a difference; the language server on 2,200 files and
+400,000 questions, where the only differences were in damaged files, and in most of them
+the new one knew more; the reference page, byte for byte; and a REPL session of 100
+entries, the same but for addresses.
+
+---
+
 ## D-0047 — Tests on GitHub; macOS (2026-12-26)
 
 **Context.** The charter promises Linux, macOS and Windows. The suite was run by hand, on

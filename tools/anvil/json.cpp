@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
-namespace anvil::lsp {
+namespace anvil::tool {
 
 namespace {
 
@@ -267,6 +267,11 @@ const Json::Array& Json::array() const {
     return items ? *items : empty;
 }
 
+const Json& Json::at(size_t index) const {
+    static const Json null;
+    return index < array().size() ? array()[index] : null;
+}
+
 std::string Json::dump() const {
     std::string out;
     write(out);
@@ -308,4 +313,4 @@ void Json::write(std::string& out) const {
     }
 }
 
-} // namespace anvil::lsp
+} // namespace anvil::tool

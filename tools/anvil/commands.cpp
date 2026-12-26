@@ -1,11 +1,10 @@
 #include "commands.hpp"
 
+#include "compiler.hpp"
 #include "docs.hpp"
-#include "format.hpp"
 #include "manifest.hpp"
 
-#include "anvil/loader/module_loader.hpp"
-#include "anvil/parser/parser.hpp"
+#include "anvil/diagnostics/source_manager.hpp"
 #include "anvil/platform/platform.hpp"
 
 #include <algorithm>
@@ -41,17 +40,6 @@ struct Target {
     fs::path buildDir;
     std::vector<fs::path> searchDirs; // for imports, beyond the file's own directory
 };
-
-void useSearchPath(const std::vector<fs::path>& dirs) {
-    static const std::string inherited = [] {
-        const char* env = std::getenv("ANVIL_PATH");
-        return std::string(env ? env : "");
-    }();
-    std::string joined;
-    for (const fs::path& dir : dirs)
-        joined += dir.string() + ";";
-    platform::setEnvironment("ANVIL_PATH", joined + inherited);
-}
 
 /// Deletes a clone. Git marks its objects read-only, which stops Windows from deleting them.
 void removeClone(const fs::path& dir) {
@@ -154,9 +142,9 @@ int resolveTarget(const std::string& fileArg, Target& target) {
 }
 
 std::string compiler() {
-    std::string found = platform::findTool("anvilc", "ANVILC");
+    std::string found = findCompiler();
     if (found.empty())
-        std::fputs("anvil: cannot find 'anvilc'; it belongs next to 'anvil' or on PATH\n", stderr);
+        std::fprintf(stderr, "anvil: %s\n", NoCompiler);
     return found;
 }
 
@@ -398,51 +386,60 @@ struct TestFile {
     std::vector<std::string> tests;
 };
 
+void printErrors(const Json& answer) {
+    std::string text = errorText(answer) + errorTotal(answer["diagnostics"].array().size());
+    std::fputs(text.c_str(), stderr);
+}
+
+uint32_t lineOf(const fs::path& path, uint32_t offset) {
+    SourceManager sources;
+    auto file = sources.addFileFromDisk(path.string());
+    return file ? sources.lineCol(*file, offset).line : 0;
+}
+
 /// Finds the tests in one file. Returns false on a problem worth stopping for.
 bool discover(const fs::path& path, const std::string& filter, TestFile& out) {
-    SourceManager sources;
-    DiagnosticEngine diags(sources);
-    auto file = sources.addFileFromDisk(path.string());
-    if (!file) {
-        std::fprintf(stderr, "anvil: cannot read %s\n", path.string().c_str());
+    std::string error;
+    auto outline = ask("outline", path, error);
+    if (!outline) {
+        failure(error);
         return false;
     }
-    ast::SourceFile unit = Parser(sources, *file, diags).parseFile();
-    if (diags.hadError()) {
-        std::fputs(diags.renderAll().c_str(), stderr);
+    if (hasErrors(*outline)) {
+        printErrors(*outline);
         return false;
     }
 
     out.path = path;
-    for (const ast::Decl& decl : unit.decls) {
-        const auto* fn = std::get_if<ast::FnDecl>(&decl.node);
-        if (!fn || !fn->body || fn->name.rfind("test_", 0) != 0)
+    for (const Json& declaration : (*outline)["declarations"].array()) {
+        const std::string& name = declaration["name"].str();
+        if (declaration["kind"].str() != "function" || declaration["body"].isNull() ||
+            name.rfind("test_", 0) != 0)
             continue;
-        if (!fn->params.empty() || fn->returnType) {
-            LineCol at = sources.lineCol(*file, fn->nameSpan.begin);
+        if (declaration["parameters"].number() != 0 || !declaration["returns"].isNull()) {
             std::fprintf(stderr,
                          "anvil: %s:%u: '%s' is not run: a test takes no parameters and "
                          "returns nothing\n",
-                         displayPath(path).c_str(), at.line, fn->name.c_str());
+                         displayPath(path).c_str(),
+                         lineOf(path, Range(declaration["nameSpan"]).begin), name.c_str());
             return false;
         }
-        std::string full = path.stem().string() + "." + fn->name;
+        std::string full = path.stem().string() + "." + name;
         if (full.find(filter) != std::string::npos)
-            out.tests.push_back(fn->name);
+            out.tests.push_back(name);
     }
     if (out.tests.empty())
         return true;
 
     // The runner imports the file by module name, so the two have to agree.
-    fs::path expected;
-    for (size_t i = 0; i < unit.moduleName.size(); ++i) {
-        out.module += (i ? "." : "") + unit.moduleName[i];
-        expected /= unit.moduleName[i];
+    out.module = (*outline)["files"].at(0)["module"].str();
+    fs::path expected, base = fs::absolute(path);
+    for (size_t begin = 0, end = 0; end != std::string::npos; begin = end + 1) {
+        end = out.module.find('.', begin);
+        expected /= out.module.substr(begin, end - begin);
+        base = base.parent_path();
     }
     expected += ".anv";
-    fs::path base = fs::absolute(path);
-    for (size_t i = 0; i < unit.moduleName.size(); ++i)
-        base = base.parent_path();
     std::error_code ec;
     if (!fs::equivalent(base / expected, path, ec)) {
         std::fprintf(stderr,
@@ -599,26 +596,23 @@ int cmdFmt(const Args& given) {
     int changed = 0;
     bool broken = false;
     for (const fs::path& path : files) {
-        SourceManager sources;
-        DiagnosticEngine diags(sources);
-        auto id = sources.addFileFromDisk(path.string());
-        if (!id) {
-            std::fprintf(stderr, "anvil: cannot read %s\n", path.string().c_str());
+        std::string error;
+        auto answer = ask("format", path, error);
+        if (!answer || hasErrors(*answer)) {
+            if (answer)
+                printErrors(*answer);
+            else
+                failure(error);
             broken = true;
             continue;
         }
-        auto formatted = formatSource(sources, *id, diags);
-        if (!formatted) {
-            std::fputs(diags.renderAll().c_str(), stderr);
-            broken = true;
-            continue;
-        }
-        if (*formatted == readFile(path))
+        const std::string& formatted = (*answer)["formatted"].str();
+        if (formatted == readFile(path))
             continue;
         ++changed;
         std::printf("%s%s\n", checkOnly ? "needs formatting: " : "formatted ",
                     displayPath(path).c_str());
-        if (!checkOnly && !writeFile(path, *formatted)) {
+        if (!checkOnly && !writeFile(path, formatted)) {
             std::fprintf(stderr, "anvil: cannot write %s\n", path.string().c_str());
             broken = true;
         }
@@ -718,20 +712,22 @@ int cmdDoc(const Args& given) {
                 dependencies.files.push_back(file);
         groups.push_back(std::move(dependencies));
     }
-    auto stdlib = findStdlib();
-    if (!stdlib)
+    fs::path stdlib;
+    std::error_code ec;
+    for (const fs::path& dir : platform::standardLibraryDirs())
+        if (stdlib.empty() && fs::is_directory(dir / "std", ec))
+            stdlib = dir.lexically_normal();
+    if (stdlib.empty())
         return failure("cannot find the standard library; it belongs next to 'anvil'");
-    groups.push_back({"Standard library", sourcesUnder(*stdlib)});
+    groups.push_back({"Standard library", sourcesUnder(stdlib)});
 
-    SourceManager sources;
-    DiagnosticEngine diags(sources);
-    auto page = renderDocs(title, groups, sources, diags);
+    std::string errors;
+    auto page = renderDocs(title, groups, errors);
     if (!page) {
-        std::fputs(diags.renderAll().c_str(), stderr);
+        std::fputs(errors.c_str(), stderr);
         return 1;
     }
     fs::path file = (out.empty() ? base / "build" / "doc" : out) / "index.html";
-    std::error_code ec;
     fs::create_directories(file.parent_path(), ec);
     if (!writeFile(file, *page))
         return failure("cannot write " + file.string());

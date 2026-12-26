@@ -1,0 +1,1291 @@
+module query
+
+# What the tools ask the compiler (D-0046):
+#
+#     anvilc1 query <kind> <file> [--at=<offset>] [--overlay <path> <contents>]...
+#
+# `anvil`, the language server and the REPL know nothing about Anvil themselves.
+# They run this and read the answer, one JSON object on stdout. The exit code is 0
+# whenever there is an answer, also for a file full of errors.
+#
+#   outline      one file, without its imports: its tokens and declarations
+#   format       one file, laid out by format.anv
+#   index        a program: every name in the root file and what it refers to
+#   names        a program: what could stand at --at in the root file, where the
+#                caller has put a placeholder name
+#   statements   a program: the statements of the root file's last function, with
+#                their types
+#   mir          a program: its MIR text, as --emit=mir --checks gives it
+#
+# Offsets are bytes. A span within the file asked about is [begin, end]; one that
+# can be anywhere is [file, begin, end], where `file` counts in "files".
+#
+# A file with syntax errors is still answered about as far as it was understood.
+# As in a compilation, only its syntax errors are reported then.
+
+use std.buf
+use std.mem
+use ast
+use diag
+use format
+use json
+use lexer
+use loader
+use lower
+use messages
+use mir
+use parser
+use sema
+use sink
+use token
+use types
+
+Q_OUTLINE    :: 0
+Q_FORMAT     :: 1
+Q_INDEX      :: 2
+Q_NAMES      :: 3
+Q_STATEMENTS :: 4
+Q_MIR        :: 5
+
+# What `Request.at` is without an --at.
+NOWHERE :: 18446744073709551615
+
+Request :: struct {
+    kind: i32
+    path: ^u8
+    at: usize
+    overlays: ^loader.Overlay
+    overlay_count: usize
+}
+
+# The number behind a query's name, or -1.
+kind_of :: fn(name: str) -> i32 {
+    if same(name, "outline") { return Q_OUTLINE }
+    if same(name, "format") { return Q_FORMAT }
+    if same(name, "index") { return Q_INDEX }
+    if same(name, "names") { return Q_NAMES }
+    if same(name, "statements") { return Q_STATEMENTS }
+    if same(name, "mir") { return Q_MIR }
+    return -1
+}
+
+same :: fn(a: str, b: str) -> bool {
+    return loader.bytes_equal(a.ptr, 0, a.len, b.ptr, 0, b.len)
+}
+
+Query :: struct {
+    w: json.Writer
+    out: buf.ByteBuf        # the answer
+    arena: ast.Arena
+    table: types.Table
+    ck: sema.Checker
+    program: loader.Program
+    diags: ^diag.Engine
+    at: usize
+    # Entities (see write_index) are numbered from 1 in the order they are first
+    # referred to. They collect here, because the references are written first.
+    entities: buf.ByteBuf
+    entity_count: u32
+    symbol_entity: ^u32     # by symbol
+    type_entity: ^u32       # by type, for those that are not a declaration
+}
+
+# Answers a request on the sink.
+run :: fn(r: ^Request, d: ^diag.Engine) {
+    q: Query
+    q.out = buf.new_buf()
+    q.w = json.new_writer(&q.out)
+    q.diags = d
+    q.at = r^.at
+    q.arena = ast.new_arena()
+    q.program = loader.new_program(&q.arena, d)
+    q.program.overlays = r^.overlays
+    q.program.overlay_count = r^.overlay_count
+    q.program.implied = true
+
+    implicit := ""
+    if r^.kind == Q_MIR {
+        implicit = lower.runtime_module()
+    }
+    json.open(&q.w, '{')
+    if r^.kind == Q_OUTLINE || r^.kind == Q_FORMAT {
+        if loader.load_root(&q.program, r^.path) {
+            if r^.kind == Q_OUTLINE {
+                write_outline(&q)
+            } else {
+                write_formatted(&q)
+            }
+        }
+    } else if loader.load(&q.program, r^.path, implicit) {
+        check(&q)
+        if r^.kind == Q_INDEX { write_index(&q) }
+        if r^.kind == Q_NAMES { write_names(&q) }
+        if r^.kind == Q_STATEMENTS { write_statements(&q) }
+        if r^.kind == Q_MIR { write_mir(&q) }
+    }
+    write_files(&q)
+    write_diagnostics(&q)
+    json.close(&q.w, '}')
+    sink.print(buf.view(&q.out))
+    sink.newline()
+}
+
+# The compiler stops at syntax errors. Here the rest of the program is checked all
+# the same, but what that reports is not shown.
+check :: fn(q: ^Query) {
+    reports := q^.diags
+    unreported := diag.new_engine()
+    if q^.diags^.errors > 0 {
+        reports = &unreported
+    }
+    q^.table = types.new_table()
+    q^.ck = sema.new_checker(&q^.arena, &q^.table, reports)
+    sema.run(&q^.ck)
+    sema.enter_module(&q^.ck, 0)
+}
+
+# --- small helpers ---------------------------------------------------------
+
+window :: fn(src: ^u8, begin: usize, end: usize) -> str {
+    s: str
+    s.ptr = src + begin
+    if end > begin {
+        s.len = end - begin
+    }
+    return s
+}
+
+node :: fn(q: ^Query, index: u32) -> ^ast.Node {
+    return q^.arena.nodes + cast(usize, index)
+}
+
+kid :: fn(q: ^Query, n: ^ast.Node, i: usize) -> u32 {
+    return ast.kid_at(&q^.arena, n, i)
+}
+
+# The tree node of the file asked about.
+root :: fn(q: ^Query) -> ^ast.Node {
+    return node(q, ast.unit_at(&q^.arena, 0)^.root)
+}
+
+root_src :: fn(q: ^Query) -> ^u8 {
+    return ast.unit_at(&q^.arena, 0)^.src
+}
+
+name_of :: fn(q: ^Query, n: ^ast.Node) -> str {
+    return window(root_src(q), n^.name_begin, n^.name_begin + n^.name_len)
+}
+
+is_space :: fn(c: u8) -> bool {
+    return c == ' ' || c == '\t' || c == '\r' || c == '\n'
+}
+
+trimmed :: fn(s: str) -> str {
+    t := s
+    while t.len > 0 {
+        if !is_space(t[t.len - 1]) {
+            break
+        }
+        t.len -= 1
+    }
+    while t.len > 0 {
+        if !is_space(t[0]) {
+            break
+        }
+        t.ptr = t.ptr + 1
+        t.len -= 1
+    }
+    return t
+}
+
+write_span :: fn(q: ^Query, begin: usize, end: usize) {
+    json.open(&q^.w, '[')
+    json.number(&q^.w, cast(u64, begin))
+    json.number(&q^.w, cast(u64, end))
+    json.close(&q^.w, ']')
+}
+
+write_place :: fn(w: ^json.Writer, file: u32, begin: usize, end: usize) {
+    json.open(w, '[')
+    json.number(w, cast(u64, file))
+    json.number(w, cast(u64, begin))
+    json.number(w, cast(u64, end))
+    json.close(w, ']')
+}
+
+# --- doc comments (D-0037) -------------------------------------------------
+
+line_begin :: fn(src: ^u8, offset: usize) -> usize {
+    begin := offset
+    while begin > 0 {
+        if src[begin - 1] == '\n' {
+            break
+        }
+        begin -= 1
+    }
+    return begin
+}
+
+line_end :: fn(src: ^u8, len: usize, offset: usize) -> usize {
+    end := offset
+    while end < len {
+        if src[end] == '\n' {
+            break
+        }
+        end += 1
+    }
+    return end
+}
+
+is_comment :: fn(line: str) -> bool {
+    if line.len == 0 {
+        return false
+    }
+    return line[0] == '#'
+}
+
+# Adds a comment line to what is there, without its '#'.
+push_comment :: fn(out: ^buf.ByteBuf, line: str, first: bool) {
+    if !first {
+        buf.push(out, '\n')
+    }
+    skip := cast(usize, 1)
+    if line.len > 1 {
+        if line[1] == ' ' {
+            skip = 2
+        }
+    }
+    buf.push_str(out, window(line.ptr, skip, line.len))
+}
+
+# The comment lines directly above the declaration at `offset`.
+doc_above :: fn(src: ^u8, offset: usize, out: ^buf.ByteBuf) {
+    declared := line_begin(src, offset)
+    begin := declared
+    while begin > 0 {
+        above := line_begin(src, begin - 1)
+        if !is_comment(trimmed(window(src, above, begin - 1))) {
+            break
+        }
+        begin = above
+    }
+    first := true
+    while begin < declared {
+        end := line_end(src, declared, begin)
+        push_comment(out, trimmed(window(src, begin, end)), first)
+        first = false
+        begin = end + 1
+    }
+}
+
+# What a file says about itself: the comment above 'module', or else the one below
+# it that a blank line separates from the first declaration.
+module_doc :: fn(q: ^Query, out: ^buf.ByteBuf) {
+    src := root_src(q)
+    len := q^.program.units^.bytes.len
+    header := root(q)^.qual_begin
+    doc_above(src, header, out)
+    if out^.len > 0 {
+        return
+    }
+    begin := line_end(src, len, header) + 1
+    while begin < len {
+        if trimmed(window(src, begin, line_end(src, len, begin))).len > 0 {
+            break
+        }
+        begin = line_end(src, len, begin) + 1
+    }
+    first := true
+    while begin < len {
+        end := line_end(src, len, begin)
+        line := trimmed(window(src, begin, end))
+        if !is_comment(line) {
+            if line.len > 0 {
+                out^.len = 0            # it belongs to a declaration
+            }
+            return
+        }
+        push_comment(out, line, first)
+        first = false
+        begin = end + 1
+    }
+}
+
+write_doc :: fn(w: ^json.Writer, src: ^u8, offset: usize) {
+    doc := buf.new_buf()
+    doc_above(src, offset, &doc)
+    if doc.len > 0 {
+        json.key(w, "doc")
+        json.string(w, buf.view(&doc))
+    }
+    buf.release(&doc)
+}
+
+# --- files and diagnostics -------------------------------------------------
+
+write_files :: fn(q: ^Query) {
+    json.key(&q^.w, "files")
+    json.open(&q^.w, '[')
+    for i in cast(usize, 0)..q^.arena.unit_count {
+        u := ast.unit_at(&q^.arena, cast(u32, i))
+        f := node(q, u^.root)
+        json.open(&q^.w, '{')
+        json.key(&q^.w, "path")
+        json.string(&q^.w, loader.unit(&q^.program, i)^.path)
+        json.key(&q^.w, "module")
+        json.string(&q^.w, window(u^.src, u^.name_begin, u^.name_begin + u^.name_len))
+        if f^.qual_len > 0 {
+            json.key(&q^.w, "header")
+            write_span(q, f^.qual_begin, f^.qual_begin + f^.qual_len)
+        }
+        json.key(&q^.w, "uses")
+        json.open(&q^.w, '[')
+        for k in cast(usize, 0)..cast(usize, f^.aux) {
+            use_node := node(q, kid(q, f, k))
+            json.open(&q^.w, '{')
+            json.key(&q^.w, "module")
+            json.string(&q^.w, window(u^.src, use_node^.name_begin,
+                                      use_node^.name_begin + use_node^.name_len))
+            json.key(&q^.w, "span")
+            write_span(q, use_node^.begin, use_node^.end)
+            json.close(&q^.w, '}')
+        }
+        json.close(&q^.w, ']')
+        json.close(&q^.w, '}')
+    }
+    json.close(&q^.w, ']')
+}
+
+write_entry :: fn(q: ^Query, e: ^diag.Entry) {
+    json.key(&q^.w, "message")
+    json.string(&q^.w, diag.message_of(q^.diags, e))
+    if e^.file != 0 {
+        json.key(&q^.w, "span")
+        write_place(&q^.w, e^.file - 1, e^.begin, e^.end)
+    }
+}
+
+write_diagnostics :: fn(q: ^Query) {
+    d := q^.diags
+    text := buf.new_buf()
+    json.key(&q^.w, "diagnostics")
+    json.open(&q^.w, '[')
+    i := cast(usize, 0)
+    while i < d^.count {
+        end := diag.group_end(d, i)
+        json.open(&q^.w, '{')
+        write_entry(q, d^.entries + i)
+        json.key(&q^.w, "code")
+        text.len = 0
+        diag.write_code(&text, d^.entries[i].code)
+        json.string(&q^.w, buf.view(&text))
+        # As the compiler prints it, for the terminal.
+        json.key(&q^.w, "text")
+        text.len = 0
+        diag.render_group(d, i, end, &text)
+        json.string(&q^.w, buf.view(&text))
+        json.key(&q^.w, "help")
+        json.open(&q^.w, '[')
+        for k in i..end {
+            if d^.entries[k].kind == diag.E_HELP {
+                json.string(&q^.w, diag.message_of(d, d^.entries + k))
+            }
+        }
+        json.close(&q^.w, ']')
+        json.key(&q^.w, "notes")
+        json.open(&q^.w, '[')
+        for k in i..end {
+            if d^.entries[k].kind == diag.E_NOTE {
+                json.open(&q^.w, '{')
+                write_entry(q, d^.entries + k)
+                json.close(&q^.w, '}')
+            }
+        }
+        json.close(&q^.w, ']')
+        json.close(&q^.w, '}')
+        i = end
+    }
+    json.close(&q^.w, ']')
+    buf.release(&text)
+}
+
+# --- outline and format ----------------------------------------------------
+
+write_outline :: fn(q: ^Query) {
+    lx := &q^.program.units^.lx
+    json.key(&q^.w, "tokens")
+    json.open(&q^.w, '[')
+    for i in cast(usize, 0)..lx^.count {
+        t := lx^.tokens + i
+        json.open(&q^.w, '[')
+        json.number(&q^.w, cast(u64, t^.begin))
+        json.number(&q^.w, cast(u64, t^.end))
+        json.string(&q^.w, token.name_of(t^.kind))
+        json.close(&q^.w, ']')
+    }
+    json.close(&q^.w, ']')
+
+    doc := buf.new_buf()
+    module_doc(q, &doc)
+    json.key(&q^.w, "doc")
+    json.string(&q^.w, buf.view(&doc))
+    buf.release(&doc)
+    write_declarations(q)
+}
+
+write_declarations :: fn(q: ^Query) {
+    json.key(&q^.w, "declarations")
+    json.open(&q^.w, '[')
+    f := root(q)
+    for i in cast(usize, f^.aux)..cast(usize, f^.nkids) {
+        write_declaration(q, kid(q, f, i))
+    }
+    json.close(&q^.w, ']')
+}
+
+declaration_kind :: fn(k: u32) -> str {
+    if k == ast.N_FN { return "function" }
+    if k == ast.N_STRUCT { return "struct" }
+    if k == ast.N_CHOICE { return "choice" }
+    if k == ast.N_CONST { return "constant" }
+    return "variable"
+}
+
+write_named :: fn(q: ^Query, kind: str, n: ^ast.Node, begin: usize, end: usize) {
+    json.key(&q^.w, "kind")
+    json.string(&q^.w, kind)
+    json.key(&q^.w, "name")
+    json.string(&q^.w, name_of(q, n))
+    json.key(&q^.w, "nameSpan")
+    write_span(q, n^.name_begin, n^.name_begin + n^.name_len)
+    json.key(&q^.w, "span")
+    write_span(q, begin, end)
+}
+
+write_declaration :: fn(q: ^Query, index: u32) {
+    n := node(q, index)
+    named := n
+    if n^.kind == ast.N_GLOBAL {
+        named = node(q, kid(q, n, 0))
+    }
+    json.open(&q^.w, '{')
+    write_named(q, declaration_kind(n^.kind), named, n^.begin, n^.end)
+    write_doc(&q^.w, root_src(q), n^.begin)
+    if n^.kind == ast.N_FN {
+        if n^.aux == 1 {
+            json.key(&q^.w, "extern")
+            json.yes(&q^.w)
+        }
+        json.key(&q^.w, "parameters")
+        json.number(&q^.w, cast(u64, n^.nkids - 2))
+        if kid(q, n, 0) != 0 {
+            json.key(&q^.w, "returns")
+            json.yes(&q^.w)
+        }
+        if kid(q, n, 1) != 0 {
+            json.key(&q^.w, "body")
+            write_span(q, node(q, kid(q, n, 1))^.begin, node(q, kid(q, n, 1))^.end)
+        }
+    }
+    if n^.kind == ast.N_STRUCT || n^.kind == ast.N_CHOICE {
+        json.key(&q^.w, "members")
+        json.open(&q^.w, '[')
+        for i in cast(usize, 0)..cast(usize, n^.nkids) {
+            one := node(q, kid(q, n, i))
+            json.open(&q^.w, '{')
+            if one^.kind == ast.N_FIELDDEF {
+                type_node := node(q, kid(q, one, 0))
+                write_named(q, "field", one, one^.name_begin, type_node^.end)
+            } else {
+                write_named(q, "case", one, one^.name_begin, one^.name_begin + one^.name_len)
+            }
+            json.close(&q^.w, '}')
+        }
+        json.close(&q^.w, ']')
+    }
+    json.close(&q^.w, '}')
+}
+
+write_formatted :: fn(q: ^Query) {
+    if q^.diags^.errors > 0 {
+        return
+    }
+    text := buf.new_buf()
+    if format.run(&q^.program.units^.lx, &text) {
+        json.key(&q^.w, "formatted")
+        json.string(&q^.w, buf.view(&text))
+    } else {
+        diag.error(q^.diags, messages.M_FORMATTER_BUG, 1, 0, 0)
+    }
+    buf.release(&text)
+}
+
+# --- describing what a name refers to --------------------------------------
+
+unit_src :: fn(q: ^Query, unit: u32) -> ^u8 {
+    return ast.unit_at(&q^.arena, unit)^.src
+}
+
+is_builtin :: fn(q: ^Query, s: ^sema.Symbol) -> bool {
+    return s^.name_src == q^.ck.builtin_names
+}
+
+symbol_name :: fn(s: ^sema.Symbol) -> str {
+    return window(s^.name_src, s^.name_begin, s^.name_begin + s^.name_len)
+}
+
+# The name of a field or case, which its declaration has at `at`.
+member_text :: fn(q: ^Query, m: ^types.Member, b: ^buf.ByteBuf) {
+    buf.push_str(b, types.pool_name(&q^.table, m^.name_begin, m^.name_len))
+    buf.push_str(b, ": ")
+    types.write_type(&q^.table, m^.type, b)
+}
+
+case_text :: fn(q: ^Query, one: ^types.CaseInfo, b: ^buf.ByteBuf) {
+    buf.push_str(b, types.pool_name(&q^.table, one^.name_begin, one^.name_len))
+    for i in cast(usize, 0)..cast(usize, one^.nmembers) {
+        if i == 0 {
+            buf.push(b, '(')
+        } else {
+            buf.push_str(b, ", ")
+        }
+        member_text(q, q^.table.members + cast(usize, one^.members) + i, b)
+    }
+    if one^.nmembers > 0 {
+        buf.push(b, ')')
+    }
+}
+
+# A symbol's declaration as Anvil source. A function's body is left out; most else
+# is best shown exactly as it was written.
+symbol_text :: fn(q: ^Query, s: ^sema.Symbol, b: ^buf.ByteBuf) {
+    if s^.kind == sema.SYM_MODULE {
+        u := ast.unit_at(&q^.arena, s^.module_unit)
+        buf.push_str(b, "module ")
+        buf.push_str(b, window(u^.src, u^.name_begin, u^.name_begin + u^.name_len))
+        return
+    }
+    if s^.kind == sema.SYM_VAR || s^.kind == sema.SYM_PARAM || is_builtin(q, s) {
+        buf.push_str(b, symbol_name(s))
+        buf.push_str(b, ": ")
+        types.write_type(&q^.table, s^.type, b)
+        return
+    }
+    decl := s^.decl_node
+    if s^.kind == sema.SYM_FN {
+        decl = s^.fn_node
+    } else if s^.kind == sema.SYM_TYPENAME {
+        decl = types.at(&q^.table, s^.type)^.decl
+    }
+    n := node(q, decl)
+    end := n^.end
+    if s^.kind == sema.SYM_FN {
+        if kid(q, n, 1) != 0 {
+            end = node(q, kid(q, n, 1))^.begin
+        }
+    }
+    buf.push_str(b, trimmed(window(s^.name_src, n^.begin, end)))
+    if s^.kind == sema.SYM_CONST {
+        buf.push_str(b, "  # ")
+        types.write_type(&q^.table, s^.type, b)
+    }
+}
+
+# --- the index -------------------------------------------------------------
+# "occurrences" has [begin, end, entity] for every name in the root file, and for
+# its literals. "entities" says what they are:
+#
+#   text         the declaration as Anvil source
+#   definition   where its name is declared; built-in things have none
+#   doc          the comment above that
+
+# Writes an entity and gives its number.
+add_entity :: fn(q: ^Query, text: ^buf.ByteBuf, file: u32, begin: usize, end: usize,
+                 defined: bool) -> u32 {
+    w := json.new_writer(&q^.entities)
+    w.comma = q^.entity_count > 0
+    json.open(&w, '{')
+    json.key(&w, "text")
+    json.string(&w, buf.view(text))
+    if defined {
+        json.key(&w, "definition")
+        write_place(&w, file, begin, end)
+        write_doc(&w, unit_src(q, file), begin)
+    }
+    json.close(&w, '}')
+    buf.release(text)
+    q^.entity_count += 1
+    return q^.entity_count
+}
+
+add_occurrence :: fn(q: ^Query, begin: usize, end: usize, entity: u32) {
+    if end <= begin || entity == 0 {
+        return
+    }
+    json.open(&q^.w, '[')
+    json.number(&q^.w, cast(u64, begin))
+    json.number(&q^.w, cast(u64, end))
+    json.number(&q^.w, cast(u64, entity - 1))
+    json.close(&q^.w, ']')
+}
+
+at_name :: fn(q: ^Query, n: ^ast.Node, entity: u32) {
+    add_occurrence(q, n^.name_begin, n^.name_begin + n^.name_len, entity)
+}
+
+entity_of :: fn(q: ^Query, id: u32) -> u32 {
+    if id == 0 {
+        return 0
+    }
+    slot := q^.symbol_entity + cast(usize, id)
+    if slot^ == 0 {
+        s := sema.sym(&q^.ck, id)
+        text := buf.new_buf()
+        symbol_text(q, s, &text)
+        if s^.kind == sema.SYM_MODULE {
+            f := node(q, ast.unit_at(&q^.arena, s^.module_unit)^.root)
+            slot^ = add_entity(q, &text, s^.module_unit, f^.qual_begin,
+                               f^.qual_begin + f^.qual_len, true)
+        } else {
+            slot^ = add_entity(q, &text, s^.unit, s^.name_begin,
+                               s^.name_begin + s^.name_len, !is_builtin(q, s))
+        }
+    }
+    return slot^
+}
+
+# A type by itself: what a literal is, or `str`.
+entity_of_type :: fn(q: ^Query, id: u32) -> u32 {
+    if id == types.TY_NONE || id == types.TY_ERROR {
+        return 0
+    }
+    t := types.at(&q^.table, id)
+    if t^.decl != 0 {
+        return entity_of(q, q^.ck.node_syms[cast(usize, t^.decl)])
+    }
+    slot := q^.type_entity + cast(usize, id)
+    if slot^ == 0 {
+        text := buf.new_buf()
+        types.write_type(&q^.table, id, &text)
+        slot^ = add_entity(q, &text, 0, 0, 0, false)
+    }
+    return slot^
+}
+
+entity_of_member :: fn(q: ^Query, unit: u32, m: ^types.Member) -> u32 {
+    text := buf.new_buf()
+    member_text(q, m, &text)
+    return add_entity(q, &text, unit, m^.at, m^.at + m^.name_len, true)
+}
+
+entity_of_case :: fn(q: ^Query, unit: u32, one: ^types.CaseInfo) -> u32 {
+    text := buf.new_buf()
+    case_text(q, one, &text)
+    return add_entity(q, &text, unit, one^.at, one^.at + one^.name_len, true)
+}
+
+# An entity for a name that is declared right here, from the source of its
+# declaration.
+entity_here :: fn(q: ^Query, n: ^ast.Node, text: str) -> u32 {
+    b := buf.new_buf()
+    buf.push_str(&b, text)
+    return add_entity(q, &b, 0, n^.name_begin, n^.name_begin + n^.name_len, true)
+}
+
+write_index :: fn(q: ^Query) {
+    q^.entities = buf.new_buf()
+    q^.symbol_entity = cast(^u32, mem.alloc_zeroed(q^.ck.sym_count * sizeof(u32)))
+    q^.type_entity = cast(^u32, mem.alloc_zeroed(q^.table.count * sizeof(u32)))
+
+    json.key(&q^.w, "occurrences")
+    json.open(&q^.w, '[')
+    f := root(q)
+    for i in cast(usize, 0)..cast(usize, f^.nkids) {
+        index_node(q, kid(q, f, i))
+    }
+    json.close(&q^.w, ']')
+    json.key(&q^.w, "entities")
+    json.open(&q^.w, '[')
+    buf.push_str(&q^.out, buf.view(&q^.entities))
+    json.close(&q^.w, ']')
+    write_declarations(q)
+
+    lx := &q^.program.units^.lx
+    json.key(&q^.w, "keywords")             # where they are, for their hover text
+    json.open(&q^.w, '[')
+    for i in cast(usize, 0)..lx^.count {
+        t := lx^.tokens + i
+        if t^.kind >= token.K_KW_MODULE && t^.kind <= token.K_KW_ISIZE {
+            write_span(q, t^.begin, t^.end)
+        }
+    }
+    json.close(&q^.w, ']')
+    write_search_dirs(q)
+}
+
+# Where an import in the root file is looked for, in order.
+write_search_dirs :: fn(q: ^Query) {
+    p := &q^.program
+    json.key(&q^.w, "searchDirs")
+    json.open(&q^.w, '[')
+    json.string(&q^.w, p^.root_dir)
+    if p^.implied_dir.len > 0 {
+        json.string(&q^.w, p^.implied_dir)
+    }
+    i := cast(usize, 0)
+    while i < p^.dirs.len {
+        dir := loader.cstr(p^.dirs.data + i)
+        json.string(&q^.w, dir)
+        i += dir.len + 1
+    }
+    json.close(&q^.w, ']')
+}
+
+index_kids :: fn(q: ^Query, n: ^ast.Node, from: usize) {
+    for i in from..cast(usize, n^.nkids) {
+        index_node(q, kid(q, n, i))
+    }
+}
+
+# Records the names in one node and in everything below it.
+index_node :: fn(q: ^Query, index: u32) {
+    if index == 0 {
+        return
+    }
+    n := node(q, index)
+    k := n^.kind
+    symbol := q^.ck.node_syms[cast(usize, index)]
+    type_id := q^.ck.expr_types[cast(usize, index)]
+
+    if k == ast.N_USE {
+        add_occurrence(q, n^.begin, n^.end, entity_of(q, symbol))
+        return
+    }
+    if k == ast.N_NAMED {
+        index_type_name(q, n, symbol)
+        return
+    }
+    if k == ast.N_INT || k == ast.N_FLOAT || k == ast.N_STR || k == ast.N_CHAR {
+        add_occurrence(q, n^.begin, n^.end, entity_of_type(q, type_id))
+        return
+    }
+    if k == ast.N_IDENT {
+        add_occurrence(q, n^.begin, n^.end, entity_of(q, symbol))
+        return
+    }
+    if k == ast.N_FIELD {
+        index_kids(q, n, 0)
+        at_name(q, n, member_entity(q, n, symbol, type_id))
+        return
+    }
+    if k == ast.N_STRUCTLIT {
+        index_struct_literal(q, n, type_id)
+        return
+    }
+    if k == ast.N_MATCH {
+        index_match(q, n)
+        return
+    }
+    if k == ast.N_STRUCT || k == ast.N_CHOICE {
+        at_name(q, n, entity_here(q, n, window(root_src(q), n^.begin, n^.end)))
+        index_kids(q, n, 0)
+        return
+    }
+    if k == ast.N_CASEDEF {
+        at_name(q, n, entity_here(q, n, name_of(q, n)))
+        index_kids(q, n, 0)
+        return
+    }
+    if k == ast.N_FIELDDEF {
+        type_node := node(q, kid(q, n, 0))
+        text := buf.new_buf()
+        buf.push_str(&text, name_of(q, n))
+        buf.push_str(&text, ": ")
+        buf.push_str(&text, window(root_src(q), type_node^.begin, type_node^.end))
+        at_name(q, n, entity_here(q, n, buf.view(&text)))
+        buf.release(&text)
+        index_kids(q, n, 0)
+        return
+    }
+    if k == ast.N_FN {
+        at_name(q, n, entity_of(q, symbol))
+        index_kids(q, n, 2)                 # in the order they are written
+        index_node(q, kid(q, n, 0))
+        index_node(q, kid(q, n, 1))
+        return
+    }
+    if k == ast.N_FNTYPE {
+        index_kids(q, n, 1)
+        index_node(q, kid(q, n, 0))
+        return
+    }
+    if k == ast.N_VAR || k == ast.N_FOR || k == ast.N_PARAM || k == ast.N_CONST {
+        at_name(q, n, entity_of(q, symbol))
+    }
+    index_kids(q, n, 0)
+}
+
+index_type_name :: fn(q: ^Query, n: ^ast.Node, symbol: u32) {
+    if n^.qual_len > 0 {
+        alias := sema.module_member(&q^.ck, 0, n^.qual_begin, n^.qual_len)
+        if alias != 0 {
+            if sema.sym(&q^.ck, alias)^.kind == sema.SYM_MODULE {
+                add_occurrence(q, n^.qual_begin, n^.qual_begin + n^.qual_len,
+                               entity_of(q, alias))
+            }
+        }
+    }
+    if symbol != 0 {
+        at_name(q, n, entity_of_type(q, sema.sym(&q^.ck, symbol)^.type))
+    }
+}
+
+# What the name behind a '.' is: something of a module, a case or a field.
+member_entity :: fn(q: ^Query, n: ^ast.Node, symbol: u32, type_id: u32) -> u32 {
+    if symbol != 0 {
+        return entity_of(q, symbol)
+    }
+    base := kid(q, n, 0)
+    src := root_src(q)
+    owner := q^.ck.node_syms[cast(usize, base)]
+    if owner != 0 {
+        s := sema.sym(&q^.ck, owner)
+        if s^.kind == sema.SYM_TYPENAME {
+            slot := sema.find_case(&q^.ck, src, s^.type, n^.name_begin, n^.name_len)
+            if slot == 0 {
+                return 0
+            }
+            t := types.at(&q^.table, s^.type)
+            return entity_of_case(q, t^.unit, q^.table.cases + cast(usize, t^.cases + slot - 1))
+        }
+    }
+    base_type := q^.ck.expr_types[cast(usize, base)]
+    slot := sema.find_member(&q^.ck, src, base_type, n^.name_begin, n^.name_len)
+    if slot != 0 {
+        t := types.at(&q^.table, base_type)
+        return entity_of_member(q, t^.unit, q^.table.members + cast(usize, t^.members + slot - 1))
+    }
+    if type_id == types.TY_NONE || type_id == types.TY_ERROR {
+        return 0
+    }
+    text := buf.new_buf()                   # .ptr and .len
+    buf.push_str(&text, name_of(q, n))
+    buf.push_str(&text, ": ")
+    types.write_type(&q^.table, type_id, &text)
+    return add_entity(q, &text, 0, 0, 0, false)
+}
+
+index_struct_literal :: fn(q: ^Query, n: ^ast.Node, type_id: u32) {
+    t := types.at(&q^.table, type_id)
+    known := t^.kind == types.K_STRUCT
+    if known {
+        at_name(q, n, entity_of_type(q, type_id))
+    }
+    for i in cast(usize, 0)..cast(usize, n^.nkids) {
+        field := node(q, kid(q, n, i))
+        if known {
+            slot := sema.find_member(&q^.ck, root_src(q), type_id,
+                                     field^.name_begin, field^.name_len)
+            if slot != 0 {
+                at_name(q, field,
+                        entity_of_member(q, t^.unit, q^.table.members +
+                                                     cast(usize, t^.members + slot - 1)))
+            }
+        }
+        index_node(q, kid(q, field, 0))
+    }
+}
+
+index_match :: fn(q: ^Query, n: ^ast.Node) {
+    scrutinee := kid(q, n, 0)
+    index_node(q, scrutinee)
+    type_id := q^.ck.expr_types[cast(usize, scrutinee)]
+    t := types.at(&q^.table, type_id)
+    for i in cast(usize, 1)..cast(usize, n^.nkids) {
+        arm := node(q, kid(q, n, i))
+        pattern := node(q, kid(q, arm, 0))
+        if pattern^.kind == ast.N_PATCASE {
+            slot := sema.find_case(&q^.ck, root_src(q), type_id,
+                                   pattern^.name_begin, pattern^.name_len)
+            if slot != 0 {
+                at_name(q, pattern,
+                        entity_of_case(q, t^.unit, q^.table.cases +
+                                                   cast(usize, t^.cases + slot - 1)))
+            }
+            for k in cast(usize, 0)..cast(usize, pattern^.nkids) {
+                binder := kid(q, pattern, k)
+                at_name(q, node(q, binder),
+                        entity_of(q, q^.ck.node_syms[cast(usize, binder)]))
+            }
+        }
+        index_node(q, kid(q, arm, 1))
+    }
+}
+
+# --- names -----------------------------------------------------------------
+# "names" lists what can stand at --at. Behind a '.' that is what the thing before
+# it has. Elsewhere it is every name in scope, innermost first; a name can be there
+# more than once, and the first one hides the others.
+
+write_name :: fn(q: ^Query, kind: str, name: str, detail: str) {
+    json.key(&q^.w, "kind")
+    json.string(&q^.w, kind)
+    json.key(&q^.w, "name")
+    json.string(&q^.w, name)
+    json.key(&q^.w, "detail")
+    json.string(&q^.w, detail)
+}
+
+symbol_kind :: fn(k: u32) -> str {
+    if k == sema.SYM_FN { return "function" }
+    if k == sema.SYM_CONST { return "constant" }
+    if k == sema.SYM_TYPENAME { return "type" }
+    if k == sema.SYM_MODULE { return "module" }
+    return "variable"
+}
+
+write_symbol :: fn(q: ^Query, id: u32) {
+    if id == 0 {
+        return
+    }
+    s := sema.sym(&q^.ck, id)
+    text := buf.new_buf()
+    symbol_text(q, s, &text)
+    detail := window(text.data, 0, line_end(text.data, text.len, 0))
+    json.open(&q^.w, '{')
+    write_name(q, symbol_kind(s^.kind), symbol_name(s), detail)
+    if s^.kind == sema.SYM_MODULE {
+        f := node(q, ast.unit_at(&q^.arena, s^.module_unit)^.root)
+        write_doc(&q^.w, unit_src(q, s^.module_unit), f^.qual_begin)
+    } else if s^.kind != sema.SYM_VAR && s^.kind != sema.SYM_PARAM && !is_builtin(q, s) {
+        write_doc(&q^.w, s^.name_src, s^.name_begin)
+    }
+    json.close(&q^.w, '}')
+    buf.release(&text)
+}
+
+write_names :: fn(q: ^Query) {
+    json.key(&q^.w, "names")
+    json.open(&q^.w, '[')
+    behind_dot := false
+    if q^.at > 0 && q^.at <= q^.program.units^.bytes.len {
+        behind_dot = root_src(q)[q^.at - 1] == '.'
+    }
+    if behind_dot {
+        write_members_at(q)
+    } else {
+        write_scope(q)
+    }
+    json.close(&q^.w, ']')
+}
+
+write_members_at :: fn(q: ^Query) {
+    # The root file was parsed first, and its own node is the last of its nodes.
+    for i in cast(usize, 1)..cast(usize, ast.unit_at(&q^.arena, 0)^.root) {
+        n := q^.arena.nodes + i
+        if n^.name_begin != q^.at || n^.name_len == 0 {
+            continue
+        }
+        if n^.kind == ast.N_NAMED && n^.qual_len > 0 {
+            alias := sema.module_member(&q^.ck, 0, n^.qual_begin, n^.qual_len)
+            if alias != 0 {
+                write_members_of(q, alias, types.TY_NONE)
+            }
+            return
+        }
+        if n^.kind == ast.N_FIELD {
+            base := cast(usize, kid(q, n, 0))
+            write_members_of(q, q^.ck.node_syms[base], q^.ck.expr_types[base])
+            return
+        }
+    }
+}
+
+write_members_of :: fn(q: ^Query, owner: u32, value_type: u32) {
+    if owner != 0 {
+        s := sema.sym(&q^.ck, owner)
+        if s^.kind == sema.SYM_MODULE {
+            for i in cast(usize, 1)..q^.ck.sym_count {
+                m := q^.ck.symbols + i
+                if m^.unit == s^.module_unit && !is_builtin(q, m) &&
+                        (m^.is_global || m^.kind == sema.SYM_TYPENAME) {
+                    write_symbol(q, cast(u32, i))
+                }
+            }
+            return
+        }
+        if s^.kind == sema.SYM_TYPENAME {
+            t := types.at(&q^.table, s^.type)
+            for i in cast(usize, 0)..cast(usize, t^.ncases) {
+                one := q^.table.cases + cast(usize, t^.cases) + i
+                json.open(&q^.w, '{')
+                write_name(q, "case", types.pool_name(&q^.table, one^.name_begin, one^.name_len),
+                           symbol_name(s))
+                write_doc(&q^.w, unit_src(q, t^.unit), one^.at)
+                json.close(&q^.w, '}')
+            }
+            return
+        }
+    }
+    t := types.at(&q^.table, value_type)
+    is_pointer := t^.kind == types.K_POINTER
+    if is_pointer {
+        t = types.at(&q^.table, t^.element)
+    }
+    for i in cast(usize, 0)..cast(usize, t^.nmembers) {
+        m := q^.table.members + cast(usize, t^.members) + i
+        write_field(q, types.pool_name(&q^.table, m^.name_begin, m^.name_len), "", m^.type,
+                    is_pointer)
+        write_doc(&q^.w, unit_src(q, t^.unit), m^.at)
+        json.close(&q^.w, '}')
+    }
+    if t^.kind == types.K_SLICE {
+        write_field(q, "len", "", types.TY_USIZE, is_pointer)
+        json.close(&q^.w, '}')
+        write_field(q, "ptr", "^", t^.element, is_pointer)
+        json.close(&q^.w, '}')
+    }
+}
+
+# Leaves the object open. "pointer" says that the thing before the '.' has to be
+# dereferenced first.
+write_field :: fn(q: ^Query, name: str, prefix: str, type_id: u32, is_pointer: bool) {
+    detail := buf.new_buf()
+    buf.push_str(&detail, prefix)
+    types.write_type(&q^.table, type_id, &detail)
+    json.open(&q^.w, '{')
+    write_name(q, "field", name, buf.view(&detail))
+    if is_pointer {
+        json.key(&q^.w, "pointer")
+        json.yes(&q^.w)
+    }
+    buf.release(&detail)
+}
+
+write_scope :: fn(q: ^Query) {
+    f := root(q)
+    for i in cast(usize, f^.aux)..cast(usize, f^.nkids) {
+        n := node(q, kid(q, f, i))
+        if n^.kind != ast.N_FN || !surrounds(q, kid(q, n, 1)) {
+            continue
+        }
+        write_locals(q, kid(q, n, 1))
+        for k in cast(usize, 2)..cast(usize, n^.nkids) {
+            write_symbol(q, q^.ck.node_syms[cast(usize, kid(q, n, k))])
+        }
+    }
+    for i in cast(usize, 1)..q^.ck.sym_count {
+        s := q^.ck.symbols + i
+        top_level := s^.is_global || s^.kind == sema.SYM_TYPENAME || s^.kind == sema.SYM_MODULE
+        if top_level && s^.unit == 0 {
+            write_symbol(q, cast(u32, i))
+        }
+    }
+}
+
+surrounds :: fn(q: ^Query, index: u32) -> bool {
+    if index == 0 {
+        return false
+    }
+    n := node(q, index)
+    return n^.begin <= q^.at && q^.at <= n^.end
+}
+
+# The variables that a statement at --at can see of those declared in one node,
+# the last one first.
+write_locals :: fn(q: ^Query, index: u32) {
+    if index == 0 {
+        return
+    }
+    n := node(q, index)
+    if n^.kind == ast.N_BLOCK {
+        if !surrounds(q, index) {
+            return
+        }
+        i := cast(usize, n^.nkids)
+        while i > 0 {
+            i -= 1
+            if node(q, kid(q, n, i))^.begin <= q^.at {
+                write_locals(q, kid(q, n, i))
+            }
+        }
+    }
+    if n^.kind == ast.N_VAR && n^.end < q^.at {
+        write_symbol(q, q^.ck.node_syms[cast(usize, index)])
+    }
+    if n^.kind == ast.N_IF {
+        write_locals(q, kid(q, n, 2))
+        write_locals(q, kid(q, n, 1))
+    }
+    if n^.kind == ast.N_WHILE {
+        write_locals(q, kid(q, n, 1))
+    }
+    if n^.kind == ast.N_FOR {
+        write_locals(q, kid(q, n, 2))
+        if surrounds(q, kid(q, n, 2)) {
+            write_symbol(q, q^.ck.node_syms[cast(usize, index)])
+        }
+    }
+    if n^.kind == ast.N_MATCH {
+        for i in cast(usize, 1)..cast(usize, n^.nkids) {
+            arm := node(q, kid(q, n, i))
+            if !surrounds(q, kid(q, arm, 1)) {
+                continue
+            }
+            write_locals(q, kid(q, arm, 1))
+            pattern := node(q, kid(q, arm, 0))
+            for k in cast(usize, 0)..cast(usize, pattern^.nkids) {
+                write_symbol(q, q^.ck.node_syms[cast(usize, kid(q, pattern, k))])
+            }
+        }
+    }
+}
+
+# --- statements ------------------------------------------------------------
+# For the REPL. "types" is the program's type table, which a "type" counts in.
+
+write_statements :: fn(q: ^Query) {
+    if q^.diags^.errors > 0 {
+        return
+    }
+    json.key(&q^.w, "statements")
+    json.open(&q^.w, '[')
+    f := root(q)
+    last := node(q, kid(q, f, cast(usize, f^.nkids - 1)))
+    if last^.kind == ast.N_FN && kid(q, last, 1) != 0 {
+        body := node(q, kid(q, last, 1))
+        for i in cast(usize, 0)..cast(usize, body^.nkids) {
+            write_statement(q, kid(q, body, i))
+        }
+    }
+    json.close(&q^.w, ']')
+
+    json.key(&q^.w, "types")
+    json.open(&q^.w, '[')
+    for i in cast(usize, 0)..q^.table.count {
+        write_type(q, cast(u32, i))
+    }
+    json.close(&q^.w, ']')
+}
+
+write_mir :: fn(q: ^Query) {
+    if q^.diags^.errors > 0 {
+        return
+    }
+    m := mir.new_module()
+    lw := lower.new_lowerer(&m, &q^.arena, &q^.ck, &q^.table, true)
+    lower.run(&lw)
+    if q^.diags^.errors > 0 {
+        return
+    }
+    no_positions: ^diag.Engine
+    mir.print_module(&m, &q^.table, no_positions)
+    json.key(&q^.w, "mir")
+    json.string(&q^.w, buf.view(sink.buffer()))
+    sink.buffer()^.len = 0
+}
+
+write_statement :: fn(q: ^Query, index: u32) {
+    n := node(q, index)
+    json.open(&q^.w, '{')
+    json.key(&q^.w, "kind")
+    if n^.kind == ast.N_VAR {
+        json.string(&q^.w, "variable")
+        json.key(&q^.w, "name")
+        json.string(&q^.w, name_of(q, n))
+        write_type_ref(q, "type",
+                       sema.sym(&q^.ck, q^.ck.node_syms[cast(usize, index)])^.type)
+        if kid(q, n, 1) != 0 {
+            json.key(&q^.w, "value")
+            write_span(q, node(q, kid(q, n, 1))^.begin, node(q, kid(q, n, 1))^.end)
+        }
+    } else if n^.kind == ast.N_EXPRSTMT {
+        json.string(&q^.w, "expression")
+        write_type_ref(q, "type", q^.ck.expr_types[cast(usize, kid(q, n, 0))])
+    } else {
+        json.string(&q^.w, "other")
+    }
+    json.close(&q^.w, '}')
+}
+
+write_type_ref :: fn(q: ^Query, key: str, id: u32) {
+    json.key(&q^.w, key)
+    json.number(&q^.w, cast(u64, id))
+}
+
+type_kind :: fn(k: u32) -> str {
+    if k == types.K_VOID { return "void" }
+    if k == types.K_PRIM { return "primitive" }
+    if k == types.K_POINTER { return "pointer" }
+    if k == types.K_ARRAY { return "array" }
+    if k == types.K_SLICE { return "slice" }
+    if k == types.K_FN { return "function" }
+    if k == types.K_STRUCT { return "struct" }
+    if k == types.K_CHOICE { return "choice" }
+    return "error"
+}
+
+write_type :: fn(q: ^Query, id: u32) {
+    t := types.at(&q^.table, id)
+    k := t^.kind
+    json.open(&q^.w, '{')
+    json.key(&q^.w, "kind")
+    json.string(&q^.w, type_kind(k))
+    if k == types.K_PRIM {
+        json.key(&q^.w, "name")
+        json.string(&q^.w, types.prim_name(id))
+    }
+    if k == types.K_POINTER || k == types.K_ARRAY || k == types.K_SLICE {
+        write_type_ref(q, "element", t^.element)
+    }
+    if k == types.K_ARRAY {
+        json.key(&q^.w, "size")
+        json.number(&q^.w, t^.array_size)
+    }
+    if k == types.K_FN {
+        json.key(&q^.w, "parameters")
+        json.open(&q^.w, '[')
+        for i in cast(usize, 0)..cast(usize, t^.nparams) {
+            json.number(&q^.w, cast(u64, q^.table.params[cast(usize, t^.params) + i]))
+        }
+        json.close(&q^.w, ']')
+        write_type_ref(q, "returns", t^.ret)
+    }
+    if k == types.K_STRUCT || k == types.K_CHOICE {
+        json.key(&q^.w, "name")
+        json.string(&q^.w, types.pool_name(&q^.table, t^.name_begin, t^.name_len))
+        json.key(&q^.w, "file")
+        json.number(&q^.w, cast(u64, t^.unit))
+    }
+    if k == types.K_STRUCT {
+        write_fields(q, t^.members, t^.nmembers)
+    }
+    if k == types.K_CHOICE {
+        json.key(&q^.w, "cases")
+        json.open(&q^.w, '[')
+        for i in cast(usize, 0)..cast(usize, t^.ncases) {
+            one := q^.table.cases + cast(usize, t^.cases) + i
+            json.open(&q^.w, '{')
+            json.key(&q^.w, "name")
+            json.string(&q^.w, types.pool_name(&q^.table, one^.name_begin, one^.name_len))
+            write_fields(q, one^.members, one^.nmembers)
+            json.close(&q^.w, '}')
+        }
+        json.close(&q^.w, ']')
+    }
+    json.close(&q^.w, '}')
+}
+
+write_fields :: fn(q: ^Query, begin: u32, count: u32) {
+    json.key(&q^.w, "fields")
+    json.open(&q^.w, '[')
+    for i in cast(usize, 0)..cast(usize, count) {
+        m := q^.table.members + cast(usize, begin) + i
+        json.open(&q^.w, '{')
+        json.key(&q^.w, "name")
+        json.string(&q^.w, types.pool_name(&q^.table, m^.name_begin, m^.name_len))
+        write_type_ref(q, "type", m^.type)
+        json.close(&q^.w, '}')
+    }
+    json.close(&q^.w, ']')
+}

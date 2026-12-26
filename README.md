@@ -234,8 +234,7 @@ source, one binary with 64-bit pointers and one with 32-bit.
 
 `anvil-lsp`, built with the compiler, is a language server for any editor that
 supports the protocol: errors as you type, go to definition, types on hover,
-completion and formatting. It is the compiler's own front end, so it never disagrees
-with `anvilc`.
+completion and formatting. It asks the compiler, so the two never disagree.
 
 For VS Code, [`tools/vscode-anvil/`](tools/vscode-anvil/README.md) adds highlighting
 and snippets and starts the server without any settings:

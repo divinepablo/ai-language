@@ -1,8 +1,9 @@
 // anvil-lsp: the Anvil language server, speaking the Language Server Protocol over
-// stdin and stdout. All knowledge of Anvil is in analysis.cpp; this file is protocol.
+// stdin and stdout. What it knows of Anvil comes through analysis.cpp; this file is
+// protocol.
 
 #include "analysis.hpp"
-#include "format.hpp"
+#include "buffers.hpp"
 #include "json.hpp"
 
 #include "anvil/platform/platform.hpp"
@@ -21,6 +22,7 @@
 namespace anvil::lsp {
 
 namespace fs = std::filesystem;
+using tool::Json;
 
 namespace {
 
@@ -181,6 +183,21 @@ class Server {
             }
         }).detach();
 
+        int code = serve();
+        buffers_.cleanUp();
+        return code;
+    }
+
+  private:
+    struct Document {
+        std::string uri;
+        fs::path path;
+        std::string text;
+        bool pending = true; // diagnostics are out of date
+        std::unique_ptr<Analysis> analysis;
+    };
+
+    int serve() {
         while (auto text = inbox_.pop()) {
             auto message = Json::parse(*text);
             if (message && (*message)["method"].str() == "exit")
@@ -193,37 +210,26 @@ class Server {
         return 1; // the editor went away without saying so
     }
 
-  private:
-    struct Document {
-        std::string uri;
-        fs::path path;
-        std::string text;
-        bool pending = true; // diagnostics are out of date
-        std::unique_ptr<Analysis> analysis;
-    };
-
-    static std::string keyOf(const fs::path& path) {
-        std::error_code ec;
-        fs::path canonical = fs::weakly_canonical(path, ec);
-        return (ec ? path : canonical).generic_string();
-    }
-
-    Overlay overlay() const {
-        return [this](const fs::path& path) -> std::optional<std::string> {
-            auto it = documents_.find(keyOf(path));
-            return it == documents_.end() ? std::nullopt : std::optional(it->second.text);
-        };
-    }
-
     Document* documentFor(const Json& params) {
-        auto it = documents_.find(keyOf(uriToPath(params["textDocument"]["uri"].str())));
+        auto it = documents_.find(Buffers::keyOf(uriToPath(params["textDocument"]["uri"].str())));
         return it == documents_.end() ? nullptr : &it->second;
     }
 
     const Analysis& analysisOf(Document& document) {
-        if (!document.analysis)
-            document.analysis = std::make_unique<Analysis>(document.path, document.text, overlay());
+        if (!document.analysis) {
+            document.analysis = std::make_unique<Analysis>(document.path, document.text, buffers_);
+            complainOnce(document.analysis->failure());
+        }
         return *document.analysis;
+    }
+
+    /// Tells the user why the editor knows nothing, unless they have been told.
+    void complainOnce(const std::string& failure) {
+        if (failure.empty() || failure == complaint_)
+            return;
+        complaint_ = failure;
+        send({{"method", "window/showMessage"},
+              {"params", Json::Object{{"type", 1}, {"message", "Anvil: " + failure}}}});
     }
 
     /// Any file can import any other, so one edit makes every open file out of date.
@@ -271,16 +277,20 @@ class Server {
         if (method == "textDocument/didOpen") {
             const std::string& uri = item["uri"].str();
             fs::path path = uriToPath(uri);
-            documents_[keyOf(path)] = Document{uri, path, item["text"].str()};
+            documents_[Buffers::keyOf(path)] = Document{uri, path, item["text"].str()};
+            buffers_.set(path, item["text"].str());
         } else if (method == "textDocument/didChange") {
             Document* document = documentFor(params);
             const Json::Array& changes = params["contentChanges"].array();
             if (!document || changes.empty())
                 return;
             document->text = changes.back()["text"].str();
+            buffers_.set(document->path, document->text);
         } else if (method == "textDocument/didClose") {
             publish(item["uri"].str(), {});
-            documents_.erase(keyOf(uriToPath(item["uri"].str())));
+            fs::path path = uriToPath(item["uri"].str());
+            documents_.erase(Buffers::keyOf(path));
+            buffers_.close(path);
         } else if (method != "textDocument/didSave" &&
                    method != "workspace/didChangeWatchedFiles") {
             return;
@@ -324,7 +334,7 @@ class Server {
             document.pending = false;
             const Analysis& analysis = analysisOf(document);
             Json::Array diagnostics;
-            for (const Diagnostic& d : analysis.diagnostics().diagnostics())
+            for (const Diagnostic& d : analysis.diagnostics())
                 diagnostics.push_back(convert(document, analysis, d));
             publish(document.uri, std::move(diagnostics));
         }
@@ -334,7 +344,7 @@ class Server {
         std::string uri = document.uri;
         if (span.file != analysis.rootFile()) {
             fs::path path(analysis.sources().fileName(span.file));
-            auto open = documents_.find(keyOf(path));
+            auto open = documents_.find(Buffers::keyOf(path));
             uri = open != documents_.end() ? open->second.uri : pathToUri(path);
         }
         return Json::Object{{"uri", uri}, {"range", rangeOf(analysis.sources(), span)}};
@@ -355,23 +365,20 @@ class Server {
         if (span.isValid() && span.file != analysis.rootFile()) {
             // An error in an imported file is shown where this file imports it.
             addRelated(span, d.message);
-            const ast::UseDecl* use = analysis.importOf(span.file);
             message = "error in an imported module: " + message;
-            span = use ? use->span : Span{};
+            span = analysis.importOf(span.file);
         }
-        for (const Note& note : d.notes)
-            addRelated(note.span, note.message);
+        for (const auto& [noteSpan, text] : d.notes)
+            addRelated(noteSpan, text);
 
         if (!span.isValid())
             span = {analysis.rootFile(), 0, 0};
         Json::Object out{{"range", rangeOf(analysis.sources(), span)},
-                         {"severity", d.severity == Severity::Error     ? 1
-                                      : d.severity == Severity::Warning ? 2
-                                                                        : 3},
+                         {"severity", 1}, // the compiler has errors only
                          {"source", "anvil"},
                          {"message", message}};
-        if (d.code)
-            out["code"] = codeName(*d.code);
+        if (!d.code.empty())
+            out["code"] = d.code;
         if (!related.empty())
             out["relatedInformation"] = std::move(related);
         return out;
@@ -427,42 +434,21 @@ class Server {
         if (!document)
             return {};
         const Analysis& analysis = analysisOf(*document);
-        const SourceManager& sources = analysis.sources();
-        // Values are the protocol's SymbolKind.
-        auto symbol = [&](const std::string& name, int kind, Span whole, Span nameSpan,
-                          Json::Array children = {}) {
-            return Json(Json::Object{{"name", name},
-                                     {"kind", kind},
-                                     {"range", rangeOf(sources, Span::merge(whole, nameSpan))},
-                                     {"selectionRange", rangeOf(sources, nameSpan)},
-                                     {"children", std::move(children)}});
-        };
-        auto field = [&](const ast::FieldDef& f) {
-            return symbol(f.name, 8, f.type.span, f.nameSpan);
-        };
+        return symbolsOf(analysis.sources(), analysis.declarations());
+    }
 
+    static Json::Array symbolsOf(const SourceManager& sources,
+                                 const std::vector<Declaration>& declarations) {
         Json::Array out;
-        for (const ast::Decl& decl : analysis.file()->decls) {
-            if (const auto* fn = std::get_if<ast::FnDecl>(&decl.node)) {
-                out.push_back(symbol(fn->name, 12, decl.span, fn->nameSpan));
-            } else if (const auto* s = std::get_if<ast::StructDecl>(&decl.node)) {
-                Json::Array children;
-                for (const ast::FieldDef& f : s->fields)
-                    children.push_back(field(f));
-                out.push_back(symbol(s->name, 23, decl.span, s->nameSpan, std::move(children)));
-            } else if (const auto* c = std::get_if<ast::ChoiceDecl>(&decl.node)) {
-                Json::Array children;
-                for (const ast::ChoiceCase& one : c->cases)
-                    children.push_back(symbol(one.name, 22, one.nameSpan, one.nameSpan));
-                out.push_back(symbol(c->name, 10, decl.span, c->nameSpan, std::move(children)));
-            } else if (const auto* k = std::get_if<ast::ConstDecl>(&decl.node)) {
-                out.push_back(symbol(k->name, 14, decl.span, k->nameSpan));
-            } else if (const auto* g = std::get_if<ast::GlobalDecl>(&decl.node)) {
-                out.push_back(symbol(g->decl.name, 13, decl.span, g->decl.nameSpan));
-            }
+        for (const Declaration& d : declarations) {
+            if (d.name.empty())
+                continue; // lost to a syntax error, so there is nothing to select
+            out.push_back(Json::Object{{"name", d.name},
+                                       {"kind", int(d.kind)},
+                                       {"range", rangeOf(sources, Span::merge(d.span, d.nameSpan))},
+                                       {"selectionRange", rangeOf(sources, d.nameSpan)},
+                                       {"children", symbolsOf(sources, d.members)}});
         }
-        // A name lost to a syntax error has nothing to select.
-        std::erase_if(out, [](const Json& s) { return s["name"].str().empty(); });
         return out;
     }
 
@@ -478,7 +464,7 @@ class Server {
 
         Json::Array out;
         for (Completion& c :
-             Analysis::complete(document->path, document->text, offset, overlay())) {
+             Analysis::complete(document->path, document->text, offset, buffers_)) {
             Json::Object item{{"label", c.label}, {"kind", int(c.kind)}};
             if (!c.detail.empty())
                 item["detail"] = std::move(c.detail);
@@ -503,18 +489,24 @@ class Server {
         Document* document = documentFor(params);
         if (!document)
             return {};
-        SourceManager sources;
-        DiagnosticEngine diags(sources);
-        FileID file = sources.addFile(document->path.string(), document->text);
-        auto formatted = tool::formatSource(sources, file, diags);
-        if (!formatted || *formatted == document->text)
+        std::string failure;
+        auto answer = buffers_.ask("format", document->path, document->text, failure);
+        complainOnce(failure);
+        if (!answer || (*answer)["formatted"].isNull())
             return Json::Array{}; // the diagnostics already say what is wrong
+        const std::string& formatted = (*answer)["formatted"].str();
+        if (formatted == document->text)
+            return Json::Array{};
+        SourceManager sources;
+        FileID file = sources.addFile("", document->text);
         Span whole{file, 0, uint32_t(document->text.size())};
         return Json::Array{
-            Json::Object{{"range", rangeOf(sources, whole)}, {"newText", *formatted}}};
+            Json::Object{{"range", rangeOf(sources, whole)}, {"newText", formatted}}};
     }
 
     Inbox inbox_;
+    Buffers buffers_;
+    std::string complaint_; // the last one
     std::unordered_map<std::string, Document> documents_;
     bool shutdown_ = false;
 };

@@ -23,6 +23,7 @@ use lower
 use messages
 use mir
 use platform
+use query
 use sema
 use sink
 use token
@@ -577,6 +578,47 @@ compile :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
     return compile_program(o, &arena, d)
 }
 
+# `anvilc1 query <kind> <file> ...`: answers for the tools (query.anv). Their
+# command lines are made by programs, so there is no more help here than this.
+answer_query :: fn(argc: i32, argv: ^^u8, d: ^diag.Engine) -> i32 {
+    r: query.Request
+    r.at = query.NOWHERE
+    r.overlays = cast(^loader.Overlay,
+                      mem.alloc_zeroed(cast(usize, argc) * sizeof(loader.Overlay)))
+    ok := argc >= 4
+    if ok {
+        r.kind = query.kind_of(loader.cstr(argv[2]))
+        r.path = argv[3]
+        ok = r.kind >= 0
+    }
+    i := 4
+    while i < argc && ok {
+        arg := loader.cstr(argv[i])
+        i += 1
+        if starts_with(arg, "--at=") {
+            r.at = 0
+            for k in cast(usize, 5)..arg.len {
+                ok = ok && lexer.is_digit(arg[k])
+                r.at = r.at * 10 + cast(usize, arg[k]) - '0'
+            }
+        } else if same(arg, "--overlay") && i + 1 < argc {
+            r.overlays[r.overlay_count] = loader.new_overlay(argv[i], argv[i + 1])
+            r.overlay_count += 1
+            i += 2
+        } else {
+            ok = false
+        }
+    }
+    if !ok {
+        complain("usage: anvilc query <kind> <file> [--at=<offset>] ",
+                 "[--overlay <path> <contents>]...", "")
+        return 2
+    }
+    query.run(&r, d)
+    sink.to_stdout()
+    return 0
+}
+
 # Whether the code generator ran, in which case it has printed the diagnostics.
 generates :: fn(o: ^Options) -> bool {
     return o^.emit >= EMIT_IR && !o^.check_only
@@ -589,6 +631,11 @@ main :: fn(argc: i32, argv: ^^u8) -> i32 {
     o.emit = EMIT_EXE
     d := diag.new_engine()
 
+    if argc > 1 {
+        if same(loader.cstr(argv[1]), "query") {
+            return answer_query(argc, argv, &d)
+        }
+    }
     next := parse_args(&o, argc, argv)
     if next == EXIT_OK {
         return 0

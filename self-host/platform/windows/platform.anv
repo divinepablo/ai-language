@@ -11,6 +11,7 @@ SEPARATOR :: 92                 # '\'
 
 _write :: extern fn(fd: i32, data: ^u8, count: u32) -> i32
 _spawnvp :: extern fn(mode: i32, program: ^u8, argv: ^^u8) -> isize
+_fullpath :: extern fn(out: ^u8, path: ^u8, size: usize) -> ^u8
 _putenv :: extern fn(assignment: ^u8) -> i32
 GetModuleFileNameA :: extern fn(handle: ^u8, out: ^u8, size: u32) -> u32
 GetTempPathA :: extern fn(size: u32, out: ^u8) -> u32
@@ -45,6 +46,26 @@ executable_path :: fn(out: ^buf.ByteBuf) -> bool {
     }
     out^.len = cast(usize, got)
     return true
+}
+
+# Appends the one spelling that every path to the same file has, or `path` itself
+# when it is no path. File names are not case-sensitive, so it is in lower case.
+real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+    found := _fullpath(cast(^u8, cast(usize, 0)), path, 0)
+    from := found
+    if cast(usize, found) == 0 {
+        from = path
+    }
+    i := 0
+    while from[i] != 0 {
+        c := from[i]
+        if c >= 'A' && c <= 'Z' {
+            c += 'a' - 'A'
+        }
+        buf.push(out, c)
+        i += 1
+    }
+    mem.free(found)
 }
 
 # Creates a new empty file in the temporary directory and gives its path,

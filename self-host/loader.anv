@@ -54,6 +54,21 @@ Program :: struct {
     # first, then the stdlib relative to the executable.
     dirs: buf.ByteBuf
     diags: ^diag.Engine
+
+    # For the tools (query.anv).
+    overlays: ^Overlay
+    overlay_count: usize
+    # Whether a root file x/a/b.anv that says 'module a.b' puts x on the search
+    # path, and that directory once it is known (owned).
+    implied: bool
+    implied_dir: str
+}
+
+# A file to read from somewhere else, such as an editor's unsaved copy of it.
+Overlay :: struct {
+    path: str               # what is asked for
+    real: str               # the same in the platform's one spelling for it (owned)
+    contents: ^u8           # the path to read instead
 }
 
 # --- small helpers ---------------------------------------------------------
@@ -227,6 +242,7 @@ release :: fn(p: ^Program) {
     }
     mem.free(cast(^u8, p^.units))
     mem.free(p^.root_dir.ptr)
+    mem.free(p^.implied_dir.ptr)
     buf.release(&p^.dirs)
     p^.count = cast(usize, 0)
 }
@@ -293,6 +309,35 @@ with_room :: fn(s: str) -> str {
     return out
 }
 
+# Reads in place of `path` what is at `contents`; both are NUL-terminated.
+new_overlay :: fn(path: ^u8, contents: ^u8) -> Overlay {
+    real := buf.new_buf()
+    platform.real_path(path, &real)
+    o: Overlay
+    o.path = cstr(path)
+    o.real = buf.view(&real)
+    o.contents = contents
+    return o
+}
+
+# Where to read a program's file from.
+contents_path :: fn(p: ^Program, path: ^u8) -> ^u8 {
+    if p^.overlay_count == 0 {
+        return path
+    }
+    real := buf.new_buf()
+    platform.real_path(path, &real)
+    found := path
+    for i in cast(usize, 0)..p^.overlay_count {
+        o := p^.overlays + i
+        if bytes_equal(o^.real.ptr, 0, o^.real.len, real.data, 0, real.len) {
+            found = o^.contents
+        }
+    }
+    buf.release(&real)
+    return found
+}
+
 own_tail :: fn(s: str, skip: usize) -> str {
     tail: str
     tail.ptr = s.ptr + skip
@@ -311,7 +356,7 @@ report_unreadable :: fn(d: ^diag.Engine, path: str) {
 load_file :: fn(p: ^Program, path: str, key_src: ^u8, key_begin: usize,
                 key_len: usize) -> usize {
     owned_path := own(path)
-    match read_source(owned_path.ptr) {
+    match read_source(contents_path(p, owned_path.ptr)) {
         Ok(contents) -> {
             data := with_room(contents)
             s: Source
@@ -393,6 +438,12 @@ find_module :: fn(p: ^Program, b: ^buf.ByteBuf, importer_dir: str,
     build_candidate(b, p^.root_dir, src, begin, len)
     if exists(b^.data) {
         return buf.view(b)
+    }
+    if p^.implied_dir.len > 0 {
+        build_candidate(b, p^.implied_dir, src, begin, len)
+        if exists(b^.data) {
+            return buf.view(b)
+        }
     }
     i := cast(usize, 0)
     while i < p^.dirs.len {
@@ -488,6 +539,18 @@ load_module :: fn(p: ^Program, index: usize, use_index: u32,
 # imported it last, unless that is empty. Returns false when the root itself could
 # not be read.
 load :: fn(p: ^Program, path: ^u8, implicit: str) -> bool {
+    if !load_root(p, path) {
+        return false
+    }
+    load_imports(p, 0)
+    if implicit.len > 0 {
+        load_module(p, 0, 0, implicit.ptr, 0, implicit.len)
+    }
+    return true
+}
+
+# Loads the root file alone; false when it could not be read.
+load_root :: fn(p: ^Program, path: ^u8) -> bool {
     root_path := cstr(path)
     p^.root_dir = own(dir_of(root_path))
     loaded := load_file(p, root_path, path, cast(usize, 0), cast(usize, 0))
@@ -503,9 +566,14 @@ load :: fn(p: ^Program, path: ^u8, implicit: str) -> bool {
     held^.key_begin = declared^.name_begin
     held^.key_len = declared^.name_len
     held^.loading = false
-    load_imports(p, index)
-    if implicit.len > 0 {
-        load_module(p, index, 0, implicit.ptr, 0, implicit.len)
+    if p^.implied {
+        dir := p^.root_dir
+        for i in cast(usize, 0)..declared^.name_len {
+            if declared^.src[declared^.name_begin + i] == '.' {
+                dir = dir_of(dir)
+            }
+        }
+        p^.implied_dir = own(dir)
     }
     return true
 }
