@@ -45,7 +45,7 @@ $ anvil test && anvil fmt
 | [docs/COMING_FROM_C.md](docs/COMING_FROM_C.md)      | C on the left, Anvil on the right                              |
 | [docs/CLI.md](docs/CLI.md)                          | Every command and option of `anvil` and `anvilc`               |
 | [docs/PROJECTS.md](docs/PROJECTS.md), [TESTING.md](docs/TESTING.md), [DEBUGGING.md](docs/DEBUGGING.md), [EDITORS.md](docs/EDITORS.md), [CROSS_COMPILING.md](docs/CROSS_COMPILING.md), [C_INTEROP.md](docs/C_INTEROP.md) | Guides to one task each |
-| [playground/](playground/README.md)                | Try Anvil in the browser; runs on your machine                 |
+| [playground/](playground/README.md)                | Try Anvil in the browser: [open it](https://divinepablo.github.io/ai-language/playground/) |
 | [docs/PACKAGES.md](docs/PACKAGES.md)                | Using and publishing packages                                  |
 | [CHANGELOG.md](CHANGELOG.md), [docs/VERSIONING.md](docs/VERSIONING.md) | What changed, and what version numbers promise |
 | [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md)      | The precise grammar (EBNF), precedence table, and typing rules |
