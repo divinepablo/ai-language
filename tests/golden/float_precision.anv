@@ -1,0 +1,31 @@
+module float_precision
+
+# expect-stdout: 3141592653589793
+# expect-stdout: 1234567890
+# expect-stdout: 2718281828459045
+# expect-stdout: 16777215
+# expect-stdout: 1
+# expect-exit: 0
+
+# Float constants with more digits than a short decimal shows, scaled to whole numbers.
+
+use std.io
+
+E :: 2.718281828459045
+
+ratio: f64 = 1.23456789
+
+main :: fn() -> i32 {
+    pi := 3.141592653589793
+    io.println_i64(cast(i64, pi * 1000000000000000.0))
+    io.println_i64(cast(i64, ratio * 1000000000.0))
+    io.println_i64(cast(i64, E * 1000000000000000.0))
+    narrow: f32 = 16777215.0
+    io.println_i64(cast(i64, narrow))
+    # One step above 0.3, which only the 17th digit shows.
+    above := 0.30000000000000004
+    if above > 0.3 {
+        io.println_i64(1)
+    }
+    return 0
+}
