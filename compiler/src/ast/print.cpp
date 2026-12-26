@@ -63,6 +63,8 @@ public:
     }
 
     void decl(const Decl& d, int indent) {
+        if (d.isPub)
+            result += "(pub ";
         std::visit(
             Overloaded{
                 [&](const FnDecl& fn) {
@@ -105,6 +107,8 @@ public:
                 [&](const GlobalDecl& g) { result += "(global " + varStr(g.decl) + ")"; },
             },
             d.node);
+        if (d.isPub)
+            result += ")";
     }
 
     void stmt(const Stmt& s, int indent) {

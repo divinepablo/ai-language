@@ -6,7 +6,7 @@ module parts.chain
 STEP :: 0.125
 calls: usize = 2
 
-through :: fn(value: i32) -> f64 {
+pub through :: fn(value: i32) -> f64 {
     calls += 1
     return cast(f64, value) * STEP
 }

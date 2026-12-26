@@ -79,9 +79,9 @@ def test_dependencies(anvil: str, work: pathlib.Path) -> None:
     package("app", 'shapes = { path = "../shapes" }\n')
     package("shapes", 'units = { path = "../units" }\n')
     package("units", 'shapes = { path = "../shapes" }\n')  # a cycle of packages is fine
-    write(work / "units/src/units.anv", "module units\n\nSCALE :: 7\n")
+    write(work / "units/src/units.anv", "module units\n\npub SCALE :: 7\n")
     write(work / "shapes/src/shapes.anv",
-          "module shapes\n\nuse units\n\nside :: fn() -> i32 {\n    return units.SCALE\n}\n")
+          "module shapes\n\nuse units\n\npub side :: fn() -> i32 {\n    return units.SCALE\n}\n")
     write(work / "app/src/main.anv",
           "module main\n\nuse shapes\n\nmain :: fn() -> i32 {\n    return shapes.side()\n}\n")
     app = Session(anvil, work / "app")
@@ -97,7 +97,7 @@ def test_git_dependencies(anvil: str, work: pathlib.Path) -> None:
                               check=True, capture_output=True, text=True).stdout.strip()
 
     def release(side: int, *tag: str) -> None:
-        write(work / "shapes/src/shapes.anv", f"module shapes\n\nSIDE :: {side}\n")
+        write(work / "shapes/src/shapes.anv", f"module shapes\n\npub SIDE :: {side}\n")
         git("add", ".")
         git("commit", "-q", "-m", f"side {side}")
         for name in tag:
@@ -193,7 +193,7 @@ use cage
 # - `cage.make` first
 #
 #     if a < b { }
-main :: fn(argc: i32, c: ^cage.Cage) -> i32 {
+pub main :: fn(argc: i32, c: ^cage.Cage) -> i32 {
     return 0
 }
 
@@ -202,13 +202,17 @@ test_nothing :: fn() {
 """)
     write(root / "src/cage.anv", """module cage
 
-Cage :: struct {
+pub Cage :: struct {
     size: i32  # in metres
 }
 
 # Makes one.
-make :: fn() -> Cage {
+pub make :: fn() -> Cage {
     return Cage{ size: 1 }
+}
+
+# Nobody's business.
+whisper :: fn() {
 }
 """)
     run = Session(anvil, root)
@@ -224,7 +228,8 @@ make :: fn() -> Cage {
         'id="std.io.println"',
     ):
         assert want in page, want
-    assert "test_nothing" not in page and "return" not in page.split("<script>")[0]
+    assert "test_nothing" not in page and "whisper" not in page
+    assert "<b>pub</b>" not in page and "return" not in page.split("<script>")[0]
     ids = set(re.findall(r' id="([^"]+)"', page))
     links = set(re.findall(r'href="#([^"]+)"', page.split("<script>")[0]))
     assert links <= ids, links - ids

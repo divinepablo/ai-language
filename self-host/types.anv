@@ -21,35 +21,35 @@ use std.mem
 use sink
 use token
 
-TY_NONE  :: 0
-TY_ERROR :: 1
-TY_VOID  :: 2
-TY_I8    :: 3
-TY_I16   :: 4
-TY_I32   :: 5
-TY_I64   :: 6
-TY_U8    :: 7
-TY_U16   :: 8
-TY_U32   :: 9
-TY_U64   :: 10
-TY_F32   :: 11
-TY_F64   :: 12
-TY_BOOL  :: 13
-TY_USIZE :: 14
-TY_ISIZE :: 15
-FIRST_FREE :: 16
+pub TY_NONE  :: 0
+pub TY_ERROR :: 1
+pub TY_VOID  :: 2
+pub TY_I8    :: 3
+pub TY_I16   :: 4
+pub TY_I32   :: 5
+pub TY_I64   :: 6
+pub TY_U8    :: 7
+pub TY_U16   :: 8
+pub TY_U32   :: 9
+pub TY_U64   :: 10
+pub TY_F32   :: 11
+pub TY_F64   :: 12
+pub TY_BOOL  :: 13
+pub TY_USIZE :: 14
+pub TY_ISIZE :: 15
+pub FIRST_FREE :: 16
 
-K_ERROR   :: 0
-K_VOID    :: 1
-K_PRIM    :: 2
-K_POINTER :: 3
-K_ARRAY   :: 4
-K_SLICE   :: 5
-K_FN      :: 6
-K_STRUCT  :: 7
-K_CHOICE  :: 8
+pub K_ERROR   :: 0
+pub K_VOID    :: 1
+pub K_PRIM    :: 2
+pub K_POINTER :: 3
+pub K_ARRAY   :: 4
+pub K_SLICE   :: 5
+pub K_FN      :: 6
+pub K_STRUCT  :: 7
+pub K_CHOICE  :: 8
 
-Type :: struct {
+pub Type :: struct {
     kind: u32
     prim: u32            # for K_PRIM: the type id itself, so TY_I8..TY_ISIZE
     element: u32         # pointee, or array/slice element
@@ -76,14 +76,14 @@ Type :: struct {
 }
 
 # Field of a struct or of a choice case; the name is a pool window.
-Member :: struct {
+pub Member :: struct {
     name_begin: usize
     name_len: usize
     type: u32
     at: usize               # where the name stands in the source
 }
 
-CaseInfo :: struct {
+pub CaseInfo :: struct {
     name_begin: usize       # pool window
     name_len: usize
     members: u32
@@ -92,7 +92,7 @@ CaseInfo :: struct {
     at: usize            # where the name stands in the source
 }
 
-Table :: struct {
+pub Table :: struct {
     types: ^Type
     count: usize
     cap: usize
@@ -119,7 +119,7 @@ Table :: struct {
     name_cap: usize
 }
 
-new_table :: fn() -> Table {
+pub new_table :: fn() -> Table {
     t: Table
     t.cap = cast(usize, 64)
     t.types = cast(^Type, mem.alloc_zeroed(t.cap * sizeof(Type)))
@@ -162,11 +162,11 @@ release :: fn(t: ^Table) {
     t^.count = cast(usize, 0)
 }
 
-at :: fn(t: ^Table, id: u32) -> ^Type {
+pub at :: fn(t: ^Table, id: u32) -> ^Type {
     return t^.types + cast(usize, id)
 }
 
-add :: fn(t: ^Table, n: Type) -> u32 {
+pub add :: fn(t: ^Table, n: Type) -> u32 {
     if t^.count == t^.cap {
         bigger_cap := t^.cap * 2
         bigger := cast(^Type, mem.alloc_zeroed(bigger_cap * sizeof(Type)))
@@ -181,7 +181,7 @@ add :: fn(t: ^Table, n: Type) -> u32 {
     return id
 }
 
-add_member :: fn(t: ^Table, m: Member) {
+pub add_member :: fn(t: ^Table, m: Member) {
     if t^.member_count == t^.member_cap {
         bigger_cap := t^.member_cap * 2
         bigger := cast(^Member, mem.alloc_zeroed(bigger_cap * sizeof(Member)))
@@ -194,7 +194,7 @@ add_member :: fn(t: ^Table, m: Member) {
     t^.member_count += cast(usize, 1)
 }
 
-add_case :: fn(t: ^Table, c: CaseInfo) {
+pub add_case :: fn(t: ^Table, c: CaseInfo) {
     if t^.case_count == t^.case_cap {
         bigger_cap := t^.case_cap * 2
         bigger := cast(^CaseInfo, mem.alloc_zeroed(bigger_cap * sizeof(CaseInfo)))
@@ -208,7 +208,7 @@ add_case :: fn(t: ^Table, c: CaseInfo) {
 }
 
 # Stages one parameter type of the signature being built.
-push_param :: fn(t: ^Table, id: u32) {
+pub push_param :: fn(t: ^Table, id: u32) {
     if t^.scratch_count == t^.scratch_cap {
         bigger_cap := t^.scratch_cap * 2
         bigger := cast(^u32, mem.alloc_zeroed(bigger_cap * sizeof(u32)))
@@ -222,7 +222,7 @@ push_param :: fn(t: ^Table, id: u32) {
 }
 
 # Where the signature being built starts on the scratch stack.
-param_mark :: fn(t: ^Table) -> usize {
+pub param_mark :: fn(t: ^Table) -> usize {
     return t^.scratch_count
 }
 
@@ -255,7 +255,7 @@ push_name_byte :: fn(t: ^Table, byte: u8) {
 
 # Copies a name into the pool and returns where it starts; the caller already
 # knows its length.
-intern_name :: fn(t: ^Table, src: ^u8, begin: usize, len: usize) -> usize {
+pub intern_name :: fn(t: ^Table, src: ^u8, begin: usize, len: usize) -> usize {
     at_offset := t^.name_len
     i := cast(usize, 0)
     while i < len {
@@ -266,8 +266,8 @@ intern_name :: fn(t: ^Table, src: ^u8, begin: usize, len: usize) -> usize {
 }
 
 # Whether a pool name equals a window in some other buffer.
-name_matches :: fn(t: ^Table, begin: usize, len: usize,
-                   src: ^u8, src_begin: usize, src_len: usize) -> bool {
+pub name_matches :: fn(t: ^Table, begin: usize, len: usize,
+                       src: ^u8, src_begin: usize, src_len: usize) -> bool {
     if len != src_len {
         return false
     }
@@ -283,8 +283,8 @@ name_matches :: fn(t: ^Table, begin: usize, len: usize,
 
 # Builds "<owner>.<case>" in the name pool and returns where it starts; the
 # caller knows the length.
-synth_dotted_name :: fn(t: ^Table, src: ^u8, owner_begin: usize, owner_len: usize,
-                        case_begin: usize, case_len: usize) -> usize {
+pub synth_dotted_name :: fn(t: ^Table, src: ^u8, owner_begin: usize, owner_len: usize,
+                            case_begin: usize, case_len: usize) -> usize {
     begin := t^.name_len
     i := cast(usize, 0)
     while i < owner_len {
@@ -302,7 +302,7 @@ synth_dotted_name :: fn(t: ^Table, src: ^u8, owner_begin: usize, owner_len: usiz
 
 # --- interning -------------------------------------------------------------
 
-pointer_to :: fn(t: ^Table, pointee: u32) -> u32 {
+pub pointer_to :: fn(t: ^Table, pointee: u32) -> u32 {
     i := cast(usize, FIRST_FREE)
     while i < t^.count {
         e := t^.types + i
@@ -317,7 +317,7 @@ pointer_to :: fn(t: ^Table, pointee: u32) -> u32 {
     return add(t, n)
 }
 
-slice_of :: fn(t: ^Table, element: u32) -> u32 {
+pub slice_of :: fn(t: ^Table, element: u32) -> u32 {
     i := cast(usize, FIRST_FREE)
     while i < t^.count {
         e := t^.types + i
@@ -332,7 +332,7 @@ slice_of :: fn(t: ^Table, element: u32) -> u32 {
     return add(t, n)
 }
 
-array_of :: fn(t: ^Table, element: u32, size: u64) -> u32 {
+pub array_of :: fn(t: ^Table, element: u32, size: u64) -> u32 {
     i := cast(usize, FIRST_FREE)
     while i < t^.count {
         e := t^.types + i
@@ -350,7 +350,7 @@ array_of :: fn(t: ^Table, element: u32, size: u64) -> u32 {
 
 # The signature staged on the scratch stack since `mark`, interned. The staged
 # ids are consumed either way, so every push must be matched by one of these.
-fn_type :: fn(t: ^Table, mark: usize, ret: u32) -> u32 {
+pub fn_type :: fn(t: ^Table, mark: usize, ret: u32) -> u32 {
     count := cast(u32, t^.scratch_count - mark)
     i := cast(usize, FIRST_FREE)
     while i < t^.count {
@@ -388,31 +388,31 @@ fn_type :: fn(t: ^Table, mark: usize, ret: u32) -> u32 {
 
 # --- predicates ------------------------------------------------------------
 
-is_integer :: fn(id: u32) -> bool {
+pub is_integer :: fn(id: u32) -> bool {
     if id >= TY_I8 && id <= TY_U64 { return true }
     return id == TY_USIZE || id == TY_ISIZE
 }
 
-is_signed :: fn(id: u32) -> bool {
+pub is_signed :: fn(id: u32) -> bool {
     if id >= TY_I8 && id <= TY_I64 { return true }
     return id == TY_ISIZE
 }
 
-is_float :: fn(id: u32) -> bool {
+pub is_float :: fn(id: u32) -> bool {
     return id == TY_F32 || id == TY_F64
 }
 
-is_numeric :: fn(id: u32) -> bool {
+pub is_numeric :: fn(id: u32) -> bool {
     return is_integer(id) || is_float(id)
 }
 
-is_aggregate :: fn(t: ^Table, id: u32) -> bool {
+pub is_aggregate :: fn(t: ^Table, id: u32) -> bool {
     k := at(t, id)^.kind
     return k == K_STRUCT || k == K_CHOICE || k == K_ARRAY || k == K_SLICE
 }
 
 # Whether an integer literal of this magnitude fits, mirroring Stage 0.
-fits :: fn(value: u64, id: u32) -> bool {
+pub fits :: fn(value: u64, id: u32) -> bool {
     if id == TY_I8 { return value <= cast(u64, 127) }
     if id == TY_I16 { return value <= cast(u64, 32767) }
     if id == TY_I32 { return value <= cast(u64, 2147483647) }
@@ -424,7 +424,7 @@ fits :: fn(value: u64, id: u32) -> bool {
     return false
 }
 
-neg_fits :: fn(magnitude: u64, id: u32) -> bool {
+pub neg_fits :: fn(magnitude: u64, id: u32) -> bool {
     if id == TY_I8 { return magnitude <= cast(u64, 128) }
     if id == TY_I16 { return magnitude <= cast(u64, 32768) }
     if id == TY_I32 { return magnitude <= cast(u64, 2147483648) }
@@ -432,7 +432,7 @@ neg_fits :: fn(magnitude: u64, id: u32) -> bool {
     return false
 }
 
-prim_for_token :: fn(kind: u32) -> u32 {
+pub prim_for_token :: fn(kind: u32) -> u32 {
     if kind == token.K_KW_I8 { return TY_I8 }
     if kind == token.K_KW_I16 { return TY_I16 }
     if kind == token.K_KW_I32 { return TY_I32 }
@@ -453,7 +453,7 @@ prim_for_token :: fn(kind: u32) -> u32 {
 # Must match typeToString() in compiler/src/sema/type.cpp exactly: it is what
 # the typed-AST dump compares.
 
-prim_name :: fn(id: u32) -> str {
+pub prim_name :: fn(id: u32) -> str {
     if id == TY_I8 { return "i8" }
     if id == TY_I16 { return "i16" }
     if id == TY_I32 { return "i32" }
@@ -470,11 +470,11 @@ prim_name :: fn(id: u32) -> str {
     return "?"
 }
 
-print_type :: fn(t: ^Table, id: u32) {
+pub print_type :: fn(t: ^Table, id: u32) {
     write_type(t, id, sink.buffer())
 }
 
-write_type :: fn(t: ^Table, id: u32, b: ^buf.ByteBuf) {
+pub write_type :: fn(t: ^Table, id: u32, b: ^buf.ByteBuf) {
     e := at(t, id)
     k := e^.kind
 
@@ -533,7 +533,7 @@ write_type :: fn(t: ^Table, id: u32, b: ^buf.ByteBuf) {
 }
 
 # A name in the table's pool, as a str; valid until the next name is added.
-pool_name :: fn(t: ^Table, begin: usize, len: usize) -> str {
+pub pool_name :: fn(t: ^Table, begin: usize, len: usize) -> str {
     s: str
     s.ptr = t^.names + begin
     s.len = len

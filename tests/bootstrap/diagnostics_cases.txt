@@ -205,7 +205,7 @@ d: lib
 e: main.T
 --- lib.anv
 module lib
-T :: struct { x: i32 }
+pub T :: struct { x: i32 }
 f :: fn() { }
 === constants
 module main
@@ -417,11 +417,11 @@ f :: fn(p: Point, s: str, q: ^Point) {
 }
 --- lib.anv
 module lib
-T :: struct { x: i32 }
-C :: choice { One, Two(x: i32) }
-LIMIT :: 5
-counter: i32
-f :: fn(a: i32) { }
+pub T :: struct { x: i32 }
+pub C :: choice { One, Two(x: i32) }
+pub LIMIT :: 5
+pub counter: i32
+pub f :: fn(a: i32) { }
 === suggestions
 module main
 counter: i32
@@ -521,7 +521,7 @@ main :: fn() -> i32 { return USER + FAR }
 --- lib.anv
 module lib
 W :: X
-X :: Y
+pub X :: Y
 Y :: -X
 === const_cycle_in_type
 module main
@@ -550,9 +550,9 @@ HUGE :: 300
 f :: fn() -> i32 { return 1 }
 --- lib.anv
 module lib
-F :: 1.5
-T :: struct { x: i32 }
-f :: fn() { }
+pub F :: 1.5
+pub T :: struct { x: i32 }
+pub f :: fn() { }
 === const_redeclared
 module main
 X :: Y
@@ -922,10 +922,10 @@ f :: fn() {
 f2 :: fn(x: i32, x: i32, y: bool) { x := 1; x = y }
 --- lib.anv
 module lib
-K :: 5
-Type :: struct { x: i32 }
+pub K :: 5
+pub Type :: struct { x: i32 }
 counter: i32
-g :: fn(a: bool) { }
+pub g :: fn(a: bool) { }
 === undeclared_elsewhere
 module main
 use undeclared
@@ -1059,3 +1059,69 @@ f :: fn() {
 --- other/part.anv
 module other . wrong
 g :: fn() { }
+=== private_names
+module main
+use some.lib
+use std.mem
+SIZE :: lib.HIDDEN + lib.HIDDEN
+again: [lib.HIDDEN]i32
+start: i32 = lib.HIDDEN
+Holder :: struct { t: lib.Type, u: ^lib.Type }
+f :: fn(t: lib.Type) -> [lib.HIDDEN]lib.Choice {
+    lib.hidden(1)
+    lib.hidden(true)
+    lib.hidden
+    lib.count = lib.count + 1
+    a: i32 = lib.HIDDEN
+    b := lib.Choice.One
+    c := lib.Choice.Two(3)
+    d := lib.Choice.Three
+    e := lib.Type
+    g := lib.hiden(1)
+    h := lib.visibel(1)
+    i: lib.Typo
+    j := sizeof(lib.Type)
+    k := lib.mem
+    l := lib.mem.alloc(1)
+    m := mem.malloc(1)
+    match lib.HIDDEN { 1 -> { } _ -> { } }
+}
+--- some/lib.anv
+module some.lib
+use std.mem
+HIDDEN :: 5
+count: i32
+hidden :: fn(a: i32) { }
+Type :: struct { x: i32 }
+Choice :: choice { One, Two(x: i32) }
+pub visible :: fn(a: i32) { }
+=== pub_syntax
+module main
+pub fn f() { }
+pub struct S { }
+pub extern fn g()
+pub a :: fn( { }
+pub b :: struct { x }
+pub
+c :: 5
+pub pub d :: 5
+pub e
+pub x = 5
+pub use std.io
+pub module x
+pub 5
+f :: fn() {
+    pub x := 1
+    pub y :: 2
+    pub z :: fn() { }
+}
+=== pub_missing_brace
+module main
+f :: fn() {
+    if true {
+        a := 1
+pub g :: fn() { zork() }
+pub h :: struct {
+    x: i32
+pub i :: choice {
+    A

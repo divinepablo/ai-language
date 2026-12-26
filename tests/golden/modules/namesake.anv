@@ -12,15 +12,15 @@ Shape :: choice {
     Line(from: i64, to: i64)
 }
 
-node :: fn(a: i64, b: i64) -> Node {
+pub node :: fn(a: i64, b: i64) -> Node {
     return Node{ a: a, b: b }
 }
 
-boxed :: fn(n: Node) -> Shape {
+pub boxed :: fn(n: Node) -> Shape {
     return Shape.Box(n)
 }
 
-total :: fn(s: Shape) -> i64 {
+pub total :: fn(s: Shape) -> i64 {
     match s {
         Box(n) -> { return n.a + n.b }
         Line(from, to) -> { return to - from }

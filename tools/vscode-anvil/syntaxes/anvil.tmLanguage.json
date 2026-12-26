@@ -49,35 +49,45 @@
     "declarations": {
       "patterns": [
         {
-          "match": "^\\s*([A-Za-z_]\\w*)\\s*(::)\\s*(extern)\\s+(fn)\\b",
+          "match": "^\\s*(?:(pub)\\s+)?([A-Za-z_]\\w*)\\s*(::)\\s*(extern)\\s+(fn)\\b",
           "captures": {
-            "1": { "name": "entity.name.function.anvil" },
-            "2": { "name": "keyword.operator.declaration.anvil" },
-            "3": { "name": "storage.modifier.extern.anvil" },
+            "1": { "name": "storage.modifier.pub.anvil" },
+            "2": { "name": "entity.name.function.anvil" },
+            "3": { "name": "keyword.operator.declaration.anvil" },
+            "4": { "name": "storage.modifier.extern.anvil" },
+            "5": { "name": "storage.type.function.anvil" }
+          }
+        },
+        {
+          "match": "^\\s*(?:(pub)\\s+)?([A-Za-z_]\\w*)\\s*(::)\\s*(fn)\\b",
+          "captures": {
+            "1": { "name": "storage.modifier.pub.anvil" },
+            "2": { "name": "entity.name.function.anvil" },
+            "3": { "name": "keyword.operator.declaration.anvil" },
             "4": { "name": "storage.type.function.anvil" }
           }
         },
         {
-          "match": "^\\s*([A-Za-z_]\\w*)\\s*(::)\\s*(fn)\\b",
+          "match": "^\\s*(?:(pub)\\s+)?([A-Za-z_]\\w*)\\s*(::)\\s*(struct|choice)\\b",
           "captures": {
-            "1": { "name": "entity.name.function.anvil" },
-            "2": { "name": "keyword.operator.declaration.anvil" },
-            "3": { "name": "storage.type.function.anvil" }
+            "1": { "name": "storage.modifier.pub.anvil" },
+            "2": { "name": "entity.name.type.anvil" },
+            "3": { "name": "keyword.operator.declaration.anvil" },
+            "4": { "name": "storage.type.anvil" }
           }
         },
         {
-          "match": "^\\s*([A-Za-z_]\\w*)\\s*(::)\\s*(struct|choice)\\b",
+          "match": "^\\s*(?:(pub)\\s+)?([A-Za-z_]\\w*)\\s*(::)(?!:)",
           "captures": {
-            "1": { "name": "entity.name.type.anvil" },
-            "2": { "name": "keyword.operator.declaration.anvil" },
-            "3": { "name": "storage.type.anvil" }
+            "1": { "name": "storage.modifier.pub.anvil" },
+            "2": { "name": "variable.other.constant.anvil" },
+            "3": { "name": "keyword.operator.declaration.anvil" }
           }
         },
         {
-          "match": "^\\s*([A-Za-z_]\\w*)\\s*(::)(?!:)",
+          "match": "^\\s*(pub)\\s+(?=[A-Za-z_]\\w*\\s*:)",
           "captures": {
-            "1": { "name": "variable.other.constant.anvil" },
-            "2": { "name": "keyword.operator.declaration.anvil" }
+            "1": { "name": "storage.modifier.pub.anvil" }
           }
         },
         {

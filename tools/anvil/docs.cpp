@@ -44,7 +44,7 @@ std::string escaped(std::string_view text) {
     return out;
 }
 
-/// What the page shows of a declaration: its source up to the body.
+/// What the page shows of a public declaration: its source up to the body.
 struct Entry {
     std::string name;
     std::string doc;
@@ -92,8 +92,11 @@ std::optional<Module> readModule(const std::filesystem::path& path, std::string&
         module.aliases[name.substr(name.rfind('.') + 1)] = name;
     }
     for (const Json& declaration : (*outline)["declarations"].array()) {
+        if (declaration["public"].isNull())
+            continue;
         Entry entry{declaration["name"].str(), declaration["doc"].str(),
                     Range(declaration["span"])};
+        entry.signature.begin = Range(declaration["nameSpan"]).begin; // without 'pub'
         if (!declaration["body"].isNull())
             entry.signature.end = Range(declaration["body"]).begin;
         module.symbols.insert(entry.name);
@@ -275,8 +278,6 @@ std::string Renderer::prose(const Module& module, const std::string& comment) co
 void Renderer::addModule(const Module& module, std::string& nav, std::string& body) const {
     std::string documented, others, names;
     for (const Entry& entry : module.entries) {
-        if (entry.name.rfind("test_", 0) == 0)
-            continue;
         std::string anchor = escaped(module.name + "." + entry.name);
         std::string item = "<div class=\"item\" id=\"" + anchor + "\"><pre class=\"sig\">" +
                            code(module, entry.signature, entry.name) + "</pre>\n" +

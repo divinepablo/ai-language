@@ -255,7 +255,7 @@ async function testImports() {
         'textDocument/publishDiagnostics',
         (p) => p.uri === uriOf('src/app.anv')
     );
-    await edit('src/lib/shapes.anv', 'module lib.shapes\n\nside :: fn(n: i64) -> i64 {\n    return m\n}\n');
+    await edit('src/lib/shapes.anv', 'module lib.shapes\n\npub side :: fn(n: i64) -> i64 {\n    return m\n}\n');
     const [error] = (await again).diagnostics;
     assert.match(error.message, /error in an imported module: .*'m'/);
     assert.equal(error.range.start.line, 3, 'shown on the import');
@@ -288,6 +288,7 @@ async function testHover() {
         /r: f64/
     );
     assert.match(await app('    whi|le false {\n    }'), /Loops while/);
+    assert.match(await hover('src/lib/shapes.anv', shapes.replace('pub', 'p|ub')), /other modules/);
     assert.equal(await app('    # whi|le'), null);
     assert.equal(await app('    io.println("whi|le")').then((t) => /Loops/.test(t)), false);
     // The rest of the file still answers while one line is broken.
@@ -303,7 +304,7 @@ async function testDefinition() {
     assert.deepEqual(found.range.start, { line: 10, character: 4 });
     found = await go('    z := shapes.|side(2)');
     assert.equal(found.uri, uriOf('src/lib/shapes.anv'));
-    assert.deepEqual(found.range.start, { line: 3, character: 0 });
+    assert.deepEqual(found.range.start, { line: 3, character: 4 });
     found = await go('    io.|println(name)');
     assert.match(found.uri, /stdlib\/std\/io\.anv$/);
     found = await go('    z: shapes.Squ|are');
@@ -332,6 +333,7 @@ async function testCompletion() {
     assert.deepEqual(await app('    z := Shape.|'), ['Circle', 'Empty']);
     has(await app('    io.pr|'), 'println', 'print');
     has(await app('    z: shapes.|'), 'Square', 'side');
+    lacks(await app('    z := shapes.|'), 'hidden');
     assert.deepEqual(await app('    # p.|'), []);
     assert.deepEqual(await app('    io.println("p.|")'), []);
     // Through a pointer, choosing a field also adds the '^'.
@@ -376,12 +378,15 @@ async function testTyping() {
 const shapes = `module lib.shapes
 
 # The side of a square.
-side :: fn(n: i64) -> i64 {
+pub side :: fn(n: i64) -> i64 {
     return n
 }
 
-Square :: struct {
+pub Square :: struct {
     size: i64
+}
+
+hidden :: fn() {
 }
 `;
 

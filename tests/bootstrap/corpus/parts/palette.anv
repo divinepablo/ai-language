@@ -8,7 +8,7 @@ use parts.chain
 
 puts :: extern fn(s: ^u8) -> i32
 
-Spot :: struct {
+pub Spot :: struct {
     x: i32
     y: i32
 }
@@ -19,38 +19,38 @@ Hidden :: struct {
     weight: f64
 }
 
-Paint :: choice {
+pub Paint :: choice {
     None
     Mix(amount: i32, at: Spot)
     Named(label: str)
 }
 
-LIMIT :: 40
-FACTOR :: 12.75
-RATIO :: 0.5
+pub LIMIT :: 40
+pub FACTOR :: 12.75
+pub RATIO :: 0.5
 
-counter: i32 = 11
-bias: f64 = 6.25
-origin: Spot
+pub counter: i32 = 11
+pub bias: f64 = 6.25
+pub origin: Spot
 
-scale :: fn(x: f64) -> f64 {
+pub scale :: fn(x: f64) -> f64 {
     return x * FACTOR + bias * RATIO
 }
 
-make :: fn(x: i32, y: i32) -> Spot {
+pub make :: fn(x: i32, y: i32) -> Spot {
     return Spot{ y: y, x: x }
 }
 
-sum :: fn(s: Spot, extra: i32) -> i32 {
+pub sum :: fn(s: Spot, extra: i32) -> i32 {
     return s.x + s.y + extra + counter
 }
 
-label :: fn() -> str {
+pub label :: fn() -> str {
     puts("shared")
     return "palette\nonly \"quoted\""
 }
 
-weigh :: fn(p: Paint) -> i32 {
+pub weigh :: fn(p: Paint) -> i32 {
     match p {
         None -> { return cast(i32, sizeof(Hidden)) }
         Mix(amount, at) -> { return amount * at.x }
@@ -59,6 +59,6 @@ weigh :: fn(p: Paint) -> i32 {
     return 0
 }
 
-main :: fn() -> i32 {
+pub main :: fn() -> i32 {
     return cast(i32, chain.through(counter))
 }

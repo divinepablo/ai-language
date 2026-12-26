@@ -20,18 +20,18 @@ use sink
 
 MAX_ARGS :: 9
 
-File :: struct {
+pub File :: struct {
     name: str
     src: ^u8
     len: usize
 }
 
-E_ERROR :: 0
-E_NOTE  :: 1                # a second location that explains the error
-E_HELP  :: 2                # a likely fix; has no location
+pub E_ERROR :: 0
+pub E_NOTE  :: 1                # a second location that explains the error
+pub E_HELP  :: 2                # a likely fix; has no location
 
 # A file id is its index in `files` plus one; 0 means "no location".
-Entry :: struct {
+pub Entry :: struct {
     file: u32
     begin: usize
     end: usize
@@ -41,7 +41,7 @@ Entry :: struct {
     text_len: usize
 }
 
-Engine :: struct {
+pub Engine :: struct {
     files: ^File
     file_count: usize
     file_cap: usize
@@ -55,7 +55,7 @@ Engine :: struct {
     errors: u32
 }
 
-new_engine :: fn() -> Engine {
+pub new_engine :: fn() -> Engine {
     d: Engine
     d.file_cap = 8
     d.files = cast(^File, mem.alloc_zeroed(d.file_cap * sizeof(File)))
@@ -75,7 +75,7 @@ release :: fn(d: ^Engine) {
 
 # Registers a source file. `name` and `src` are borrowed and must outlive the
 # engine's last render.
-add_file :: fn(d: ^Engine, name: str, src: ^u8, len: usize) -> u32 {
+pub add_file :: fn(d: ^Engine, name: str, src: ^u8, len: usize) -> u32 {
     if d^.file_count == d^.file_cap {
         bigger_cap := d^.file_cap * 2
         bigger := cast(^File, mem.alloc_zeroed(bigger_cap * sizeof(File)))
@@ -95,42 +95,42 @@ add_file :: fn(d: ^Engine, name: str, src: ^u8, len: usize) -> u32 {
 
 # --- staging arguments -----------------------------------------------------
 
-end_arg :: fn(d: ^Engine) {
+pub end_arg :: fn(d: ^Engine) {
     if d^.nargs < MAX_ARGS {
         d^.arg_ends[d^.nargs] = d^.args.len
         d^.nargs += 1
     }
 }
 
-arg_str :: fn(d: ^Engine, s: str) {
+pub arg_str :: fn(d: ^Engine, s: str) {
     buf.push_str(&d^.args, s)
     end_arg(d)
 }
 
-arg_window :: fn(d: ^Engine, src: ^u8, begin: usize, len: usize) {
+pub arg_window :: fn(d: ^Engine, src: ^u8, begin: usize, len: usize) {
     s: str
     s.ptr = src + begin
     s.len = len
     arg_str(d, s)
 }
 
-arg_byte :: fn(d: ^Engine, c: u8) {
+pub arg_byte :: fn(d: ^Engine, c: u8) {
     buf.push(&d^.args, c)
     end_arg(d)
 }
 
-arg_u64 :: fn(d: ^Engine, value: u64) {
+pub arg_u64 :: fn(d: ^Engine, value: u64) {
     sink.write_u64(&d^.args, value)
     end_arg(d)
 }
 
 # Forgets the arguments of a message that will not be reported after all.
-drop_args :: fn(d: ^Engine) {
+pub drop_args :: fn(d: ^Engine) {
     d^.nargs = 0
     d^.args.len = 0
 }
 
-arg_message :: fn(d: ^Engine, id: u32) {
+pub arg_message :: fn(d: ^Engine, id: u32) {
     arg_str(d, messages.text(id))
 }
 
@@ -185,28 +185,28 @@ add_entry :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize, kind: 
     d^.count += 1
 }
 
-error :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
+pub error :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
     d^.errors += 1
     add_entry(d, id, file, begin, end, E_ERROR)
 }
 
 # An error about the compilation as a whole, with no source location.
-error_nowhere :: fn(d: ^Engine, id: u32) {
+pub error_nowhere :: fn(d: ^Engine, id: u32) {
     error(d, id, 0, 0, 0)
 }
 
 # A secondary location for the error just reported.
-note :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
+pub note :: fn(d: ^Engine, id: u32, file: u32, begin: usize, end: usize) {
     add_entry(d, id, file, begin, end, E_NOTE)
 }
 
 # A suggestion for the error just reported.
-help :: fn(d: ^Engine, id: u32) {
+pub help :: fn(d: ^Engine, id: u32) {
     add_entry(d, id, 0, 0, 0, E_HELP)
 }
 
 # Extends the message just reported.
-append :: fn(d: ^Engine, id: u32) {
+pub append :: fn(d: ^Engine, id: u32) {
     e := d^.entries + (d^.count - 1)
     expand(d, id)
     e^.text_len = d^.text.len - e^.text_begin
@@ -235,7 +235,7 @@ position_of :: fn(f: ^File, offset: usize) -> Position {
     return p
 }
 
-message_of :: fn(d: ^Engine, e: ^Entry) -> str {
+pub message_of :: fn(d: ^Engine, e: ^Entry) -> str {
     s: str
     s.ptr = d^.text.data + e^.text_begin
     s.len = e^.text_len
@@ -263,19 +263,19 @@ decimal_width :: fn(value: usize) -> usize {
 }
 
 # "E0202"
-write_code :: fn(b: ^buf.ByteBuf, code: u32) {
+pub write_code :: fn(b: ^buf.ByteBuf, code: u32) {
     buf.push(b, 'E')
     repeat(b, '0', 4 - decimal_width(cast(usize, code)))
     sink.write_u64(b, cast(u64, code))
 }
 
 # Bytes that continue a UTF-8 sequence take no column of their own on screen.
-is_continuation :: fn(c: u8) -> bool {
+pub is_continuation :: fn(c: u8) -> bool {
     return c / 64 == 2
 }
 
 # The index after the last entry belonging to the error at `first`.
-group_end :: fn(d: ^Engine, first: usize) -> usize {
+pub group_end :: fn(d: ^Engine, first: usize) -> usize {
     i := first + 1
     while i < d^.count {
         if d^.entries[i].kind == E_ERROR {
@@ -388,7 +388,7 @@ render_entry :: fn(d: ^Engine, e: ^Entry, width: usize, b: ^buf.ByteBuf) {
     buf.push(b, '\n')
 }
 
-render_group :: fn(d: ^Engine, first: usize, end: usize, b: ^buf.ByteBuf) {
+pub render_group :: fn(d: ^Engine, first: usize, end: usize, b: ^buf.ByteBuf) {
     width := cast(usize, 1)
     i := first
     while i < end {
@@ -417,7 +417,7 @@ render_group :: fn(d: ^Engine, first: usize, end: usize, b: ^buf.ByteBuf) {
     buf.push(b, '\n')
 }
 
-render_text :: fn(d: ^Engine, b: ^buf.ByteBuf) {
+pub render_text :: fn(d: ^Engine, b: ^buf.ByteBuf) {
     if d^.errors == 0 {
         return
     }
@@ -440,7 +440,7 @@ render_text :: fn(d: ^Engine, b: ^buf.ByteBuf) {
 
 # --- JSON (D-0016) ---------------------------------------------------------
 
-json_string :: fn(b: ^buf.ByteBuf, s: str) {
+pub json_string :: fn(b: ^buf.ByteBuf, s: str) {
     hex := "0123456789ABCDEF"
     buf.push(b, '"')
     i := cast(usize, 0)
@@ -519,7 +519,7 @@ json_list :: fn(d: ^Engine, first: usize, end: usize, kind: u32, key: str, b: ^b
     }
 }
 
-render_json :: fn(d: ^Engine, b: ^buf.ByteBuf) {
+pub render_json :: fn(d: ^Engine, b: ^buf.ByteBuf) {
     buf.push_str(b, "{\"version\":1,\"diagnostics\":[")
     i := cast(usize, 0)
     while i < d^.count {

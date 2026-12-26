@@ -13,7 +13,7 @@ use diag
 use messages
 use token
 
-Token :: struct {
+pub Token :: struct {
     kind: u32
     begin: usize
     end: usize
@@ -25,7 +25,7 @@ Token :: struct {
     text_len: usize
 }
 
-Lexer :: struct {
+pub Lexer :: struct {
     src: ^u8
     len: usize
     pos: usize
@@ -53,7 +53,7 @@ Lexer :: struct {
 # Character classification
 # ---------------------------------------------------------------------------
 
-is_digit :: fn(c: u8) -> bool {
+pub is_digit :: fn(c: u8) -> bool {
     return c >= 48 && c <= 57
 }
 
@@ -79,7 +79,7 @@ digit_value :: fn(c: u8) -> i32 {
 # Lexer state
 # ---------------------------------------------------------------------------
 
-new_lexer :: fn(src: ^u8, len: usize, diags: ^diag.Engine, file: u32) -> Lexer {
+pub new_lexer :: fn(src: ^u8, len: usize, diags: ^diag.Engine, file: u32) -> Lexer {
     lx: Lexer
     lx.src = src
     lx.len = len
@@ -98,7 +98,7 @@ new_lexer :: fn(src: ^u8, len: usize, diags: ^diag.Engine, file: u32) -> Lexer {
     return lx
 }
 
-release :: fn(lx: ^Lexer) {
+pub release :: fn(lx: ^Lexer) {
     mem.free(cast(^u8, lx^.tokens))
     mem.free(lx^.text)
     lx^.count = cast(usize, 0)
@@ -212,7 +212,7 @@ can_end_statement :: fn(kind: u32) -> bool {
 # ---------------------------------------------------------------------------
 
 # Compares the source window [begin, end) with a keyword spelling.
-window_is :: fn(lx: ^Lexer, begin: usize, end: usize, word: str) -> bool {
+pub window_is :: fn(lx: ^Lexer, begin: usize, end: usize, word: str) -> bool {
     if end - begin != word.len {
         return false
     }
@@ -686,7 +686,7 @@ skip_foreign_comment :: fn(lx: ^Lexer) {
 }
 
 # Lexes the whole source, ending with exactly one Eof token.
-run :: fn(lx: ^Lexer) {
+pub run :: fn(lx: ^Lexer) {
     while true {
         if at_end(lx) {
             # End of file terminates a trailing statement, then Eof.

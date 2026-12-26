@@ -235,7 +235,9 @@ std::string Parser::helpForUnexpected(TokenKind wanted) const {
 void Parser::synchronizeTopLevel() {
     int depth = 0;
     while (!check(TokenKind::Eof)) {
-        bool declHere = check(TokenKind::Identifier) && peek(1).kind == TokenKind::ColonColon &&
+        size_t name = atPub() ? 1 : 0;
+        bool declHere = peek(name).kind == TokenKind::Identifier &&
+                        peek(name + 1).kind == TokenKind::ColonColon &&
                         sm_.lineCol(file_, current().span.begin).col == 1;
         if (declHere && pos_ != lastErrorPos_)
             return;
@@ -280,10 +282,12 @@ bool Parser::startsLine(const Token& token) const {
 bool Parser::atMissingBrace() const {
     if (check(TokenKind::Eof))
         return true;
-    if (!bracesUnbalanced_ || !check(TokenKind::Identifier) ||
-        peek(1).kind != TokenKind::ColonColon || sm_.lineCol(file_, current().span.begin).col != 1)
+    size_t name = atPub() ? 1 : 0;
+    if (!bracesUnbalanced_ || peek(name).kind != TokenKind::Identifier ||
+        peek(name + 1).kind != TokenKind::ColonColon ||
+        sm_.lineCol(file_, current().span.begin).col != 1)
         return false;
-    TokenKind kw = peek(2).kind;
+    TokenKind kw = peek(name + 2).kind;
     return kw == TokenKind::KwFn || kw == TokenKind::KwExtern || kw == TokenKind::KwStruct ||
            kw == TokenKind::KwChoice;
 }
@@ -486,12 +490,27 @@ std::optional<std::vector<std::string>> Parser::parseDottedName(const char* what
     return parts;
 }
 
+/// 'pub' is an ordinary name everywhere else, so what follows decides: a name, or
+/// a keyword that parseDecl() explains belongs after the name.
+bool Parser::atPub() const {
+    if (!check(TokenKind::Identifier) || sm_.text(current().span) != "pub")
+        return false;
+    TokenKind next = peek(1).kind;
+    return next == TokenKind::Identifier || next == TokenKind::KwFn ||
+           next == TokenKind::KwStruct || next == TokenKind::KwChoice ||
+           next == TokenKind::KwExtern;
+}
+
 std::optional<ast::Decl> Parser::parseDecl() {
+    uint32_t begin = current().span.begin;
+    bool isPub = atPub();
+    if (isPub)
+        advance();
     if (check(TokenKind::Identifier)) {
         TokenKind after = peek(1).kind;
         if (after == TokenKind::ColonColon || after == TokenKind::Colon ||
             after == TokenKind::ColonEq)
-            return parseNamedDecl();
+            return parseNamedDecl(begin, isPub);
         errorAtCurrent("expected declaration; top-level statements are not allowed",
                        DiagCode::DeclarationPlacement,
                        "functions are declared 'name :: fn() { ... }' and variables "
@@ -521,16 +540,15 @@ std::optional<ast::Decl> Parser::parseDecl() {
     return std::nullopt;
 }
 
-std::optional<ast::Decl> Parser::parseNamedDecl() {
+std::optional<ast::Decl> Parser::parseNamedDecl(uint32_t begin, bool isPub) {
     Token name = advance();
-    uint32_t begin = name.span.begin;
 
     if (match(TokenKind::ColonColon)) {
         if (check(TokenKind::KwFn)) {
             auto fn = parseFnSignatureAndBody(name, /*isExtern=*/false);
             if (!fn)
                 return std::nullopt;
-            return ast::Decl{spanFrom(begin), std::move(*fn)};
+            return ast::Decl{spanFrom(begin), isPub, std::move(*fn)};
         }
         if (check(TokenKind::KwExtern)) {
             advance();
@@ -543,25 +561,25 @@ std::optional<ast::Decl> Parser::parseNamedDecl() {
             auto fn = parseFnSignatureAndBody(name, /*isExtern=*/true);
             if (!fn)
                 return std::nullopt;
-            return ast::Decl{spanFrom(begin), std::move(*fn)};
+            return ast::Decl{spanFrom(begin), isPub, std::move(*fn)};
         }
         if (check(TokenKind::KwStruct)) {
             advance();
             auto s = parseStructDecl(name);
             if (!s)
                 return std::nullopt;
-            return ast::Decl{spanFrom(begin), std::move(*s)};
+            return ast::Decl{spanFrom(begin), isPub, std::move(*s)};
         }
         if (check(TokenKind::KwChoice)) {
             advance();
             auto c = parseChoiceDecl(name);
             if (!c)
                 return std::nullopt;
-            return ast::Decl{spanFrom(begin), std::move(*c)};
+            return ast::Decl{spanFrom(begin), isPub, std::move(*c)};
         }
         ast::Expr value = parseExpr();
         ast::ConstDecl constDecl{text(name), name.span, std::move(value)};
-        ast::Decl decl{spanFrom(begin), std::move(constDecl)};
+        ast::Decl decl{spanFrom(begin), isPub, std::move(constDecl)};
         expectStatementEnd();
         return decl;
     }
@@ -570,7 +588,7 @@ std::optional<ast::Decl> Parser::parseNamedDecl() {
     auto var = parseVarDeclTail(name);
     if (!var)
         return std::nullopt;
-    ast::Decl decl{spanFrom(begin), ast::GlobalDecl{std::move(*var)}};
+    ast::Decl decl{spanFrom(begin), isPub, ast::GlobalDecl{std::move(*var)}};
     expectStatementEnd();
     return decl;
 }
@@ -899,7 +917,7 @@ std::optional<ast::Stmt> Parser::parseStmt() {
                 errorAtCurrent("functions and types can only be declared at the top level",
                                DiagCode::DeclarationPlacement,
                                "move '" + text(current()) + "' out of this function");
-                parseNamedDecl(); // its own mistakes still count
+                parseNamedDecl(current().span.begin, false); // its own mistakes still count
                 return std::nullopt;
             }
             errorAtCurrent(

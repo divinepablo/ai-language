@@ -146,7 +146,7 @@ def message_table(root):
         template = template.replace('\\"', '"').replace("\\\\", "\\")
         parts = re.split(r"\$\d", template)
         table[name] = re.compile(".*?".join(re.escape(p) for p in parts))
-    declared = set(re.findall(r"^(M_\w+) ::", text, re.M))
+    declared = set(re.findall(r"^(?:pub )?(M_\w+) ::", text, re.M))
     assert declared == set(table), f"messages.anv: {declared ^ set(table)}"
     return table
 

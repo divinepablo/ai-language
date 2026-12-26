@@ -533,7 +533,7 @@ count_comments :: fn(lx: ^lexer.Lexer) -> usize {
 
 # Appends the source behind `lx`, laid out, to `out`. The caller has checked that
 # it parses. False when the result is not the same program, which is a bug here.
-run :: fn(lx: ^lexer.Lexer, out: ^buf.ByteBuf) -> bool {
+pub run :: fn(lx: ^lexer.Lexer, out: ^buf.ByteBuf) -> bool {
     f: Formatter
     f.lx = lx
     # No more of either than there are tokens.

@@ -19,7 +19,7 @@ deprecated for at least one minor version, and goes in the next major one.
 ## What this covers
 
 - the language, as [LANGUAGE_REFERENCE.md](../LANGUAGE_REFERENCE.md) describes it
-- documented names in the standard library
+- public names in the standard library that are documented
 - the commands and options of `anvil` and `anvilc`, and their exit codes
 - `anvil.toml`
 - the numbers of errors, such as `E0300`, and the JSON that `anvilc` prints, which has a
