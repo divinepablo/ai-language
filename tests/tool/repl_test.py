@@ -5,6 +5,7 @@ Usage: repl_test.py --anvil <path> --workdir <dir>
 """
 
 import argparse
+import os
 import pathlib
 import subprocess
 import sys
@@ -78,9 +79,10 @@ def main() -> int:
     (work / "src/main.anv").write_text("module main\n\nmain :: fn() {\n}\n")
     (work / "src/shapes.anv").write_text("module shapes\n\nside :: fn() -> i32 {\n    return 9\n}\n")
 
-    def repl(text: str) -> subprocess.CompletedProcess:
+    def repl(text: str, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run([args.anvil, "repl"], input=text, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, cwd=work, timeout=60)
+                              stderr=subprocess.STDOUT, text=True, cwd=work, timeout=60,
+                              env={**os.environ, **env})
 
     # A marker after each entry tells whose output is whose.
     session = [("use std.io", ""), *SESSION]
@@ -97,6 +99,13 @@ def main() -> int:
     result = repl("use shapes\nshapes.side()\n:list\n")
     if (result.returncode, result.stdout) != (0, "9  # i32\nuse shapes\n"):
         sys.exit(f"FAIL: modules of the project: {result}")
+    # The stack can run out at any instruction, depending on where it starts, and a larger
+    # environment moves that.
+    for shift in range(24):
+        result = repl("down :: fn(n: i32) -> i32 { return down(n + 1) + 1 }\ndown(0)\n",
+                      ANVIL_TEST_SHIFT="x" * 16 * shift)
+        if not result.stdout.startswith("panic: out of stack"):
+            sys.exit(f"FAIL: stack overflow, shift {shift}: {result}")
     result = repl("f :: fn() {\n")
     if result.returncode != 1 or "unfinished" not in result.stdout:
         sys.exit(f"FAIL: unfinished input: {result}")

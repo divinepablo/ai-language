@@ -5,13 +5,17 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ## Unreleased
 
-This will be 0.1.0, the first numbered release.
+## 0.1.0 — 2026-12-26
+
+The first numbered release.
 
 ### Added
 
 - The language: structs, choices with `match`, arrays, slices, pointers with manual
   memory, function pointers, modules, and calls to C.
 - `anvilc`, which compiles to native code and WebAssembly through LLVM.
+- `anvilc1`, the same compiler written in Anvil, which can compile itself. It leaves code
+  generation to `anvilc`.
 - `anvil`, for everyday work: `new`, `run`, `test`, `check`, `build`, `fmt`, `watch`,
   `repl`, `doc` and `explain`.
 - Projects with an `anvil.toml`, and packages from directories and Git repositories.
@@ -26,6 +30,7 @@ This will be 0.1.0, the first numbered release.
 
 - `anvilc --emit=mir` rounded float constants to six digits, so a program built from that
   text with `--from-mir` computed with other numbers.
+- Running out of stack in the REPL could crash the report of it as well.
 - An integer literal used as a float, as in `x: f64 = 2`, became 0.0 or stopped the
   compiler.
 - A global of function type did not compile.

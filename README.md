@@ -4,9 +4,9 @@ Anvil is a statically-typed, compiled systems programming language with capabili
 close to C — manual memory management, pointers, structs, direct C ABI interop, no
 garbage collector, no exceptions — and a syntax that is deliberately its own.
 
-**Status: getting ready for 0.1.0, the first release.** The language described here works
-and is tested on Linux, macOS and Windows, but it is young:
-[before 1.0](docs/VERSIONING.md) a new version may change it.
+**Status: 0.1.0 is the first release.** The language described here works and is tested on
+Linux, macOS and Windows, but it is young: [before 1.0](docs/VERSIONING.md) a new version
+may change it.
 
 There are two compilers, and they give the same results:
 

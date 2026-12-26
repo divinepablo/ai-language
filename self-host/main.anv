@@ -174,7 +174,7 @@ parse_args :: fn(o: ^Options, argc: i32, argv: ^^u8) -> i32 {
             return EXIT_OK
         }
         if same(arg, "--version") {
-            io.print("anvilc 0.1.0-dev (stage 1, self-hosted front end)\n")
+            io.print("anvilc 0.1.0 (stage 1, self-hosted front end)\n")
             io.print("code generator: ")
             return PASS_ON
         }

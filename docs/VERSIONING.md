@@ -32,7 +32,8 @@ become an error in any version. The changelog says so when it does.
 
 ## Making a release
 
-1. Set the version in `CMakeLists.txt`.
+1. Set the version in `CMakeLists.txt`, `compiler/src/driver/main.cpp` and
+   `self-host/main.anv`.
 2. In the changelog, rename **Unreleased** to the version and date, and start a new
    **Unreleased** section.
 3. Run the full test suite, commit, and tag the commit `v` and the version.

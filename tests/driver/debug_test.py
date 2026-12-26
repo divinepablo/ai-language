@@ -151,6 +151,17 @@ def without_positions(mir: str) -> str:
                    for line in lines)
 
 
+def test_frames_are_complete_when_published(anvilc: str, source: pathlib.Path) -> None:
+    """Or a stack overflow between the two makes the signal handler crash as well."""
+    lines = run(anvilc, "--emit=llvm-ir", "--checks", str(source)).stdout.splitlines()
+    stores = [i for i, line in enumerate(lines) if line.endswith(", ptr @std.panic.top, align 8")
+              and line.lstrip().startswith("store")]
+    check(bool(stores), "no store to std.panic.top")
+    for i in stores:
+        check('fence syncscope("singlethread") release' in lines[i - 1],
+              f"nothing keeps the frame before the store: {lines[i - 1]}")
+
+
 def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:
     """Without the flags, no trace of them: the MIR text is what Stage 1 is compared to."""
     text = run(anvilc, "--emit=mir", str(source)).stdout
@@ -219,6 +230,7 @@ def main() -> int:
     source.write_text(PROGRAM, encoding="utf-8", newline="\n")
     test_panics(args.anvilc, source, work)
     print("ok: panics")
+    test_frames_are_complete_when_published(args.anvilc, source)
     test_plain_output_is_unchanged(args.anvilc, source)
     test_debugger(args.anvilc, source, work)
     return 0

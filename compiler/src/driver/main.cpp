@@ -96,7 +96,7 @@ bool parseArgs(int argc, char** argv, Options& options, bool& wantsExit) {
         }
         if (arg == "--version") {
             auto backend = anvil::backend::createLLVMBackend();
-            std::printf("anvilc 0.1.0-dev (%s, host %s)\n", backend->name().c_str(),
+            std::printf("anvilc 0.1.0 (%s, host %s)\n", backend->name().c_str(),
                         backend->hostTriple().c_str());
             wantsExit = true;
             return true;
