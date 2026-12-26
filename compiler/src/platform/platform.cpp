@@ -15,6 +15,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+#ifdef __APPLE__
+#include <cstdint>
+#include <mach-o/dyld.h>
+#endif
 
 namespace anvil::platform {
 
@@ -221,8 +225,15 @@ std::filesystem::path executablePath() {
     buffer.resize(length);
     return std::filesystem::path(buffer);
 #elif defined(__APPLE__)
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size); // fails, and says how much room it needs
+    std::string buffer(size, '\0');
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0)
+        return {};
+    // As it was started, so possibly through a symlink.
     std::error_code ec;
-    return std::filesystem::canonical("/proc/self/exe", ec); // best effort
+    auto path = std::filesystem::canonical(buffer.c_str(), ec);
+    return ec ? std::filesystem::path{} : path;
 #else
     std::error_code ec;
     auto path = std::filesystem::read_symlink("/proc/self/exe", ec);

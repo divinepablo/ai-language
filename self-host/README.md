@@ -11,7 +11,7 @@ different one.
 | `token`, `lexer`, `ast`, `parser`, `loader`, `types`, `sema`, `mir`, `lower` | the front end, one module per stage |
 | `diag`, `messages`, `suggest` | diagnostics; every message text is in `messages.anv` |
 | `sink` | collects printed output |
-| `platform/windows`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
+| `platform/windows`, `platform/macos`, `platform/posix` | the OS layer; the build puts one on `ANVIL_PATH` |
 
 Compiled by itself, it gives the same compiler again (D-0043):
 

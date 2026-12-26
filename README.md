@@ -4,20 +4,20 @@ Anvil is a statically-typed, compiled systems programming language with capabili
 close to C — manual memory management, pointers, structs, direct C ABI interop, no
 garbage collector, no exceptions — and a syntax that is deliberately its own.
 
-`anvilc`, the Stage 0 compiler, is written in C++20 and structured as a pipeline of
-independent stages (lexer → parser → sema → MIR → backend), with LLVM as the primary
-code-generation backend behind an abstract `CodegenBackend` interface. Self-hosting
-(an Anvil compiler written in Anvil) is an explicit long-term goal.
+**Status: getting ready for 0.1.0, the first release.** The language described here works
+and is tested on Linux, macOS and Windows, but it is young:
+[before 1.0](docs/VERSIONING.md) a new version may change it.
 
-**Status: Phase 6 complete — the v1 language is done and cross-compiles.** The whole
-pipeline runs (lexer → parser → sema → MIR → LLVM → object → executable), the
-language is feature-complete per the charter's self-hosting bar (structs, choices +
-`match`, arrays, slices/`str`, pointers with manual allocation, function pointers,
-multi-file modules, C FFI), and the same source compiles and runs on two
-architectures — x86-64 and wasm32. The self-hosted front end (Phase 7) builds as
-`anvilc1`, which uses `anvilc` only to generate code. See
-[ARCHITECTURE.md](ARCHITECTURE.md) for per-stage state and
-[docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) for the charter and phase plan.
+There are two compilers, and they give the same results:
+
+- **`anvilc`** is written in C++20, as a pipeline of independent stages (lexer → parser →
+  sema → MIR → backend). It generates native code and WebAssembly through LLVM.
+- **`anvilc1`** is written in Anvil. It does everything up to code generation itself, and
+  runs `anvilc` for that last step. Compiled by itself, it gives the same compiler again,
+  byte for byte.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the state of each stage and
+[docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) the charter and phase plan.
 
 ```console
 $ anvilc tests/golden/hello_arith.anv -o hello && ./hello
@@ -90,20 +90,44 @@ main :: fn() -> i32 {
 }
 ```
 
-(The `struct` above parses and type-checks today; lowering structs to code is Phase 5.)
-
 The language is specified in [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md); design
 decisions and their rationale are logged in [DECISIONS.md](DECISIONS.md).
 
-## Building (Windows host)
+## Building
 
-Prerequisites:
+You need CMake 3.21 or newer, Ninja, Python 3.12 or newer, a C++20 compiler and LLVM
+**22.1.5**. This script downloads the parts of LLVM that Anvil uses, about 2 GB to fetch
+and 800 MB on disk:
 
-- Visual Studio 2026 (18.x) with the C++ workload (MSVC + Windows SDK)
-- CMake ≥ 3.21 and Ninja on `PATH`
-- LLVM **22.1.5** development distribution (headers + static libs), i.e. the official
-  `clang+llvm-22.1.5-x86_64-pc-windows-msvc` release archive, extracted somewhere local
-- The LLVM 22.1.5 toolchain binaries (`clang-cl`) on `PATH` (official installer is fine)
+```console
+$ python3 tools/fetch_llvm.py llvm
+```
+
+LLVM publishes that release for x86-64 Linux and Windows and for ARM64 Linux and macOS.
+On an Intel Mac you would have to build LLVM yourself, and Anvil has not been tried there.
+
+The tests also use Node, `wasm-ld` (in `llvm/bin`) and gdb or lldb. The ones that need a
+program you do not have are left out.
+
+### Linux and macOS
+
+LLVM needs the zstd library as well: `apt install libzstd-dev libxml2-dev` on Ubuntu, or
+`brew install zstd` on macOS.
+
+```console
+$ export PATH="$PWD/llvm/bin:$PATH"
+$ cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DLLVM_DIR="$PWD/llvm/lib/cmake/llvm"
+$ cmake --build build
+$ ctest --test-dir build -j 4
+```
+
+The programs are in `build/compiler/`: `anvil`, `anvilc`, `anvilc1`, `anvil-lsp` and
+`anvil-repl`.
+
+### Windows
+
+You also need Visual Studio 2026 with the C++ workload. `clang-cl` comes with the LLVM
+download; put `llvm\bin` on `PATH`.
 
 Create a `CMakeUserPresets.json` (git-ignored) pointing at your LLVM:
 
@@ -115,7 +139,7 @@ Create a `CMakeUserPresets.json` (git-ignored) pointing at your LLVM:
       "name": "local",
       "inherits": "dev-msvc",
       "cacheVariables": {
-        "LLVM_DIR": "C:/path/to/clang+llvm-22.1.5-x86_64-pc-windows-msvc/lib/cmake/llvm"
+        "LLVM_DIR": "${sourceDir}/llvm/lib/cmake/llvm"
       }
     }
   ],
@@ -225,11 +249,11 @@ $ code --install-extension anvil-0.2.0.vsix
 
 | Path                  | Contents                                                    |
 | --------------------- | ----------------------------------------------------------- |
-| `compiler/`           | Stage 0 compiler, C++20 (`include/anvil/` + `src/`)         |
-| `stdlib/`             | Anvil standard library, written in Anvil (later phases)     |
-| `self-host/`          | Self-hosted compiler source (Phase 7+)                      |
+| `compiler/`           | `anvilc`, the C++20 compiler (`include/anvil/` + `src/`)    |
+| `stdlib/`             | Anvil standard library, written in Anvil                    |
+| `self-host/`          | `anvilc1`, the compiler written in Anvil                    |
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
-| `tests/golden/`       | End-to-end `.anv` programs + expected output (Phase 4+)     |
+| `tests/golden/`       | End-to-end `.anv` programs + expected output                |
 | `tests/bootstrap/`    | Checks that the self-hosted compiler matches `anvilc` and can build itself |
 | `tools/`              | The `anvil` command, language server, VS Code extension, scripts |
 | `docs/`               | Project charter and supporting documents                    |

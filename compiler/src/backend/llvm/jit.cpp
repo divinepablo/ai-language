@@ -19,7 +19,7 @@ class LLVMJitSession final : public JitSession {
     explicit LLVMJitSession(std::unique_ptr<llvm::orc::LLJIT> jit) : jit_(std::move(jit)) {
         // Failures also reach the caller of lookup, but there they lack the reason.
         jit_->getExecutionSession().setErrorReporter(
-            [this](llvm::Error reason) { reason_ = llvm::toString(std::move(reason)); });
+            [this](llvm::Error reason) { reason_ = describe(std::move(reason)); });
     }
 
     bool add(const mir::Module& module, std::string& error) override {
@@ -51,7 +51,7 @@ class LLVMJitSession final : public JitSession {
     void* find(const std::string& name, std::string& error) override {
         auto address = jit_->lookup(name);
         if (!address) {
-            error = llvm::toString(address.takeError());
+            error = describe(address.takeError());
             return nullptr;
         }
         return address->toPtr<void*>();
@@ -66,6 +66,30 @@ class LLVMJitSession final : public JitSession {
     }
 
   private:
+    /// The reason in words, with missing symbols named as in the program: macOS puts a
+    /// '_' in front of them.
+    std::string describe(llvm::Error reason) const {
+        const char prefix = jit_->getDataLayout().getGlobalPrefix();
+        std::string text;
+        auto append = [&text](const std::string& more) {
+            text += (text.empty() ? "" : "\n") + more;
+        };
+        llvm::handleAllErrors(
+            std::move(reason),
+            [&](const llvm::orc::SymbolsNotFound& missing) {
+                std::string names;
+                for (const llvm::orc::SymbolStringPtr& symbol : missing.getSymbols()) {
+                    llvm::StringRef name = *symbol;
+                    if (prefix != '\0')
+                        name.consume_front(llvm::StringRef(&prefix, 1));
+                    names += (names.empty() ? "" : ", ") + name.str();
+                }
+                append("Symbols not found: [ " + names + " ]");
+            },
+            [&](const llvm::ErrorInfoBase& other) { append(other.message()); });
+        return text;
+    }
+
     static bool succeeded(llvm::Error result, std::string& error) {
         if (!result)
             return true;

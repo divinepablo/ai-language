@@ -1,0 +1,86 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, compiler: clang++ }
+          - { name: macOS, os: macos-26, compiler: clang++ }
+          - { name: Windows, os: windows-2025, compiler: clang-cl }
+    steps:
+      - uses: actions/checkout@v7
+
+      # What the LLVM libraries link to, and a debugger for driver.debug.
+      - name: Install packages (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libzstd-dev libxml2-dev gdb
+      - name: Install packages (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja zstd
+
+      - name: Restore LLVM
+        id: llvm
+        uses: actions/cache@v6
+        with:
+          path: llvm
+          key: llvm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch_llvm.py') }}
+      - name: Fetch LLVM
+        if: steps.llvm.outputs.cache-hit != 'true'
+        run: python3 tools/fetch_llvm.py llvm
+        shell: bash
+
+      # wasm-ld on every system, and clang-cl on Windows.
+      - name: Put LLVM's programs on PATH
+        run: echo "$GITHUB_WORKSPACE/llvm/bin" >> "$GITHUB_PATH"
+        if: runner.os != 'Windows'
+      - name: Put LLVM's programs on PATH (Windows)
+        run: Add-Content $env:GITHUB_PATH "$env:GITHUB_WORKSPACE\llvm\bin"
+        if: runner.os == 'Windows'
+
+      - name: Build
+        if: runner.os != 'Windows'
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DLLVM_DIR="$PWD/llvm/lib/cmake/llvm"
+          cmake --build build
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $llvm = "$env:GITHUB_WORKSPACE/llvm/lib/cmake/llvm" -replace '\\', '/'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 cmake -S . -B build -G Ninja "-DCMAKE_BUILD_TYPE=Release" "-DCMAKE_CXX_COMPILER=${{ matrix.compiler }}" "-DLLVM_DIR=$llvm"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 cmake --build build
+          exit $LASTEXITCODE
+
+      # CMake leaves tests out, with a warning, when Python, Node or wasm-ld is missing.
+      # Here that would hide a broken setup.
+      - name: Check that no tests are left out
+        shell: bash
+        run: ctest --test-dir build -N | grep -F tool.playground
+
+      - name: Test
+        if: runner.os != 'Windows'
+        run: ctest --test-dir build --output-on-failure -j 4
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --test-dir build --output-on-failure -j 4
+          exit $LASTEXITCODE

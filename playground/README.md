@@ -28,4 +28,4 @@ text from strangers, so before opening it up:
 - put a web server in front for HTTPS and to limit requests per visitor.
 
 Each compilation is limited to 64 KB of source, ten seconds and 2 GB of memory, and four
-run at once. The memory limit does not work on Windows.
+run at once. The memory limit does not work on Windows and macOS.

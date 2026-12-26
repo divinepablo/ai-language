@@ -606,7 +606,7 @@ private:
                     block(w.body);
                 },
                 [&](const anvil::ast::ForStmt& f) {
-                    line("V", f.var, typeOf(declType(&s.node)));
+                    line("V", f.var, typeOf(declType(&f)));
                     expr(f.rangeBegin);
                     expr(f.rangeEnd);
                     block(f.body);

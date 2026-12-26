@@ -164,8 +164,16 @@ def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:
 
 
 def works(debugger: str) -> bool:
-    """Being installed is not enough: lldb on Windows needs one exact Python version."""
-    return shutil.which(debugger) is not None and run(debugger, "--version").returncode == 0
+    """Being installed is not enough. On Windows, gdb reads DWARF and not the CodeView that
+    Anvil writes there, and lldb needs one exact Python version: without it, it fails or
+    waits forever on a message box."""
+    if shutil.which(debugger) is None or (debugger == "gdb" and sys.platform == "win32"):
+        return False
+    try:
+        return subprocess.run([debugger, "--version"], capture_output=True,
+                              timeout=20).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def test_debugger(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:

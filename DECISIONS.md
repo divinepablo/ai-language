@@ -1406,3 +1406,37 @@ Always printing 17 would be simpler, but `0.1` would read `0.10000000000000001`.
 spellings differ, but no longer fails on a literal with more than six digits.
 `golden/float_precision.anv` puts such constants through that test and
 `bootstrap.mir_roundtrip`. `--emit=ast` still prints `%g`: nothing reads it back.
+
+---
+
+## D-0047 — Tests on GitHub; macOS (2026-12-26)
+
+**Context.** The charter promises Linux, macOS and Windows. The suite was run by hand, on
+Windows and Linux, and nothing had ever run on macOS.
+
+**Decision.** `.github/workflows/tests.yml` builds and runs the whole suite on all three for
+every pull request and every push to `main`. macOS means ARM64: LLVM publishes no 22.1.5
+for Intel Macs.
+
+- **`tools/fetch_llvm.py` gets LLVM,** on GitHub and for anyone building Anvil. It checks the
+  release archive against a checksum in the script and keeps a tenth of it.
+- **A missing program fails the run.** CMake leaves tests out when there is no Node or
+  `wasm-ld`, which is right on someone's machine and wrong here.
+- **On macOS Anvil is linked with LLVM's linker.** The release's libraries are LLVM bitcode,
+  and Apple's linker reads only that of its own, older LLVM. Programs that Anvil compiles
+  still go through the system's linker (D-0015).
+- **macOS has its own Stage 1 OS layer,** `self-host/platform/macos/`, because a program
+  finds its own path differently there and Anvil has no conditional compilation (D-0038).
+
+**What macOS turned up.**
+
+- Neither compiler found the standard library or the other one: both read `/proc`.
+- `--emit=types` printed `?` for a loop variable. It looked the statement up by the address
+  of the `std::variant` around it, which is the same address only in some C++ libraries.
+- The REPL named a missing function with the `_` that macOS puts in front of symbols.
+- The playground could not compile: macOS refuses the limit on memory, so it has none there.
+- With `-g`, an executable records the path and time of its object file, which D-0043's
+  comparison of executables now leaves out.
+
+**Not covered.** Intel Macs, Linux on ARM64, and debuggers on Windows, where gdb cannot
+read the debug info and the lldb on GitHub's machines does not start.

@@ -81,10 +81,12 @@ def without_link_records(data):
     """A Windows executable's bytes without what the linker says about the linking.
 
     That is the time, in the COFF header and in the debug directory, and with -g the ID
-    and the path of the .pdb file, which lies next to the executable. Nothing else is
-    excused. An ELF build ID is a hash of the contents, so it differs only when something
-    else does too.
+    and the path of the .pdb file, which lies next to the executable. For macOS see
+    without_debug_map. Nothing else is excused. An ELF build ID is a hash of the contents,
+    so it differs only when something else does too.
     """
+    if data[:4] == b"\xcf\xfa\xed\xfe":
+        return without_debug_map(data)
     if data[:2] != b"MZ":
         return data
     header = struct.unpack_from("<I", data, 0x3C)[0]
@@ -114,6 +116,41 @@ def without_link_records(data):
     return bytes(data)
 
 
+def without_debug_map(data):
+    """A macOS executable's bytes without where its debug info is.
+
+    With -g the debug info stays in the object file, and the executable records that
+    file's path and time. The UUID and the signature are hashes that cover the record, so
+    they go with it. Without a record, nothing is excused.
+    """
+    data = bytearray(data)
+    hashes = []
+    symbols = count = strings = 0
+    command = 32
+    for _ in range(struct.unpack_from("<I", data, 16)[0]):
+        kind, size, *words = struct.unpack_from("<IIII", data, command)
+        if kind == 0x2:  # LC_SYMTAB
+            symbols, count = words
+            strings = struct.unpack_from("<I", data, command + 16)[0]
+        elif kind == 0x1B:  # LC_UUID
+            hashes.append((command + 8, 16))
+        elif kind == 0x1D:  # LC_CODE_SIGNATURE
+            hashes.append(tuple(words))
+        command += size
+    found = False
+    for symbol in range(symbols, symbols + 16 * count, 16):
+        name, kind = struct.unpack_from("<IB", data, symbol)
+        if kind == 0x66:  # N_OSO: an object file
+            found = True
+            start = strings + name
+            length = data.index(0, start) - start
+            data[start:start + length] = bytes(length)
+            data[symbol + 8:symbol + 16] = bytes(8)
+    for start, length in hashes if found else []:
+        data[start:start + length] = bytes(length)
+    return bytes(data)
+
+
 def difference(want, got):
     """None if the byte strings are equal, or where they first differ."""
     if want == got:
@@ -134,7 +171,8 @@ class Bootstrap:
         self.stage0 = stage0
         self.root = root
         self.workdir = workdir
-        platform = root / "self-host" / "platform" / ("windows" if WINDOWS else "posix")
+        system = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "posix")
+        platform = root / "self-host" / "platform" / system
         # Always ';', on every system. The stages do not live beside stdlib/.
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("ANVIL_")}
         self.env["ANVIL_PATH"] = f"{platform};{root / 'stdlib'}"
@@ -240,6 +278,8 @@ class Bootstrap:
         if self.mir(theirs, self.alone) != self.mir(ours, self.alone):
             return [f"{name}: its object file is Stage 1's, but the executable gives other MIR"], []
         driver = next(filter(None, map(shutil.which, ("clang", "gcc", "cc"))), "none")
+        if sys.platform == "darwin":  # a signature contains the name of the file, anvilc1 there
+            return [], []
         return [], [f"  note: {name} has the same object file as Stage 1 here but was linked "
                     f"differently, probably because PATH had another C compiler then; now it is {driver}"]
 
