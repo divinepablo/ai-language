@@ -1,0 +1,1187 @@
+=== tokens
+KwModule 0-6
+Identifier 7-17
+Terminator 17-18
+KwUse 523-526
+Identifier 527-530
+Dot 530-531
+Identifier 531-533
+Terminator 533-534
+KwUse 534-537
+Identifier 538-541
+Dot 541-542
+Identifier 542-545
+Terminator 545-546
+KwUse 546-549
+Identifier 550-553
+Dot 553-554
+Identifier 554-557
+Terminator 557-558
+KwUse 558-561
+Identifier 562-569
+Dot 569-570
+Identifier 570-577
+Terminator 577-578
+Identifier 579-582
+ColonColon 583-585
+KwFn 586-588
+LParen 588-589
+Identifier 589-590
+Colon 590-591
+KwI32 592-595
+Comma 595-596
+Identifier 597-598
+Colon 598-599
+KwI32 600-603
+RParen 603-604
+Arrow 605-607
+KwBool 608-612
+LBrace 613-614
+KwReturn 619-625
+Identifier 626-627
+Lt 628-629
+Identifier 630-631
+Terminator 631-632
+RBrace 632-633
+Terminator 633-634
+Identifier 635-639
+ColonColon 640-642
+KwFn 643-645
+LParen 645-646
+RParen 646-647
+Arrow 648-650
+KwI32 651-654
+LBrace 655-656
+Identifier 715-722
+ColonEq 723-725
+Identifier 726-733
+Dot 733-734
+Identifier 734-742
+LParen 742-743
+RParen 743-744
+Terminator 744-745
+Identifier 749-756
+Dot 756-757
+Identifier 757-761
+LParen 761-762
+Amp 762-763
+Identifier 763-770
+Comma 770-771
+IntLit 772-773 5
+RParen 773-774
+Terminator 774-775
+Identifier 779-786
+Dot 786-787
+Identifier 787-791
+LParen 791-792
+Amp 792-793
+Identifier 793-800
+Comma 800-801
+IntLit 802-803 3
+RParen 803-804
+Terminator 804-805
+Identifier 809-816
+Dot 816-817
+Identifier 817-821
+LParen 821-822
+Amp 822-823
+Identifier 823-830
+Comma 830-831
+IntLit 832-833 9
+RParen 833-834
+Terminator 834-835
+Identifier 839-846
+Dot 846-847
+Identifier 847-851
+LParen 851-852
+Amp 852-853
+Identifier 853-860
+Comma 860-861
+IntLit 862-863 1
+RParen 863-864
+Terminator 864-865
+Identifier 869-876
+Dot 876-877
+Identifier 877-881
+LParen 881-882
+Amp 882-883
+Identifier 883-890
+Comma 890-891
+Identifier 892-895
+RParen 895-896
+Terminator 896-897
+KwFor 902-905
+Identifier 906-907
+KwIn 908-910
+KwCast 911-915
+LParen 915-916
+KwUsize 916-921
+Comma 921-922
+IntLit 923-924 0
+RParen 924-925
+DotDot 925-927
+IntLit 927-928 4
+LBrace 929-930
+Identifier 939-941
+Dot 941-942
+Identifier 942-953
+LParen 953-954
+KwCast 954-958
+LParen 958-959
+KwI64 959-962
+Comma 962-963
+Identifier 964-971
+Dot 971-972
+Identifier 972-975
+LParen 975-976
+Amp 976-977
+Identifier 977-984
+Comma 984-985
+Identifier 986-987
+RParen 987-988
+RParen 988-989
+RParen 989-990
+Terminator 990-991
+RBrace 995-996
+Terminator 996-997
+Identifier 1002-1007
+ColonEq 1008-1010
+Identifier 1011-1018
+Dot 1018-1019
+Identifier 1019-1022
+LParen 1022-1023
+Amp 1023-1024
+Identifier 1024-1031
+RParen 1031-1032
+Terminator 1042-1043
+Identifier 1047-1049
+Dot 1049-1050
+Identifier 1050-1057
+LParen 1057-1058
+StringLit 1058-1063 "sum"
+RParen 1063-1064
+Terminator 1064-1065
+Identifier 1069-1071
+Dot 1071-1072
+Identifier 1072-1083
+LParen 1083-1084
+KwCast 1084-1088
+LParen 1088-1089
+KwI64 1089-1092
+Comma 1092-1093
+Identifier 1094-1099
+RParen 1099-1100
+RParen 1100-1101
+Terminator 1101-1102
+Identifier 1135-1139
+ColonEq 1140-1142
+Identifier 1143-1146
+Dot 1146-1147
+Identifier 1147-1154
+LParen 1154-1155
+RParen 1155-1156
+Terminator 1156-1157
+Identifier 1161-1164
+Dot 1164-1165
+Identifier 1165-1173
+LParen 1173-1174
+Amp 1174-1175
+Identifier 1175-1179
+Comma 1179-1180
+StringLit 1181-1191 "digits: "
+RParen 1191-1192
+Terminator 1192-1193
+KwFor 1197-1200
+Identifier 1201-1202
+KwIn 1203-1205
+KwCast 1206-1210
+LParen 1210-1211
+KwUsize 1211-1216
+Comma 1216-1217
+IntLit 1218-1219 0
+RParen 1219-1220
+DotDot 1220-1222
+Identifier 1222-1229
+Dot 1229-1230
+Identifier 1230-1233
+LBrace 1234-1235
+Identifier 1244-1249
+ColonEq 1250-1252
+Identifier 1253-1260
+Dot 1260-1261
+Identifier 1261-1264
+LParen 1264-1265
+Amp 1265-1266
+Identifier 1266-1273
+Comma 1273-1274
+Identifier 1275-1276
+RParen 1276-1277
+Terminator 1277-1278
+Identifier 1286-1289
+Dot 1289-1290
+Identifier 1290-1294
+LParen 1294-1295
+Amp 1295-1296
+Identifier 1296-1300
+Comma 1300-1301
+KwCast 1302-1306
+LParen 1306-1307
+KwU8 1307-1309
+Comma 1309-1310
+IntLit 1311-1313 48
+Plus 1314-1315
+Identifier 1316-1321
+RParen 1321-1322
+RParen 1322-1323
+Terminator 1323-1324
+RBrace 1328-1329
+Terminator 1329-1330
+Identifier 1334-1336
+Dot 1336-1337
+Identifier 1337-1344
+LParen 1344-1345
+Identifier 1345-1348
+Dot 1348-1349
+Identifier 1349-1353
+LParen 1353-1354
+Amp 1354-1355
+Identifier 1355-1359
+RParen 1359-1360
+RParen 1360-1361
+Terminator 1361-1362
+Identifier 1419-1423
+Colon 1423-1424
+Caret 1425-1426
+KwU8 1426-1428
+Assign 1429-1430
+StringLit 1431-1458 "anvil_multi_file_test.tmp"
+Terminator 1506-1507
+Identifier 1511-1513
+ColonEq 1514-1516
+Identifier 1517-1519
+Dot 1519-1520
+Identifier 1520-1530
+LParen 1530-1531
+Identifier 1531-1535
+Comma 1535-1536
+StringLit 1537-1555 "written by anvil"
+RParen 1555-1556
+Terminator 1556-1557
+Identifier 1561-1570
+ColonEq 1571-1573
+KwFalse 1574-1579
+Terminator 1579-1580
+KwIf 1584-1586
+Identifier 1587-1589
+LBrace 1590-1591
+KwMatch 1600-1605
+Identifier 1606-1608
+Dot 1608-1609
+Identifier 1609-1618
+LParen 1618-1619
+Identifier 1619-1623
+RParen 1623-1624
+LBrace 1625-1626
+Identifier 1639-1641
+LParen 1641-1642
+Identifier 1642-1646
+RParen 1646-1647
+Arrow 1648-1650
+LBrace 1651-1652
+Identifier 1669-1678
+Assign 1679-1680
+Identifier 1681-1684
+Dot 1684-1685
+Identifier 1685-1687
+LParen 1687-1688
+Identifier 1688-1692
+Comma 1692-1693
+StringLit 1694-1712 "written by anvil"
+RParen 1712-1713
+Terminator 1713-1714
+RBrace 1726-1727
+Terminator 1727-1728
+Identifier 1740-1743
+LParen 1743-1744
+Identifier 1744-1748
+RParen 1748-1749
+Arrow 1750-1752
+LBrace 1753-1754
+Identifier 1771-1780
+Assign 1781-1782
+KwFalse 1783-1788
+Terminator 1788-1789
+RBrace 1801-1802
+Terminator 1802-1803
+RBrace 1811-1812
+Terminator 1812-1813
+RBrace 1817-1818
+Terminator 1818-1819
+Identifier 1823-1825
+Dot 1825-1826
+Identifier 1826-1832
+LParen 1832-1833
+Identifier 1833-1837
+RParen 1837-1838
+Terminator 1838-1839
+KwIf 1843-1845
+Identifier 1846-1855
+LBrace 1856-1857
+Identifier 1866-1868
+Dot 1868-1869
+Identifier 1869-1876
+LParen 1876-1877
+StringLit 1877-1896 "file roundtrip ok"
+RParen 1896-1897
+Terminator 1897-1898
+RBrace 1902-1903
+Terminator 1903-1904
+Identifier 1909-1912
+Dot 1912-1913
+Identifier 1913-1920
+LParen 1920-1921
+Amp 1921-1922
+Identifier 1922-1926
+RParen 1926-1927
+Terminator 1927-1928
+Identifier 1932-1939
+Dot 1939-1940
+Identifier 1940-1947
+LParen 1947-1948
+Amp 1948-1949
+Identifier 1949-1956
+RParen 1956-1957
+Terminator 1957-1958
+KwReturn 1962-1968
+Identifier 1969-1974
+Terminator 1974-1975
+RBrace 1975-1976
+Terminator 1976-1977
+Eof 1977-1977
+=== ast
+(file (module multi_file)
+  (use std.io)
+  (use std.str)
+  (use std.buf)
+  (use modules.intlist)
+  (fn asc ((a (prim i32)) (b (prim i32))) (prim bool)
+    (block
+      (return (bin lt (ident a) (ident b)))))
+  (fn main () (prim i32)
+    (block
+      (var numbers _ (call (field (ident intlist) new_list)))
+      (expr (call (field (ident intlist) push) (un addrof (ident numbers)) (int 5)))
+      (expr (call (field (ident intlist) push) (un addrof (ident numbers)) (int 3)))
+      (expr (call (field (ident intlist) push) (un addrof (ident numbers)) (int 9)))
+      (expr (call (field (ident intlist) push) (un addrof (ident numbers)) (int 1)))
+      (expr (call (field (ident intlist) sort) (un addrof (ident numbers)) (ident asc)))
+      (for i (cast (prim usize) (int 0)) (int 4)
+        (block
+          (expr (call (field (ident io) println_i64) (cast (prim i64) (call (field (ident intlist) get) (un addrof (ident numbers)) (ident i)))))))
+      (var total _ (call (field (ident intlist) sum) (un addrof (ident numbers))))
+      (expr (call (field (ident io) println) (str "sum")))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (ident total))))
+      (var line _ (call (field (ident buf) new_buf)))
+      (expr (call (field (ident buf) push_str) (un addrof (ident line)) (str "digits: ")))
+      (for i (cast (prim usize) (int 0)) (field (ident numbers) len)
+        (block
+          (var digit _ (call (field (ident intlist) get) (un addrof (ident numbers)) (ident i)))
+          (expr (call (field (ident buf) push) (un addrof (ident line)) (cast (prim u8) (bin add (int 48) (ident digit)))))))
+      (expr (call (field (ident io) println) (call (field (ident buf) view) (un addrof (ident line)))))
+      (var path (ptr (prim u8)) (str "anvil_multi_file_test.tmp"))
+      (var ok _ (call (field (ident io) write_file) (ident path) (str "written by anvil")))
+      (var roundtrip _ (bool false))
+      (if (ident ok)
+        (block
+          (match (call (field (ident io) read_file) (ident path))
+            (arm (pat case Ok (data))
+              (block
+                (assign = (ident roundtrip) (call (field (ident str) eq) (ident data) (str "written by anvil")))))
+            (arm (pat case Err (code))
+              (block
+                (assign = (ident roundtrip) (bool false)))))))
+      (expr (call (field (ident io) remove) (ident path)))
+      (if (ident roundtrip)
+        (block
+          (expr (call (field (ident io) println) (str "file roundtrip ok")))))
+      (expr (call (field (ident buf) release) (un addrof (ident line))))
+      (expr (call (field (ident intlist) release) (un addrof (ident numbers))))
+      (return (ident total)))))
+(file (module modules.intlist)
+  (use std.mem)
+  (struct IntList
+    (field data (ptr (prim i32)))
+    (field len (prim usize))
+    (field cap (prim usize)))
+  (fn new_list () (named IntList)
+    (block
+      (var l (named IntList) _)
+      (assign = (field (ident l) cap) (int 4))
+      (assign = (field (ident l) data) (cast (ptr (prim i32)) (call (field (ident mem) alloc) (bin mul (field (ident l) cap) (int 4)))))
+      (return (ident l))))
+  (fn push ((l (ptr (named IntList))) (value (prim i32))) _
+    (block
+      (if (bin eq (field (deref (ident l)) len) (field (deref (ident l)) cap))
+        (block
+          (var newcap _ (bin mul (field (deref (ident l)) cap) (int 2)))
+          (var bigger _ (cast (ptr (prim i32)) (call (field (ident mem) alloc) (bin mul (ident newcap) (int 4)))))
+          (expr (call (field (ident mem) copy) (cast (ptr (prim u8)) (ident bigger)) (cast (ptr (prim u8)) (field (deref (ident l)) data)) (bin mul (field (deref (ident l)) len) (int 4))))
+          (expr (call (field (ident mem) free) (cast (ptr (prim u8)) (field (deref (ident l)) data))))
+          (assign = (field (deref (ident l)) data) (ident bigger))
+          (assign = (field (deref (ident l)) cap) (ident newcap))))
+      (assign = (index (field (deref (ident l)) data) (field (deref (ident l)) len)) (ident value))
+      (assign += (field (deref (ident l)) len) (int 1))))
+  (fn get ((l (ptr (named IntList))) (index (prim usize))) (prim i32)
+    (block
+      (return (index (field (deref (ident l)) data) (ident index)))))
+  (fn sort ((l (ptr (named IntList))) (before (fnty ((prim i32) (prim i32)) (prim bool)))) _
+    (block
+      (var i _ (cast (prim usize) (int 1)))
+      (while (bin lt (ident i) (field (deref (ident l)) len))
+        (block
+          (var current _ (index (field (deref (ident l)) data) (ident i)))
+          (var j _ (ident i))
+          (while (bin logand (bin gt (ident j) (int 0)) (call (ident before) (ident current) (index (field (deref (ident l)) data) (bin sub (ident j) (int 1)))))
+            (block
+              (assign = (index (field (deref (ident l)) data) (ident j)) (index (field (deref (ident l)) data) (bin sub (ident j) (int 1))))
+              (assign -= (ident j) (int 1))))
+          (assign = (index (field (deref (ident l)) data) (ident j)) (ident current))
+          (assign += (ident i) (int 1))))))
+  (fn sum ((l (ptr (named IntList)))) (prim i32)
+    (block
+      (var total _ (int 0))
+      (for i (cast (prim usize) (int 0)) (field (deref (ident l)) len)
+        (block
+          (assign += (ident total) (index (field (deref (ident l)) data) (ident i)))))
+      (return (ident total))))
+  (fn release ((l (ptr (named IntList)))) _
+    (block
+      (expr (call (field (ident mem) free) (cast (ptr (prim u8)) (field (deref (ident l)) data))))
+      (assign = (field (deref (ident l)) len) (int 0))
+      (assign = (field (deref (ident l)) cap) (int 0)))))
+=== types
+D asc fn(i32, i32) -> bool
+V a i32
+V b i32
+E 626-631 bool
+E 626-627 i32
+E 630-631 i32
+D main fn() -> i32
+V numbers IntList
+E 726-744 IntList
+E 726-742 fn() -> IntList
+E 726-733 <error>
+E 749-774 void
+E 749-761 fn(^IntList, i32)
+E 749-756 <error>
+E 762-770 ^IntList
+E 763-770 IntList
+E 772-773 i32
+E 779-804 void
+E 779-791 fn(^IntList, i32)
+E 779-786 <error>
+E 792-800 ^IntList
+E 793-800 IntList
+E 802-803 i32
+E 809-834 void
+E 809-821 fn(^IntList, i32)
+E 809-816 <error>
+E 822-830 ^IntList
+E 823-830 IntList
+E 832-833 i32
+E 839-864 void
+E 839-851 fn(^IntList, i32)
+E 839-846 <error>
+E 852-860 ^IntList
+E 853-860 IntList
+E 862-863 i32
+E 869-896 void
+E 869-881 fn(^IntList, fn(i32, i32) -> bool)
+E 869-876 <error>
+E 882-890 ^IntList
+E 883-890 IntList
+E 892-895 fn(i32, i32) -> bool
+V i usize
+E 911-925 usize
+E 923-924 i32
+E 927-928 usize
+E 939-990 void
+E 939-953 fn(i64)
+E 939-941 <error>
+E 954-989 i64
+E 964-988 i32
+E 964-975 fn(^IntList, usize) -> i32
+E 964-971 <error>
+E 976-984 ^IntList
+E 977-984 IntList
+E 986-987 usize
+V total i32
+E 1011-1032 i32
+E 1011-1022 fn(^IntList) -> i32
+E 1011-1018 <error>
+E 1023-1031 ^IntList
+E 1024-1031 IntList
+E 1047-1064 void
+E 1047-1057 fn([]u8)
+E 1047-1049 <error>
+E 1058-1063 []u8
+E 1069-1101 void
+E 1069-1083 fn(i64)
+E 1069-1071 <error>
+E 1084-1100 i64
+E 1094-1099 i32
+V line ByteBuf
+E 1143-1156 ByteBuf
+E 1143-1154 fn() -> ByteBuf
+E 1143-1146 <error>
+E 1161-1192 void
+E 1161-1173 fn(^ByteBuf, []u8)
+E 1161-1164 <error>
+E 1174-1179 ^ByteBuf
+E 1175-1179 ByteBuf
+E 1181-1191 []u8
+V i usize
+E 1206-1220 usize
+E 1218-1219 i32
+E 1222-1233 usize
+E 1222-1229 IntList
+V digit i32
+E 1253-1277 i32
+E 1253-1264 fn(^IntList, usize) -> i32
+E 1253-1260 <error>
+E 1265-1273 ^IntList
+E 1266-1273 IntList
+E 1275-1276 usize
+E 1286-1323 void
+E 1286-1294 fn(^ByteBuf, u8)
+E 1286-1289 <error>
+E 1295-1300 ^ByteBuf
+E 1296-1300 ByteBuf
+E 1302-1322 u8
+E 1311-1321 i32
+E 1311-1313 i32
+E 1316-1321 i32
+E 1334-1361 void
+E 1334-1344 fn([]u8)
+E 1334-1336 <error>
+E 1345-1360 []u8
+E 1345-1353 fn(^ByteBuf) -> []u8
+E 1345-1348 <error>
+E 1354-1359 ^ByteBuf
+E 1355-1359 ByteBuf
+V path ^u8
+E 1431-1458 ^u8
+V ok bool
+E 1517-1556 bool
+E 1517-1530 fn(^u8, []u8) -> bool
+E 1517-1519 <error>
+E 1531-1535 ^u8
+E 1537-1555 []u8
+V roundtrip bool
+E 1574-1579 bool
+E 1587-1589 bool
+E 1606-1624 ReadResult
+E 1606-1618 fn(^u8) -> ReadResult
+E 1606-1608 <error>
+E 1619-1623 ^u8
+V data []u8
+E 1669-1678 bool
+E 1681-1713 bool
+E 1681-1687 fn([]u8, []u8) -> bool
+E 1681-1684 <error>
+E 1688-1692 []u8
+E 1694-1712 []u8
+V code i32
+E 1771-1780 bool
+E 1783-1788 bool
+E 1823-1838 i32
+E 1823-1832 fn(^u8) -> i32
+E 1823-1825 <error>
+E 1833-1837 ^u8
+E 1846-1855 bool
+E 1866-1897 void
+E 1866-1876 fn([]u8)
+E 1866-1868 <error>
+E 1877-1896 []u8
+E 1909-1927 void
+E 1909-1920 fn(^ByteBuf)
+E 1909-1912 <error>
+E 1921-1926 ^ByteBuf
+E 1922-1926 ByteBuf
+E 1932-1957 void
+E 1932-1947 fn(^IntList)
+E 1932-1939 <error>
+E 1948-1956 ^IntList
+E 1949-1956 IntList
+E 1969-1974 i32
+=== mir -g
+module multi_file
+file f1 "multi_file.anv" 18 1 78 80 77 66 2 19 19 19 19 21 20 30 35 18 1 11 12 12 20 1 36 17 2 1 22 54 34 30 30 30 30 32 1 33 60 6 1 45 22 37 1 28 26 36 43 42 46 6 32 1 52 92 50 23 12 35 26 61 14 27 34 14 10 6 20 19 40 6 1 23 30 17 2 0
+file f6 "modules/intlist.anv" 23 1 75 60 1 12 1 20 15 15 15 2 1 30 15 14 46 13 2 1 38 26 29 52 68 37 25 24 6 28 16 2 1 46 26 2 1 65 56 24 23 30 15 57 40 19 10 29 15 6 2 1 32 15 38 28 6 17 2 1 29 33 15 15 2 0
+type @IntList = struct { ^i32, usize, usize } !f6:173 data:197 len:212 cap:227
+str s0 = "sum"
+str s1 = "digits: "
+str s2 = "anvil_multi_file_test.tmp"
+str s3 = "written by anvil"
+str s4 = "file roundtrip ok"
+fn @multi_file.asc(i32, i32) -> bool { !f1:579
+  slot %0: i32 ; a (param) !589 613-633
+  slot %1: i32 ; b (param) !597 613-633
+b0:
+  v1 = slotaddr %0 !626
+  v2 = load.i32 v1 !626
+  v3 = slotaddr %1 !630
+  v4 = load.i32 v3 !630
+  v5 = icmp.slt v2, v4 !628
+  ret v5 !619
+}
+fn @main() -> i32 { !f1:635
+  slot %0: IntList ; numbers !715 655-1976
+  slot %1: usize ; i !906 902-996
+  slot %2: i32 ; total !1002 655-1976
+  slot %3: []u8 ; str.tmp
+  slot %4: []u8 ; arg.tmp
+  slot %5: ByteBuf ; line !1135 655-1976
+  slot %6: []u8 ; str.tmp
+  slot %7: []u8 ; arg.tmp
+  slot %8: usize ; i !1201 1197-1329
+  slot %9: i32 ; digit !1244 1234-1329
+  slot %10: []u8 ; arg.tmp
+  slot %11: ^u8 ; path !1419 655-1976
+  slot %12: bool ; ok !1511 655-1976
+  slot %13: []u8 ; str.tmp
+  slot %14: []u8 ; arg.tmp
+  slot %15: bool ; roundtrip !1561 655-1976
+  slot %16: []u8 ; data !1639 1651-1727
+  slot %17: []u8 ; arg.tmp
+  slot %18: []u8 ; str.tmp
+  slot %19: []u8 ; arg.tmp
+  slot %20: i32 ; code !1740 1753-1802
+  slot %21: []u8 ; str.tmp
+  slot %22: []u8 ; arg.tmp
+b0:
+  v1 = call @modules.intlist.new_list() !726
+  v2 = slotaddr %0 !715
+  memcopy.IntList v2, v1 !715
+  v3 = slotaddr %0 !763
+  v4 = const.i32 5 !772
+  call @modules.intlist.push(v3, v4) !749
+  v5 = slotaddr %0 !793
+  v6 = const.i32 3 !802
+  call @modules.intlist.push(v5, v6) !779
+  v7 = slotaddr %0 !823
+  v8 = const.i32 9 !832
+  call @modules.intlist.push(v7, v8) !809
+  v9 = slotaddr %0 !853
+  v10 = const.i32 1 !862
+  call @modules.intlist.push(v9, v10) !839
+  v11 = slotaddr %0 !883
+  v12 = fnaddr @multi_file.asc !892
+  call @modules.intlist.sort(v11, v12) !869
+  v13 = const.i32 0 !923
+  v14 = cast.int.usize v13, i32 !911
+  v15 = slotaddr %1 !906
+  store v15, v14 !906
+  v16 = const.usize 4 !927
+  br b1 !902
+b1:
+  v17 = slotaddr %1 !906
+  v18 = load.usize v17 !906
+  v19 = icmp.ult v18, v16 !902
+  condbr v19, b2, b4 !902
+b2:
+  v20 = slotaddr %0 !977
+  v21 = slotaddr %1 !986
+  v22 = load.usize v21 !986
+  v23 = call @modules.intlist.get(v20, v22) !964
+  v24 = cast.int.i64 v23, i32 !954
+  call @std.io.println_i64(v24) !939
+  br b3 !902
+b3:
+  v25 = slotaddr %1 !906
+  v26 = load.usize v25 !906
+  v27 = const.usize 1 !906
+  v28 = iadd.usize v26, v27 !906
+  store v25, v28 !906
+  br b1 !902
+b4:
+  v29 = slotaddr %0 !1024
+  v30 = call @modules.intlist.sum(v29) !1011
+  v31 = slotaddr %2 !1002
+  store v31, v30 !1002
+  v32 = str s0 !1058
+  v33 = slotaddr %3 !1058
+  v34 = fieldaddr v33, []u8.0 !1058
+  store v34, v32 !1058
+  v35 = fieldaddr v33, []u8.1 !1058
+  v36 = const.usize 3 !1058
+  store v35, v36 !1058
+  v37 = slotaddr %4 !1058
+  memcopy.[]u8 v37, v33 !1058
+  call @std.io.println(v37) !1047
+  v38 = slotaddr %2 !1094
+  v39 = load.i32 v38 !1094
+  v40 = cast.int.i64 v39, i32 !1084
+  call @std.io.println_i64(v40) !1069
+  v41 = call @std.buf.new_buf() !1143
+  v42 = slotaddr %5 !1135
+  memcopy.ByteBuf v42, v41 !1135
+  v43 = slotaddr %5 !1175
+  v44 = str s1 !1181
+  v45 = slotaddr %6 !1181
+  v46 = fieldaddr v45, []u8.0 !1181
+  store v46, v44 !1181
+  v47 = fieldaddr v45, []u8.1 !1181
+  v48 = const.usize 8 !1181
+  store v47, v48 !1181
+  v49 = slotaddr %7 !1181
+  memcopy.[]u8 v49, v45 !1181
+  call @std.buf.push_str(v43, v49) !1161
+  v50 = const.i32 0 !1218
+  v51 = cast.int.usize v50, i32 !1206
+  v52 = slotaddr %8 !1201
+  store v52, v51 !1201
+  v53 = slotaddr %0 !1222
+  v54 = fieldaddr v53, IntList.1 !1230
+  v55 = load.usize v54 !1222
+  br b5 !1197
+b5:
+  v56 = slotaddr %8 !1201
+  v57 = load.usize v56 !1201
+  v58 = icmp.ult v57, v55 !1197
+  condbr v58, b6, b8 !1197
+b6:
+  v59 = slotaddr %0 !1266
+  v60 = slotaddr %8 !1275
+  v61 = load.usize v60 !1275
+  v62 = call @modules.intlist.get(v59, v61) !1253
+  v63 = slotaddr %9 !1244
+  store v63, v62 !1244
+  v64 = slotaddr %5 !1296
+  v65 = const.i32 48 !1311
+  v66 = slotaddr %9 !1316
+  v67 = load.i32 v66 !1316
+  v68 = iadd.i32 v65, v67 !1314
+  v69 = cast.int.u8 v68, i32 !1302
+  call @std.buf.push(v64, v69) !1286
+  br b7 !1197
+b7:
+  v70 = slotaddr %8 !1201
+  v71 = load.usize v70 !1201
+  v72 = const.usize 1 !1201
+  v73 = iadd.usize v71, v72 !1201
+  store v70, v73 !1201
+  br b5 !1197
+b8:
+  v74 = slotaddr %5 !1355
+  v75 = call @std.buf.view(v74) !1345
+  v76 = slotaddr %10 !1345
+  memcopy.[]u8 v76, v75 !1345
+  call @std.io.println(v76) !1334
+  v77 = str s2 !1431
+  v78 = slotaddr %11 !1419
+  store v78, v77 !1419
+  v79 = slotaddr %11 !1531
+  v80 = load.^u8 v79 !1531
+  v81 = str s3 !1537
+  v82 = slotaddr %13 !1537
+  v83 = fieldaddr v82, []u8.0 !1537
+  store v83, v81 !1537
+  v84 = fieldaddr v82, []u8.1 !1537
+  v85 = const.usize 16 !1537
+  store v84, v85 !1537
+  v86 = slotaddr %14 !1537
+  memcopy.[]u8 v86, v82 !1537
+  v87 = call @std.io.write_file(v80, v86) !1517
+  v88 = slotaddr %12 !1511
+  store v88, v87 !1511
+  v89 = const.bool 0 !1574
+  v90 = slotaddr %15 !1561
+  store v90, v89 !1561
+  v91 = slotaddr %12 !1587
+  v92 = load.bool v91 !1587
+  condbr v92, b9, b10 !1584
+b9:
+  v93 = slotaddr %11 !1619
+  v94 = load.^u8 v93 !1619
+  v95 = call @std.io.read_file(v94) !1606
+  v96 = fieldaddr v95, ReadResult.0 !1600
+  v97 = load.u32 v96 !1600
+  v98 = const.u32 0 !1639
+  v99 = icmp.eq v97, v98 !1639
+  condbr v99, b12, b13 !1639
+b10:
+  v121 = slotaddr %11 !1833
+  v122 = load.^u8 v121 !1833
+  v123 = call @remove(v122) !1823
+  v124 = slotaddr %15 !1846
+  v125 = load.bool v124 !1846
+  condbr v125, b16, b17 !1843
+b11:
+  br b10 !1584
+b12:
+  v100 = fieldaddr v95, ReadResult.1 !1639
+  v101 = fieldaddr v100, ReadResult.Ok.0 !1639
+  v102 = slotaddr %16 !1639
+  memcopy.[]u8 v102, v101 !1639
+  v103 = slotaddr %15 !1669
+  v104 = slotaddr %16 !1688
+  v105 = slotaddr %17 !1688
+  memcopy.[]u8 v105, v104 !1688
+  v106 = str s3 !1694
+  v107 = slotaddr %18 !1694
+  v108 = fieldaddr v107, []u8.0 !1694
+  store v108, v106 !1694
+  v109 = fieldaddr v107, []u8.1 !1694
+  v110 = const.usize 16 !1694
+  store v109, v110 !1694
+  v111 = slotaddr %19 !1694
+  memcopy.[]u8 v111, v107 !1694
+  v112 = call @std.str.eq(v105, v111) !1681
+  store v103, v112 !1679
+  br b11 !1600
+b13:
+  v113 = const.u32 1 !1740
+  v114 = icmp.eq v97, v113 !1740
+  condbr v114, b14, b15 !1740
+b14:
+  v115 = fieldaddr v95, ReadResult.1 !1740
+  v116 = fieldaddr v115, ReadResult.Err.0 !1740
+  v117 = slotaddr %20 !1740
+  v118 = load.i32 v116 !1740
+  store v117, v118 !1740
+  v119 = slotaddr %15 !1771
+  v120 = const.bool 0 !1783
+  store v119, v120 !1781
+  br b11 !1600
+b15:
+  br b11 !1600
+b16:
+  v126 = str s4 !1877
+  v127 = slotaddr %21 !1877
+  v128 = fieldaddr v127, []u8.0 !1877
+  store v128, v126 !1877
+  v129 = fieldaddr v127, []u8.1 !1877
+  v130 = const.usize 17 !1877
+  store v129, v130 !1877
+  v131 = slotaddr %22 !1877
+  memcopy.[]u8 v131, v127 !1877
+  call @std.io.println(v131) !1866
+  br b17 !1843
+b17:
+  v132 = slotaddr %5 !1922
+  call @std.buf.release(v132) !1909
+  v133 = slotaddr %0 !1949
+  call @modules.intlist.release(v133) !1932
+  v134 = slotaddr %2 !1969
+  v135 = load.i32 v134 !1969
+  ret v135 !1962
+}
+extern fn @remove(^u8) -> i32
+extern fn @free(^u8)
+fn @modules.intlist.new_list() -> IntList { !f6:241
+  slot %0: IntList ; l !275 269-360
+b0:
+  v1 = slotaddr %0 !290
+  v2 = fieldaddr v1, IntList.2 !292
+  v3 = const.usize 4 !298
+  store v2, v3 !296
+  v4 = slotaddr %0 !304
+  v5 = fieldaddr v4, IntList.0 !306
+  v6 = slotaddr %0 !334
+  v7 = fieldaddr v6, IntList.2 !336
+  v8 = load.usize v7 !334
+  v9 = const.usize 4 !342
+  v10 = imul.usize v8, v9 !340
+  v11 = call @std.mem.alloc(v10) !324
+  v12 = cast.ptrcast.^i32 v11 !313
+  store v5, v12 !311
+  v13 = slotaddr %0 !357
+  ret v13 !350
+}
+fn @modules.intlist.push(^IntList, i32) { !f6:362
+  slot %0: ^IntList ; l (param) !373 398-712
+  slot %1: i32 ; value (param) !386 398-712
+  slot %2: usize ; newcap !434 424-666
+  slot %3: ^i32 ; bigger !463 424-666
+b0:
+  v1 = slotaddr %0 !407
+  v2 = load.^IntList v1 !407
+  v3 = fieldaddr v2, IntList.1 !410
+  v4 = load.usize v3 !407
+  v5 = slotaddr %0 !417
+  v6 = load.^IntList v5 !417
+  v7 = fieldaddr v6, IntList.2 !420
+  v8 = load.usize v7 !417
+  v9 = icmp.eq v4, v8 !414
+  condbr v9, b1, b2 !404
+b1:
+  v10 = slotaddr %0 !444
+  v11 = load.^IntList v10 !444
+  v12 = fieldaddr v11, IntList.2 !447
+  v13 = load.usize v12 !444
+  v14 = const.usize 2 !453
+  v15 = imul.usize v13, v14 !451
+  v16 = slotaddr %2 !434
+  store v16, v15 !434
+  v17 = slotaddr %2 !494
+  v18 = load.usize v17 !494
+  v19 = const.usize 4 !503
+  v20 = imul.usize v18, v19 !501
+  v21 = call @std.mem.alloc(v20) !484
+  v22 = cast.ptrcast.^i32 v21 !473
+  v23 = slotaddr %3 !463
+  store v23, v22 !463
+  v24 = slotaddr %3 !534
+  v25 = load.^i32 v24 !534
+  v26 = cast.ptrcast.^u8 v25 !524
+  v27 = slotaddr %0 !553
+  v28 = load.^IntList v27 !553
+  v29 = fieldaddr v28, IntList.0 !556
+  v30 = load.^i32 v29 !553
+  v31 = cast.ptrcast.^u8 v30 !543
+  v32 = slotaddr %0 !563
+  v33 = load.^IntList v32 !563
+  v34 = fieldaddr v33, IntList.1 !566
+  v35 = load.usize v34 !563
+  v36 = const.usize 4 !572
+  v37 = imul.usize v35, v36 !570
+  call @std.mem.copy(v26, v31, v37) !515
+  v38 = slotaddr %0 !602
+  v39 = load.^IntList v38 !602
+  v40 = fieldaddr v39, IntList.0 !605
+  v41 = load.^i32 v40 !602
+  v42 = cast.ptrcast.^u8 v41 !592
+  call @free(v42) !583
+  v43 = slotaddr %0 !620
+  v44 = load.^IntList v43 !620
+  v45 = fieldaddr v44, IntList.0 !623
+  v46 = slotaddr %3 !630
+  v47 = load.^i32 v46 !630
+  store v45, v47 !628
+  v48 = slotaddr %0 !645
+  v49 = load.^IntList v48 !645
+  v50 = fieldaddr v49, IntList.2 !648
+  v51 = slotaddr %2 !654
+  v52 = load.usize v51 !654
+  store v50, v52 !652
+  br b2 !404
+b2:
+  v53 = slotaddr %0 !671
+  v54 = load.^IntList v53 !671
+  v55 = fieldaddr v54, IntList.0 !674
+  v56 = load.^i32 v55 !671
+  v57 = slotaddr %0 !679
+  v58 = load.^IntList v57 !679
+  v59 = fieldaddr v58, IntList.1 !682
+  v60 = load.usize v59 !679
+  v61 = ptradd.^i32 v56, v60 !671
+  v62 = slotaddr %1 !689
+  v63 = load.i32 v62 !689
+  store v61, v63 !687
+  v64 = slotaddr %0 !699
+  v65 = load.^IntList v64 !699
+  v66 = fieldaddr v65, IntList.1 !702
+  v67 = load.usize v66 !706
+  v68 = const.usize 1 !709
+  v69 = iadd.usize v67, v68 !706
+  store v66, v69 !706
+  ret !362
+}
+fn @modules.intlist.get(^IntList, usize) -> i32 { !f6:714
+  slot %0: ^IntList ; l (param) !724 758-787
+  slot %1: usize ; index (param) !737 758-787
+b0:
+  v1 = slotaddr %0 !771
+  v2 = load.^IntList v1 !771
+  v3 = fieldaddr v2, IntList.0 !774
+  v4 = load.^i32 v3 !771
+  v5 = slotaddr %1 !779
+  v6 = load.usize v5 !779
+  v7 = ptradd.^i32 v4, v6 !771
+  v8 = load.i32 v7 !771
+  ret v8 !764
+}
+fn @modules.intlist.sort(^IntList, fn(i32, i32) -> bool) { !f6:854
+  slot %0: ^IntList ; l (param) !865 908-1179
+  slot %1: fn(i32, i32) -> bool ; before (param) !878 908-1179
+  slot %2: usize ; i !914 908-1179
+  slot %3: i32 ; current !965 955-1177
+  slot %4: usize ; j !995 955-1177
+  slot %5: bool ; and.tmp
+b0:
+  v1 = const.i32 1 !931
+  v2 = cast.int.usize v1, i32 !919
+  v3 = slotaddr %2 !914
+  store v3, v2 !914
+  br b1 !938
+b1:
+  v4 = slotaddr %2 !944
+  v5 = load.usize v4 !944
+  v6 = slotaddr %0 !948
+  v7 = load.^IntList v6 !948
+  v8 = fieldaddr v7, IntList.1 !951
+  v9 = load.usize v8 !948
+  v10 = icmp.ult v5, v9 !946
+  condbr v10, b2, b3 !938
+b2:
+  v11 = slotaddr %0 !976
+  v12 = load.^IntList v11 !976
+  v13 = fieldaddr v12, IntList.0 !979
+  v14 = load.^i32 v13 !976
+  v15 = slotaddr %2 !984
+  v16 = load.usize v15 !984
+  v17 = ptradd.^i32 v14, v16 !976
+  v18 = load.i32 v17 !976
+  v19 = slotaddr %3 !965
+  store v19, v18 !965
+  v20 = slotaddr %2 !1000
+  v21 = load.usize v20 !1000
+  v22 = slotaddr %4 !995
+  store v22, v21 !995
+  br b4 !1010
+b3:
+  ret !854
+b4:
+  v23 = slotaddr %4 !1016
+  v24 = load.usize v23 !1016
+  v25 = const.usize 0 !1020
+  v26 = icmp.ugt v24, v25 !1018
+  v27 = slotaddr %5 !1016
+  store v27, v26 !1016
+  condbr v26, b7, b8 !1016
+b5:
+  v46 = slotaddr %0 !1071
+  v47 = load.^IntList v46 !1071
+  v48 = fieldaddr v47, IntList.0 !1074
+  v49 = load.^i32 v48 !1071
+  v50 = slotaddr %4 !1079
+  v51 = load.usize v50 !1079
+  v52 = ptradd.^i32 v49, v51 !1071
+  v53 = slotaddr %0 !1084
+  v54 = load.^IntList v53 !1084
+  v55 = fieldaddr v54, IntList.0 !1087
+  v56 = load.^i32 v55 !1084
+  v57 = slotaddr %4 !1092
+  v58 = load.usize v57 !1092
+  v59 = const.usize 1 !1096
+  v60 = isub.usize v58, v59 !1094
+  v61 = ptradd.^i32 v56, v60 !1084
+  v62 = load.i32 v61 !1084
+  store v52, v62 !1082
+  v63 = slotaddr %4 !1111
+  v64 = load.usize v63 !1113
+  v65 = const.usize 1 !1116
+  v66 = isub.usize v64, v65 !1113
+  store v63, v66 !1113
+  br b4 !1010
+b6:
+  v67 = slotaddr %0 !1136
+  v68 = load.^IntList v67 !1136
+  v69 = fieldaddr v68, IntList.0 !1139
+  v70 = load.^i32 v69 !1136
+  v71 = slotaddr %4 !1144
+  v72 = load.usize v71 !1144
+  v73 = ptradd.^i32 v70, v72 !1136
+  v74 = slotaddr %3 !1149
+  v75 = load.i32 v74 !1149
+  store v73, v75 !1147
+  v76 = slotaddr %2 !1165
+  v77 = load.usize v76 !1167
+  v78 = const.usize 1 !1170
+  v79 = iadd.usize v77, v78 !1167
+  store v76, v79 !1167
+  br b1 !938
+b7:
+  v28 = slotaddr %1 !1025
+  v29 = load.fn(i32, i32) -> bool v28 !1025
+  v30 = slotaddr %3 !1032
+  v31 = load.i32 v30 !1032
+  v32 = slotaddr %0 !1041
+  v33 = load.^IntList v32 !1041
+  v34 = fieldaddr v33, IntList.0 !1044
+  v35 = load.^i32 v34 !1041
+  v36 = slotaddr %4 !1049
+  v37 = load.usize v36 !1049
+  v38 = const.usize 1 !1053
+  v39 = isub.usize v37, v38 !1051
+  v40 = ptradd.^i32 v35, v39 !1041
+  v41 = load.i32 v40 !1041
+  v42 = calli v29(v31, v41), fn(i32, i32) -> bool !1025
+  v43 = slotaddr %5 !1016
+  store v43, v42 !1016
+  br b8 !1016
+b8:
+  v44 = slotaddr %5 !1016
+  v45 = load.bool v44 !1016
+  condbr v45, b5, b6 !1010
+}
+fn @modules.intlist.sum(^IntList) -> i32 { !f6:1181
+  slot %0: ^IntList ; l (param) !1191 1211-1318
+  slot %1: i32 ; total !1217 1211-1318
+  slot %2: usize ; i !1236 1232-1299
+b0:
+  v1 = const.i32 0 !1226
+  v2 = slotaddr %1 !1217
+  store v2, v1 !1217
+  v3 = const.i32 0 !1253
+  v4 = cast.int.usize v3, i32 !1241
+  v5 = slotaddr %2 !1236
+  store v5, v4 !1236
+  v6 = slotaddr %0 !1257
+  v7 = load.^IntList v6 !1257
+  v8 = fieldaddr v7, IntList.1 !1260
+  v9 = load.usize v8 !1257
+  br b1 !1232
+b1:
+  v10 = slotaddr %2 !1236
+  v11 = load.usize v10 !1236
+  v12 = icmp.ult v11, v9 !1232
+  condbr v12, b2, b4 !1232
+b2:
+  v13 = slotaddr %1 !1274
+  v14 = load.i32 v13 !1280
+  v15 = slotaddr %0 !1283
+  v16 = load.^IntList v15 !1283
+  v17 = fieldaddr v16, IntList.0 !1286
+  v18 = load.^i32 v17 !1283
+  v19 = slotaddr %2 !1291
+  v20 = load.usize v19 !1291
+  v21 = ptradd.^i32 v18, v20 !1283
+  v22 = load.i32 v21 !1283
+  v23 = iadd.i32 v14, v22 !1280
+  store v13, v23 !1280
+  br b3 !1232
+b3:
+  v24 = slotaddr %2 !1236
+  v25 = load.usize v24 !1236
+  v26 = const.usize 1 !1236
+  v27 = iadd.usize v25, v26 !1236
+  store v24, v27 !1236
+  br b1 !1232
+b4:
+  v28 = slotaddr %1 !1311
+  v29 = load.i32 v28 !1311
+  ret v29 !1304
+}
+fn @modules.intlist.release(^IntList) { !f6:1320
+  slot %0: ^IntList ; l (param) !1334 1347-1413
+b0:
+  v1 = slotaddr %0 !1372
+  v2 = load.^IntList v1 !1372
+  v3 = fieldaddr v2, IntList.0 !1375
+  v4 = load.^i32 v3 !1372
+  v5 = cast.ptrcast.^u8 v4 !1362
+  call @free(v5) !1353
+  v6 = slotaddr %0 !1386
+  v7 = load.^IntList v6 !1386
+  v8 = fieldaddr v7, IntList.1 !1389
+  v9 = const.usize 0 !1395
+  store v8, v9 !1393
+  v10 = slotaddr %0 !1401
+  v11 = load.^IntList v10 !1401
+  v12 = fieldaddr v11, IntList.2 !1404
+  v13 = const.usize 0 !1410
+  store v12, v13 !1408
+  ret !1320
+}

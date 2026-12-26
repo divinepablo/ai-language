@@ -1,0 +1,300 @@
+module support
+
+# Runs source text through the stages of the self-hosted compiler and gives back
+# what they produced as text, for the tests here to compare.
+#
+# Every function that gives a `str` allocates it and nothing is freed: `anvil test`
+# runs each test in a process of its own.
+
+use std.buf
+use std.mem
+use std.testing
+use ast
+use diag
+use lexer
+use lower
+use mir
+use parser
+use sema
+use sink
+use token
+use types
+
+# Source text on its way through the compiler, as one file called test.anv.
+Unit :: struct {
+    source: str
+    diags: diag.Engine
+    lx: lexer.Lexer
+    arena: ast.Arena
+    root: u32  # the file's node, once it is parsed
+    table: types.Table
+    ck: sema.Checker
+}
+
+# --- the stages ------------------------------------------------------------
+
+lex :: fn(source: str) -> ^Unit {
+    u := cast(^Unit, mem.alloc_zeroed(sizeof(Unit)))
+    # Room behind the text for the parser, as loader.with_room gives it.
+    u^.source.ptr = mem.alloc_zeroed(source.len * 2 + 1)
+    u^.source.len = source.len
+    mem.copy(u^.source.ptr, source.ptr, source.len)
+    u^.diags = diag.new_engine()
+    file := diag.add_file(&u^.diags, "test.anv", u^.source.ptr, source.len)
+    u^.lx = lexer.new_lexer(u^.source.ptr, source.len, &u^.diags, file)
+    lexer.run(&u^.lx)
+    return u
+}
+
+parse :: fn(source: str) -> ^Unit {
+    u := lex(source)
+    u^.arena = ast.new_arena()
+    ps := parser.new_parser(&u^.lx, &u^.arena)
+    u^.root = parser.parse_file(&ps)
+    file := u^.arena.nodes[cast(usize, u^.root)]
+    parsed: ast.Unit
+    parsed.src = u^.source.ptr
+    parsed.text = u^.lx.text
+    parsed.root = u^.root
+    parsed.name_begin = file.name_begin
+    parsed.name_len = file.name_len
+    ast.add_unit(&u^.arena, parsed)
+    return u
+}
+
+# Type-checks as well, unless there were syntax errors, as the driver does.
+check :: fn(source: str) -> ^Unit {
+    u := parse(source)
+    u^.table = types.new_table()
+    u^.ck = sema.new_checker(&u^.arena, &u^.table, &u^.diags)
+    if u^.diags.errors == 0 {
+        sema.run(&u^.ck)
+    }
+    return u
+}
+
+# --- what they produced ----------------------------------------------------
+
+# The names of the tokens, without the Eof at the end: "Identifier ColonEq IntLit".
+tokens :: fn(source: str) -> str {
+    u := lex(source)
+    out := buf.new_buf()
+    for i in cast(usize, 0)..u^.lx.count - 1 {
+        if i > 0 {
+            buf.push(&out, ' ')
+        }
+        buf.push_str(&out, token.name_of(u^.lx.tokens[i].kind))
+    }
+    testing.expect(u^.lx.tokens[u^.lx.count - 1].kind == token.K_EOF, "the last token is Eof")
+    return buf.view(&out)
+}
+
+# The whole file as --emit=ast prints it. There may be syntax errors.
+file_ast :: fn(source: str) -> str {
+    u := parse(source)
+    start_output()
+    pr: ast.Printer
+    pr.arena = &u^.arena
+    pr.src = u^.source.ptr
+    pr.text = u^.lx.text
+    ast.print_file(&pr, u^.root)
+    return output()
+}
+
+# One statement as --emit=ast prints it.
+stmt_ast :: fn(stmt: str) -> str {
+    u := parse(in_function(stmt))
+    expect_clean(u, stmt)
+    file := u^.arena.nodes + cast(usize, u^.root)
+    function := u^.arena.nodes + cast(usize, ast.kid_at(&u^.arena, file, 0))
+    body := u^.arena.nodes + cast(usize, ast.kid_at(&u^.arena, function, 1))
+    testing.expect_eq(cast(i64, body^.nkids), 1, "the number of statements")
+    start_output()
+    pr: ast.Printer
+    pr.arena = &u^.arena
+    pr.src = u^.source.ptr
+    pr.text = u^.lx.text
+    ast.print_stmt(&pr, ast.kid_at(&u^.arena, body, 0), 0)
+    return output()
+}
+
+# What --emit=types prints for the file.
+file_types :: fn(source: str) -> str {
+    u := check(source)
+    expect_clean(u, source)
+    start_output()
+    sema.dump_types(&u^.ck)
+    return output()
+}
+
+# What --emit=mir prints for the file, with positions as under -g if asked for.
+file_mir :: fn(source: str, positions: bool) -> str {
+    u := check(source)
+    expect_clean(u, source)
+    m := mir.new_module()
+    lw := lower.new_lowerer(&m, &u^.arena, &u^.ck, &u^.table, false)
+    lower.run(&lw)
+    expect_clean(u, source)
+    start_output()
+    sources: ^diag.Engine
+    if positions {
+        sources = &u^.diags
+    }
+    mir.print_module(&m, &u^.table, sources)
+    return output()
+}
+
+# The MIR of these statements as the body of `main :: fn() -> i32`, from its first
+# line to its last, and without the module line in front.
+body_mir :: fn(body: str) -> str {
+    return after(file_mir(joined("module t\nmain :: fn() -> i32 {\n", body, "\n}\n"), false),
+        "module t\n")
+}
+
+# Every error in the file, one per line, with its notes and help behind it:
+#
+#     E0106 3:2 Anvil has no '++' operator | write 'x += 1'
+#     E0202 4:1 redeclaration of 'x' (3:1 previous declaration of 'x' here)
+#
+# Empty if there is none.
+errors :: fn(source: str) -> str {
+    return listed(check(source))
+}
+
+listed :: fn(u: ^Unit) -> str {
+    out := buf.new_buf()
+    d := &u^.diags
+    for i in cast(usize, 0)..d^.count {
+        e := d^.entries + i
+        if e^.kind == diag.E_ERROR {
+            if i > 0 {
+                buf.push(&out, '\n')
+            }
+            diag.write_code(&out, e^.code)
+            buf.push(&out, ' ')
+        }
+        if e^.kind == diag.E_NOTE { buf.push_str(&out, " (") }
+        if e^.kind == diag.E_HELP { buf.push_str(&out, " | ") }
+        if e^.file != 0 {
+            at := diag.position_of(diag.file_of(d, e), e^.begin)
+            sink.write_u64(&out, cast(u64, at.line))
+            buf.push(&out, ':')
+            sink.write_u64(&out, cast(u64, at.col))
+            buf.push(&out, ' ')
+        }
+        buf.push_str(&out, diag.message_of(d, e))
+        if e^.kind == diag.E_NOTE { buf.push(&out, ')') }
+    }
+    return buf.view(&out)
+}
+
+# The same for statements in a function. They start on line 3.
+body_errors :: fn(body: str) -> str {
+    return errors(in_function(body))
+}
+
+# --- expectations ----------------------------------------------------------
+
+expect_clean :: fn(u: ^Unit, what: str) {
+    testing.expect_str(listed(u), "", what)
+}
+
+expect_tokens :: fn(source: str, want: str) {
+    testing.expect_str(tokens(source), want, source)
+}
+
+expect_stmt :: fn(stmt: str, want: str) {
+    testing.expect_str(stmt_ast(stmt), want, stmt)
+}
+
+expect_errors :: fn(source: str, want: str) {
+    testing.expect_str(errors(source), want, source)
+}
+
+expect_body_errors :: fn(body: str, want: str) {
+    testing.expect_str(body_errors(body), want, body)
+}
+
+# Fails the test unless `piece` is somewhere in `text`.
+expect_has :: fn(text: str, piece: str) {
+    if !has(text, piece) {
+        testing.expect_str(text, piece, "should contain")
+    }
+}
+
+expect_lacks :: fn(text: str, piece: str) {
+    if has(text, piece) {
+        testing.expect_str(text, piece, "should not contain")
+    }
+}
+
+# --- text ------------------------------------------------------------------
+
+in_function :: fn(body: str) -> str {
+    return joined("module t\nmain :: fn() {\n", body, "\n}\n")
+}
+
+joined :: fn(a: str, b: str, c: str) -> str {
+    out := buf.new_buf()
+    buf.push_str(&out, a)
+    buf.push_str(&out, b)
+    buf.push_str(&out, c)
+    return buf.view(&out)
+}
+
+window :: fn(s: str, begin: usize, end: usize) -> str {
+    out: str
+    out.ptr = s.ptr + begin
+    out.len = end - begin
+    return out
+}
+
+equal :: fn(a: str, b: str) -> bool {
+    if a.len != b.len {
+        return false
+    }
+    for i in cast(usize, 0)..a.len {
+        if a[i] != b[i] {
+            return false
+        }
+    }
+    return true
+}
+
+# Where `piece` first is in `text`, or the length of `text` if it is not there.
+find :: fn(text: str, piece: str) -> usize {
+    i := cast(usize, 0)
+    while i + piece.len <= text.len {
+        if equal(window(text, i, i + piece.len), piece) {
+            return i
+        }
+        i += 1
+    }
+    return text.len
+}
+
+has :: fn(text: str, piece: str) -> bool {
+    return find(text, piece) < text.len
+}
+
+# What follows the first `piece`.
+after :: fn(text: str, piece: str) -> str {
+    at := find(text, piece)
+    if at == text.len {
+        testing.expect_str(text, piece, "should contain")
+        return text
+    }
+    return window(text, at + piece.len, text.len)
+}
+
+# --- printed output --------------------------------------------------------
+
+# The dumps print to the sink. This empties it.
+start_output :: fn() {
+    sink.buffer()^.len = 0
+}
+
+# What has been printed since, which later output does not overwrite.
+output :: fn() -> str {
+    return joined(buf.view(sink.buffer()), "", "")
+}

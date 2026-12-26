@@ -1,0 +1,385 @@
+=== tokens
+KwModule 0-6
+Identifier 7-18
+Terminator 18-19
+KwUse 315-318
+Identifier 319-322
+Dot 322-323
+Identifier 323-325
+Terminator 325-326
+KwUse 326-329
+Identifier 330-337
+Dot 337-338
+Identifier 338-344
+Terminator 344-345
+Identifier 346-347
+ColonColon 348-350
+Identifier 351-352
+Plus 353-354
+IntLit 355-356 1
+Terminator 356-357
+Identifier 357-358
+ColonColon 359-361
+IntLit 362-363 5
+Terminator 363-364
+Identifier 365-370
+ColonColon 371-373
+Identifier 374-380
+Star 381-382
+IntLit 383-384 2
+Plus 385-386
+IntLit 387-388 1
+Terminator 388-389
+Identifier 389-395
+ColonColon 396-398
+Identifier 399-404
+Plus 405-406
+Identifier 407-413
+Terminator 413-414
+Identifier 414-419
+ColonColon 420-422
+Identifier 423-429
+Slash 430-431
+IntLit 432-433 3
+Terminator 433-434
+Identifier 434-440
+ColonColon 441-443
+IntLit 444-446 15
+Terminator 446-447
+Identifier 448-451
+ColonColon 452-454
+Identifier 455-461
+Dot 461-462
+Identifier 462-467
+Plus 468-469
+IntLit 470-471 1
+Terminator 471-472
+Identifier 473-478
+ColonEq 479-481
+Identifier 482-485
+Star 486-487
+IntLit 488-489 2
+Terminator 489-490
+Identifier 491-494
+ColonColon 495-497
+KwStruct 498-504
+LBrace 505-506
+Identifier 511-516
+Colon 516-517
+LBracket 518-519
+Identifier 519-524
+RBracket 524-525
+KwI32 525-528
+Terminator 528-529
+RBrace 529-530
+Terminator 530-531
+Identifier 531-536
+ColonColon 537-539
+Identifier 540-546
+Dot 546-547
+Identifier 547-552
+Minus 553-554
+IntLit 555-556 4
+Terminator 556-557
+Identifier 558-564
+ColonColon 565-567
+KwFn 568-570
+LParen 570-571
+Identifier 571-576
+Colon 576-577
+Caret 578-579
+LBracket 579-580
+Identifier 580-584
+RBracket 584-585
+KwU8 585-587
+RParen 587-588
+Arrow 589-591
+KwI32 592-595
+LBrace 596-597
+Identifier 602-607
+Caret 607-608
+LBracket 608-609
+Identifier 609-613
+Minus 614-615
+IntLit 616-617 1
+RBracket 617-618
+Assign 619-620
+IntLit 621-622 4
+Terminator 622-623
+KwReturn 627-633
+KwCast 634-638
+LParen 638-639
+KwI32 639-642
+Comma 642-643
+Identifier 644-649
+Caret 649-650
+LBracket 650-651
+IntLit 651-652 3
+RBracket 652-653
+RParen 653-654
+Terminator 654-655
+RBrace 655-656
+Terminator 656-657
+Identifier 657-661
+ColonColon 662-664
+Identifier 665-670
+Plus 671-672
+IntLit 673-674 1
+Terminator 674-675
+Identifier 676-680
+ColonColon 681-683
+KwFn 684-686
+LParen 686-687
+RParen 687-688
+Arrow 689-691
+KwI32 692-695
+LBrace 696-697
+Identifier 702-704
+Dot 704-705
+Identifier 705-716
+LParen 716-717
+Identifier 717-718
+RParen 718-719
+Terminator 719-720
+Identifier 724-726
+Dot 726-727
+Identifier 727-738
+LParen 738-739
+Identifier 739-744
+RParen 744-745
+Terminator 745-746
+Identifier 750-752
+Dot 752-753
+Identifier 753-764
+LParen 764-765
+Identifier 765-768
+RParen 768-769
+Terminator 769-770
+Identifier 774-776
+Dot 776-777
+Identifier 777-788
+LParen 788-789
+KwCast 789-793
+LParen 793-794
+KwI64 794-797
+Comma 797-798
+Identifier 799-804
+RParen 804-805
+RParen 805-806
+Terminator 806-807
+Identifier 811-813
+Dot 813-814
+Identifier 814-825
+LParen 825-826
+KwCast 826-830
+LParen 830-831
+KwI64 831-834
+Comma 834-835
+KwSizeof 836-842
+LParen 842-843
+Identifier 843-846
+RParen 846-847
+RParen 847-848
+RParen 848-849
+Terminator 849-850
+Identifier 854-860
+Colon 860-861
+LBracket 862-863
+Identifier 863-867
+RBracket 867-868
+KwU8 868-870
+Terminator 870-871
+Identifier 875-877
+Dot 877-878
+Identifier 878-889
+LParen 889-890
+KwCast 890-894
+LParen 894-895
+KwI64 895-898
+Comma 898-899
+Identifier 900-906
+LParen 906-907
+Amp 907-908
+Identifier 908-914
+RParen 914-915
+RParen 915-916
+RParen 916-917
+Terminator 917-918
+KwReturn 922-928
+Identifier 929-930
+Terminator 930-931
+RBrace 931-932
+Terminator 932-933
+Eof 933-933
+=== ast
+(file (module const_order)
+  (use std.io)
+  (use modules.limits)
+  (const B (bin add (ident A) (int 1)))
+  (const A (int 5))
+  (const FIRST (bin add (bin mul (ident SECOND) (int 2)) (int 1)))
+  (const SECOND (bin add (ident THIRD) (ident FOURTH)))
+  (const THIRD (bin div (ident FOURTH) (int 3)))
+  (const FOURTH (int 15))
+  (const FAR (bin add (field (ident limits) TOTAL) (int 1)))
+  (global start _ (bin mul (ident FAR) (int 2)))
+  (struct Row
+    (field cells (array (ident WIDTH) (prim i32))))
+  (const WIDTH (bin sub (field (ident limits) COUNT) (int 4)))
+  (fn length ((cells (ptr (array (ident SIZE) (prim u8))))) (prim i32)
+    (block
+      (assign = (index (deref (ident cells)) (bin sub (ident SIZE) (int 1))) (int 4))
+      (return (cast (prim i32) (index (deref (ident cells)) (int 3))))))
+  (const SIZE (bin add (ident WIDTH) (int 1)))
+  (fn main () (prim i32)
+    (block
+      (expr (call (field (ident io) println_i64) (ident B)))
+      (expr (call (field (ident io) println_i64) (ident FIRST)))
+      (expr (call (field (ident io) println_i64) (ident FAR)))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (ident start))))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (sizeof (named Row)))))
+      (var buffer (array (ident SIZE) (prim u8)) _)
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (call (ident length) (un addrof (ident buffer))))))
+      (return (ident B)))))
+(file (module modules.limits)
+  (const TOTAL (bin mul (ident BASE) (ident COUNT)))
+  (const COUNT (bin sub (ident BASE) (int 3)))
+  (const BASE (int 10)))
+=== types
+D B i32
+E 351-356 ?
+E 351-352 ?
+E 355-356 ?
+D A i32
+E 362-363 ?
+D FIRST i32
+E 374-388 ?
+E 374-384 ?
+E 374-380 ?
+E 383-384 ?
+E 387-388 ?
+D SECOND i32
+E 399-413 ?
+E 399-404 ?
+E 407-413 ?
+D THIRD i32
+E 423-433 ?
+E 423-429 ?
+E 432-433 ?
+D FOURTH i32
+E 444-446 ?
+D FAR i32
+E 455-471 ?
+E 455-467 ?
+E 455-461 ?
+E 470-471 ?
+D start i32
+E 482-489 i32
+E 482-485 i32
+E 488-489 i32
+D Row Row
+F cells [3]i32
+D WIDTH i32
+E 540-556 ?
+E 540-552 ?
+E 540-546 ?
+E 555-556 ?
+D length fn(^[4]u8) -> i32
+V cells ^[4]u8
+E 602-618 u8
+E 602-608 [4]u8
+E 602-607 ^[4]u8
+E 609-617 usize
+E 609-613 usize
+E 616-617 usize
+E 621-622 u8
+E 634-654 i32
+E 644-653 u8
+E 644-650 [4]u8
+E 644-649 ^[4]u8
+E 651-652 usize
+D SIZE i32
+E 665-674 ?
+E 665-670 ?
+E 673-674 ?
+D main fn() -> i32
+E 702-719 void
+E 702-716 fn(i64)
+E 702-704 <error>
+E 717-718 i64
+E 724-745 void
+E 724-738 fn(i64)
+E 724-726 <error>
+E 739-744 i64
+E 750-769 void
+E 750-764 fn(i64)
+E 750-752 <error>
+E 765-768 i64
+E 774-806 void
+E 774-788 fn(i64)
+E 774-776 <error>
+E 789-805 i64
+E 799-804 i32
+E 811-849 void
+E 811-825 fn(i64)
+E 811-813 <error>
+E 826-848 i64
+E 836-847 usize
+V buffer [4]u8
+E 875-917 void
+E 875-889 fn(i64)
+E 875-877 <error>
+E 890-916 i64
+E 900-915 i32
+E 900-906 fn(^[4]u8) -> i32
+E 907-914 ^[4]u8
+E 908-914 [4]u8
+E 929-930 i32
+=== mir -g
+module const_order
+file f1 "const_order.anv" 19 1 79 77 2 19 20 20 21 20 19 17 1 11 19 1 11 7 1 24 25 20 13 1 24 1 17 1 16 22 2 26 1 40 25 32 2 18 1 22 22 26 24 37 43 21 47 13 2 0
+file f4 "modules/limits.anv" 22 1 78 1 22 18 11 0
+type @Row = struct { [3]i32 } !f1:491 cells:511
+global @const_order.start: i32 = 142 !f1:473
+fn @const_order.length(^[4]u8) -> i32 { !f1:558
+  slot %0: ^[4]u8 ; cells (param) !571 596-656
+b0:
+  v1 = slotaddr %0 !602
+  v2 = load.^[4]u8 v1 !602
+  v3 = const.usize 4 !609
+  v4 = const.usize 1 !616
+  v5 = isub.usize v3, v4 !614
+  v6 = ptradd.^u8 v2, v5 !602
+  v7 = const.u8 4 !621
+  store v6, v7 !619
+  v8 = slotaddr %0 !644
+  v9 = load.^[4]u8 v8 !644
+  v10 = const.usize 3 !651
+  v11 = ptradd.^u8 v9, v10 !644
+  v12 = load.u8 v11 !644
+  v13 = cast.int.i32 v12, u8 !634
+  ret v13 !627
+}
+fn @main() -> i32 { !f1:676
+  slot %0: [4]u8 ; buffer !854 696-932
+b0:
+  v1 = const.i64 6 !717
+  call @std.io.println_i64(v1) !702
+  v2 = const.i64 41 !739
+  call @std.io.println_i64(v2) !724
+  v3 = const.i64 71 !765
+  call @std.io.println_i64(v3) !750
+  v4 = globaladdr @const_order.start !799
+  v5 = load.i32 v4 !799
+  v6 = cast.int.i64 v5, i32 !789
+  call @std.io.println_i64(v6) !774
+  v7 = sizeof Row !836
+  v8 = cast.int.i64 v7, usize !826
+  call @std.io.println_i64(v8) !811
+  v9 = slotaddr %0 !908
+  v10 = call @const_order.length(v9) !900
+  v11 = cast.int.i64 v10, i32 !890
+  call @std.io.println_i64(v11) !875
+  v12 = const.i32 6 !929
+  ret v12 !922
+}

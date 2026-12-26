@@ -1,0 +1,64 @@
+module loader_test
+
+# loader.anv: the pieces that work on paths. How whole programs are loaded is
+# recorded by recorded_test.py, for the ones in tests/bootstrap/corpus/.
+
+use std.buf
+use std.testing
+use loader
+use platform
+use support
+
+expect_dir :: fn(path: str, want: str) {
+    testing.expect_str(loader.dir_of(path), want, path)
+}
+
+test_directory_of_a_file :: fn() {
+    expect_dir("main.anv", "")
+    expect_dir("src/main.anv", "src")
+    expect_dir("a/b/main.anv", "a/b")
+    expect_dir("a//main.anv", "a")
+    expect_dir("/main.anv", "/")
+    expect_dir("/a/main.anv", "/a")
+    expect_dir("../main.anv", "..")
+    expect_dir("", "")
+}
+
+test_module_paths :: fn() {
+    out := buf.new_buf()
+    source := "use std.deep.io"
+    loader.push_module_path(&out, source.ptr, 4, 11, '/')
+    testing.expect_str(buf.view(&out), "std/deep/io.anv", "a module's file")
+}
+
+test_segments :: fn() {
+    out := buf.new_buf()
+    loader.push_segment(&out, "a")
+    loader.push_segment(&out, "b")
+    want := buf.new_buf()
+    buf.push(&want, 'a')
+    buf.push(&want, platform.SEPARATOR)
+    buf.push(&want, 'b')
+    testing.expect_str(buf.view(&out), buf.view(&want), "a separator between two")
+    # But no second one behind the root.
+    out.len = 0
+    loader.push_segment(&out, "/")
+    loader.push_segment(&out, "a")
+    testing.expect_str(buf.view(&out), "/a", "in the root directory")
+}
+
+# What the parser relies on: as much room again, and zeros in it.
+test_room_behind_a_source :: fn() {
+    source := loader.with_room(loader.own("abc"))
+    testing.expect_str(source, "abc", "the text")
+    for i in 3..7 {
+        testing.expect_eq(cast(i64, source.ptr[i]), 0, "a byte behind it")
+    }
+}
+
+test_equal_bytes :: fn() {
+    text := "abcabd"
+    testing.expect(loader.bytes_equal(text.ptr, 0, 2, text.ptr, 3, 2), "ab and ab")
+    testing.expect(!loader.bytes_equal(text.ptr, 0, 3, text.ptr, 3, 3), "abc and abd")
+    testing.expect(!loader.bytes_equal(text.ptr, 0, 2, text.ptr, 3, 3), "ab and abd")
+}

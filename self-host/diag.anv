@@ -294,7 +294,7 @@ line_at :: fn(f: ^File, begin: usize) -> str {
     line: str
     line.ptr = f^.src + begin
     while begin + line.len < f^.len {
-        if line[line.len] == '\n' {
+        if f^.src[begin + line.len] == '\n' {
             break
         }
         line.len += 1

@@ -1,0 +1,87 @@
+=== tokens
+KwModule 0-6
+Identifier 7-16
+Terminator 16-17
+Identifier 354-357
+ColonColon 358-360
+KwFn 361-363
+LParen 363-364
+RParen 364-365
+Arrow 366-368
+KwI32 369-372
+LBrace 373-374
+Identifier 379-380
+Colon 380-381
+KwI32 382-385
+Assign 386-387
+IntLit 388-389 1
+Terminator 389-390
+Identifier 394-395
+Colon 395-396
+KwI64 397-400
+Assign 401-402
+IntLit 403-404 2
+Terminator 404-405
+KwReturn 409-415
+Identifier 416-417
+Plus 418-419
+Identifier 420-421
+Terminator 421-422
+RBrace 422-423
+Terminator 423-424
+Identifier 425-436
+ColonColon 437-439
+KwFn 440-442
+LParen 442-443
+RParen 443-444
+Arrow 445-447
+KwI32 448-451
+LBrace 452-453
+KwReturn 458-464
+Identifier 465-472
+Terminator 472-473
+RBrace 473-474
+Terminator 474-475
+Eof 475-475
+=== ast
+(file (module bad_types)
+  (fn mix () (prim i32)
+    (block
+      (var a (prim i32) (int 1))
+      (var b (prim i64) (int 2))
+      (return (bin add (ident a) (ident b)))))
+  (fn use_unknown () (prim i32)
+    (block
+      (return (ident missing)))))
+=== types: exit code 1
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+   --> bad_types.anv:11:14
+    |
+ 11 |     return a + b
+    |              ^
+    = help: convert one side, for example 'cast(i64, a)'
+
+error[E0200]: undeclared identifier 'missing'
+   --> bad_types.anv:15:12
+    |
+ 15 |     return missing
+    |            ^~~~~~~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0301'.
+=== mir -g: exit code 1
+error[E0301]: operator '+' requires matching numeric operands, found 'i32' and 'i64'
+   --> bad_types.anv:11:14
+    |
+ 11 |     return a + b
+    |              ^
+    = help: convert one side, for example 'cast(i64, a)'
+
+error[E0200]: undeclared identifier 'missing'
+   --> bad_types.anv:15:12
+    |
+ 15 |     return missing
+    |            ^~~~~~~
+
+2 errors generated.
+For more about an error, run 'anvilc explain <code>', for example 'anvilc explain E0301'.

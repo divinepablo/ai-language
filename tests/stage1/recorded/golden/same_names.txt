@@ -1,0 +1,531 @@
+=== tokens
+KwModule 0-6
+Identifier 7-17
+Terminator 17-18
+KwUse 233-236
+Identifier 237-240
+Dot 240-241
+Identifier 241-243
+Terminator 243-244
+KwUse 244-247
+Identifier 248-255
+Dot 255-256
+Identifier 256-264
+Terminator 264-265
+Identifier 266-270
+ColonColon 271-273
+KwStruct 274-280
+LBrace 281-282
+Identifier 287-288
+Colon 288-289
+KwI32 290-293
+Terminator 293-294
+RBrace 294-295
+Terminator 295-296
+Identifier 297-302
+ColonColon 303-305
+KwChoice 306-312
+LBrace 313-314
+Identifier 319-323
+LParen 323-324
+Identifier 324-330
+Colon 330-331
+KwF64 332-335
+Comma 335-336
+Identifier 337-341
+Colon 341-342
+Identifier 343-347
+RParen 347-348
+Terminator 348-349
+Identifier 353-356
+LParen 356-357
+Identifier 357-361
+Colon 361-362
+KwI32 363-366
+RParen 366-367
+Terminator 367-368
+RBrace 368-369
+Terminator 369-370
+Identifier 371-375
+ColonColon 376-378
+KwFn 379-381
+LParen 381-382
+Identifier 382-383
+Colon 383-384
+Identifier 385-390
+RParen 390-391
+Arrow 392-394
+KwI32 395-398
+LBrace 399-400
+KwMatch 405-410
+Identifier 411-412
+LBrace 413-414
+Identifier 423-427
+LParen 427-428
+Identifier 428-434
+Comma 434-435
+Identifier 436-437
+RParen 437-438
+Arrow 439-441
+LBrace 442-443
+KwReturn 444-450
+KwCast 451-455
+LParen 455-456
+KwI32 456-459
+Comma 459-460
+Identifier 461-467
+RParen 467-468
+Plus 469-470
+Identifier 471-472
+Dot 472-473
+Identifier 473-474
+RBrace 475-476
+Terminator 476-477
+Identifier 485-488
+LParen 488-489
+Identifier 489-493
+RParen 493-494
+Arrow 495-497
+LBrace 498-499
+KwReturn 500-506
+Identifier 507-511
+RBrace 512-513
+Terminator 513-514
+RBrace 518-519
+Terminator 519-520
+KwReturn 524-530
+IntLit 531-532 0
+Terminator 532-533
+RBrace 533-534
+Terminator 534-535
+Identifier 536-540
+ColonColon 541-543
+KwFn 544-546
+LParen 546-547
+RParen 547-548
+Arrow 549-551
+KwI32 552-555
+LBrace 556-557
+Identifier 562-568
+ColonEq 569-571
+Identifier 572-580
+Dot 580-581
+Identifier 581-585
+LParen 585-586
+IntLit 586-588 40
+Comma 588-589
+IntLit 590-591 2
+RParen 591-592
+Terminator 592-593
+Identifier 597-599
+Dot 599-600
+Identifier 600-611
+LParen 611-612
+Identifier 612-620
+Dot 620-621
+Identifier 621-626
+LParen 626-627
+Identifier 627-635
+Dot 635-636
+Identifier 636-641
+LParen 641-642
+Identifier 642-648
+RParen 648-649
+RParen 649-650
+RParen 650-651
+Terminator 651-652
+Identifier 656-658
+Dot 658-659
+Identifier 659-670
+LParen 670-671
+KwCast 671-675
+LParen 675-676
+KwI64 676-679
+Comma 679-680
+Identifier 681-685
+LParen 685-686
+Identifier 686-691
+Dot 691-692
+Identifier 692-696
+LParen 696-697
+FloatLit 697-700
+Comma 700-701
+Identifier 702-706
+LBrace 706-707
+Identifier 708-709
+Colon 709-710
+IntLit 711-712 2
+RBrace 713-714
+RParen 714-715
+RParen 715-716
+RParen 716-717
+RParen 717-718
+Terminator 718-719
+Identifier 723-725
+Dot 725-726
+Identifier 726-737
+LParen 737-738
+KwCast 738-742
+LParen 742-743
+KwI64 743-746
+Comma 746-747
+Identifier 748-752
+LParen 752-753
+Identifier 753-758
+Dot 758-759
+Identifier 759-762
+LParen 762-763
+IntLit 763-765 12
+RParen 765-766
+RParen 766-767
+RParen 767-768
+RParen 768-769
+Terminator 769-770
+Identifier 774-778
+ColonEq 779-781
+Identifier 782-786
+LBrace 786-787
+Identifier 788-789
+Colon 789-790
+IntLit 791-792 3
+RBrace 793-794
+Terminator 794-795
+KwReturn 799-805
+Identifier 806-810
+Dot 810-811
+Identifier 811-812
+Terminator 812-813
+RBrace 813-814
+Terminator 814-815
+Eof 815-815
+=== ast
+(file (module same_names)
+  (use std.io)
+  (use modules.namesake)
+  (struct Node
+    (field x (prim i32)))
+  (choice Shape
+    (case Line (length (prim f64)) (node (named Node)))
+    (case Box (side (prim i32))))
+  (fn size ((s (named Shape))) (prim i32)
+    (block
+      (match (ident s)
+        (arm (pat case Line (length n))
+          (block
+            (return (bin add (cast (prim i32) (ident length)) (field (ident n) x)))))
+        (arm (pat case Box (side))
+          (block
+            (return (ident side)))))
+      (return (int 0))))
+  (fn main () (prim i32)
+    (block
+      (var theirs _ (call (field (ident namesake) node) (int 40) (int 2)))
+      (expr (call (field (ident io) println_i64) (call (field (ident namesake) total) (call (field (ident namesake) boxed) (ident theirs)))))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (call (ident size) (call (field (ident Shape) Line) (float 5.0) (structlit Node (x (int 2))))))))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (call (ident size) (call (field (ident Shape) Box) (int 12))))))
+      (var ours _ (structlit Node (x (int 3))))
+      (return (field (ident ours) x)))))
+(file (module modules.namesake)
+  (struct Node
+    (field a (prim i64))
+    (field b (prim i64)))
+  (choice Shape
+    (case Box (node (named Node)))
+    (case Line (from (prim i64)) (to (prim i64))))
+  (fn node ((a (prim i64)) (b (prim i64))) (named Node)
+    (block
+      (return (structlit Node (a (ident a)) (b (ident b))))))
+  (fn boxed ((n (named Node))) (named Shape)
+    (block
+      (return (call (field (ident Shape) Box) (ident n)))))
+  (fn total ((s (named Shape))) (prim i64)
+    (block
+      (match (ident s)
+        (arm (pat case Box (n))
+          (block
+            (return (bin add (field (ident n) a) (field (ident n) b)))))
+        (arm (pat case Line (from to))
+          (block
+            (return (bin sub (ident to) (ident from))))))
+      (return (int 0)))))
+=== types
+D Node Node
+F x i32
+D Shape Shape
+C Line
+F length f64
+F node Node
+C Box
+F side i32
+D size fn(Shape) -> i32
+V s Shape
+E 411-412 Shape
+V length f64
+V n Node
+E 451-474 i32
+E 451-468 i32
+E 461-467 f64
+E 471-474 i32
+E 471-472 Node
+V side i32
+E 507-511 i32
+E 531-532 i32
+D main fn() -> i32
+V theirs Node
+E 572-592 Node
+E 572-585 fn(i64, i64) -> Node
+E 572-580 <error>
+E 586-588 i64
+E 590-591 i64
+E 597-651 void
+E 597-611 fn(i64)
+E 597-599 <error>
+E 612-650 i64
+E 612-626 fn(Shape) -> i64
+E 612-620 <error>
+E 627-649 Shape
+E 627-641 fn(Node) -> Shape
+E 627-635 <error>
+E 642-648 Node
+E 656-718 void
+E 656-670 fn(i64)
+E 656-658 <error>
+E 671-717 i64
+E 681-716 i32
+E 681-685 fn(Shape) -> i32
+E 686-715 Shape
+E 686-696 fn(f64, Node) -> Shape
+E 686-691 Shape
+E 697-700 f64
+E 702-714 Node
+E 711-712 i32
+E 723-769 void
+E 723-737 fn(i64)
+E 723-725 <error>
+E 738-768 i64
+E 748-767 i32
+E 748-752 fn(Shape) -> i32
+E 753-766 Shape
+E 753-762 fn(i32) -> Shape
+E 753-758 Shape
+E 763-765 i32
+V ours Node
+E 782-794 Node
+E 791-792 i32
+E 806-812 i32
+E 806-810 Node
+=== mir -g
+module same_names
+file f1 "same_names.anv" 18 1 20 19 20 17 1 82 54 1 11 21 1 17 11 2 1 18 34 19 2 1 30 14 62 37 6 13 2 1 22 35 59 67 51 25 18 2 0
+file f4 "modules/namesake.anv" 24 1 70 1 17 11 11 2 1 18 20 29 2 1 37 30 2 1 32 24 2 1 31 14 39 47 6 13 2 0
+type @Shape = choice { Line(f64, Node), Box(i32) } !f1:297 Line:319 length:324 node:337 Box:353 side:357
+type @Node = struct { i32 } !f1:266 x:287
+type @Shape.Line = struct { f64, Node }
+type @Shape.Box = struct { i32 }
+type @Node'2 = struct { i64, i64 } !f4:96 a:117 b:128
+type @Shape'2 = choice { Box(Node'2), Line(i64, i64) } !f4:138 Box:160 node:164 Line:180 from:185 to:196
+type @Shape.Box'2 = struct { Node'2 }
+type @Shape.Line'2 = struct { i64, i64 }
+fn @same_names.size(Shape) -> i32 { !f1:371
+  slot %0: Shape ; s (param) !382 399-534
+  slot %1: f64 ; length !423 442-476
+  slot %2: Node ; n !423 442-476
+  slot %3: i32 ; side !485 498-513
+b0:
+  v1 = slotaddr %0 !411
+  v2 = fieldaddr v1, Shape.0 !405
+  v3 = load.u32 v2 !405
+  v4 = const.u32 0 !423
+  v5 = icmp.eq v3, v4 !423
+  condbr v5, b2, b3 !423
+b1:
+  v27 = const.i32 0 !531
+  ret v27 !524
+b2:
+  v6 = fieldaddr v1, Shape.1 !423
+  v7 = fieldaddr v6, Shape.Line.0 !423
+  v8 = slotaddr %1 !423
+  v9 = load.f64 v7 !423
+  store v8, v9 !423
+  v10 = fieldaddr v6, Shape.Line.1 !423
+  v11 = slotaddr %2 !423
+  memcopy.Node v11, v10 !423
+  v12 = slotaddr %1 !461
+  v13 = load.f64 v12 !461
+  v14 = cast.fptosi.i32 v13 !451
+  v15 = slotaddr %2 !471
+  v16 = fieldaddr v15, Node.0 !473
+  v17 = load.i32 v16 !471
+  v18 = iadd.i32 v14, v17 !469
+  ret v18 !444
+b3:
+  v19 = const.u32 1 !485
+  v20 = icmp.eq v3, v19 !485
+  condbr v20, b4, b5 !485
+b4:
+  v21 = fieldaddr v1, Shape.1 !485
+  v22 = fieldaddr v21, Shape.Box.0 !485
+  v23 = slotaddr %3 !485
+  v24 = load.i32 v22 !485
+  store v23, v24 !485
+  v25 = slotaddr %3 !507
+  v26 = load.i32 v25 !507
+  ret v26 !500
+b5:
+  br b1 !405
+}
+fn @main() -> i32 { !f1:536
+  slot %0: Node'2 ; theirs !562 556-814
+  slot %1: Node'2 ; arg.tmp
+  slot %2: Shape'2 ; arg.tmp
+  slot %3: Shape ; choice.tmp
+  slot %4: Node ; lit.tmp
+  slot %5: Shape ; arg.tmp
+  slot %6: Shape ; choice.tmp
+  slot %7: Shape ; arg.tmp
+  slot %8: Node ; ours !774 556-814
+  slot %9: Node ; lit.tmp
+b0:
+  v1 = const.i64 40 !586
+  v2 = const.i64 2 !590
+  v3 = call @modules.namesake.node(v1, v2) !572
+  v4 = slotaddr %0 !562
+  memcopy.Node'2 v4, v3 !562
+  v5 = slotaddr %0 !642
+  v6 = slotaddr %1 !642
+  memcopy.Node'2 v6, v5 !642
+  v7 = call @modules.namesake.boxed(v6) !627
+  v8 = slotaddr %2 !627
+  memcopy.Shape'2 v8, v7 !627
+  v9 = call @modules.namesake.total(v8) !612
+  call @std.io.println_i64(v9) !597
+  v10 = slotaddr %3 !686
+  memzero.Shape v10 !686
+  v11 = fieldaddr v10, Shape.0 !686
+  v12 = const.u32 0 !686
+  store v11, v12 !686
+  v13 = fieldaddr v10, Shape.1 !686
+  v14 = fieldaddr v13, Shape.Line.0 !697
+  v15 = fconst.f64 5.0 !697
+  store v14, v15 !697
+  v16 = fieldaddr v13, Shape.Line.1 !702
+  v17 = slotaddr %4 !702
+  memzero.Node v17 !702
+  v18 = fieldaddr v17, Node.0 !708
+  v19 = const.i32 2 !711
+  store v18, v19 !708
+  memcopy.Node v16, v17 !702
+  v20 = slotaddr %5 !686
+  memcopy.Shape v20, v10 !686
+  v21 = call @same_names.size(v20) !681
+  v22 = cast.int.i64 v21, i32 !671
+  call @std.io.println_i64(v22) !656
+  v23 = slotaddr %6 !753
+  memzero.Shape v23 !753
+  v24 = fieldaddr v23, Shape.0 !753
+  v25 = const.u32 1 !753
+  store v24, v25 !753
+  v26 = fieldaddr v23, Shape.1 !753
+  v27 = fieldaddr v26, Shape.Box.0 !763
+  v28 = const.i32 12 !763
+  store v27, v28 !763
+  v29 = slotaddr %7 !753
+  memcopy.Shape v29, v23 !753
+  v30 = call @same_names.size(v29) !748
+  v31 = cast.int.i64 v30, i32 !738
+  call @std.io.println_i64(v31) !723
+  v32 = slotaddr %9 !782
+  memzero.Node v32 !782
+  v33 = fieldaddr v32, Node.0 !788
+  v34 = const.i32 3 !791
+  store v33, v34 !788
+  v35 = slotaddr %8 !774
+  memcopy.Node v35, v32 !774
+  v36 = slotaddr %8 !806
+  v37 = fieldaddr v36, Node.0 !811
+  v38 = load.i32 v37 !806
+  ret v38 !799
+}
+fn @modules.namesake.node(i64, i64) -> Node'2 { !f4:208
+  slot %0: i64 ; a (param) !219 243-276
+  slot %1: i64 ; b (param) !227 243-276
+  slot %2: Node'2 ; lit.tmp
+b0:
+  v1 = slotaddr %2 !256
+  memzero.Node'2 v1 !256
+  v2 = fieldaddr v1, Node'2.0 !262
+  v3 = slotaddr %0 !265
+  v4 = load.i64 v3 !265
+  store v2, v4 !262
+  v5 = fieldaddr v1, Node'2.1 !268
+  v6 = slotaddr %1 !271
+  v7 = load.i64 v6 !271
+  store v5, v7 !268
+  ret v1 !249
+}
+fn @modules.namesake.boxed(Node'2) -> Shape'2 { !f4:278
+  slot %0: Node'2 ; n (param) !290 308-335
+  slot %1: Shape'2 ; choice.tmp
+b0:
+  v1 = slotaddr %1 !321
+  memzero.Shape'2 v1 !321
+  v2 = fieldaddr v1, Shape'2.0 !321
+  v3 = const.u32 0 !321
+  store v2, v3 !321
+  v4 = fieldaddr v1, Shape'2.1 !321
+  v5 = fieldaddr v4, Shape.Box'2.0 !331
+  v6 = slotaddr %0 !331
+  memcopy.Node'2 v5, v6 !331
+  ret v1 !314
+}
+fn @modules.namesake.total(Shape'2) -> i64 { !f4:337
+  slot %0: Shape'2 ; s (param) !349 366-488
+  slot %1: Node'2 ; n !390 400-420
+  slot %2: i64 ; from !429 447-467
+  slot %3: i64 ; to !429 447-467
+b0:
+  v1 = slotaddr %0 !378
+  v2 = fieldaddr v1, Shape'2.0 !372
+  v3 = load.u32 v2 !372
+  v4 = const.u32 0 !390
+  v5 = icmp.eq v3, v4 !390
+  condbr v5, b2, b3 !390
+b1:
+  v30 = const.i64 0 !485
+  ret v30 !478
+b2:
+  v6 = fieldaddr v1, Shape'2.1 !390
+  v7 = fieldaddr v6, Shape.Box'2.0 !390
+  v8 = slotaddr %1 !390
+  memcopy.Node'2 v8, v7 !390
+  v9 = slotaddr %1 !409
+  v10 = fieldaddr v9, Node'2.0 !411
+  v11 = load.i64 v10 !409
+  v12 = slotaddr %1 !415
+  v13 = fieldaddr v12, Node'2.1 !417
+  v14 = load.i64 v13 !415
+  v15 = iadd.i64 v11, v14 !413
+  ret v15 !402
+b3:
+  v16 = const.u32 1 !429
+  v17 = icmp.eq v3, v16 !429
+  condbr v17, b4, b5 !429
+b4:
+  v18 = fieldaddr v1, Shape'2.1 !429
+  v19 = fieldaddr v18, Shape.Line'2.0 !429
+  v20 = slotaddr %2 !429
+  v21 = load.i64 v19 !429
+  store v20, v21 !429
+  v22 = fieldaddr v18, Shape.Line'2.1 !429
+  v23 = slotaddr %3 !429
+  v24 = load.i64 v22 !429
+  store v23, v24 !429
+  v25 = slotaddr %3 !456
+  v26 = load.i64 v25 !456
+  v27 = slotaddr %2 !461
+  v28 = load.i64 v27 !461
+  v29 = isub.i64 v26, v28 !459
+  ret v29 !449
+b5:
+  br b1 !372
+}
