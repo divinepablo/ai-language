@@ -23,6 +23,8 @@ This will be 0.1.0, the first numbered release.
 
 ### Fixed
 
+- `anvilc --emit=mir` rounded float constants to six digits, so a program built from that
+  text with `--from-mir` computed with other numbers.
 - An integer literal used as a float, as in `x: f64 = 2`, became 0.0 or stopped the
   compiler.
 - A global of function type did not compile.

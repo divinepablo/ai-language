@@ -26,6 +26,7 @@ import argparse
 import concurrent.futures
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -131,6 +132,21 @@ PARITY = [
     ["ok.anv", "-O3", "-o", "sub dir/out"],
     ["ok.anv", "--diagnostics=json"],
     ["ok.anv", "--keep-temps"],
+    ["ok.anv", "-g"],
+    ["ok.anv", "-g", "--checks", "--keep-temps"],
+    ["-g", "--emit=mir", "ok.anv"],
+    ["-g", "--emit=llvm-ir", "ok.anv"],
+    ["-g", "--from-mir", "missing.mir"],
+    ["--checks", "--emit=mir", "ok.anv"],
+    ["--checks", "--emit=ast", "ok.anv"],
+    ["--checks", "--emit=types", "ok.anv"],
+    ["--checks", "--emit=tokens", "ok.anv"],
+    ["--checks", "--check", "ok.anv"],
+    ["--checks", "bad.anv"],
+    ["--checks", "--from-mir", "ok.anv"],
+    ["--from-mir", "--checks"],
+    ["--checks", "--emit=mir", "own runtime/main.anv"],
+    ["--checks", "own runtime/main.anv", "--diagnostics=json"],
     ["ok.anv", "-Xlink", "no such input.o"],
     ["ok.anv", "-Xlink", "no such input.o", "--diagnostics=json"],
 ]
@@ -147,6 +163,11 @@ def is_stage1(compiler, cwd, env):
 
 def make_inputs(directory):
     (directory / "sub dir").mkdir(parents=True)
+    # A program with a std.panic in the way of the real one, and not even called that.
+    (directory / "own runtime" / "std").mkdir(parents=True)
+    (directory / "own runtime" / "main.anv").write_text(OK, encoding="utf-8", newline="\n")
+    (directory / "own runtime" / "std" / "panic.anv").write_text(
+        "module other\n", encoding="utf-8", newline="\n")
     (directory / "ok.anv").write_text(OK, encoding="utf-8", newline="\n")
     (directory / "bad.anv").write_text(BAD, encoding="utf-8", newline="\n")
     (directory / "sub dir" / "with.dots.anv").write_text(OK, encoding="utf-8", newline="\n")
@@ -197,14 +218,14 @@ def main():
     stubbed = dict(env, ANVIL_BACKEND=str(stub))
 
     tricky = ['a b', 'say "hi"', "back\\slash\\", 'end\\"', "", "%PATH%", "a&b|c>d"]
-    command = [stage1, "ok.anv", "-o", "my out", "-O2", "--target=some-triple", "--keep-temps"]
+    command = [stage1, "ok.anv", "-o", "my out", "-g", "-O2", "--target=some-triple", "--keep-temps"]
     for extra in tricky:
         command += ["-Xlink", extra]
     for code in (0, 3):
         done = run(command, workdir, dict(stubbed, ANVIL_STUB_EXIT=str(code)))
         lines = done.stdout.decode().replace("\r\n", "\n").split("\n")
         got = [line[4:] for line in lines if line.startswith("arg:")]
-        want = ["-o", "my out", "--target=some-triple", "-O2", "--keep-temps"]
+        want = ["-o", "my out", "--target=some-triple", "-O2", "-g", "--keep-temps"]
         for extra in tricky:
             want += ["-Xlink", extra]
         check(done.returncode == code, f"the code generator's exit code {code} was lost", done)
@@ -234,22 +255,17 @@ def main():
                   f"no error for the unusable code generator {backend}", done)
     check(not list(temp.iterdir()), "temporary files left after a failed launch")
 
-    # What Stage 1 cannot do yet it refuses, rather than quietly leaving out.
-    for flag in ("-g", "--checks"):
-        done = run([stage1, flag, "ok.anv"], workdir, env)
-        check(done.returncode == 2 and b"not supported by the Stage 1" in done.stderr,
-              f"{flag} is not refused", done)
-
     # --- 3. parity ------------------------------------------------------
     def parity(item):
         number, flags = item
         results = []
         for name, compiler in (("stage0", stage0), ("stage1", stage1)):
-            # Same directory name on both sides: it can show up in messages.
             directory = workdir / "parity" / name / f"{number:02d}"
             make_inputs(directory)
             done = run([compiler, *flags], directory, env)
-            results.append((done.returncode, done.stdout, done.stderr, tree(directory)))
+            # Debug info says which directory the compiler ran in.
+            stdout = re.sub(rb"(parity[/\\]+)" + name.encode(), rb"\1stage", done.stdout)
+            results.append((done.returncode, stdout, done.stderr, tree(directory)))
         want, got = results
         for label, w, g in zip(("exit code", "stdout", "stderr", "files"), want, got):
             if w != g:

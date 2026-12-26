@@ -1,5 +1,6 @@
 #include "anvil/mir/parse.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <optional>
 #include <unordered_map>
@@ -142,8 +143,8 @@ const std::vector<std::pair<std::string_view, CastKind>>& castNames() {
 /// and an instruction may call a function declared further down.
 class Parser {
 public:
-    Parser(FileID file, const SourceManager& sources, ParsedModule& out, DiagnosticEngine& diags)
-        : file_(file), text_(sources.contents(file)), out_(out), diags_(diags) {}
+    Parser(FileID file, SourceManager& sources, ParsedModule& out, DiagnosticEngine& diags)
+        : file_(file), sources_(sources), text_(sources.contents(file)), out_(out), diags_(diags) {}
 
     bool run() {
         splitLines();
@@ -209,10 +210,12 @@ private:
                     continue;
                 }
                 // Created empty; the second pass fills fields and cases, so a
-                // declaration naming a later type still resolves.
+                // declaration naming a later type still resolves. "Name'2" is
+                // the second type that was declared as Name.
+                std::string declared = name.substr(0, name.find('\''));
                 named_[name] = cur.eat("choice")
-                                   ? out_.types.declareChoice(nullptr, name)
-                                   : out_.types.anonymousStruct(name);
+                                   ? out_.types.declareChoice(nullptr, declared)
+                                   : out_.types.anonymousStruct(declared);
                 continue;
             }
             if (cur.eat("global @")) {
@@ -230,10 +233,111 @@ private:
             return; // a function may be both declared and defined
         sema::Symbol& symbol = out_.symbols.emplace_back();
         symbol.kind = kind;
-        symbol.name = name;
+        // A declared name has no dots, so the module's name ends at the last one.
+        symbol.name = name.substr(name.rfind('.') + 1);
+        symbol.linkName = name;
         symbol.isGlobal = true;
         (void)isExtern;
         symbols_[name] = &symbol;
+    }
+
+    // --- positions (see print.hpp) --------------------------------------
+
+    /// Splits off what stands behind the " !" of a line; nothing where there is none.
+    static std::optional<Cursor> takePosition(Cursor& line) {
+        size_t at = line.rest().rfind(" !");
+        if (at == std::string_view::npos)
+            return std::nullopt;
+        Cursor position = line;
+        position.advance(at + 2);
+        line = line.slice(at);
+        return position;
+    }
+
+    void readFile(Cursor& cur) {
+        std::optional<uint64_t> index = cur.number();
+        if (!index || *index != out_.module.files.size() + 1 || !cur.eat(" \"")) {
+            error(cur.here(), "expected the next file's number and path");
+            return;
+        }
+        std::string path;
+        if (!readString(cur, path))
+            return;
+        std::string blank;
+        cur.eat("\"");
+        while (cur.eat(" ")) {
+            std::optional<uint64_t> length = cur.number();
+            // Every line but the last includes its line break.
+            if (!length || blank.size() + *length > UINT32_MAX || (!cur.done() && *length == 0)) {
+                error(cur.here(), "expected the length of a line");
+                return;
+            }
+            blank.append(*length, ' ');
+            if (!cur.done())
+                blank.back() = '\n';
+        }
+        if (!cur.done()) {
+            error(cur.here(), "unexpected text after a file's lines");
+            return;
+        }
+        out_.module.files.push_back(sources_.addFile(std::move(path), std::move(blank)));
+    }
+
+    std::optional<uint32_t> offset(Cursor& cur, FileID file) {
+        Span at = cur.here();
+        std::optional<uint64_t> value = cur.number();
+        if (value && file.isValid() && *value <= sources_.contents(file).size())
+            return static_cast<uint32_t>(*value);
+        error(at, "expected a position in the source file");
+        return std::nullopt;
+    }
+
+    /// "f2:130"
+    Span location(Cursor& cur) {
+        std::optional<uint64_t> index = cur.eat("f") ? cur.number() : std::nullopt;
+        if (!index || *index == 0 || *index > out_.module.files.size() || !cur.eat(":")) {
+            error(cur.here(), "expected 'f<file>:<offset>'");
+            return {};
+        }
+        FileID file = out_.module.files[*index - 1];
+        std::optional<uint32_t> begin = offset(cur, file);
+        return begin ? Span{file, *begin, *begin} : Span{};
+    }
+
+    void expectEnd(const Cursor& position) {
+        if (!position.done())
+            error(position.here(), "unexpected text after a position");
+    }
+
+    /// " <name>:<offset>", for a field or a case.
+    void namedLocation(Cursor& cur, FileID file, std::string& name, Span& span) {
+        if (!cur.eat(" ")) {
+            error(cur.here(), "expected the name and position of every member");
+            return;
+        }
+        std::string read(cur.until(":"));
+        cur.eat(":");
+        if (std::optional<uint32_t> begin = offset(cur, file)) {
+            name = std::move(read);
+            span = {file, *begin, *begin};
+        }
+    }
+
+    void positionType(Cursor& cur, sema::Type& type) {
+        type.span = location(cur);
+        for (sema::Type::Field& field : type.fields)
+            namedLocation(cur, type.span.file, field.name, field.span);
+        for (sema::Type::Case& c : type.cases) {
+            namedLocation(cur, type.span.file, c.name, c.span);
+            for (sema::Type::Field& field : c.fields)
+                namedLocation(cur, type.span.file, field.name, field.span);
+            // Debug info describes payloads that no instruction uses too.
+            if (!c.payloadStruct && !c.fields.empty()) {
+                sema::Type* payload = out_.types.anonymousStruct(type.name + "." + c.name);
+                payload->fields = c.fields;
+                c.payloadStruct = payload;
+            }
+        }
     }
 
     // --- types ----------------------------------------------------------
@@ -312,8 +416,17 @@ private:
                 out_.module.name = std::string(cur.rest());
                 continue;
             }
+            if (cur.eat("file f")) {
+                readFile(cur);
+                continue;
+            }
             if (cur.eat("type @")) {
-                fillTypeDecl(cur);
+                std::optional<Cursor> position = takePosition(cur);
+                sema::Type* type = fillTypeDecl(cur);
+                if (type && position) {
+                    positionType(*position, *type);
+                    expectEnd(*position);
+                }
                 continue;
             }
             if (cur.eat("str s")) {
@@ -346,69 +459,83 @@ private:
         }
     }
 
-    void fillTypeDecl(Cursor& cur) {
+    /// Null after an error.
+    sema::Type* fillTypeDecl(Cursor& cur) {
         std::string name(cur.until(" "));
         auto found = named_.find(name);
         if (found == named_.end()) {
             error(cur.here(), "undeclared type '" + name + "'");
-            return;
+            return nullptr;
         }
         sema::Type* target = found->second;
         cur.eat(" = ");
         if (cur.eat("struct {")) {
             if (cur.eat("}"))
-                return;
+                return target;
             cur.skipSpaces();
             while (true) {
                 TypeRef field = type(cur);
                 if (!field)
-                    return;
+                    return nullptr;
                 target->fields.push_back({/*name=*/"", Span{}, field});
                 if (cur.eat(", "))
                     continue;
                 break;
             }
-            return;
+            return target;
         }
         if (!cur.eat("choice {")) {
             error(cur.here(), "expected 'struct' or 'choice' in a type declaration");
-            return;
+            return nullptr;
         }
         if (cur.eat("}"))
-            return;
+            return target;
         cur.skipSpaces();
         while (true) {
             sema::Type::Case one;
             one.name = std::string(cur.until("("));
             if (!cur.eat("(")) {
                 error(cur.here(), "expected '(' after a case name");
-                return;
+                return nullptr;
             }
             if (!cur.eat(")")) {
                 while (true) {
                     TypeRef field = type(cur);
                     if (!field)
-                        return;
+                        return nullptr;
                     one.fields.push_back({/*name=*/"", Span{}, field});
                     if (cur.eat(", "))
                         continue;
                     if (cur.eat(")"))
                         break;
                     error(cur.here(), "expected ',' or ')' in a case payload");
-                    return;
+                    return nullptr;
                 }
             }
+            // "Shape'2" has the payload structs "Shape.Circle'2" and so on; one that no
+            // instruction uses is not in the text.
+            size_t mark = std::min(name.find('\''), name.size());
+            auto payload = named_.find(name.substr(0, mark) + "." + one.name + name.substr(mark));
+            if (payload != named_.end())
+                one.payloadStruct = payload->second;
             target->cases.push_back(std::move(one));
             if (cur.eat(", "))
                 continue;
             break;
         }
+        return target;
     }
 
     void fillString(Cursor& cur) {
         cur.until("=");
         cur.eat("= \"");
         std::string value;
+        if (readString(cur, value))
+            out_.module.strings.push_back(std::move(value));
+    }
+
+    /// Reads up to the closing quote.
+    bool readString(Cursor& cur, std::string& value) {
         while (!cur.done()) {
             char c = cur.peek();
             if (c == '"')
@@ -430,13 +557,14 @@ private:
                 cur.eat(hex);
             } else {
                 error(cur.here(), "unknown escape in a string literal");
-                return;
+                return false;
             }
         }
-        out_.module.strings.push_back(std::move(value));
+        return true;
     }
 
     void fillGlobal(Cursor& cur) {
+        std::optional<Cursor> position = takePosition(cur);
         GlobalVar global;
         global.name = std::string(cur.until(":"));
         cur.eat(": ");
@@ -448,7 +576,7 @@ private:
             return;
         }
         std::string value(cur.rest());
-        // Floats print through %g, so anything not purely digits is one.
+        // Floats print as fmtFloat writes them; anything not purely digits is one.
         if (value.find_first_not_of("0123456789") == std::string::npos) {
             global.initInt = std::strtoull(value.c_str(), nullptr, 10);
         } else {
@@ -462,11 +590,16 @@ private:
         symbol->constIsFloat = global.initIsFloat;
         symbol->constInt = global.initInt;
         symbol->constFloat = global.initFloat;
+        if (position) {
+            symbol->span = location(*position);
+            expectEnd(*position);
+        }
         global.symbol = symbol;
         out_.module.globals.push_back(std::move(global));
     }
 
     void readSignature(Cursor& cur, size_t index, bool isExtern) {
+        std::optional<Cursor> position = takePosition(cur);
         Function fn;
         fn.isExtern = isExtern;
         fn.name = std::string(cur.until("("));
@@ -498,6 +631,10 @@ private:
             return;
         symbol->type = fn.type;
         fn.symbol = symbol;
+        if (position) {
+            symbol->span = location(*position);
+            expectEnd(*position);
+        }
 
         if (!isExtern) {
             if (!cur.eat(" {")) {
@@ -512,14 +649,16 @@ private:
     void fillBody(size_t index, Function& fn) {
         uint32_t maxValue = 0;
         while (++index < lines_.size()) {
-            Cursor body = cursorFor(lines_[index]);
+            Cursor line = cursorFor(lines_[index]);
+            std::optional<Cursor> position = takePosition(line);
+            Cursor body = line;
             if (body.eat("}"))
                 break;
             if (body.eat("  slot %")) {
-                readSlot(body, fn);
+                readSlot(body, position, fn);
                 continue;
             }
-            Cursor blockHeader = cursorFor(lines_[index]);
+            Cursor blockHeader = line;
             if (blockHeader.eat("b")) {
                 std::optional<uint64_t> id = blockHeader.number();
                 if (id && blockHeader.eat(":")) {
@@ -531,10 +670,18 @@ private:
                 error(body.here(), "an instruction outside any block");
                 return;
             }
-            Cursor inst = cursorFor(lines_[index]);
+            Cursor inst = line;
             std::optional<Inst> one = readInst(inst);
             if (!one)
                 return;
+            if (position) {
+                FileID file = fn.symbol->span.file;
+                std::optional<uint32_t> begin = offset(*position, file);
+                if (!begin)
+                    return;
+                one->span = {file, *begin, *begin};
+                expectEnd(*position);
+            }
             maxValue = std::max(maxValue, one->result);
             for (ValueId arg : one->args)
                 maxValue = std::max(maxValue, arg);
@@ -543,7 +690,7 @@ private:
         fn.numValues = maxValue + 1;
     }
 
-    void readSlot(Cursor& cur, Function& fn) {
+    void readSlot(Cursor& cur, std::optional<Cursor>& position, Function& fn) {
         cur.number(); // the index, implied by position
         if (!cur.eat(": ")) {
             error(cur.here(), "expected ': <type>' in a slot declaration");
@@ -560,6 +707,19 @@ private:
             slot.name.pop_back();
         if (cur.eat("(param)"))
             fn.numParams = static_cast<uint32_t>(fn.slots.size()) + 1;
+        if (position) {
+            FileID file = fn.symbol->span.file;
+            std::optional<uint32_t> begin = offset(*position, file);
+            position->eat(" ");
+            std::optional<uint32_t> scopeBegin = begin ? offset(*position, file) : std::nullopt;
+            position->eat("-");
+            std::optional<uint32_t> scopeEnd = scopeBegin ? offset(*position, file) : std::nullopt;
+            if (!scopeEnd)
+                return;
+            slot.span = {file, *begin, *begin};
+            slot.scope = {file, *scopeBegin, *scopeEnd};
+            expectEnd(*position);
+        }
         fn.slots.push_back(std::move(slot));
     }
 
@@ -892,6 +1052,7 @@ private:
     }
 
     FileID file_;
+    SourceManager& sources_;
     std::string_view text_;
     ParsedModule& out_;
     DiagnosticEngine& diags_;
@@ -901,7 +1062,7 @@ private:
     std::vector<std::pair<size_t, size_t>> bodies_; // header line -> function index
 };
 
-bool parse(FileID file, const SourceManager& sources, ParsedModule& out, DiagnosticEngine& diags) {
+bool parse(FileID file, SourceManager& sources, ParsedModule& out, DiagnosticEngine& diags) {
     Parser parser(file, sources, out, diags);
     return parser.run();
 }

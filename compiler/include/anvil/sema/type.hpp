@@ -12,6 +12,7 @@
 #include <deque>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace anvil::sema {
@@ -40,6 +41,7 @@ struct Type {
     std::vector<const Type*> fnParams;  // Kind::Fn
     const Type* fnReturn = nullptr;     // Kind::Fn (the Void type when none)
     std::string name;                   // Struct/Choice nominal name
+    Span span;                          // Struct/Choice: the name in the declaration
     const ast::StructDecl* structDecl = nullptr;
     std::vector<Field> fields;          // Kind::Struct (filled during sema)
     const ast::ChoiceDecl* choiceDecl = nullptr;
@@ -57,8 +59,11 @@ bool isFloat(const Type* type);
 bool isNumeric(const Type* type); // integer or float
 bool isBool(const Type* type);
 
+/// Names to print instead of the declared ones, for some structs and choices.
+using TypeNames = std::unordered_map<const Type*, std::string>;
+
 /// Renders a type the way a user would write it ("^i32", "[4]u8", "fn(i32) -> bool").
-std::string typeToString(const Type* type);
+std::string typeToString(const Type* type, const TypeNames& names = {});
 
 class TypeContext {
 public:

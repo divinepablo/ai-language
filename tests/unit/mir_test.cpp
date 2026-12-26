@@ -1,6 +1,7 @@
 #include "catch_amalgamated.hpp"
 
 #include "anvil/mir/lower.hpp"
+#include "anvil/mir/parse.hpp"
 #include "anvil/mir/print.hpp"
 #include "anvil/parser/parser.hpp"
 #include "anvil/sema/sema.hpp"
@@ -86,6 +87,23 @@ TEST_CASE("float arithmetic uses float opcodes", "[mir]") {
     std::string text = mirOf("a: f64 = 1.5\nb := a * 2.0\nc := -b\nreturn 0");
     REQUIRE(text.find("fmul.f64") != std::string::npos);
     REQUIRE(text.find("fneg.f64") != std::string::npos);
+}
+
+TEST_CASE("float constants print as many digits as their value needs", "[mir]") {
+    auto constant = [](const std::string& literal) {
+        std::string text = mirOf("x := " + literal + "\nreturn 0");
+        std::string marker = "fconst.f64 ";
+        size_t begin = text.find(marker);
+        REQUIRE(begin != std::string::npos);
+        begin += marker.size();
+        return text.substr(begin, text.find('\n', begin) - begin);
+    };
+    REQUIRE(constant("2.0") == "2");
+    REQUIRE(constant("0.1") == "0.1");
+    REQUIRE(constant("1000000.0") == "1e+06");
+    REQUIRE(constant("1.23456789") == "1.23456789");
+    REQUIRE(constant("3.141592653589793") == "3.141592653589793");
+    REQUIRE(constant("0.30000000000000004") == "0.30000000000000004");
 }
 
 TEST_CASE("if/else produces a diamond", "[mir]") {
@@ -434,4 +452,71 @@ TEST_CASE("an indirect call records the callee signature", "[mir]") {
     std::string text = mir::print(lowered.module);
     REQUIRE(text.find("calli v") != std::string::npos);
     REQUIRE(text.find("), fn(i32, i32) -> i32\n") != std::string::npos);
+}
+
+namespace {
+
+const char* const Positioned = "module t\n"
+                               "P :: struct {\n"
+                               "    x: i32\n"
+                               "}\n"
+                               "main :: fn(p: P) -> i32 {\n"
+                               "    return p.x\n"
+                               "}\n";
+
+/// Reads MIR text; gives the first error, or prints what was read with its positions.
+std::string reread(const std::string& text) {
+    SourceManager sm;
+    DiagnosticEngine diags(sm);
+    mir::ParsedModule parsed;
+    if (!mir::parse(sm.addFile("t.mir", text), sm, parsed, diags))
+        return "error: " + diags.diagnostics()[0].message;
+    return mir::print(parsed.module, &sm);
+}
+
+std::string replaced(std::string text, const std::string& from, const std::string& to) {
+    size_t at = text.find(from);
+    REQUIRE(at != std::string::npos);
+    return text.replace(at, from.size(), to);
+}
+
+} // namespace
+
+TEST_CASE("MIR text can carry positions", "[mir]") {
+    Lowered lowered(Positioned);
+    std::string text = mir::print(lowered.module, &lowered.sm);
+    REQUIRE(text == "module t\n"
+                    "file f1 \"test.anv\" 9 14 11 2 26 15 2 0\n"
+                    "type @P = struct { i32 } !f1:9 x:27\n"
+                    "fn @main(P) -> i32 { !f1:36\n"
+                    "  slot %0: P ; p (param) !47 60-78\n"
+                    "b0:\n"
+                    "  v1 = slotaddr %0 !73\n"
+                    "  v2 = fieldaddr v1, P.0 !75\n"
+                    "  v3 = load.i32 v2 !73\n"
+                    "  ret v3 !66\n"
+                    "}\n");
+    REQUIRE(reread(text) == text);
+}
+
+TEST_CASE("bad positions in MIR text are errors", "[mir]") {
+    Lowered lowered(Positioned);
+    std::string text = mir::print(lowered.module, &lowered.sm);
+    auto fails = [&](const char* from, const char* to) {
+        INFO(from << " -> " << to);
+        REQUIRE(reread(replaced(text, from, to)).rfind("error: ", 0) == 0);
+    };
+    fails(" !73", " !80");         // behind the end of the file
+    fails(" !73", " !");           // nothing
+    fails(" !73", " !73 73");      // something more
+    fails(" !f1:36", " !f1:36 P");
+    fails(" x:27", " x:27 y:27");
+    fails(" !f1:36", " !f2:36");   // no such file
+    fails(" !f1:36", " !f0:36");
+    fails(" !f1:36", "");          // instructions with positions, but in which file?
+    fails(" x:27", "");            // a field without its name
+    fails(" !47 60-78", " !47");   // a variable without its scope
+    fails("file f1", "file f2");
+    fails(" 15 2 0", " 15 0 0");   // an empty line has at least a line break
+    fails(" 15 2 0", " 99999999999");
 }

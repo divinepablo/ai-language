@@ -8,9 +8,9 @@ Companion documents: [DECISIONS.md](DECISIONS.md) (why), [LANGUAGE_REFERENCE.md]
 
 **Phase 8: the compiler compiles itself, and the result is the same compiler
 (D-0043).** Stage 0 builds `self-host/` into Stage 1, Stage 1 builds it into
-Stage 2, and Stage 2 into Stage 3. Stages 1 to 3 are the same bytes, at `-O0` and at
-`-O2`, apart from the link time in a Windows executable's header, and Stage 0 gives
-the same MIR for the compiler as they do. `bootstrap.stages` checks this, and the
+Stage 2, and Stage 2 into Stage 3. Stages 1 to 3 are the same bytes, at `-O0`, at
+`-O2`, with `--checks` and with `-g`, apart from what the linker records about itself
+in a Windows executable, and Stage 0 gives the same MIR for the compiler as they do. `bootstrap.stages` checks this, and the
 suite runs a third time against Stage 2 as `stage2.<name>`. Code generation is not
 self-hosted: every stage uses Stage 0's C++ backend through `--from-mir`. Stage 0 is
 still where the language is developed; the charter's step of freezing it has not been
@@ -32,6 +32,11 @@ same codes, notes, help and suggestions, in text and JSON (D-0032, D-0042).
 every front-end message and over 400 randomly damaged programs. Getting there added a dozen checks Stage 1
 was silently missing, such as a missing `return` and a struct containing itself.
 
+Stage 1 also has **`-g` and `--checks`** (D-0044). It inserts the checks while
+lowering, as Stage 0 does, and with `-g` the MIR text says where everything came
+from. `bootstrap.flags` requires the same MIR, the same LLVM IR with its debug info,
+and the same panics as Stage 0's. No option of `anvilc` is Stage 0's alone now.
+
 What follows is how the port got here, stage by stage. The **Stage 1 lexer**:
 `self-host/{token,lexer,main}.anv` is the Anvil lexer plus a token dumper,
 compiled by Stage 0. `bootstrap.stage1_diff` requires its token stream to be
@@ -44,14 +49,15 @@ The port now reaches **MIR**: `self-host/{mir,lower}.anv` lowers the typed AST
 to the same three-address form Stage 0 produces, and the differential test
 requires the two to print identically — instruction for instruction, including
 block numbering after unreachable blocks are pruned (D-0025). Float constants
-are the one normalization: Stage 0 prints `%g` and Stage 1 the literal's source
+are the one normalization: Stage 0 prints the shortest exact form and Stage 1 the literal's source
 spelling, so the test compares those two numerically rather than eliding the
 value. Lowering the MIR slice also exposed two bugs in the earlier slices that
 their own dumps could not see — globals folded to `0`, and missing payload
 struct types for `fieldaddr`.
 
 The MIR text form is now a **complete serialization** rather than a debugging
-dump: a `type` section in the module header declares each nominal type's layout,
+dump (with `-g` it carries source positions too, D-0044; `print.hpp` describes the
+form): a `type` section in the module header declares each nominal type's layout,
 which the instruction stream only names (D-0026). This is the seam Phase 7's
 Definition of Done needs — Stage 1 cannot contain a backend, so the self-hosted
 front end has to hand MIR to the C++ one. Both stages emit the section, so the
@@ -255,7 +261,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | ----------------- | -------------------------------------------------------------------- |
 | `unit_tests`      | Catch2: diagnostics, lexer, parser (S-expr golden ASTs), sema, MIR (golden MIR text) |
 | `golden.<name>`   | One `tests/golden/<name>.anv` each: compiled by `anvilc`, run, stdout + exit code compared against expectations in its own header comments (`tests/golden/run_golden.py`) |
-| `golden_debug.<name>` | The same programs built with `-g --checks`, which must not change what they do |
+| `golden_debug.<name>` | The `golden` programs built with `-g --checks`, which must not change what they do |
 | `cross.<name>`    | One source, built for the host **and** wasm32, both run, both required to agree (`tests/cross/run_cross.py`; needs `node` + `wasm-ld`, skipped with a warning otherwise) |
 | `layering`        | The portability boundary (invariant 1)                               |
 | `driver.check_json` | The JSON diagnostics contract the language server depends on       |
@@ -267,12 +273,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
 | `tool.playground` | The playground's server and runtime: every tour example, panics, limits |
 | `docs.*_examples` | Compiles every example in the guide, the tour and the C comparison, and runs those that show their output |
-| `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, with the Stage 1 binary as the compiler (D-0038) |
-| `bootstrap.stages` | The compiler built by itself is the same compiler: MIR, objects and executables of Stages 0 to 3 at `-O0` and `-O2`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
+| `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, debug builds included, with the Stage 1 binary as the compiler (D-0038) |
+| `bootstrap.stages` | The compiler built by itself is the same compiler: MIR, objects and executables of Stages 0 to 3 at `-O0`, at `-O2`, with `--checks` and with `-g`, behaviour of Stage 1 against Stage 2 on every `.anv` file, and negative controls (D-0043) |
 | `stage2.<name>`   | What `stage1.<name>` runs, plus `stage2.driver` and `stage2.diagnostics` (against Stage 1), on the compiler that Stage 1 built. `ctest` runs `bootstrap.stages` first, which builds it |
 | `bootstrap.diagnostics` | Stage 0 and Stage 1 print identical diagnostics, text and JSON, for invalid programs: `diagnostics_cases.txt`, which must reach every message in `self-host/messages.anv`, and seeded random mutations of valid programs |
-| `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 49 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
-| `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
+| `bootstrap.stage1_driver` | The binary under test really is Stage 1 and passes nothing but MIR text to its code generator; argument quoting, exit codes, temporary files; 64 command lines in step with Stage 0, `explain` among them; the golden runner fails when the code generator is broken |
+| `bootstrap.flags` | Stage 0 and Stage 1 agree with `-g`, with `--checks` and with both: MIR and LLVM IR of every `.anv` file, objects for four targets, and what a program prints for each way a check can fail; six deliberately broken Stage 1s are caught (D-0044) |
+| `bootstrap.mir_roundtrip` | MIR text is a faithful serialization: print/read/reprint is byte-identical on every module, with and without positions; debug info survives the detour unchanged; and every golden test compiled through MIR text behaves identically to one compiled directly (D-0028) |
 | `bootstrap.stage1_diff` | Stage 0 vs the Anvil Stage 1 front end: identical tokens on every `.anv` file, identical ASTs — of every module in the import graph, which also pins the loader's walk order (D-0029) — on every parseable one, and identical typed ASTs and identical whole-program MIR on every checkable one (D-0022..D-0031), and the same accept-or-reject verdict on all of them — the one property the dumps cannot carry, since they only compare programs both stages accept. `tests/bootstrap/corpus/` holds inputs written specifically to make a wrong implementation diverge — each one added because a negative control passed without it |
 
 ### Cross-compilation
@@ -300,7 +307,7 @@ sees no LLVM type).
 - **`anvilc --checks`** — lowering adds bounds, null and division checks, plus a chain of
   frames for traces, as ordinary MIR calling `std.panic` (D-0035). No backend knows of it.
 - **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
-  CodeView for MSVC targets.
+  CodeView for MSVC targets. MIR text carries them when `-g` is given (D-0044).
 - **`tools/anvil/docs.cpp`** — doc comments, for `anvil doc` and the language server (D-0037).
 - **`playground/`** — a Python server that compiles to wasm, and the page and C runtime
   that run the result in the browser (D-0040).

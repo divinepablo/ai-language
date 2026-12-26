@@ -10,6 +10,9 @@ So the self-hosted front end reaches the backend by emitting MIR text that
      reprinting the MIR must give byte-identical text. This catches anything
      the reader drops or reinterprets.
 
+     So must the text with positions that `-g` writes (D-0044), and the LLVM IR made
+     from it must be the IR that `-g` gives without the detour, debug info included.
+
   2. **Behaviour.** For every golden test that builds, the executable compiled
      *through MIR text* must produce the same stdout and exit code as the one
      compiled directly. This is the property that matters: round-tripping only
@@ -65,6 +68,27 @@ def main() -> int:
         print("FAIL: no .anv sources found", file=sys.stderr)
         return 1
 
+    def debug_problem(source, name):
+        """What the debug info loses on its way through MIR text, or None."""
+        text, again, direct, via = (workdir / f"debug.{kind}"
+                                    for kind in ("mir", "again.mir", "ll", "via.ll"))
+        for command in ([str(source), "--emit=mir", "-g", "-o", str(text)],
+                        [str(source), "--emit=llvm-ir", "-g", "-o", str(direct)],
+                        ["--from-mir", str(text), "--emit=mir", "-g", "-o", str(again)],
+                        ["--from-mir", str(text), "--emit=llvm-ir", "-g", "-o", str(via)]):
+            done = run([anvilc, *command])
+            if done.returncode != 0:
+                return f"{name}: {command} failed\n{done.stdout}{done.stderr}"
+        if text.read_bytes() != again.read_bytes():
+            return f"{name}: reprinting changed the module with positions"
+        want, got = (path.read_text(encoding="utf-8").splitlines() for path in (direct, via))
+        if want != got:
+            first = next((pair for pair in zip(want, got) if pair[0] != pair[1]), "the length")
+            return f"{name}: -g gives other IR through MIR text: {first}"
+        described.append("DILocalVariable" in direct.read_text(encoding="utf-8"))
+        return None
+
+    described = []
     printed = workdir / "printed.mir"
     reprinted = workdir / "reprinted.mir"
     roundtripped = 0
@@ -79,6 +103,9 @@ def main() -> int:
                             f"{read_back.stdout}{read_back.stderr}")
             continue
         roundtripped += 1
+        problem = debug_problem(source, name)
+        if problem:
+            failures.append(problem)
         before = printed.read_text(encoding="utf-8")
         after = reprinted.read_text(encoding="utf-8")
         if before == after:
@@ -137,11 +164,15 @@ def main() -> int:
             print(failure, file=sys.stderr)
         return 1
 
+    if not any(described):
+        print("FAIL: none of the IR that was compared has debug info", file=sys.stderr)
+        return 1
+
     if compared == 0:
         print("FAIL: no golden test was compared both ways", file=sys.stderr)
         return 1
 
-    print(f"MIR text round-trips on {roundtripped} module(s); "
+    print(f"MIR text round-trips on {roundtripped} module(s), with debug info too; "
           f"{compared} golden test(s) behave identically when compiled through it")
     return 0
 

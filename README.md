@@ -211,6 +211,9 @@ anvilc --emit=mir hello.anv -o hello.mir
 anvilc --from-mir hello.mir -o hello
 ```
 
+For debug info, give `-g` both times; the text then says where in the source everything
+came from.
+
 ## Cross-compilation
 
 `--target=` accepts any triple this build supports (`--print-targets` lists them).

@@ -48,6 +48,8 @@ public:
 
     void run(const std::vector<const ast::SourceFile*>& files) {
         m_.name = files[0]->moduleName.empty() ? "main" : joined(files[0]->moduleName);
+        for (const ast::SourceFile* file : files)
+            m_.files.push_back(file->moduleSpan.file);
 
         for (const ast::SourceFile* file : files) {
             for (const ast::Decl& decl : file->decls) {
@@ -1356,7 +1358,8 @@ private:
         if (!instrument_ || terminated())
             return;
         TypeRef type = runtime_.top->type;
-        store(topAddr(span), load(frameField("parent", span), type, span), type, span);
+        ValueId parent = load(frameField("parent", span), type, span);
+        store(topAddr(span), parent, type, span);
     }
 
     /// Records where execution is, for the trace of a panic further down.

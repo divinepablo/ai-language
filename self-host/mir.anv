@@ -10,6 +10,7 @@ module mir
 # and blocks are built interleaved - a per-block window would not survive that.
 
 use std.mem
+use diag
 use sink
 use types
 
@@ -117,6 +118,7 @@ Inst :: struct {
     target0: u32
     target1: u32
     next: u32                 # next instruction in this block, 0 = end
+    at: usize                 # where it comes from, in the function's source file
 }
 
 Block :: struct {
@@ -128,6 +130,11 @@ Block :: struct {
 Slot :: struct {
     name: Text                # may be a literal ("lit.tmp"), not source text
     type: u32
+    # Temporaries come from nowhere in particular.
+    in_source: bool
+    at: usize
+    scope_begin: usize        # the part of the source where the name means this
+    scope_end: usize
 }
 
 Func :: struct {
@@ -140,6 +147,8 @@ Func :: struct {
     blocks: u32               # window into the block list
     nblocks: u32
     num_values: u32
+    unit: u32                 # the module that declares it, and where
+    at: usize
 }
 
 Global :: struct {
@@ -147,10 +156,12 @@ Global :: struct {
     type: u32
     init_is_float: bool
     init_int: u64
-    # Float initializers keep their source spelling: Stage 0 prints %g, and
+    # Float initializers keep their source spelling: Stage 0 prints printf output, and
     # reproducing that formatter would test printf rather than lowering, so
     # the bootstrap diff compares the two numerically (D-0025).
     init: Float
+    unit: u32                 # the module that declares it, and where
+    at: usize
 }
 
 StrEntry :: struct {
@@ -549,6 +560,7 @@ print_args :: fn(m: ^Module, n: ^Inst, from: usize) {
     }
 }
 
+# Without the line break, which the position comes before.
 print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
     n := inst_at(m, id)
     op := n^.op
@@ -560,7 +572,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_dec(n^.imm)
-        sink.newline()
         return
     }
     if op == OP_CONST_FLOAT {
@@ -569,14 +580,12 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_float(n^.lit)
-        sink.newline()
         return
     }
     if op == OP_CONST_STRING {
         print_value(n^.result)
         sink.print(" = str s")
         print_dec(n^.imm)
-        sink.newline()
         return
     }
     if op >= OP_IADD && op <= OP_ASHR {
@@ -586,8 +595,7 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
             print_type_suffix(m, table, n^.type)
             sink.putchar(32)
             print_args(m, n, cast(usize, 0))
-            sink.newline()
-            return
+                return
         }
         print_value(n^.result)
         sink.print(" = ")
@@ -596,7 +604,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_ICMP {
@@ -605,7 +612,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         sink.print(pred_name(n^.pred))
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_FCMP {
@@ -614,7 +620,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         sink.print(pred_name(n^.pred))
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_CAST {
@@ -632,28 +637,24 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
             sink.print(", ")
             print_type_suffix(m, table, n^.aux_type)
         }
-        sink.newline()
         return
     }
     if op == OP_SLOT_ADDR {
         print_value(n^.result)
         sink.print(" = slotaddr %")
         print_dec(n^.imm)
-        sink.newline()
         return
     }
     if op == OP_GLOBAL_ADDR {
         print_value(n^.result)
         sink.print(" = globaladdr @")
         print_link(n^.sym)
-        sink.newline()
         return
     }
     if op == OP_FN_ADDR {
         print_value(n^.result)
         sink.print(" = fnaddr @")
         print_link(n^.sym)
-        sink.newline()
         return
     }
     if op == OP_LOAD {
@@ -662,13 +663,11 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_STORE {
         sink.print("store ")
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_PTR_ADD {
@@ -679,7 +678,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_FIELD_ADDR {
@@ -690,7 +688,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         types.print_type(table, n^.aux_type)
         sink.putchar(46)
         print_dec(n^.imm)
-        sink.newline()
         return
     }
     if op == OP_MEM_COPY {
@@ -698,7 +695,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_MEM_ZERO {
@@ -706,14 +702,12 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_type_suffix(m, table, n^.type)
         sink.putchar(32)
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_SIZE_OF {
         print_value(n^.result)
         sink.print(" = sizeof ")
         types.print_type(table, n^.aux_type)
-        sink.newline()
         return
     }
     if op == OP_CALL_DIRECT {
@@ -726,7 +720,6 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         sink.putchar(40)                        # '('
         print_args(m, n, cast(usize, 0))
         sink.putchar(41)                        # ')'
-        sink.newline()
         return
     }
     if op == OP_CALL_INDIRECT {
@@ -743,13 +736,11 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         # operands the way a direct call's is from its symbol (D-0027).
         sink.print(", ")
         print_type_suffix(m, table, n^.aux_type)
-        sink.newline()
         return
     }
     if op == OP_BR {
         sink.print("br b")
         print_dec(cast(u64, n^.target0))
-        sink.newline()
         return
     }
     if op == OP_COND_BR {
@@ -759,25 +750,87 @@ print_inst :: fn(m: ^Module, table: ^types.Table, id: u32) {
         print_dec(cast(u64, n^.target0))
         sink.print(", b")
         print_dec(cast(u64, n^.target1))
-        sink.newline()
         return
     }
     if op == OP_RET {
         sink.print("ret ")
         print_args(m, n, cast(usize, 0))
-        sink.newline()
         return
     }
     if op == OP_RET_VOID {
         sink.print("ret")
-        sink.newline()
         return
     }
     sink.print("unreachable")
+}
+
+# --- positions -------------------------------------------------------------
+# What `-g` adds to the text; compiler/include/anvil/mir/print.hpp describes it.
+
+# " !130"
+print_at :: fn(at: usize) {
+    sink.print(" !")
+    print_dec(cast(u64, at))
+}
+
+# " !f2:130". Files are numbered as the modules are, from 1.
+print_location :: fn(unit: u32, at: usize) {
+    sink.print(" !f")
+    print_dec(cast(u64, unit) + 1)
+    sink.putchar(':')
+    print_dec(cast(u64, at))
+}
+
+# The path of a source file and the length of each of its lines.
+print_file :: fn(file: ^diag.File, number: u64) {
+    sink.print("file f")
+    print_dec(number)
+    sink.print(" \"")
+    print_escaped(file^.name.ptr, file^.name.len)
+    sink.print("\"")
+    line_begin := cast(usize, 0)
+    for i in cast(usize, 0)..file^.len {
+        if file^.src[i] == '\n' {
+            sink.putchar(' ')
+            print_dec(cast(u64, i + 1 - line_begin))
+            line_begin = i + 1
+        }
+    }
+    sink.putchar(' ')
+    print_dec(cast(u64, file^.len - line_begin))
     sink.newline()
 }
 
-print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
+# " name:41" for each field.
+print_member_locations :: fn(table: ^types.Table, members: u32, count: u32) {
+    for i in members..members + count {
+        m := table^.members + cast(usize, i)
+        print_name_location(table, m^.name_begin, m^.name_len, m^.at)
+    }
+}
+
+print_name_location :: fn(table: ^types.Table, begin: usize, len: usize, at: usize) {
+    sink.putchar(' ')
+    print_window(table^.names, begin, len)
+    sink.putchar(':')
+    print_dec(cast(u64, at))
+}
+
+print_type_location :: fn(table: ^types.Table, type_id: u32) {
+    e := types.at(table, type_id)
+    if e^.decl == 0 {
+        return                              # a payload struct
+    }
+    print_location(e^.unit, e^.at)
+    print_member_locations(table, e^.members, e^.nmembers)
+    for i in e^.cases..e^.cases + e^.ncases {
+        ci := table^.cases + cast(usize, i)
+        print_name_location(table, ci^.name_begin, ci^.name_len, ci^.at)
+        print_member_locations(table, ci^.members, ci^.nmembers)
+    }
+}
+
+print_func :: fn(m: ^Module, table: ^types.Table, index: u32, positions: bool) {
     f := m^.funcs + cast(usize, index)
     e := types.at(table, f^.type)
 
@@ -806,6 +859,9 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
         return
     }
     sink.print(" {")
+    if positions {
+        print_location(f^.unit, f^.at)
+    }
     sink.newline()
 
     s := cast(usize, 0)
@@ -822,6 +878,13 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
         if s < cast(usize, f^.nparams) {
             sink.print(" (param)")
         }
+        if positions && slot^.in_source {
+            print_at(slot^.at)
+            sink.putchar(' ')
+            print_dec(cast(u64, slot^.scope_begin))
+            sink.putchar('-')
+            print_dec(cast(u64, slot^.scope_end))
+        }
         sink.newline()
         s += cast(usize, 1)
     }
@@ -836,6 +899,10 @@ print_func :: fn(m: ^Module, table: ^types.Table, index: u32) {
         inst := block^.first
         while inst != 0 {
             print_inst(m, table, inst)
+            if positions {
+                print_at(inst_at(m, inst)^.at)
+            }
+            sink.newline()
             inst = inst_at(m, inst)^.next
         }
         b += cast(usize, 1)
@@ -945,10 +1012,40 @@ collect_types :: fn(m: ^Module, table: ^types.Table, seen: ^u8, ordered: ^u32,
     }
 }
 
+# Two modules can each declare a type of the same name, but the text has one
+# namespace. The second such type is called `Name'2`, the third `Name'3`; the
+# payload structs of a choice, "Shape.Circle", carry the mark of their choice.
+mark_same_names :: fn(table: ^types.Table, ordered: ^u32, count: usize) {
+    for i in cast(usize, 0)..count {
+        e := types.at(table, ordered[i])
+        if e^.decl == 0 {
+            continue                        # a payload struct
+        }
+        number: u32 = 1
+        for j in cast(usize, 0)..i {
+            other := types.at(table, ordered[j])
+            if other^.decl != 0 && types.name_matches(table, other^.name_begin, other^.name_len,
+                                                      table^.names, e^.name_begin, e^.name_len) {
+                number += 1
+            }
+        }
+        if number == 1 {
+            continue
+        }
+        e^.mark = number
+        for j in cast(usize, 0)..cast(usize, e^.ncases) {
+            payload := (table^.cases + cast(usize, e^.cases) + j)^.payload
+            if payload != 0 {
+                types.at(table, payload)^.mark = number
+            }
+        }
+    }
+}
+
 # Field names are deliberately absent: MIR addresses fields positionally, so a
 # name would be surface the backend cannot use. Case names stay, because they
 # make the tag order legible and tie each case to its payload struct.
-print_type_decl :: fn(table: ^types.Table, type_id: u32) {
+print_type_decl :: fn(table: ^types.Table, type_id: u32, positions: bool) {
     e := types.at(table, type_id)
     sink.print("type @")
     types.print_type(table, type_id)
@@ -970,6 +1067,9 @@ print_type_decl :: fn(table: ^types.Table, type_id: u32) {
             sink.putchar(32)
         }
         sink.print("}")
+        if positions {
+            print_type_location(table, type_id)
+        }
         sink.newline()
         return
     }
@@ -1000,21 +1100,53 @@ print_type_decl :: fn(table: ^types.Table, type_id: u32) {
         sink.putchar(32)
     }
     sink.print("}")
+    if positions {
+        print_type_location(table, type_id)
+    }
     sink.newline()
 }
 
-print_module :: fn(m: ^Module, table: ^types.Table) {
+print_escaped :: fn(text: ^u8, len: usize) {
+    hex := "0123456789ABCDEF"
+    for i in cast(usize, 0)..len {
+        c := text[i]
+        if c == '\n' {
+            sink.print("\\n")
+        } else if c == '\\' {
+            sink.print("\\\\")
+        } else if c == '"' {
+            sink.print("\\\"")
+        } else if c < 32 {
+            sink.print("\\x")
+            sink.putchar(cast(i32, hex[cast(usize, c / 16)]))
+            sink.putchar(cast(i32, hex[cast(usize, c % 16)]))
+        } else {
+            sink.putchar(cast(i32, c))
+        }
+    }
+}
+
+# `sources` has the program's files, a unit's at the unit's index. It is null
+# when the text is to be without positions.
+print_module :: fn(m: ^Module, table: ^types.Table, sources: ^diag.Engine) {
+    positions := cast(usize, sources) != 0
     sink.print("module ")
     print_text(m^.name)
     sink.newline()
+    if positions {
+        for i in cast(usize, 0)..sources^.file_count {
+            print_file(sources^.files + i, cast(u64, i) + 1)
+        }
+    }
 
     seen := mem.alloc_zeroed(table^.count + cast(usize, 1))
     ordered := cast(^u32, mem.alloc_zeroed((table^.count + cast(usize, 1)) * sizeof(u32)))
     nominal_count := cast(usize, 0)
     collect_types(m, table, seen, ordered, &nominal_count)
+    mark_same_names(table, ordered, nominal_count)
     i_type := cast(usize, 0)
     while i_type < nominal_count {
-        print_type_decl(table, ordered[i_type])
+        print_type_decl(table, ordered[i_type], positions)
         i_type += cast(usize, 1)
     }
     mem.free(seen)
@@ -1026,25 +1158,7 @@ print_module :: fn(m: ^Module, table: ^types.Table) {
         sink.print("str s")
         print_dec(cast(u64, i))
         sink.print(" = \"")
-        j := cast(usize, 0)
-        while j < e^.len {
-            c := m^.text[e^.begin + j]
-            if c == 10 { sink.print("\\n") }
-            if c == 92 { sink.print("\\\\") }
-            if c == 34 { sink.print("\\\"") }
-            plain := c != 10 && c != 92 && c != 34
-            if plain {
-                if c < 32 {
-                    hex := "0123456789ABCDEF"
-                    sink.print("\\x")
-                    sink.putchar(cast(i32, hex[cast(usize, c / 16)]))
-                    sink.putchar(cast(i32, hex[cast(usize, c % 16)]))
-                } else {
-                    sink.putchar(cast(i32, c))
-                }
-            }
-            j += cast(usize, 1)
-        }
+        print_escaped(m^.text + e^.begin, e^.len)
         sink.print("\"")
         sink.newline()
         i += cast(usize, 1)
@@ -1063,13 +1177,16 @@ print_module :: fn(m: ^Module, table: ^types.Table) {
         } else {
             print_dec(entry^.init_int)
         }
+        if positions {
+            print_location(entry^.unit, entry^.at)
+        }
         sink.newline()
         g += cast(usize, 1)
     }
 
     f := cast(usize, 0)
     while f < m^.func_count {
-        print_func(m, table, cast(u32, f))
+        print_func(m, table, cast(u32, f), positions)
         f += cast(usize, 1)
     }
 }

@@ -21,7 +21,8 @@ add_custom_command(
     OUTPUT "${ANVIL_STAGE1}"
     COMMAND ${CMAKE_COMMAND} -E env "ANVIL_PATH=${ANVIL_STAGE1_PLATFORM_DIR}"
             $<TARGET_FILE:anvilc> -O2 "${CMAKE_CURRENT_SOURCE_DIR}/main.anv"
-            -o "${ANVIL_STAGE1}"
+            -o "${ANVIL_STAGE1}" --keep-temps # bootstrap_test.py wants the object file
+    BYPRODUCTS "${CMAKE_BINARY_DIR}/compiler/anvilc1.o"
     DEPENDS anvilc ${ANVIL_STAGE1_SOURCES}
     COMMENT "Building the Stage 1 anvilc with Stage 0"
     VERBATIM)

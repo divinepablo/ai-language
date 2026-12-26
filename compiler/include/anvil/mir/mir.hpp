@@ -149,6 +149,7 @@ struct Module {
     std::vector<GlobalVar> globals;
     std::vector<Function> functions; // extern declarations included
     std::vector<std::string> strings;
+    std::vector<FileID> files; // the program's sources, which spans point into
 };
 
 } // namespace anvil::mir

@@ -7,10 +7,12 @@ Usage: debug_test.py --anvilc <path> --workdir <dir>
 
 import argparse
 import pathlib
-import platform
+import re
 import shutil
 import subprocess
 import sys
+
+SUFFIX = ".exe" if sys.platform == "win32" else ""
 
 PROGRAM = """module sample
 
@@ -112,7 +114,7 @@ def compile_to(anvilc: str, source: pathlib.Path, output: pathlib.Path, *flags: 
 
 def test_panics(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
     for flags in (["--checks"], ["--checks", "-O2"], ["--checks", "-g"]):
-        exe = work / "checked"
+        exe = work / ("checked" + SUFFIX)
         compile_to(anvilc, source, exe, *flags)
         ok = run(str(exe))
         check((ok.returncode, ok.stdout, ok.stderr) == (1, "before ", ""),
@@ -132,8 +134,9 @@ def test_panics(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
     deep.write_text("module deep\n\ndown :: fn(n: i32) -> i32 {\n    if n == 0 {\n"
                     "        return 1 / n\n    }\n    return down(n - 1)\n}\n\n"
                     "main :: fn() -> i32 {\n    return down(300)\n}\n")
-    compile_to(anvilc, deep, work / "deep", "--checks")
-    lines = run(str(work / "deep")).stderr.splitlines()
+    exe = work / ("deep" + SUFFIX)
+    compile_to(anvilc, deep, exe, "--checks")
+    lines = run(str(exe)).stderr.splitlines()
     check(len(lines) == 4 and lines[2].endswith("(%s:7:12) and 299 more times" % deep),
           f"recursion: {lines}")
 
@@ -142,12 +145,21 @@ def test_panics(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
                "--target=wasm32-unknown-unknown")
 
 
+def without_positions(mir: str) -> str:
+    lines = [line for line in mir.splitlines(True) if not line.startswith("file f")]
+    return "".join(line if line.startswith("str s") else re.sub(r" !.*", "", line)
+                   for line in lines)
+
+
 def test_plain_output_is_unchanged(anvilc: str, source: pathlib.Path) -> None:
     """Without the flags, no trace of them: the MIR text is what Stage 1 is compared to."""
     text = run(anvilc, "--emit=mir", str(source)).stdout
     check("panic.frame" not in text and "index_failed" not in run(
         anvilc, "--emit=mir", str(source.parent / "deep.anv")).stdout, "checks leaked")
-    check(text == run(anvilc, "--emit=mir", "-g", str(source)).stdout, "-g changes MIR")
+    # -g adds where things are and nothing else (D-0044).
+    located = run(anvilc, "--emit=mir", "-g", str(source)).stdout
+    check(" !f1:" in located, "-g puts no positions in MIR")
+    check(text == without_positions(located), "-g changes MIR")
     check("!dbg" not in run(anvilc, "--emit=llvm-ir", str(source)).stdout, "debug info leaked")
 
 
@@ -165,7 +177,7 @@ def works(debugger: str) -> bool:
 
 
 def test_debugger(anvilc: str, source: pathlib.Path, work: pathlib.Path) -> None:
-    exe = work / "debug"
+    exe = work / ("debug" + SUFFIX)
     compile_to(anvilc, source, exe, "-g")
     if works("gdb"):
         output = run("gdb", "-nx", "-batch", "-ex", "break main", "-ex", "run", "-ex", "next",
@@ -205,9 +217,8 @@ def main() -> int:
     work.mkdir(parents=True, exist_ok=True)
     source = work / "sample.anv"
     source.write_text(PROGRAM, encoding="utf-8", newline="\n")
-    if platform.system() != "Windows":  # signals and exit codes differ there
-        test_panics(args.anvilc, source, work)
-        print("ok: panics")
+    test_panics(args.anvilc, source, work)
+    print("ok: panics")
     test_plain_output_is_unchanged(args.anvilc, source)
     test_debugger(args.anvilc, source, work)
     return 0

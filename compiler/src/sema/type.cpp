@@ -62,7 +62,7 @@ bool isBool(const Type* type) {
     return type->kind == Type::Kind::Prim && type->prim == PrimKind::Bool;
 }
 
-std::string typeToString(const Type* type) {
+std::string typeToString(const Type* type, const TypeNames& names) {
     switch (type->kind) {
     case Type::Kind::Prim:
         switch (type->prim) {
@@ -82,25 +82,27 @@ std::string typeToString(const Type* type) {
         }
         return "?";
     case Type::Kind::Pointer:
-        return "^" + typeToString(type->element);
+        return "^" + typeToString(type->element, names);
     case Type::Kind::Array:
-        return "[" + std::to_string(type->arraySize) + "]" + typeToString(type->element);
+        return "[" + std::to_string(type->arraySize) + "]" + typeToString(type->element, names);
     case Type::Kind::Slice:
-        return "[]" + typeToString(type->element);
+        return "[]" + typeToString(type->element, names);
     case Type::Kind::Fn: {
         std::string out = "fn(";
         for (size_t i = 0; i < type->fnParams.size(); ++i) {
             if (i > 0)
                 out += ", ";
-            out += typeToString(type->fnParams[i]);
+            out += typeToString(type->fnParams[i], names);
         }
         out += ")";
         if (!type->fnReturn->isVoid())
-            out += " -> " + typeToString(type->fnReturn);
+            out += " -> " + typeToString(type->fnReturn, names);
         return out;
     }
     case Type::Kind::Struct:
     case Type::Kind::Choice:
+        if (auto found = names.find(type); found != names.end())
+            return found->second;
         return type->name;
     case Type::Kind::Void:
         return "void";
@@ -183,6 +185,8 @@ Type* TypeContext::declareStruct(const ast::StructDecl* decl, std::string name) 
     Type* t = fresh();
     t->kind = Type::Kind::Struct;
     t->structDecl = decl;
+    if (decl)
+        t->span = decl->nameSpan;
     t->name = std::move(name);
     return t;
 }
@@ -191,6 +195,8 @@ Type* TypeContext::declareChoice(const ast::ChoiceDecl* decl, std::string name) 
     Type* t = fresh();
     t->kind = Type::Kind::Choice;
     t->choiceDecl = decl;
+    if (decl)
+        t->span = decl->nameSpan;
     t->name = std::move(name);
     return t;
 }

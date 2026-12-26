@@ -40,7 +40,10 @@ struct ParsedModule {
 
 /// Parses the MIR text registered as `file` into `out`. Returns false and
 /// reports through `diags` on malformed input, with spans into that file.
-bool parse(FileID file, const SourceManager& sources, ParsedModule& out,
+///
+/// Text with positions in it registers the files that they are in with `sources`. Those
+/// have the real names and line lengths, but blanks for contents.
+bool parse(FileID file, SourceManager& sources, ParsedModule& out,
            DiagnosticEngine& diags);
 
 } // namespace anvil::mir
