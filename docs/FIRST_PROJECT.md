@@ -5,7 +5,7 @@ directory: `budget`, which reads a file of expenses and adds them up. It has thr
 tests, and errors for bad input. It takes about half an hour, and every program below is
 compiled and run by the test suite.
 
-You need the `anvil` command on your `PATH` ([how to build it](../README.md#building)).
+You need the `anvil` command on your `PATH` ([how to install it](../README.md#installing)).
 
 ## Start
 

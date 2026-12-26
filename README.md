@@ -98,9 +98,58 @@ main :: fn() -> i32 {
 The language is specified in [LANGUAGE_REFERENCE.md](LANGUAGE_REFERENCE.md); design
 decisions and their rationale are logged in [DECISIONS.md](DECISIONS.md).
 
+## Installing
+
+Download Anvil for your system, unpack it and put it on your `PATH`. There is nothing to
+build.
+
+| System                             | Download                                                     |
+| ---------------------------------- | ------------------------------------------------------------ |
+| Linux, x86-64 (glibc 2.35 or newer) | [anvil-linux-x64.tar.gz][linux-x64]     |
+| Linux, ARM64 (glibc 2.35 or newer)  | [anvil-linux-arm64.tar.gz][linux-arm64] |
+| macOS 26 or newer, Apple silicon   | [anvil-macos-arm64.tar.gz][macos-arm64] |
+| Windows, x86-64                    | [anvil-windows-x64.zip][windows-x64]    |
+
+[linux-x64]: https://github.com/divinepablo/ai-language/releases/latest/download/anvil-linux-x64.tar.gz
+[linux-arm64]: https://github.com/divinepablo/ai-language/releases/latest/download/anvil-linux-arm64.tar.gz
+[macos-arm64]: https://github.com/divinepablo/ai-language/releases/latest/download/anvil-macos-arm64.tar.gz
+[windows-x64]: https://github.com/divinepablo/ai-language/releases/latest/download/anvil-windows-x64.zip
+
+On Linux and macOS, for example, with the name of your download:
+
+```console
+$ curl -LO https://github.com/divinepablo/ai-language/releases/latest/download/anvil-linux-x64.tar.gz
+$ tar -xzf anvil-linux-x64.tar.gz -C ~
+$ export PATH="$HOME/anvil:$PATH"    # put this in your shell's startup file
+$ anvil version
+```
+
+On macOS, use `curl` as above rather than a browser: macOS blocks unsigned programs that a
+browser downloaded.
+
+In PowerShell on Windows:
+
+```powershell
+curl.exe -LO https://github.com/divinepablo/ai-language/releases/latest/download/anvil-windows-x64.zip
+tar -xf anvil-windows-x64.zip -C $HOME
+```
+
+Then add `anvil` in your home directory to `Path` under *Edit environment variables for your
+account*.
+
+Anvil leaves linking to a C toolchain, so you need one of those too:
+
+- **Linux:** gcc or clang, for example `apt install gcc`.
+- **macOS:** the command line tools, `xcode-select --install`.
+- **Windows:** the Visual Studio Build Tools with the C++ workload, and
+  [clang](https://github.com/llvm/llvm-project/releases), for example
+  `winget install LLVM.LLVM`, on your `Path`.
+
+Compiling to WebAssembly also takes `wasm-ld`, which comes with LLVM.
+
 ## Building
 
-You need CMake 3.21 or newer, Ninja, Python 3.12 or newer, a C++20 compiler and LLVM
+This is for working on Anvil itself, or for a system without a download. You need CMake 3.21 or newer, Ninja, Python 3.12 or newer, a C++20 compiler and LLVM
 **22.1.5**. This script downloads the parts of LLVM that Anvil uses, about 2 GB to fetch
 and 800 MB on disk:
 
@@ -116,7 +165,7 @@ program you do not have are left out.
 
 ### Linux and macOS
 
-LLVM needs the zstd library as well: `apt install libzstd-dev libxml2-dev` on Ubuntu, or
+LLVM needs the zstd library as well: `apt install libzstd-dev libxml2-dev zlib1g-dev` on Ubuntu, or
 `brew install zstd` on macOS.
 
 ```console
