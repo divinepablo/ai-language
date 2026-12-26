@@ -3,7 +3,7 @@
 //   anvilc1.wasm   the compiler written in Anvil
 //   library.json   the standard library, path -> source
 //
-// Usage: node build.mjs <anvilc> <directory>
+// Usage: node build.mjs <anvilc1> <directory>
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,18 +29,18 @@ export function standardLibrary() {
   return library;
 }
 
-export function build(anvilc, directory) {
+export function build(anvilc1, directory) {
   fs.mkdirSync(directory, { recursive: true });
-  execFileSync(anvilc, [selfHost, '-O2', ...wasmFlags, '-o', path.join(directory, 'anvilc1.wasm')],
+  execFileSync(anvilc1, [selfHost, '-O2', ...wasmFlags, '-o', path.join(directory, 'anvilc1.wasm')],
     { env: selfHostEnv, stdio: ['ignore', 'inherit', 'inherit'] });
   fs.writeFileSync(path.join(directory, 'library.json'), JSON.stringify(standardLibrary()));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [anvilc, directory] = process.argv.slice(2);
+  const [anvilc1, directory] = process.argv.slice(2);
   if (!directory) {
-    console.error('usage: node build.mjs <anvilc> <directory>');
+    console.error('usage: node build.mjs <anvilc1> <directory>');
     process.exit(2);
   }
-  build(path.resolve(anvilc), directory);
+  build(path.resolve(anvilc1), directory);
 }

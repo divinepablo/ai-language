@@ -16,14 +16,14 @@ const flags = ['-O1', '--checks', ...wasmFlags];
 
 const files = ['fopen', 'fread', 'fwrite', 'remove', 'getchar'];
 
-/// { anvil, anvilc, id }, or null when there is no compiler. `id` changes with the compiler.
+/// { anvil, anvilc, anvilc1, id }, or null when there is no compiler. `id` changes with the compiler.
 export function findCompiler(root) {
   const suffix = process.platform === 'win32' ? '.exe' : '';
   const directory = path.resolve(process.env.ANVIL_BIN ?? path.join(root, 'build/compiler'));
-  const [anvil, anvilc] = ['anvil', 'anvilc'].map((name) => path.join(directory, name + suffix));
-  if (!fs.existsSync(anvil) || !fs.existsSync(anvilc)) return null;
+  const [anvil, anvilc, anvilc1] = ['anvil', 'anvilc', 'anvilc1'].map((name) => path.join(directory, name + suffix));
+  if (![anvil, anvilc, anvilc1].every((file) => fs.existsSync(file))) return null;
   const { size, mtimeMs } = fs.statSync(anvilc);
-  return { anvil, anvilc, id: `${size} ${mtimeMs} ${flags}` };
+  return { anvil, anvilc, anvilc1, id: `${size} ${mtimeMs} ${flags}` };
 }
 
 /// Compiles programs from markdown.mjs, runs each once, and checks what it prints. Returns
@@ -75,7 +75,7 @@ export async function compilePrograms(programs, compiler, document, problems) {
 /// Makes the compiler that the playground page downloads, and gives its files.
 export function browserCompiler(compiler) {
   const directory = path.resolve(import.meta.dirname, '../.cache/compiler');
-  build(compiler.anvilc, directory);
+  build(compiler.anvilc1, directory);
   return ['anvilc1.wasm', 'library.json'].map((name) => path.join(directory, name));
 }
 

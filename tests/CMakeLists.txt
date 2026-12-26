@@ -245,7 +245,7 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME tool.browser_compiler
                  COMMAND "${ANVIL_NODE_EXECUTABLE}"
                          "${CMAKE_CURRENT_SOURCE_DIR}/tool/browser_compiler_test.mjs"
-                         $<TARGET_FILE:anvilc> "${CMAKE_CURRENT_BINARY_DIR}/browser_compiler")
+                         "${ANVIL_STAGE1}" "${CMAKE_CURRENT_BINARY_DIR}/browser_compiler")
         file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")
         foreach(cross_test IN LISTS ANVIL_CROSS_TESTS)

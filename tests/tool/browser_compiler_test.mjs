@@ -4,7 +4,7 @@
 // Programs have to do the same as when LLVM compiles them for wasm32. The largest of them
 // is anvilc1 itself, which then has to compile the others as before.
 //
-// Usage: node browser_compiler_test.mjs <anvilc> <workdir>
+// Usage: node browser_compiler_test.mjs <anvilc1> <workdir>
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,10 +15,10 @@ import { generate } from '../../playground/codegen.js';
 import { compile } from '../../playground/compiler.js';
 import { run } from '../../playground/runtime.js';
 
-const [anvilc, work] = process.argv.slice(2);
+const [anvilc1, work] = process.argv.slice(2);
 const root = path.resolve(import.meta.dirname, '../..');
 fs.rmSync(work, { recursive: true, force: true });
-build(anvilc, work);
+build(anvilc1, work);
 const compiler = await WebAssembly.compile(fs.readFileSync(path.join(work, 'anvilc1.wasm')));
 const library = JSON.parse(fs.readFileSync(path.join(work, 'library.json')));
 
@@ -29,10 +29,10 @@ async function outcome(wasm) {
 }
 function llvm(file, ...options) {
   const module = path.join(work, 'llvm.wasm');
-  execFileSync(anvilc, [file, '-O1', ...options, ...wasmFlags, '-o', module], { stdio: 'pipe' });
+  execFileSync(anvilc1, [file, '-O1', ...options, ...wasmFlags, '-o', module], { stdio: 'pipe' });
   return fs.readFileSync(module);
 }
-const mirOf = (file, options, env) => execFileSync(anvilc, [file, '--emit=mir', ...options],
+const mirOf = (file, options, env) => execFileSync(anvilc1, [file, '--emit=mir', ...options],
   { encoding: 'latin1', maxBuffer: 1 << 28, env, stdio: 'pipe' });
 
 // Programs of several files, with and without checks.

@@ -27,7 +27,7 @@ back. `mir.js` reads that, and `codegen.js` writes a WebAssembly module, much as
 both. `build.mjs` makes the two files that are not in the repository:
 
 ```console
-$ node playground/build.mjs build/compiler/anvilc out/
+$ node playground/build.mjs build/compiler/anvilc1 out/
 ```
 
 `tests/tool/browser_compiler_test.mjs` compares the two code generators.
