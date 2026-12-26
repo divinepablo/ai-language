@@ -39,7 +39,8 @@ ARCHIVES = {
 }
 
 KEEP = ["include/llvm/*", "include/llvm-c/*", "lib/cmake/llvm/*", "lib/libLLVM*.a",
-        "lib/LLVM*.lib", "bin/lld", "bin/lld.exe", "bin/wasm-ld", "bin/wasm-ld.exe"]
+        "lib/LLVM*.lib", "bin/lld", "bin/lld.exe", "bin/ld64.lld", "bin/wasm-ld",
+        "bin/wasm-ld.exe"]
 KEEP_ON_WINDOWS = ["bin/clang.exe", "bin/clang-cl.exe", "bin/lld-link.exe", "lib/clang/*"]
 
 

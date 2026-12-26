@@ -31,6 +31,14 @@ endif()
 find_package(LLVM 22.1 REQUIRED CONFIG)
 message(STATUS "Building against LLVM ${LLVM_PACKAGE_VERSION} (${LLVM_DIR})")
 
+# The macOS release's libraries hold LLVM bitcode, not machine code, and Apple's linker
+# reads only the bitcode of its own, older LLVM. The release's linker reads it. Programs
+# share what it generates through the cache.
+if(APPLE AND EXISTS "${LLVM_TOOLS_BINARY_DIR}/ld64.lld")
+    add_link_options("--ld-path=${LLVM_TOOLS_BINARY_DIR}/ld64.lld"
+                     "LINKER:-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
+endif()
+
 # The official LLVM Windows release bakes the absolute path of the DIA SDK from
 # the machine that built it (a VS 2022 Enterprise install) into
 # LLVMDebugInfoPDB's link interface. On any other machine that path does not
