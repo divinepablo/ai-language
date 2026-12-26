@@ -37,3 +37,6 @@ become an error in any version. The changelog says so when it does.
 2. In the changelog, rename **Unreleased** to the version and date, and start a new
    **Unreleased** section.
 3. Run the full test suite, commit, and tag the commit `v` and the version.
+4. Push the tag. The Release workflow builds the downloads, tries each on a fresh machine and
+   attaches them to the release. It creates the release from the changelog if you have not
+   made one.
