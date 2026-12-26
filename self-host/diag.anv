@@ -220,7 +220,7 @@ Position :: struct {
     line_begin: usize
 }
 
-position_of :: fn(f: ^File, offset: usize) -> Position {
+pub position_of :: fn(f: ^File, offset: usize) -> Position {
     p: Position
     p.line = 1
     i := cast(usize, 0)
@@ -286,15 +286,15 @@ pub group_end :: fn(d: ^Engine, first: usize) -> usize {
     return i
 }
 
-file_of :: fn(d: ^Engine, e: ^Entry) -> ^File {
+pub file_of :: fn(d: ^Engine, e: ^Entry) -> ^File {
     return d^.files + cast(usize, e^.file - 1)
 }
 
-line_at :: fn(f: ^File, begin: usize) -> str {
+pub line_at :: fn(f: ^File, begin: usize) -> str {
     line: str
     line.ptr = f^.src + begin
     while begin + line.len < f^.len {
-        if line[line.len] == '\n' {
+        if f^.src[begin + line.len] == '\n' {
             break
         }
         line.len += 1

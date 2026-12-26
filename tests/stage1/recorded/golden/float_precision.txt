@@ -1,0 +1,231 @@
+=== tokens
+KwModule 0-6
+Identifier 7-22
+Terminator 22-23
+KwUse 272-275
+Identifier 276-279
+Dot 279-280
+Identifier 280-282
+Terminator 282-283
+Identifier 284-285
+ColonColon 286-288
+FloatLit 289-306
+Terminator 306-307
+Identifier 308-313
+Colon 313-314
+KwF64 315-318
+Assign 319-320
+FloatLit 321-331
+Terminator 331-332
+Identifier 333-337
+ColonColon 338-340
+KwFn 341-343
+LParen 343-344
+RParen 344-345
+Arrow 346-348
+KwI32 349-352
+LBrace 353-354
+Identifier 359-361
+ColonEq 362-364
+FloatLit 365-382
+Terminator 382-383
+Identifier 387-389
+Dot 389-390
+Identifier 390-401
+LParen 401-402
+KwCast 402-406
+LParen 406-407
+KwI64 407-410
+Comma 410-411
+Identifier 412-414
+Star 415-416
+FloatLit 417-435
+RParen 435-436
+RParen 436-437
+Terminator 437-438
+Identifier 442-444
+Dot 444-445
+Identifier 445-456
+LParen 456-457
+KwCast 457-461
+LParen 461-462
+KwI64 462-465
+Comma 465-466
+Identifier 467-472
+Star 473-474
+FloatLit 475-487
+RParen 487-488
+RParen 488-489
+Terminator 489-490
+Identifier 494-496
+Dot 496-497
+Identifier 497-508
+LParen 508-509
+KwCast 509-513
+LParen 513-514
+KwI64 514-517
+Comma 517-518
+Identifier 519-520
+Star 521-522
+FloatLit 523-541
+RParen 541-542
+RParen 542-543
+Terminator 543-544
+Identifier 548-554
+Colon 554-555
+KwF32 556-559
+Assign 560-561
+FloatLit 562-572
+Terminator 572-573
+Identifier 577-579
+Dot 579-580
+Identifier 580-591
+LParen 591-592
+KwCast 592-596
+LParen 596-597
+KwI64 597-600
+Comma 600-601
+Identifier 602-608
+RParen 608-609
+RParen 609-610
+Terminator 610-611
+Identifier 674-679
+ColonEq 680-682
+FloatLit 683-702
+Terminator 702-703
+KwIf 707-709
+Identifier 710-715
+Gt 716-717
+FloatLit 718-721
+LBrace 722-723
+Identifier 732-734
+Dot 734-735
+Identifier 735-746
+LParen 746-747
+IntLit 747-748 1
+RParen 748-749
+Terminator 749-750
+RBrace 754-755
+Terminator 755-756
+KwReturn 760-766
+IntLit 767-768 0
+Terminator 768-769
+RBrace 769-770
+Terminator 770-771
+Eof 771-771
+=== ast
+(file (module float_precision)
+  (use std.io)
+  (const E (float 2.718281828459045))
+  (global ratio (prim f64) (float 1.23456789))
+  (fn main () (prim i32)
+    (block
+      (var pi _ (float 3.141592653589793))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (bin mul (ident pi) (float 1000000000000000.0)))))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (bin mul (ident ratio) (float 1000000000.0)))))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (bin mul (ident E) (float 1000000000000000.0)))))
+      (var narrow (prim f32) (float 16777215.0))
+      (expr (call (field (ident io) println_i64) (cast (prim i64) (ident narrow))))
+      (var above _ (float 0.30000000000000004))
+      (if (bin gt (ident above) (float 0.3))
+        (block
+          (expr (call (field (ident io) println_i64) (int 1)))))
+      (return (int 0)))))
+=== types
+D E f64
+E 289-306 ?
+D ratio f64
+E 321-331 f64
+D main fn() -> i32
+V pi f64
+E 365-382 f64
+E 387-437 void
+E 387-401 fn(i64)
+E 387-389 <error>
+E 402-436 i64
+E 412-435 f64
+E 412-414 f64
+E 417-435 f64
+E 442-489 void
+E 442-456 fn(i64)
+E 442-444 <error>
+E 457-488 i64
+E 467-487 f64
+E 467-472 f64
+E 475-487 f64
+E 494-543 void
+E 494-508 fn(i64)
+E 494-496 <error>
+E 509-542 i64
+E 519-541 f64
+E 519-520 f64
+E 523-541 f64
+V narrow f32
+E 562-572 f32
+E 577-610 void
+E 577-591 fn(i64)
+E 577-579 <error>
+E 592-609 i64
+E 602-608 f32
+V above f64
+E 683-702 f64
+E 710-721 bool
+E 710-715 f64
+E 718-721 f64
+E 732-749 void
+E 732-746 fn(i64)
+E 732-734 <error>
+E 747-748 i64
+E 767-768 i32
+=== mir -g
+module float_precision
+file f1 "float_precision.anv" 23 1 34 28 34 26 19 17 1 88 1 11 1 23 1 24 1 22 28 55 52 54 29 38 59 33 21 26 6 13 2 0
+global @float_precision.ratio: f64 = 1.23456789 !f1:308
+fn @main() -> i32 { !f1:333
+  slot %0: f64 ; pi !359 353-770
+  slot %1: f32 ; narrow !548 353-770
+  slot %2: f64 ; above !674 353-770
+b0:
+  v1 = fconst.f64 3.141592653589793 !365
+  v2 = slotaddr %0 !359
+  store v2, v1 !359
+  v3 = slotaddr %0 !412
+  v4 = load.f64 v3 !412
+  v5 = fconst.f64 1000000000000000.0 !417
+  v6 = fmul.f64 v4, v5 !415
+  v7 = cast.fptosi.i64 v6 !402
+  call @std.io.println_i64(v7) !387
+  v8 = globaladdr @float_precision.ratio !467
+  v9 = load.f64 v8 !467
+  v10 = fconst.f64 1000000000.0 !475
+  v11 = fmul.f64 v9, v10 !473
+  v12 = cast.fptosi.i64 v11 !457
+  call @std.io.println_i64(v12) !442
+  v13 = fconst.f64 2.718281828459045 !519
+  v14 = fconst.f64 1000000000000000.0 !523
+  v15 = fmul.f64 v13, v14 !521
+  v16 = cast.fptosi.i64 v15 !509
+  call @std.io.println_i64(v16) !494
+  v17 = fconst.f32 16777215.0 !562
+  v18 = slotaddr %1 !548
+  store v18, v17 !548
+  v19 = slotaddr %1 !602
+  v20 = load.f32 v19 !602
+  v21 = cast.fptosi.i64 v20 !592
+  call @std.io.println_i64(v21) !577
+  v22 = fconst.f64 0.30000000000000004 !683
+  v23 = slotaddr %2 !674
+  store v23, v22 !674
+  v24 = slotaddr %2 !710
+  v25 = load.f64 v24 !710
+  v26 = fconst.f64 0.3 !718
+  v27 = fcmp.sgt v25, v26 !716
+  condbr v27, b1, b2 !707
+b1:
+  v28 = const.i64 1 !747
+  call @std.io.println_i64(v28) !732
+  br b2 !707
+b2:
+  v29 = const.i32 0 !767
+  ret v29 !760
+}

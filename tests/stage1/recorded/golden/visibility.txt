@@ -1,0 +1,451 @@
+=== tokens
+KwModule 0-6
+Identifier 7-17
+Terminator 17-18
+KwUse 238-241
+Identifier 242-245
+Dot 245-246
+Identifier 246-248
+Terminator 248-249
+KwUse 249-252
+Identifier 253-260
+Dot 260-261
+Identifier 261-266
+Terminator 266-267
+Identifier 315-321
+ColonColon 322-324
+IntLit 325-326 1
+Terminator 326-327
+Identifier 327-333
+Colon 333-334
+KwI32 335-338
+Assign 339-340
+IntLit 341-343 10
+Terminator 343-344
+Identifier 415-418
+Identifier 419-422
+ColonColon 423-425
+KwFn 426-428
+LParen 428-429
+Identifier 429-432
+Colon 432-433
+KwI32 434-437
+RParen 437-438
+Arrow 439-441
+KwI32 442-445
+LBrace 446-447
+KwReturn 452-458
+Identifier 459-462
+Terminator 462-463
+RBrace 463-464
+Terminator 464-465
+Identifier 466-469
+Identifier 470-474
+ColonColon 475-477
+KwStruct 478-484
+LBrace 485-486
+Identifier 491-495
+Colon 495-496
+LBracket 497-498
+Identifier 498-503
+Dot 503-504
+Identifier 504-508
+RBracket 508-509
+KwI32 509-512
+Terminator 512-513
+RBrace 513-514
+Terminator 514-515
+Identifier 516-520
+ColonColon 521-523
+KwFn 524-526
+LParen 526-527
+RParen 527-528
+Arrow 529-531
+KwI32 532-535
+LBrace 536-537
+Identifier 542-543
+ColonEq 544-546
+Identifier 547-552
+Dot 552-553
+Identifier 553-557
+LParen 557-558
+IntLit 558-559 7
+RParen 559-560
+Terminator 610-611
+KwIf 615-617
+Identifier 618-623
+Dot 623-624
+Identifier 624-628
+LParen 628-629
+Identifier 629-630
+Comma 630-631
+IntLit 632-633 7
+RParen 633-634
+LBrace 635-636
+Identifier 645-651
+PlusEq 652-654
+Identifier 655-661
+Terminator 661-662
+RBrace 666-667
+Terminator 667-668
+Identifier 672-677
+Dot 677-678
+Identifier 678-682
+LParen 682-683
+Identifier 683-684
+Comma 684-685
+IntLit 686-687 8
+RParen 687-688
+Terminator 688-689
+Identifier 693-698
+Dot 698-699
+Identifier 699-703
+LParen 703-704
+Identifier 704-705
+Comma 705-706
+Identifier 707-708
+Dot 708-709
+Identifier 709-713
+RParen 713-714
+Terminator 714-715
+Identifier 719-724
+ColonEq 725-727
+Identifier 728-733
+Dot 733-734
+Identifier 734-746
+LParen 746-747
+RParen 747-748
+Terminator 748-749
+Identifier 753-755
+Dot 755-756
+Identifier 756-765
+LParen 765-766
+Identifier 766-771
+Slash 772-773
+Identifier 774-779
+Dot 779-780
+Identifier 780-784
+RParen 784-785
+Terminator 785-786
+Identifier 790-792
+Dot 792-793
+Identifier 793-800
+LParen 800-801
+RParen 801-802
+Terminator 802-803
+Identifier 807-811
+Colon 811-812
+Identifier 813-817
+Terminator 817-818
+Identifier 822-826
+Dot 826-827
+Identifier 827-831
+LBracket 831-832
+IntLit 832-833 2
+RBracket 833-834
+Assign 835-836
+Identifier 837-838
+Dot 838-839
+Identifier 839-842
+Terminator 842-843
+Identifier 847-849
+Dot 849-850
+Identifier 850-859
+LParen 859-860
+Identifier 860-863
+LParen 863-864
+Identifier 864-868
+Dot 868-869
+Identifier 869-873
+LBracket 873-874
+IntLit 874-875 2
+RBracket 875-876
+RParen 876-877
+RParen 877-878
+Terminator 878-879
+Identifier 883-885
+Dot 885-886
+Identifier 886-893
+LParen 893-894
+RParen 894-895
+Terminator 895-896
+Identifier 900-902
+Dot 902-903
+Identifier 903-912
+LParen 912-913
+Identifier 913-919
+RParen 919-920
+Terminator 920-921
+Identifier 925-927
+Dot 927-928
+Identifier 928-935
+LParen 935-936
+RParen 936-937
+Terminator 937-938
+KwReturn 942-948
+IntLit 949-950 0
+Terminator 950-951
+RBrace 951-952
+Terminator 952-953
+Eof 953-953
+=== ast
+(file (module visibility)
+  (use std.io)
+  (use modules.vault)
+  (const SECRET (int 1))
+  (global opened (prim i32) (int 10))
+  (pub (fn pub ((pub (prim i32))) (prim i32)
+    (block
+      (return (ident pub)))))
+  (pub (struct Room
+    (field size (array (field (ident vault) STEP) (prim i32)))))
+  (fn main () (prim i32)
+    (block
+      (var l _ (call (field (ident vault) lock) (int 7)))
+      (if (call (field (ident vault) open) (ident l) (int 7))
+        (block
+          (assign += (ident opened) (ident SECRET))))
+      (expr (call (field (ident vault) open) (ident l) (int 8)))
+      (expr (call (field (ident vault) open) (ident l) (field (ident l) code)))
+      (var times _ (call (field (ident vault) times_opened)))
+      (expr (call (field (ident io) print_i32) (bin div (ident times) (field (ident vault) STEP))))
+      (expr (call (field (ident io) newline)))
+      (var room (named Room) _)
+      (assign = (index (field (ident room) size) (int 2)) (field (ident l) pub))
+      (expr (call (field (ident io) print_i32) (call (ident pub) (index (field (ident room) size) (int 2)))))
+      (expr (call (field (ident io) newline)))
+      (expr (call (field (ident io) print_i32) (ident opened)))
+      (expr (call (field (ident io) newline)))
+      (return (int 0)))))
+(file (module modules.vault)
+  (global opened (prim i32) _)
+  (struct Lock
+    (field code (prim i32))
+    (field pub (prim i32)))
+  (pub (fn lock ((code (prim i32))) (named Lock)
+    (block
+      (return (structlit Lock (code (ident code)) (pub (ident STEP)))))))
+  (pub (fn open ((l (named Lock)) (code (prim i32))) (prim bool)
+    (block
+      (if (bin ne (field (ident l) code) (ident code))
+        (block
+          (return (bool false))))
+      (expr (call (ident count_opening)))
+      (return (bool true)))))
+  (pub (fn times_opened () (prim i32)
+    (block
+      (return (ident opened)))))
+  (pub (const STEP (bin sub (ident SECRET) (int 39))))
+  (const SECRET (int 42))
+  (fn count_opening () _
+    (block
+      (assign += (ident opened) (ident STEP)))))
+=== types
+D SECRET i32
+E 325-326 ?
+D opened i32
+E 341-343 i32
+D pub fn(i32) -> i32
+V pub i32
+E 459-462 i32
+D Room Room
+F size [3]i32
+D main fn() -> i32
+V l Lock
+E 547-560 Lock
+E 547-557 fn(i32) -> Lock
+E 547-552 <error>
+E 558-559 i32
+E 618-634 bool
+E 618-628 fn(Lock, i32) -> bool
+E 618-623 <error>
+E 629-630 Lock
+E 632-633 i32
+E 645-651 i32
+E 655-661 i32
+E 672-688 bool
+E 672-682 fn(Lock, i32) -> bool
+E 672-677 <error>
+E 683-684 Lock
+E 686-687 i32
+E 693-714 bool
+E 693-703 fn(Lock, i32) -> bool
+E 693-698 <error>
+E 704-705 Lock
+E 707-713 i32
+E 707-708 Lock
+V times i32
+E 728-748 i32
+E 728-746 fn() -> i32
+E 728-733 <error>
+E 753-785 void
+E 753-765 fn(i32)
+E 753-755 <error>
+E 766-784 i32
+E 766-771 i32
+E 774-784 i32
+E 774-779 <error>
+E 790-802 void
+E 790-800 fn()
+E 790-792 <error>
+V room Room
+E 822-834 i32
+E 822-831 [3]i32
+E 822-826 Room
+E 832-833 usize
+E 837-842 i32
+E 837-838 Lock
+E 847-878 void
+E 847-859 fn(i32)
+E 847-849 <error>
+E 860-877 i32
+E 860-863 fn(i32) -> i32
+E 864-876 i32
+E 864-873 [3]i32
+E 864-868 Room
+E 874-875 usize
+E 883-895 void
+E 883-893 fn()
+E 883-885 <error>
+E 900-920 void
+E 900-912 fn(i32)
+E 900-902 <error>
+E 913-919 i32
+E 925-937 void
+E 925-935 fn()
+E 925-927 <error>
+E 949-950 i32
+=== mir -g
+module visibility
+file f1 "visibility.anv" 18 1 69 72 2 19 19 20 17 1 11 18 1 47 12 17 1 70 33 15 2 1 21 26 2 1 22 73 26 25 6 21 26 34 37 17 15 25 36 17 25 17 13 2 0
+file f4 "modules/vault.anv" 21 1 61 1 12 1 81 15 17 14 13 2 1 36 41 2 1 45 24 21 6 20 16 2 1 34 18 2 1 24 15 1 24 19 2 0
+type @Lock = struct { i32, i32 } !f4:193 code:214 pub:228
+type @Room = struct { [3]i32 } !f1:470 size:491
+global @visibility.opened: i32 = 10 !f1:327
+global @modules.vault.opened: i32 = 0 !f4:84
+fn @visibility.pub(i32) -> i32 { !f1:419
+  slot %0: i32 ; pub (param) !429 446-464
+b0:
+  v1 = slotaddr %0 !459
+  v2 = load.i32 v1 !459
+  ret v2 !452
+}
+fn @main() -> i32 { !f1:516
+  slot %0: Lock ; l !542 536-952
+  slot %1: Lock ; arg.tmp
+  slot %2: Lock ; arg.tmp
+  slot %3: Lock ; arg.tmp
+  slot %4: i32 ; times !719 536-952
+  slot %5: Room ; room !807 536-952
+b0:
+  v1 = const.i32 7 !558
+  v2 = call @modules.vault.lock(v1) !547
+  v3 = slotaddr %0 !542
+  memcopy.Lock v3, v2 !542
+  v4 = slotaddr %0 !629
+  v5 = slotaddr %1 !629
+  memcopy.Lock v5, v4 !629
+  v6 = const.i32 7 !632
+  v7 = call @modules.vault.open(v5, v6) !618
+  condbr v7, b1, b2 !615
+b1:
+  v8 = globaladdr @visibility.opened !645
+  v9 = load.i32 v8 !652
+  v10 = const.i32 1 !655
+  v11 = iadd.i32 v9, v10 !652
+  store v8, v11 !652
+  br b2 !615
+b2:
+  v12 = slotaddr %0 !683
+  v13 = slotaddr %2 !683
+  memcopy.Lock v13, v12 !683
+  v14 = const.i32 8 !686
+  v15 = call @modules.vault.open(v13, v14) !672
+  v16 = slotaddr %0 !704
+  v17 = slotaddr %3 !704
+  memcopy.Lock v17, v16 !704
+  v18 = slotaddr %0 !707
+  v19 = fieldaddr v18, Lock.0 !709
+  v20 = load.i32 v19 !707
+  v21 = call @modules.vault.open(v17, v20) !693
+  v22 = call @modules.vault.times_opened() !728
+  v23 = slotaddr %4 !719
+  store v23, v22 !719
+  v24 = slotaddr %4 !766
+  v25 = load.i32 v24 !766
+  v26 = const.i32 3 !774
+  v27 = sdiv.i32 v25, v26 !772
+  call @std.io.print_i32(v27) !753
+  call @std.io.newline() !790
+  v28 = slotaddr %5 !822
+  v29 = fieldaddr v28, Room.0 !827
+  v30 = const.usize 2 !832
+  v31 = ptradd.^i32 v29, v30 !822
+  v32 = slotaddr %0 !837
+  v33 = fieldaddr v32, Lock.1 !839
+  v34 = load.i32 v33 !837
+  store v31, v34 !835
+  v35 = slotaddr %5 !864
+  v36 = fieldaddr v35, Room.0 !869
+  v37 = const.usize 2 !874
+  v38 = ptradd.^i32 v36, v37 !864
+  v39 = load.i32 v38 !864
+  v40 = call @visibility.pub(v39) !860
+  call @std.io.print_i32(v40) !847
+  call @std.io.newline() !883
+  v41 = globaladdr @visibility.opened !913
+  v42 = load.i32 v41 !913
+  call @std.io.print_i32(v42) !900
+  call @std.io.newline() !925
+  v43 = const.i32 0 !949
+  ret v43 !942
+}
+fn @modules.vault.lock(i32) -> Lock { !f4:244
+  slot %0: i32 ; code (param) !255 274-318
+  slot %1: Lock ; lit.tmp
+b0:
+  v1 = slotaddr %1 !287
+  memzero.Lock v1 !287
+  v2 = fieldaddr v1, Lock.0 !293
+  v3 = slotaddr %0 !299
+  v4 = load.i32 v3 !299
+  store v2, v4 !293
+  v5 = fieldaddr v1, Lock.1 !305
+  v6 = const.i32 3 !310
+  store v5, v6 !305
+  ret v1 !280
+}
+fn @modules.vault.open(Lock, i32) -> bool { !f4:324
+  slot %0: Lock ; l (param) !335 363-453
+  slot %1: i32 ; code (param) !344 363-453
+b0:
+  v1 = slotaddr %0 !372
+  v2 = fieldaddr v1, Lock.0 !374
+  v3 = load.i32 v2 !372
+  v4 = slotaddr %1 !382
+  v5 = load.i32 v4 !382
+  v6 = icmp.ne v3, v5 !379
+  condbr v6, b1, b2 !369
+b1:
+  v7 = const.bool 0 !404
+  ret v7 !397
+b2:
+  call @modules.vault.count_opening() !420
+  v8 = const.bool 1 !447
+  ret v8 !440
+}
+fn @modules.vault.times_opened() -> i32 { !f4:459
+b0:
+  v1 = globaladdr @modules.vault.opened !500
+  v2 = load.i32 v1 !500
+  ret v2 !493
+}
+fn @modules.vault.count_opening() { !f4:550
+b0:
+  v1 = globaladdr @modules.vault.opened !578
+  v2 = load.i32 v1 !585
+  v3 = const.i32 3 !588
+  v4 = iadd.i32 v2, v3 !585
+  store v1, v4 !585
+  ret !550
+}

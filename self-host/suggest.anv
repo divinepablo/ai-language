@@ -85,7 +85,7 @@ min :: fn(a: usize, b: usize) -> usize {
 }
 
 # Levenshtein distance, abandoned once it exceeds `limit` (giving limit + 1).
-edit_distance :: fn(x: str, y: str, limit: usize) -> usize {
+pub edit_distance :: fn(x: str, y: str, limit: usize) -> usize {
     a := x
     b := y
     if a.len > b.len {

@@ -1,0 +1,192 @@
+module numbers
+
+# Integers and floats at their edges, for comparing two code generators
+# (tests/tool/browser_compiler_test.mjs). Results are made hard for an optimiser to
+# know by passing them through functions.
+
+use std.io
+
+Mixed :: struct {
+    a: u8
+    b: i64
+    c: i16
+    d: f64
+    e: bool
+    f: [3]u16
+}
+
+Item :: choice {
+    None
+    Small(n: u8)
+    Large(n: i64, k: u8)
+    Whole(m: Mixed)
+}
+
+show :: fn(name: str, value: i64) {
+    io.print(name)
+    io.print(" ")
+    io.print_i64(value)
+    io.print("\n")
+}
+
+small :: fn(a: i8, b: i8) {
+    show("i8 add", cast(i64, a + b))
+    show("i8 sub", cast(i64, a - b))
+    show("i8 mul", cast(i64, a * b))
+    show("i8 div", cast(i64, a / b))
+    show("i8 rem", cast(i64, a % b))
+    show("i8 as u8", cast(i64, cast(u8, a)))
+    show("i8 as u16", cast(i64, cast(u16, a)))
+    show("i8 as u32", cast(i64, cast(u32, a)))
+    show("i8 neg", cast(i64, -a))
+    show("i8 xor", cast(i64, a ~ b))
+    if a < b { show("i8 less", 1) }
+}
+
+bytes :: fn(a: u8, b: u8) {
+    show("u8 add", cast(i64, a + b))
+    show("u8 sub", cast(i64, a - b))
+    show("u8 mul", cast(i64, a * b))
+    show("u8 div", cast(i64, a / b))
+    show("u8 as i8", cast(i64, cast(i8, a)))
+    show("u8 as f64", cast(i64, cast(f64, a) * 2.5))
+    if a > b { show("u8 greater", 1) }
+}
+
+shorts :: fn(a: i16, b: u16) {
+    show("i16 mul", cast(i64, a * a))
+    show("u16 mul", cast(i64, b * b))
+    show("i16 as u8", cast(i64, cast(u8, a)))
+    show("u16 as i16", cast(i64, cast(i16, b)))
+}
+
+words :: fn(a: i32, b: u32) {
+    show("i32 add", cast(i64, a + a))
+    show("u32 add", cast(i64, b + b))
+    show("u32 div", cast(i64, b / 3))
+    show("u32 rem", cast(i64, b % 1000))
+    show("i32 shr", cast(i64, a >> 3))
+    show("u32 shr", cast(i64, b >> cast(u32, 3)))
+    show("i32 shl", cast(i64, a << 5))
+    show("u32 as usize", cast(i64, cast(usize, b)))
+    if cast(u32, a) > b { show("u32 greater", 1) }
+}
+
+longs :: fn(a: i64, b: u64) {
+    show("i64 mul", a * a)
+    show("i64 shr", a >> cast(i64, 7))
+    show("u64 shr", cast(i64, b >> cast(u64, 7)))
+    show("u64 div", cast(i64, b / 10))
+    show("u64 rem", cast(i64, b % 10))
+    show("i64 as i32", cast(i64, cast(i32, a)))
+    show("i64 as u8", cast(i64, cast(u8, a)))
+    show("u64 as f64", cast(i64, cast(f64, b) / 4096.0))
+    if b > cast(u64, 10) { show("u64 greater", 1) }
+}
+
+floats :: fn(a: f32, b: f64, zero: f64) {
+    show("f32", cast(i64, a * 3.0))
+    show("f64", cast(i64, b * -3.5))
+    show("f32 as f64", cast(i64, cast(f64, a) * 1000000.0))
+    show("f64 as f32", cast(i64, cast(f64, cast(f32, b)) * 1000000.0))
+    show("f64 as u8", cast(i64, cast(u8, b)))
+    show("f64 as u32", cast(i64, cast(u32, b * 1000000.0)))
+    nan := zero / zero
+    if nan == nan { show("nan equal", 1) }
+    if nan != nan { show("nan different", 1) }
+    if nan < 1.0 { show("nan less", 1) }
+    if !(nan >= 1.0) { show("nan not more", 1) }
+    if 1.0 / zero > 1000000.0 { show("infinite", 1) }
+}
+
+mixed :: fn(seed: i64) -> Mixed {
+    m: Mixed
+    m.a = cast(u8, seed)
+    m.b = seed * 1000003
+    m.c = cast(i16, seed * 77)
+    m.d = cast(f64, seed) / 8.0
+    m.e = seed % 2 == 1
+    m.f[2] = cast(u16, seed * 40503)
+    return m
+}
+
+show_mixed :: fn(m: Mixed) {
+    show("a", cast(i64, m.a))
+    show("b", m.b)
+    show("c", cast(i64, m.c))
+    show("d", cast(i64, m.d * 8.0))
+    if m.e { show("e", 1) }
+    show("f", cast(i64, m.f[0] + m.f[1] + m.f[2]))
+}
+
+changed :: fn(m: Mixed) -> i64 {
+    m.b = 5             # its own copy
+    return m.b
+}
+
+show_item :: fn(item: Item) {
+    match item {
+        None -> { show("none", 0) }
+        Small(n) -> { show("small", cast(i64, n)) }
+        Large(n, k) -> { show("large", n + cast(i64, k)) }
+        Whole(m) -> { show_mixed(m) }
+    }
+}
+
+twice :: fn(n: i64) -> i64 {
+    return n * 2
+}
+
+negated :: fn(n: i64) -> i64 {
+    return -n
+}
+
+apply :: fn(f: fn(i64) -> i64, n: i64) -> i64 {
+    return f(n)
+}
+
+total: i64
+ratio: f64 = 2.5
+limit: u16 = 65535
+
+main :: fn() -> i32 {
+    small(-128, 3)
+    small(127, 127)
+    bytes(200, 100)
+    bytes(3, 7)
+    shorts(-300, 65535)
+    words(-2147483647, 4000000000)
+    longs(-9007199254740993, 18446744073709551615)
+    floats(0.1, 123.456, 0.0)
+
+    m := mixed(12345)
+    show_mixed(m)
+    show("copy", changed(m) + m.b)
+    items: [4]Item
+    items[1] = Item.Small(255)
+    items[2] = Item.Large(-1, 255)
+    items[3] = Item.Whole(mixed(77))
+    for i in 0..4 {
+        show_item(items[i])
+    }
+    show("size", cast(i64, sizeof(Item) + sizeof(Mixed)))
+
+    show("twice", apply(twice, 21))
+    show("negated", apply(negated, 21))
+
+    for i in 0..10 {
+        if i == 3 { continue }
+        if i == 8 { break }
+        j := 0
+        while true {
+            j += 1
+            if j > i { break }
+            total += cast(i64, i * j)
+        }
+    }
+    show("total", total)
+    show("ratio", cast(i64, ratio * 4.0))
+    limit += 2
+    show("limit", cast(i64, limit))
+    return 7
+}

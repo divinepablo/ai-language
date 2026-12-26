@@ -86,7 +86,7 @@ pub cstr :: fn(p: ^u8) -> str {
 
 # A heap copy of `s` with a trailing NUL, so the same bytes serve as both a
 # str and a C string. The NUL is not part of the returned length.
-own :: fn(s: str) -> str {
+pub own :: fn(s: str) -> str {
     p := mem.alloc(s.len + cast(usize, 1))
     mem.copy(p, s.ptr, s.len)
     p[s.len] = 0
@@ -300,7 +300,7 @@ pub read_source :: fn(path: ^u8) -> io.ReadResult {
 
 # The same bytes with as much room again behind them, for the parser to put the
 # dotted names that the source does not have in one piece.
-with_room :: fn(s: str) -> str {
+pub with_room :: fn(s: str) -> str {
     out: str
     out.ptr = mem.alloc_zeroed(s.len * 2 + 1)
     out.len = s.len
@@ -414,7 +414,7 @@ build_candidate :: fn(b: ^buf.ByteBuf, dir: str, src: ^u8, begin: usize, len: us
 }
 
 # "a.b" as "a/b.anv".
-push_module_path :: fn(b: ^buf.ByteBuf, src: ^u8, begin: usize, len: usize, separator: u8) {
+pub push_module_path :: fn(b: ^buf.ByteBuf, src: ^u8, begin: usize, len: usize, separator: u8) {
     i := cast(usize, 0)
     while i < len {
         ch := src[begin + i]

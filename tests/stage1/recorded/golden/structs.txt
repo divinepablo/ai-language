@@ -1,0 +1,745 @@
+=== tokens
+KwModule 0-6
+Identifier 7-14
+Terminator 14-15
+Identifier 253-257
+ColonColon 258-260
+KwExtern 261-267
+KwFn 268-270
+LParen 270-271
+Identifier 271-272
+Colon 272-273
+Caret 274-275
+KwU8 275-277
+RParen 277-278
+Arrow 279-281
+KwI32 282-285
+Terminator 285-286
+Identifier 287-292
+ColonColon 293-295
+KwStruct 296-302
+LBrace 303-304
+Identifier 309-310
+Colon 310-311
+KwI32 312-315
+Terminator 315-316
+Identifier 320-321
+Colon 321-322
+KwI32 323-326
+Terminator 326-327
+RBrace 327-328
+Terminator 328-329
+Identifier 330-334
+ColonColon 335-337
+KwStruct 338-344
+LBrace 345-346
+Identifier 351-354
+Colon 354-355
+Identifier 356-361
+Terminator 361-362
+Identifier 366-369
+Colon 369-370
+Identifier 371-376
+Terminator 376-377
+RBrace 377-378
+Terminator 378-379
+Identifier 380-384
+ColonColon 385-387
+KwFn 388-390
+LParen 390-391
+Identifier 391-392
+Colon 392-393
+Identifier 394-398
+RParen 398-399
+Arrow 400-402
+KwI32 403-406
+LBrace 407-408
+KwReturn 413-419
+LParen 420-421
+Identifier 421-422
+Dot 422-423
+Identifier 423-426
+Dot 426-427
+Identifier 427-428
+Minus 429-430
+Identifier 431-432
+Dot 432-433
+Identifier 433-436
+Dot 436-437
+Identifier 437-438
+RParen 438-439
+Star 440-441
+LParen 442-443
+Identifier 443-444
+Dot 444-445
+Identifier 445-448
+Dot 448-449
+Identifier 449-450
+Minus 451-452
+Identifier 453-454
+Dot 454-455
+Identifier 455-458
+Dot 458-459
+Identifier 459-460
+RParen 460-461
+Terminator 461-462
+RBrace 462-463
+Terminator 463-464
+Identifier 511-520
+ColonColon 521-523
+KwFn 524-526
+LParen 526-527
+Identifier 527-528
+Colon 528-529
+KwI32 530-533
+Comma 533-534
+Identifier 535-536
+Colon 536-537
+KwI32 538-541
+RParen 541-542
+Arrow 543-545
+Identifier 546-550
+LBrace 551-552
+KwReturn 557-563
+Identifier 564-568
+LBrace 568-569
+Identifier 570-573
+Colon 573-574
+Identifier 575-580
+LBrace 580-581
+Identifier 582-583
+Colon 583-584
+Identifier 585-586
+Comma 586-587
+Identifier 588-589
+Colon 589-590
+Identifier 591-592
+RBrace 593-594
+RBrace 595-596
+Terminator 624-625
+RBrace 625-626
+Terminator 626-627
+Identifier 682-691
+ColonColon 692-694
+KwFn 695-697
+LParen 697-698
+Identifier 698-699
+Colon 699-700
+Caret 701-702
+Identifier 702-707
+Comma 707-708
+Identifier 709-711
+Colon 711-712
+KwI32 713-716
+Comma 716-717
+Identifier 718-720
+Colon 720-721
+KwI32 722-725
+RParen 725-726
+LBrace 727-728
+Identifier 733-734
+Caret 734-735
+Dot 735-736
+Identifier 736-737
+PlusEq 738-740
+Identifier 741-743
+Terminator 743-744
+Identifier 748-749
+Caret 749-750
+Dot 750-751
+Identifier 751-752
+PlusEq 753-755
+Identifier 756-758
+Terminator 758-759
+RBrace 759-760
+Terminator 760-761
+Identifier 825-836
+ColonColon 837-839
+KwFn 840-842
+LParen 842-843
+Identifier 843-844
+Colon 844-845
+Identifier 846-851
+RParen 851-852
+LBrace 853-854
+Identifier 859-860
+Dot 860-861
+Identifier 861-862
+Assign 863-864
+IntLit 865-869 9999
+Terminator 869-870
+RBrace 870-871
+Terminator 871-872
+Identifier 873-877
+ColonColon 878-880
+KwFn 881-883
+LParen 883-884
+RParen 884-885
+Arrow 886-888
+KwI32 889-892
+LBrace 893-894
+Identifier 899-900
+ColonEq 901-903
+Identifier 904-913
+LParen 913-914
+IntLit 914-915 6
+Comma 915-916
+IntLit 917-918 8
+RParen 918-919
+Terminator 919-920
+Identifier 924-925
+ColonEq 926-928
+Identifier 929-933
+LParen 933-934
+Identifier 934-935
+RParen 935-936
+Terminator 954-955
+Identifier 960-966
+ColonEq 967-969
+Identifier 970-975
+LBrace 975-976
+Identifier 977-978
+Colon 978-979
+IntLit 980-981 1
+Comma 981-982
+Identifier 983-984
+Colon 984-985
+IntLit 986-987 2
+RBrace 988-989
+Terminator 989-990
+Identifier 994-1003
+LParen 1003-1004
+Amp 1004-1005
+Identifier 1005-1011
+Comma 1011-1012
+IntLit 1013-1014 4
+Comma 1014-1015
+IntLit 1016-1017 5
+RParen 1017-1018
+Terminator 1037-1038
+Identifier 1043-1054
+LParen 1054-1055
+Identifier 1055-1061
+RParen 1061-1062
+Terminator 1093-1094
+Identifier 1099-1103
+Colon 1103-1104
+LBracket 1105-1106
+IntLit 1106-1107 3
+RBracket 1107-1108
+Identifier 1108-1113
+Terminator 1113-1114
+KwFor 1118-1121
+Identifier 1122-1123
+KwIn 1124-1126
+IntLit 1127-1128 0
+DotDot 1128-1130
+IntLit 1130-1131 3
+LBrace 1132-1133
+Identifier 1142-1146
+LBracket 1146-1147
+Identifier 1147-1148
+RBracket 1148-1149
+Assign 1150-1151
+Identifier 1152-1157
+LBrace 1157-1158
+Identifier 1159-1160
+Colon 1160-1161
+Identifier 1162-1163
+Comma 1163-1164
+Identifier 1165-1166
+Colon 1166-1167
+Identifier 1168-1169
+Star 1170-1171
+IntLit 1172-1173 2
+RBrace 1174-1175
+Terminator 1175-1176
+RBrace 1180-1181
+Terminator 1181-1182
+Identifier 1186-1187
+ColonEq 1188-1190
+Identifier 1191-1195
+LBracket 1195-1196
+IntLit 1196-1197 2
+RBracket 1197-1198
+Dot 1198-1199
+Identifier 1199-1200
+Plus 1201-1202
+Identifier 1203-1207
+LBracket 1207-1208
+IntLit 1208-1209 2
+RBracket 1209-1210
+Dot 1210-1211
+Identifier 1211-1212
+Terminator 1228-1229
+Identifier 1234-1238
+ColonEq 1239-1241
+Identifier 1242-1248
+Terminator 1286-1287
+Identifier 1291-1295
+Dot 1295-1296
+Identifier 1296-1297
+Assign 1298-1299
+IntLit 1300-1303 100
+Terminator 1341-1342
+KwIf 1347-1349
+Identifier 1350-1351
+EqEq 1352-1354
+IntLit 1355-1357 48
+AndAnd 1358-1360
+Identifier 1361-1367
+Dot 1367-1368
+Identifier 1368-1369
+EqEq 1370-1372
+IntLit 1373-1374 5
+AndAnd 1375-1377
+Identifier 1378-1384
+Dot 1384-1385
+Identifier 1385-1386
+EqEq 1387-1389
+IntLit 1390-1391 7
+AndAnd 1392-1394
+Identifier 1395-1396
+EqEq 1397-1399
+IntLit 1400-1401 6
+LBrace 1402-1403
+Identifier 1412-1416
+LParen 1416-1417
+StringLit 1417-1431 "structs work"
+RParen 1431-1432
+Terminator 1432-1433
+RBrace 1437-1438
+Terminator 1438-1439
+KwReturn 1443-1449
+Identifier 1450-1451
+Plus 1452-1453
+Identifier 1454-1460
+Dot 1460-1461
+Identifier 1461-1462
+Plus 1463-1464
+Identifier 1465-1471
+Dot 1471-1472
+Identifier 1472-1473
+Terminator 1492-1493
+RBrace 1493-1494
+Terminator 1494-1495
+Eof 1495-1495
+=== ast
+(file (module structs)
+  (extern-fn puts ((s (ptr (prim u8)))) (prim i32))
+  (struct Point
+    (field x (prim i32))
+    (field y (prim i32)))
+  (struct Rect
+    (field min (named Point))
+    (field max (named Point)))
+  (fn area ((r (named Rect))) (prim i32)
+    (block
+      (return (bin mul (bin sub (field (field (ident r) max) x) (field (field (ident r) min) x)) (bin sub (field (field (ident r) max) y) (field (field (ident r) min) y))))))
+  (fn make_rect ((w (prim i32)) (h (prim i32))) (named Rect)
+    (block
+      (return (structlit Rect (max (structlit Point (x (ident w)) (y (ident h))))))))
+  (fn translate ((p (ptr (named Point))) (dx (prim i32)) (dy (prim i32))) _
+    (block
+      (assign += (field (deref (ident p)) x) (ident dx))
+      (assign += (field (deref (ident p)) y) (ident dy))))
+  (fn try_clobber ((p (named Point))) _
+    (block
+      (assign = (field (ident p) x) (int 9999))))
+  (fn main () (prim i32)
+    (block
+      (var r _ (call (ident make_rect) (int 6) (int 8)))
+      (var a _ (call (ident area) (ident r)))
+      (var corner _ (structlit Point (x (int 1)) (y (int 2))))
+      (expr (call (ident translate) (un addrof (ident corner)) (int 4) (int 5)))
+      (expr (call (ident try_clobber) (ident corner)))
+      (var grid (array (int 3) (named Point)) _)
+      (for i (int 0) (int 3)
+        (block
+          (assign = (index (ident grid) (ident i)) (structlit Point (x (ident i)) (y (bin mul (ident i) (int 2)))))))
+      (var g _ (bin add (field (index (ident grid) (int 2)) x) (field (index (ident grid) (int 2)) y)))
+      (var copy _ (ident corner))
+      (assign = (field (ident copy) x) (int 100))
+      (if (bin logand (bin logand (bin logand (bin eq (ident a) (int 48)) (bin eq (field (ident corner) x) (int 5))) (bin eq (field (ident corner) y) (int 7))) (bin eq (ident g) (int 6)))
+        (block
+          (expr (call (ident puts) (str "structs work")))))
+      (return (bin add (bin add (ident a) (field (ident corner) x)) (field (ident corner) y))))))
+=== types
+D puts fn(^u8) -> i32
+D Point Point
+F x i32
+F y i32
+D Rect Rect
+F min Point
+F max Point
+D area fn(Rect) -> i32
+V r Rect
+E 421-460 i32
+E 421-438 i32
+E 421-428 i32
+E 421-426 Point
+E 421-422 Rect
+E 431-438 i32
+E 431-436 Point
+E 431-432 Rect
+E 443-460 i32
+E 443-450 i32
+E 443-448 Point
+E 443-444 Rect
+E 453-460 i32
+E 453-458 Point
+E 453-454 Rect
+D make_rect fn(i32, i32) -> Rect
+V w i32
+V h i32
+E 564-596 Rect
+E 575-594 Point
+E 585-586 i32
+E 591-592 i32
+D translate fn(^Point, i32, i32)
+V p ^Point
+V dx i32
+V dy i32
+E 733-737 i32
+E 733-735 Point
+E 733-734 ^Point
+E 741-743 i32
+E 748-752 i32
+E 748-750 Point
+E 748-749 ^Point
+E 756-758 i32
+D try_clobber fn(Point)
+V p Point
+E 859-862 i32
+E 859-860 Point
+E 865-869 i32
+D main fn() -> i32
+V r Rect
+E 904-919 Rect
+E 904-913 fn(i32, i32) -> Rect
+E 914-915 i32
+E 917-918 i32
+V a i32
+E 929-936 i32
+E 929-933 fn(Rect) -> i32
+E 934-935 Rect
+V corner Point
+E 970-989 Point
+E 980-981 i32
+E 986-987 i32
+E 994-1018 void
+E 994-1003 fn(^Point, i32, i32)
+E 1004-1011 ^Point
+E 1005-1011 Point
+E 1013-1014 i32
+E 1016-1017 i32
+E 1043-1062 void
+E 1043-1054 fn(Point)
+E 1055-1061 Point
+V grid [3]Point
+V i i32
+E 1127-1128 i32
+E 1130-1131 i32
+E 1142-1149 Point
+E 1142-1146 [3]Point
+E 1147-1148 i32
+E 1152-1175 Point
+E 1162-1163 i32
+E 1168-1173 i32
+E 1168-1169 i32
+E 1172-1173 i32
+V g i32
+E 1191-1212 i32
+E 1191-1200 i32
+E 1191-1198 Point
+E 1191-1195 [3]Point
+E 1196-1197 usize
+E 1203-1212 i32
+E 1203-1210 Point
+E 1203-1207 [3]Point
+E 1208-1209 usize
+V copy Point
+E 1242-1248 Point
+E 1291-1297 i32
+E 1291-1295 Point
+E 1300-1303 i32
+E 1350-1401 bool
+E 1350-1391 bool
+E 1350-1374 bool
+E 1350-1357 bool
+E 1350-1351 i32
+E 1355-1357 i32
+E 1361-1374 bool
+E 1361-1369 i32
+E 1361-1367 Point
+E 1373-1374 i32
+E 1378-1391 bool
+E 1378-1386 i32
+E 1378-1384 Point
+E 1390-1391 i32
+E 1395-1401 bool
+E 1395-1396 i32
+E 1400-1401 i32
+E 1412-1432 i32
+E 1412-1416 fn(^u8) -> i32
+E 1417-1431 ^u8
+E 1450-1473 i32
+E 1450-1462 i32
+E 1450-1451 i32
+E 1454-1462 i32
+E 1454-1460 Point
+E 1465-1473 i32
+E 1465-1471 Point
+=== mir -g
+module structs
+file f1 "structs.anv" 15 1 74 79 33 2 30 18 1 33 1 18 11 11 2 1 17 15 15 2 1 29 53 2 1 46 42 72 2 1 54 47 15 15 2 1 63 30 15 2 1 22 25 35 1 34 48 1 55 1 19 20 42 6 47 1 57 55 1 61 29 6 54 2 0
+type @Rect = struct { Point, Point } !f1:330 min:351 max:366
+type @Point = struct { i32, i32 } !f1:287 x:309 y:320
+str s0 = "structs work"
+extern fn @puts(^u8) -> i32
+fn @structs.area(Rect) -> i32 { !f1:380
+  slot %0: Rect ; r (param) !391 407-463
+b0:
+  v1 = slotaddr %0 !421
+  v2 = fieldaddr v1, Rect.1 !423
+  v3 = fieldaddr v2, Point.0 !427
+  v4 = load.i32 v3 !421
+  v5 = slotaddr %0 !431
+  v6 = fieldaddr v5, Rect.0 !433
+  v7 = fieldaddr v6, Point.0 !437
+  v8 = load.i32 v7 !431
+  v9 = isub.i32 v4, v8 !429
+  v10 = slotaddr %0 !443
+  v11 = fieldaddr v10, Rect.1 !445
+  v12 = fieldaddr v11, Point.1 !449
+  v13 = load.i32 v12 !443
+  v14 = slotaddr %0 !453
+  v15 = fieldaddr v14, Rect.0 !455
+  v16 = fieldaddr v15, Point.1 !459
+  v17 = load.i32 v16 !453
+  v18 = isub.i32 v13, v17 !451
+  v19 = imul.i32 v9, v18 !440
+  ret v19 !413
+}
+fn @structs.make_rect(i32, i32) -> Rect { !f1:511
+  slot %0: i32 ; w (param) !527 551-626
+  slot %1: i32 ; h (param) !535 551-626
+  slot %2: Rect ; lit.tmp
+  slot %3: Point ; lit.tmp
+b0:
+  v1 = slotaddr %2 !564
+  memzero.Rect v1 !564
+  v2 = fieldaddr v1, Rect.1 !570
+  v3 = slotaddr %3 !575
+  memzero.Point v3 !575
+  v4 = fieldaddr v3, Point.0 !582
+  v5 = slotaddr %0 !585
+  v6 = load.i32 v5 !585
+  store v4, v6 !582
+  v7 = fieldaddr v3, Point.1 !588
+  v8 = slotaddr %1 !591
+  v9 = load.i32 v8 !591
+  store v7, v9 !588
+  memcopy.Point v2, v3 !570
+  ret v1 !557
+}
+fn @structs.translate(^Point, i32, i32) { !f1:682
+  slot %0: ^Point ; p (param) !698 727-760
+  slot %1: i32 ; dx (param) !709 727-760
+  slot %2: i32 ; dy (param) !718 727-760
+b0:
+  v1 = slotaddr %0 !733
+  v2 = load.^Point v1 !733
+  v3 = fieldaddr v2, Point.0 !736
+  v4 = load.i32 v3 !738
+  v5 = slotaddr %1 !741
+  v6 = load.i32 v5 !741
+  v7 = iadd.i32 v4, v6 !738
+  store v3, v7 !738
+  v8 = slotaddr %0 !748
+  v9 = load.^Point v8 !748
+  v10 = fieldaddr v9, Point.1 !751
+  v11 = load.i32 v10 !753
+  v12 = slotaddr %2 !756
+  v13 = load.i32 v12 !756
+  v14 = iadd.i32 v11, v13 !753
+  store v10, v14 !753
+  ret !682
+}
+fn @structs.try_clobber(Point) { !f1:825
+  slot %0: Point ; p (param) !843 853-871
+b0:
+  v1 = slotaddr %0 !859
+  v2 = fieldaddr v1, Point.0 !861
+  v3 = const.i32 9999 !865
+  store v2, v3 !863
+  ret !825
+}
+fn @main() -> i32 { !f1:873
+  slot %0: Rect ; r !899 893-1494
+  slot %1: i32 ; a !924 893-1494
+  slot %2: Rect ; arg.tmp
+  slot %3: Point ; corner !960 893-1494
+  slot %4: Point ; lit.tmp
+  slot %5: Point ; arg.tmp
+  slot %6: [3]Point ; grid !1099 893-1494
+  slot %7: i32 ; i !1122 1118-1181
+  slot %8: Point ; lit.tmp
+  slot %9: i32 ; g !1186 893-1494
+  slot %10: Point ; copy !1234 893-1494
+  slot %11: bool ; and.tmp
+  slot %12: bool ; and.tmp
+  slot %13: bool ; and.tmp
+b0:
+  v1 = const.i32 6 !914
+  v2 = const.i32 8 !917
+  v3 = call @structs.make_rect(v1, v2) !904
+  v4 = slotaddr %0 !899
+  memcopy.Rect v4, v3 !899
+  v5 = slotaddr %0 !934
+  v6 = slotaddr %2 !934
+  memcopy.Rect v6, v5 !934
+  v7 = call @structs.area(v6) !929
+  v8 = slotaddr %1 !924
+  store v8, v7 !924
+  v9 = slotaddr %4 !970
+  memzero.Point v9 !970
+  v10 = fieldaddr v9, Point.0 !977
+  v11 = const.i32 1 !980
+  store v10, v11 !977
+  v12 = fieldaddr v9, Point.1 !983
+  v13 = const.i32 2 !986
+  store v12, v13 !983
+  v14 = slotaddr %3 !960
+  memcopy.Point v14, v9 !960
+  v15 = slotaddr %3 !1005
+  v16 = const.i32 4 !1013
+  v17 = const.i32 5 !1016
+  call @structs.translate(v15, v16, v17) !994
+  v18 = slotaddr %3 !1055
+  v19 = slotaddr %5 !1055
+  memcopy.Point v19, v18 !1055
+  call @structs.try_clobber(v19) !1043
+  v20 = const.i32 0 !1127
+  v21 = slotaddr %7 !1122
+  store v21, v20 !1122
+  v22 = const.i32 3 !1130
+  br b1 !1118
+b1:
+  v23 = slotaddr %7 !1122
+  v24 = load.i32 v23 !1122
+  v25 = icmp.slt v24, v22 !1118
+  condbr v25, b2, b4 !1118
+b2:
+  v26 = slotaddr %6 !1142
+  v27 = slotaddr %7 !1147
+  v28 = load.i32 v27 !1147
+  v29 = ptradd.^Point v26, v28 !1142
+  v30 = slotaddr %8 !1152
+  memzero.Point v30 !1152
+  v31 = fieldaddr v30, Point.0 !1159
+  v32 = slotaddr %7 !1162
+  v33 = load.i32 v32 !1162
+  store v31, v33 !1159
+  v34 = fieldaddr v30, Point.1 !1165
+  v35 = slotaddr %7 !1168
+  v36 = load.i32 v35 !1168
+  v37 = const.i32 2 !1172
+  v38 = imul.i32 v36, v37 !1170
+  store v34, v38 !1165
+  memcopy.Point v29, v30 !1150
+  br b3 !1118
+b3:
+  v39 = slotaddr %7 !1122
+  v40 = load.i32 v39 !1122
+  v41 = const.i32 1 !1122
+  v42 = iadd.i32 v40, v41 !1122
+  store v39, v42 !1122
+  br b1 !1118
+b4:
+  v43 = slotaddr %6 !1191
+  v44 = const.usize 2 !1196
+  v45 = ptradd.^Point v43, v44 !1191
+  v46 = fieldaddr v45, Point.0 !1199
+  v47 = load.i32 v46 !1191
+  v48 = slotaddr %6 !1203
+  v49 = const.usize 2 !1208
+  v50 = ptradd.^Point v48, v49 !1203
+  v51 = fieldaddr v50, Point.1 !1211
+  v52 = load.i32 v51 !1203
+  v53 = iadd.i32 v47, v52 !1201
+  v54 = slotaddr %9 !1186
+  store v54, v53 !1186
+  v55 = slotaddr %3 !1242
+  v56 = slotaddr %10 !1234
+  memcopy.Point v56, v55 !1234
+  v57 = slotaddr %10 !1291
+  v58 = fieldaddr v57, Point.0 !1296
+  v59 = const.i32 100 !1300
+  store v58, v59 !1298
+  v60 = slotaddr %1 !1350
+  v61 = load.i32 v60 !1350
+  v62 = const.i32 48 !1355
+  v63 = icmp.eq v61, v62 !1352
+  v64 = slotaddr %13 !1350
+  store v64, v63 !1350
+  condbr v63, b5, b6 !1350
+b5:
+  v65 = slotaddr %3 !1361
+  v66 = fieldaddr v65, Point.0 !1368
+  v67 = load.i32 v66 !1361
+  v68 = const.i32 5 !1373
+  v69 = icmp.eq v67, v68 !1370
+  v70 = slotaddr %13 !1350
+  store v70, v69 !1350
+  br b6 !1350
+b6:
+  v71 = slotaddr %13 !1350
+  v72 = load.bool v71 !1350
+  v73 = slotaddr %12 !1350
+  store v73, v72 !1350
+  condbr v72, b7, b8 !1350
+b7:
+  v74 = slotaddr %3 !1378
+  v75 = fieldaddr v74, Point.1 !1385
+  v76 = load.i32 v75 !1378
+  v77 = const.i32 7 !1390
+  v78 = icmp.eq v76, v77 !1387
+  v79 = slotaddr %12 !1350
+  store v79, v78 !1350
+  br b8 !1350
+b8:
+  v80 = slotaddr %12 !1350
+  v81 = load.bool v80 !1350
+  v82 = slotaddr %11 !1350
+  store v82, v81 !1350
+  condbr v81, b9, b10 !1350
+b9:
+  v83 = slotaddr %9 !1395
+  v84 = load.i32 v83 !1395
+  v85 = const.i32 6 !1400
+  v86 = icmp.eq v84, v85 !1397
+  v87 = slotaddr %11 !1350
+  store v87, v86 !1350
+  br b10 !1350
+b10:
+  v88 = slotaddr %11 !1350
+  v89 = load.bool v88 !1350
+  condbr v89, b11, b12 !1347
+b11:
+  v90 = str s0 !1417
+  v91 = call @puts(v90) !1412
+  br b12 !1347
+b12:
+  v92 = slotaddr %1 !1450
+  v93 = load.i32 v92 !1450
+  v94 = slotaddr %3 !1454
+  v95 = fieldaddr v94, Point.0 !1461
+  v96 = load.i32 v95 !1454
+  v97 = iadd.i32 v93, v96 !1452
+  v98 = slotaddr %3 !1465
+  v99 = fieldaddr v98, Point.1 !1472
+  v100 = load.i32 v99 !1465
+  v101 = iadd.i32 v97, v100 !1463
+  ret v101 !1443
+}

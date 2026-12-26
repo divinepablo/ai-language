@@ -1,0 +1,3602 @@
+=== tokens
+KwModule 0-6
+Identifier 7-13
+Dot 13-14
+Identifier 14-25
+Terminator 25-26
+Identifier 528-533
+ColonColon 534-536
+KwStruct 537-543
+LBrace 544-545
+Identifier 550-551
+Colon 551-552
+KwI32 553-556
+Terminator 556-557
+Identifier 561-562
+Colon 562-563
+KwI32 564-567
+Terminator 567-568
+RBrace 568-569
+Terminator 569-570
+Identifier 571-576
+ColonColon 577-579
+KwChoice 580-586
+LBrace 587-588
+Identifier 593-599
+LParen 599-600
+Identifier 600-606
+Colon 606-607
+KwI32 608-611
+RParen 611-612
+Terminator 612-613
+Identifier 617-621
+LParen 621-622
+Identifier 622-623
+Colon 623-624
+KwI32 625-628
+Comma 628-629
+Identifier 630-631
+Colon 631-632
+KwI32 633-636
+RParen 636-637
+Terminator 637-638
+Identifier 642-647
+Terminator 647-648
+RBrace 648-649
+Terminator 649-650
+Identifier 651-655
+ColonColon 656-658
+KwFn 659-661
+LParen 661-662
+Identifier 662-663
+Colon 663-664
+KwI32 665-668
+RParen 668-669
+Arrow 670-672
+KwI32 673-676
+LBrace 677-678
+KwReturn 683-689
+Identifier 690-691
+Terminator 691-692
+RBrace 692-693
+Terminator 693-694
+Identifier 695-698
+ColonColon 699-701
+KwFn 702-704
+LParen 704-705
+Identifier 705-706
+Colon 706-707
+KwI32 708-711
+Comma 711-712
+Identifier 713-714
+Colon 714-715
+KwI32 716-719
+RParen 719-720
+Arrow 721-723
+KwI32 724-727
+LBrace 728-729
+KwReturn 734-740
+Identifier 741-742
+Plus 743-744
+Identifier 745-746
+Terminator 746-747
+RBrace 747-748
+Terminator 748-749
+Identifier 813-823
+ColonColon 824-826
+KwFn 827-829
+LParen 829-830
+Identifier 830-831
+Colon 831-832
+KwI32 833-836
+Comma 836-837
+Identifier 838-839
+Colon 839-840
+KwI32 841-844
+Comma 844-845
+Identifier 846-847
+Colon 847-848
+KwI32 849-852
+Comma 852-853
+Identifier 854-855
+Colon 855-856
+KwI32 857-860
+RParen 860-861
+Arrow 862-864
+KwI32 865-868
+LBrace 869-870
+Identifier 875-877
+ColonEq 878-880
+Identifier 881-882
+Plus 883-884
+Identifier 885-886
+Star 887-888
+Identifier 889-890
+Terminator 926-927
+Identifier 931-933
+ColonEq 934-936
+Identifier 937-938
+Star 939-940
+Identifier 941-942
+Plus 943-944
+Identifier 945-946
+Terminator 982-983
+Identifier 987-989
+ColonEq 990-992
+Identifier 993-994
+Minus 995-996
+Identifier 997-998
+Minus 999-1000
+Identifier 1001-1002
+Terminator 1034-1035
+Identifier 1039-1041
+ColonEq 1042-1044
+Identifier 1045-1046
+Slash 1047-1048
+Identifier 1049-1050
+Slash 1051-1052
+Identifier 1053-1054
+Terminator 1054-1055
+Identifier 1059-1061
+ColonEq 1062-1064
+Identifier 1065-1066
+Plus 1067-1068
+Identifier 1069-1070
+Minus 1071-1072
+Identifier 1073-1074
+Plus 1075-1076
+Identifier 1077-1078
+Terminator 1078-1079
+Identifier 1083-1085
+ColonEq 1086-1088
+Identifier 1089-1090
+Shl 1091-1093
+Identifier 1094-1095
+Plus 1096-1097
+Identifier 1098-1099
+Terminator 1136-1137
+Identifier 1141-1143
+ColonEq 1144-1146
+Identifier 1147-1148
+Amp 1149-1150
+Identifier 1151-1152
+Shl 1153-1155
+Identifier 1156-1157
+Terminator 1194-1195
+Identifier 1199-1201
+ColonEq 1202-1204
+Identifier 1205-1206
+Tilde 1207-1208
+Identifier 1209-1210
+Amp 1211-1212
+Identifier 1213-1214
+Terminator 1250-1251
+Identifier 1255-1257
+ColonEq 1258-1260
+Identifier 1261-1262
+Pipe 1263-1264
+Identifier 1265-1266
+Tilde 1267-1268
+Identifier 1269-1270
+Terminator 1305-1306
+Identifier 1310-1312
+ColonEq 1313-1315
+Identifier 1316-1317
+Lt 1318-1319
+Identifier 1320-1321
+EqEq 1322-1324
+KwTrue 1325-1329
+Terminator 1373-1374
+Identifier 1378-1380
+ColonEq 1381-1383
+Identifier 1384-1385
+EqEq 1386-1388
+Identifier 1389-1390
+NotEq 1391-1393
+KwFalse 1394-1399
+Terminator 1399-1400
+Identifier 1404-1406
+ColonEq 1407-1409
+Identifier 1410-1411
+Gt 1412-1413
+Identifier 1414-1415
+OrOr 1416-1418
+Identifier 1419-1420
+Lt 1421-1422
+Identifier 1423-1424
+AndAnd 1425-1427
+Identifier 1428-1429
+NotEq 1430-1432
+Identifier 1433-1434
+Terminator 1458-1459
+Identifier 1463-1465
+ColonEq 1466-1468
+Identifier 1469-1470
+Plus 1471-1472
+Identifier 1473-1474
+Lt 1475-1476
+Identifier 1477-1478
+Star 1479-1480
+Identifier 1481-1482
+Terminator 1528-1529
+Identifier 1533-1535
+ColonEq 1536-1538
+Identifier 1539-1540
+Pipe 1541-1542
+Identifier 1543-1544
+EqEq 1545-1547
+Identifier 1548-1549
+Terminator 1598-1599
+KwReturn 1603-1609
+Identifier 1610-1612
+Plus 1613-1614
+Identifier 1615-1617
+Plus 1618-1619
+Identifier 1620-1622
+Plus 1623-1624
+Identifier 1625-1627
+Plus 1628-1629
+Identifier 1630-1632
+Plus 1633-1634
+Identifier 1635-1637
+Plus 1638-1639
+Identifier 1640-1642
+Plus 1643-1644
+Identifier 1645-1647
+Plus 1648-1649
+Identifier 1650-1652
+Terminator 1652-1653
+RBrace 1653-1654
+Terminator 1654-1655
+Identifier 1656-1663
+ColonColon 1664-1666
+KwFn 1667-1669
+LParen 1669-1670
+Identifier 1670-1671
+Colon 1671-1672
+KwI32 1673-1676
+Comma 1676-1677
+Identifier 1678-1682
+Colon 1682-1683
+KwBool 1684-1688
+RParen 1688-1689
+Arrow 1690-1692
+KwI32 1693-1696
+LBrace 1697-1698
+Identifier 1703-1705
+ColonEq 1706-1708
+Minus 1709-1710
+Identifier 1710-1711
+Plus 1712-1713
+IntLit 1714-1715 1
+Terminator 1765-1766
+Identifier 1770-1772
+ColonEq 1773-1775
+Minus 1776-1777
+LParen 1777-1778
+Identifier 1778-1779
+Plus 1780-1781
+IntLit 1782-1783 1
+RParen 1783-1784
+Terminator 1784-1785
+Identifier 1789-1791
+ColonEq 1792-1794
+Bang 1795-1796
+Identifier 1796-1800
+OrOr 1801-1803
+Identifier 1804-1808
+Terminator 1808-1809
+Identifier 1813-1815
+ColonEq 1816-1818
+Tilde 1819-1820
+Identifier 1820-1821
+Amp 1822-1823
+IntLit 1824-1827 255
+Terminator 1827-1828
+Identifier 1832-1834
+ColonEq 1835-1837
+Minus 1838-1839
+Minus 1840-1841
+Identifier 1841-1842
+Terminator 1842-1843
+KwReturn 1847-1853
+Identifier 1854-1856
+Plus 1857-1858
+Identifier 1859-1861
+Plus 1862-1863
+Identifier 1864-1866
+Plus 1867-1868
+Identifier 1869-1871
+Terminator 1871-1872
+RBrace 1872-1873
+Terminator 1873-1874
+Identifier 1875-1884
+ColonColon 1885-1887
+KwFn 1888-1890
+LParen 1890-1891
+Identifier 1891-1892
+Colon 1892-1893
+Caret 1894-1895
+Identifier 1895-1900
+Comma 1900-1901
+Identifier 1902-1906
+Colon 1906-1907
+Caret 1908-1909
+KwI32 1909-1912
+RParen 1912-1913
+Arrow 1914-1916
+KwI32 1917-1920
+LBrace 1921-1922
+Identifier 1927-1929
+ColonEq 1930-1932
+Identifier 1933-1934
+Caret 1934-1935
+Dot 1935-1936
+Identifier 1936-1937
+Plus 1938-1939
+Identifier 1940-1941
+Caret 1941-1942
+Dot 1942-1943
+Identifier 1943-1944
+Terminator 1944-1945
+Identifier 1949-1951
+ColonEq 1952-1954
+Identifier 1955-1959
+LBracket 1959-1960
+IntLit 1960-1961 0
+RBracket 1961-1962
+Plus 1963-1964
+Identifier 1965-1969
+LBracket 1969-1970
+IntLit 1970-1971 1
+RBracket 1971-1972
+Terminator 1972-1973
+Identifier 1977-1979
+ColonEq 1980-1982
+Identifier 1983-1986
+LParen 1986-1987
+Identifier 1987-1988
+Caret 1988-1989
+Dot 1989-1990
+Identifier 1990-1991
+Comma 1991-1992
+Identifier 1993-1994
+Caret 1994-1995
+Dot 1995-1996
+Identifier 1996-1997
+RParen 1997-1998
+Star 1999-2000
+IntLit 2001-2002 2
+Terminator 2002-2003
+Identifier 2007-2009
+ColonEq 2010-2012
+Identifier 2013-2016
+LParen 2016-2017
+Identifier 2017-2020
+LParen 2020-2021
+IntLit 2021-2022 1
+Comma 2022-2023
+IntLit 2024-2025 2
+RParen 2025-2026
+Comma 2026-2027
+Identifier 2028-2031
+LParen 2031-2032
+IntLit 2032-2033 3
+Comma 2033-2034
+IntLit 2035-2036 4
+RParen 2036-2037
+RParen 2037-2038
+Terminator 2038-2039
+Identifier 2043-2045
+ColonEq 2046-2048
+Identifier 2049-2053
+LParen 2053-2054
+Identifier 2054-2055
+Caret 2055-2056
+Dot 2056-2057
+Identifier 2057-2058
+RParen 2058-2059
+Minus 2060-2061
+Identifier 2062-2066
+LParen 2066-2067
+Identifier 2067-2068
+Caret 2068-2069
+Dot 2069-2070
+Identifier 2070-2071
+RParen 2071-2072
+Terminator 2072-2073
+KwReturn 2077-2083
+Identifier 2084-2086
+Plus 2087-2088
+Identifier 2089-2091
+Plus 2092-2093
+Identifier 2094-2096
+Plus 2097-2098
+Identifier 2099-2101
+Plus 2102-2103
+Identifier 2104-2106
+Terminator 2106-2107
+RBrace 2107-2108
+Terminator 2108-2109
+Identifier 2110-2121
+ColonColon 2122-2124
+KwFn 2125-2127
+LParen 2127-2128
+Identifier 2128-2129
+Colon 2129-2130
+KwI32 2131-2134
+RParen 2134-2135
+Arrow 2136-2138
+KwI32 2139-2142
+LBrace 2143-2144
+Identifier 2149-2151
+ColonEq 2152-2154
+KwCast 2155-2159
+LParen 2159-2160
+KwI64 2160-2163
+Comma 2163-2164
+Identifier 2165-2166
+RParen 2166-2167
+Plus 2168-2169
+KwCast 2170-2174
+LParen 2174-2175
+KwI64 2175-2178
+Comma 2178-2179
+IntLit 2180-2181 1
+RParen 2181-2182
+Terminator 2182-2183
+Identifier 2187-2189
+ColonEq 2190-2192
+KwCast 2193-2197
+LParen 2197-2198
+KwUsize 2198-2203
+Comma 2203-2204
+IntLit 2205-2206 0
+RParen 2206-2207
+Plus 2208-2209
+KwSizeof 2210-2216
+LParen 2216-2217
+Identifier 2217-2222
+RParen 2222-2223
+Terminator 2223-2224
+Identifier 2228-2230
+ColonEq 2231-2233
+KwSizeof 2234-2240
+LParen 2240-2241
+Caret 2241-2242
+Identifier 2242-2247
+RParen 2247-2248
+Star 2249-2250
+IntLit 2251-2252 2
+Terminator 2252-2253
+Identifier 2257-2259
+ColonEq 2260-2262
+KwCast 2263-2267
+LParen 2267-2268
+KwI32 2268-2271
+Comma 2271-2272
+Identifier 2273-2275
+Plus 2276-2277
+Identifier 2278-2280
+RParen 2280-2281
+Terminator 2281-2282
+KwReturn 2286-2292
+Identifier 2293-2295
+Plus 2296-2297
+KwCast 2298-2302
+LParen 2302-2303
+KwI32 2303-2306
+Comma 2306-2307
+Identifier 2308-2310
+RParen 2310-2311
+Terminator 2311-2312
+RBrace 2312-2313
+Terminator 2313-2314
+Identifier 2315-2323
+ColonColon 2324-2326
+KwFn 2327-2329
+LParen 2329-2330
+RParen 2330-2331
+Arrow 2332-2334
+KwI32 2335-2338
+LBrace 2339-2340
+Identifier 2345-2354
+ColonEq 2355-2357
+Identifier 2358-2363
+LBrace 2363-2364
+Identifier 2365-2366
+Colon 2366-2367
+IntLit 2368-2369 1
+Plus 2370-2371
+IntLit 2372-2373 2
+Comma 2373-2374
+Identifier 2375-2376
+Colon 2376-2377
+IntLit 2378-2379 3
+Star 2380-2381
+IntLit 2382-2383 4
+RBrace 2384-2385
+Terminator 2385-2386
+Identifier 2390-2396
+ColonEq 2397-2399
+Identifier 2400-2405
+LBrace 2405-2406
+Identifier 2407-2408
+Colon 2408-2409
+Identifier 2410-2413
+LParen 2413-2414
+IntLit 2414-2415 1
+Comma 2415-2416
+IntLit 2417-2418 2
+RParen 2418-2419
+Comma 2419-2420
+Identifier 2421-2422
+Colon 2422-2423
+Minus 2424-2425
+IntLit 2425-2426 5
+RBrace 2427-2428
+Terminator 2428-2429
+Identifier 2433-2438
+ColonEq 2439-2441
+Identifier 2442-2447
+LBrace 2447-2448
+RBrace 2448-2449
+Terminator 2449-2450
+Identifier 2454-2458
+ColonEq 2459-2461
+StringLit 2462-2492 "escapes: \n \t \\ \" \0 A"
+Terminator 2492-2493
+Identifier 2497-2499
+ColonEq 2500-2502
+CharLit 2503-2506 90
+Terminator 2506-2507
+Identifier 2511-2514
+ColonEq 2515-2517
+KwTrue 2518-2522
+Terminator 2522-2523
+KwReturn 2527-2533
+Identifier 2534-2543
+Dot 2543-2544
+Identifier 2544-2545
+Plus 2546-2547
+Identifier 2548-2554
+Dot 2554-2555
+Identifier 2555-2556
+Plus 2557-2558
+Identifier 2559-2564
+Dot 2564-2565
+Identifier 2565-2566
+Plus 2567-2568
+KwCast 2569-2573
+LParen 2573-2574
+KwI32 2574-2577
+Comma 2577-2578
+Identifier 2579-2581
+RParen 2581-2582
+Plus 2583-2584
+KwCast 2585-2589
+LParen 2589-2590
+KwI32 2590-2593
+Comma 2593-2594
+Identifier 2595-2598
+RParen 2598-2599
+Terminator 2599-2600
+RBrace 2600-2601
+Terminator 2601-2602
+Identifier 2603-2610
+ColonColon 2611-2613
+KwFn 2614-2616
+LParen 2616-2617
+Identifier 2617-2618
+Colon 2618-2619
+KwI32 2620-2623
+Comma 2623-2624
+Identifier 2625-2626
+Colon 2626-2627
+Identifier 2628-2633
+RParen 2633-2634
+Arrow 2635-2637
+KwI32 2638-2641
+LBrace 2642-2643
+Identifier 2648-2653
+ColonEq 2654-2656
+IntLit 2657-2658 0
+Terminator 2658-2659
+KwIf 2664-2666
+Identifier 2667-2668
+Gt 2669-2670
+IntLit 2671-2672 0
+AndAnd 2673-2675
+Identifier 2676-2677
+Lt 2678-2679
+IntLit 2680-2682 10
+LBrace 2683-2684
+Identifier 2693-2698
+PlusEq 2699-2701
+IntLit 2702-2703 1
+Terminator 2703-2704
+RBrace 2708-2709
+KwElse 2710-2714
+KwIf 2715-2717
+Identifier 2718-2719
+EqEq 2720-2722
+IntLit 2723-2724 0
+LBrace 2725-2726
+Identifier 2735-2740
+MinusEq 2741-2743
+IntLit 2744-2745 1
+Terminator 2745-2746
+RBrace 2750-2751
+KwElse 2752-2756
+LBrace 2757-2758
+Identifier 2767-2772
+Assign 2773-2774
+Identifier 2775-2776
+Star 2777-2778
+IntLit 2779-2780 2
+Terminator 2780-2781
+RBrace 2785-2786
+Terminator 2786-2787
+KwWhile 2792-2797
+Identifier 2798-2803
+Lt 2804-2805
+IntLit 2806-2809 100
+LBrace 2810-2811
+Identifier 2820-2825
+PlusEq 2826-2828
+Identifier 2829-2830
+Plus 2831-2832
+IntLit 2833-2834 1
+Terminator 2834-2835
+KwIf 2843-2845
+Identifier 2846-2851
+Gt 2852-2853
+IntLit 2854-2856 50
+LBrace 2857-2858
+KwBreak 2871-2876
+Terminator 2876-2877
+RBrace 2885-2886
+Terminator 2886-2887
+KwContinue 2895-2903
+Terminator 2903-2904
+RBrace 2908-2909
+Terminator 2909-2910
+KwFor 2915-2918
+Identifier 2919-2920
+KwIn 2921-2923
+IntLit 2924-2925 0
+DotDot 2925-2927
+IntLit 2927-2929 10
+LBrace 2930-2931
+Identifier 2940-2945
+PlusEq 2946-2948
+Identifier 2949-2950
+Star 2951-2952
+IntLit 2953-2954 2
+Terminator 2954-2955
+RBrace 2959-2960
+Terminator 2960-2961
+KwMatch 2966-2971
+Identifier 2972-2973
+LBrace 2974-2975
+Identifier 2984-2990
+LParen 2990-2991
+Identifier 2991-2992
+RParen 2992-2993
+Arrow 2994-2996
+LBrace 2997-2998
+Identifier 2999-3004
+PlusEq 3005-3007
+Identifier 3008-3009
+Star 3010-3011
+Identifier 3012-3013
+RBrace 3014-3015
+Terminator 3015-3016
+Identifier 3024-3028
+LParen 3028-3029
+Identifier 3029-3030
+Comma 3030-3031
+Identifier 3032-3033
+RParen 3033-3034
+Arrow 3035-3037
+LBrace 3038-3039
+Identifier 3040-3045
+PlusEq 3046-3048
+Identifier 3049-3050
+Star 3051-3052
+Identifier 3053-3054
+RBrace 3055-3056
+Terminator 3056-3057
+Identifier 3065-3070
+Arrow 3071-3073
+LBrace 3074-3075
+Identifier 3076-3081
+PlusEq 3082-3084
+IntLit 3085-3086 0
+RBrace 3087-3088
+Terminator 3088-3089
+RBrace 3093-3094
+Terminator 3094-3095
+KwMatch 3100-3105
+Identifier 3106-3107
+LBrace 3108-3109
+IntLit 3118-3119 0
+Arrow 3120-3122
+LBrace 3123-3124
+Identifier 3125-3130
+PlusEq 3131-3133
+IntLit 3134-3135 1
+RBrace 3136-3137
+Terminator 3137-3138
+IntLit 3146-3147 1
+Arrow 3148-3150
+LBrace 3151-3152
+Identifier 3153-3158
+PlusEq 3159-3161
+IntLit 3162-3163 2
+RBrace 3164-3165
+Terminator 3165-3166
+Identifier 3174-3175
+Arrow 3176-3178
+LBrace 3179-3180
+Identifier 3181-3186
+PlusEq 3187-3189
+IntLit 3190-3191 3
+RBrace 3192-3193
+Terminator 3193-3194
+RBrace 3198-3199
+Terminator 3199-3200
+KwReturn 3205-3211
+Identifier 3212-3217
+Terminator 3217-3218
+RBrace 3218-3219
+Terminator 3219-3220
+Identifier 3221-3226
+ColonColon 3227-3229
+KwFn 3230-3232
+LParen 3232-3233
+RParen 3233-3234
+LBrace 3235-3236
+Identifier 3241-3242
+Colon 3242-3243
+KwI32 3244-3247
+Terminator 3247-3248
+Identifier 3252-3253
+Colon 3253-3254
+Caret 3255-3256
+Caret 3256-3257
+Identifier 3257-3262
+Terminator 3262-3263
+Identifier 3267-3268
+Colon 3268-3269
+LBracket 3270-3271
+IntLit 3271-3272 4
+RBracket 3272-3273
+KwI32 3273-3276
+Terminator 3276-3277
+Identifier 3281-3282
+Colon 3282-3283
+LBracket 3284-3285
+IntLit 3285-3286 2
+RBracket 3286-3287
+LBracket 3287-3288
+IntLit 3288-3289 3
+RBracket 3289-3290
+KwU8 3290-3292
+Terminator 3292-3293
+Identifier 3297-3298
+Colon 3298-3299
+LBracket 3300-3301
+RBracket 3301-3302
+KwU8 3302-3304
+Terminator 3304-3305
+Identifier 3309-3310
+Colon 3310-3311
+Identifier 3312-3315
+Terminator 3315-3316
+Identifier 3320-3321
+Colon 3321-3322
+KwFn 3323-3325
+LParen 3325-3326
+KwI32 3326-3329
+Comma 3329-3330
+KwI32 3331-3334
+RParen 3334-3335
+Arrow 3336-3338
+KwI32 3339-3342
+Terminator 3342-3343
+Identifier 3347-3348
+Colon 3348-3349
+KwFn 3350-3352
+LParen 3352-3353
+RParen 3353-3354
+Terminator 3354-3355
+Identifier 3359-3360
+Colon 3360-3361
+Caret 3362-3363
+KwFn 3363-3365
+LParen 3365-3366
+KwI32 3366-3369
+RParen 3369-3370
+Arrow 3371-3373
+KwBool 3374-3378
+Terminator 3378-3379
+RBrace 3379-3380
+Terminator 3380-3381
+Eof 3381-3381
+=== ast
+(file (module corpus.expressions)
+  (struct Point
+    (field x (prim i32))
+    (field y (prim i32)))
+  (choice Shape
+    (case Circle (radius (prim i32)))
+    (case Rect (w (prim i32)) (h (prim i32)))
+    (case Empty))
+  (fn sink ((n (prim i32))) (prim i32)
+    (block
+      (return (ident n))))
+  (fn two ((a (prim i32)) (b (prim i32))) (prim i32)
+    (block
+      (return (bin add (ident a) (ident b)))))
+  (fn precedence ((a (prim i32)) (b (prim i32)) (c (prim i32)) (d (prim i32))) (prim i32)
+    (block
+      (var p1 _ (bin add (ident a) (bin mul (ident b) (ident c))))
+      (var p2 _ (bin add (bin mul (ident a) (ident b)) (ident c)))
+      (var p3 _ (bin sub (bin sub (ident a) (ident b)) (ident c)))
+      (var p4 _ (bin div (bin div (ident a) (ident b)) (ident c)))
+      (var p5 _ (bin add (bin sub (bin add (ident a) (ident b)) (ident c)) (ident d)))
+      (var p6 _ (bin shl (ident a) (bin add (ident b) (ident c))))
+      (var p7 _ (bin bitand (ident a) (bin shl (ident b) (ident c))))
+      (var p8 _ (bin bitxor (ident a) (bin bitand (ident b) (ident c))))
+      (var p9 _ (bin bitor (ident a) (bin bitxor (ident b) (ident c))))
+      (var q1 _ (bin eq (bin lt (ident a) (ident b)) (bool true)))
+      (var q2 _ (bin ne (bin eq (ident a) (ident b)) (bool false)))
+      (var q3 _ (bin logor (bin gt (ident a) (ident b)) (bin logand (bin lt (ident a) (ident c)) (bin ne (ident a) (ident d)))))
+      (var q4 _ (bin lt (bin add (ident a) (ident b)) (bin mul (ident c) (ident d))))
+      (var q5 _ (bin eq (bin bitor (ident a) (ident b)) (ident c)))
+      (return (bin add (bin add (bin add (bin add (bin add (bin add (bin add (bin add (ident p1) (ident p2)) (ident p3)) (ident p4)) (ident p5)) (ident p6)) (ident p7)) (ident p8)) (ident p9)))))
+  (fn unaries ((a (prim i32)) (flag (prim bool))) (prim i32)
+    (block
+      (var u1 _ (bin add (un neg (ident a)) (int 1)))
+      (var u2 _ (un neg (bin add (ident a) (int 1))))
+      (var u3 _ (bin logor (un not (ident flag)) (ident flag)))
+      (var u4 _ (bin bitand (un bitnot (ident a)) (int 255)))
+      (var u5 _ (un neg (un neg (ident a))))
+      (return (bin add (bin add (bin add (ident u1) (ident u2)) (ident u4)) (ident u5)))))
+  (fn postfixes ((p (ptr (named Point))) (grid (ptr (prim i32)))) (prim i32)
+    (block
+      (var f1 _ (bin add (field (deref (ident p)) x) (field (deref (ident p)) y)))
+      (var f2 _ (bin add (index (ident grid) (int 0)) (index (ident grid) (int 1))))
+      (var f3 _ (bin mul (call (ident two) (field (deref (ident p)) x) (field (deref (ident p)) y)) (int 2)))
+      (var f4 _ (call (ident two) (call (ident two) (int 1) (int 2)) (call (ident two) (int 3) (int 4))))
+      (var f5 _ (bin sub (call (ident sink) (field (deref (ident p)) x)) (call (ident sink) (field (deref (ident p)) y))))
+      (return (bin add (bin add (bin add (bin add (ident f1) (ident f2)) (ident f3)) (ident f4)) (ident f5)))))
+  (fn conversions ((n (prim i32))) (prim i32)
+    (block
+      (var c1 _ (bin add (cast (prim i64) (ident n)) (cast (prim i64) (int 1))))
+      (var c2 _ (bin add (cast (prim usize) (int 0)) (sizeof (named Point))))
+      (var c3 _ (bin mul (sizeof (ptr (named Point))) (int 2)))
+      (var c4 _ (cast (prim i32) (bin add (ident c2) (ident c3))))
+      (return (bin add (ident c4) (cast (prim i32) (ident c1))))))
+  (fn literals () (prim i32)
+    (block
+      (var composite _ (structlit Point (x (bin add (int 1) (int 2))) (y (bin mul (int 3) (int 4)))))
+      (var nested _ (structlit Point (x (call (ident two) (int 1) (int 2))) (y (un neg (int 5)))))
+      (var empty _ (structlit Point))
+      (var text _ (str "escapes: \n \t \\ \" \0 A"))
+      (var ch _ (char 90))
+      (var yes _ (bool true))
+      (return (bin add (bin add (bin add (bin add (field (ident composite) x) (field (ident nested) y)) (field (ident empty) x)) (cast (prim i32) (ident ch))) (cast (prim i32) (ident yes))))))
+  (fn control ((n (prim i32)) (s (named Shape))) (prim i32)
+    (block
+      (var total _ (int 0))
+      (if (bin logand (bin gt (ident n) (int 0)) (bin lt (ident n) (int 10)))
+        (block
+          (assign += (ident total) (int 1)))
+        (if (bin eq (ident n) (int 0))
+          (block
+            (assign -= (ident total) (int 1)))
+          (block
+            (assign = (ident total) (bin mul (ident n) (int 2))))))
+      (while (bin lt (ident total) (int 100))
+        (block
+          (assign += (ident total) (bin add (ident n) (int 1)))
+          (if (bin gt (ident total) (int 50))
+            (block
+              (break)))
+          (continue)))
+      (for i (int 0) (int 10)
+        (block
+          (assign += (ident total) (bin mul (ident i) (int 2)))))
+      (match (ident s)
+        (arm (pat case Circle (r))
+          (block
+            (assign += (ident total) (bin mul (ident r) (ident r)))))
+        (arm (pat case Rect (w h))
+          (block
+            (assign += (ident total) (bin mul (ident w) (ident h)))))
+        (arm (pat case Empty)
+          (block
+            (assign += (ident total) (int 0)))))
+      (match (ident n)
+        (arm (pat int 0)
+          (block
+            (assign += (ident total) (int 1))))
+        (arm (pat int 1)
+          (block
+            (assign += (ident total) (int 2))))
+        (arm (pat _)
+          (block
+            (assign += (ident total) (int 3)))))
+      (return (ident total))))
+  (fn types () _
+    (block
+      (var a (prim i32) _)
+      (var b (ptr (ptr (named Point))) _)
+      (var c (array (int 4) (prim i32)) _)
+      (var d (array (int 2) (array (int 3) (prim u8))) _)
+      (var e (slice (prim u8)) _)
+      (var f (named str) _)
+      (var g (fnty ((prim i32) (prim i32)) (prim i32)) _)
+      (var h (fnty () _) _)
+      (var i (ptr (fnty ((prim i32)) (prim bool))) _))))
+=== types
+D Point Point
+F x i32
+F y i32
+D Shape Shape
+C Circle
+F radius i32
+C Rect
+F w i32
+F h i32
+C Empty
+D sink fn(i32) -> i32
+V n i32
+E 690-691 i32
+D two fn(i32, i32) -> i32
+V a i32
+V b i32
+E 741-746 i32
+E 741-742 i32
+E 745-746 i32
+D precedence fn(i32, i32, i32, i32) -> i32
+V a i32
+V b i32
+V c i32
+V d i32
+V p1 i32
+E 881-890 i32
+E 881-882 i32
+E 885-890 i32
+E 885-886 i32
+E 889-890 i32
+V p2 i32
+E 937-946 i32
+E 937-942 i32
+E 937-938 i32
+E 941-942 i32
+E 945-946 i32
+V p3 i32
+E 993-1002 i32
+E 993-998 i32
+E 993-994 i32
+E 997-998 i32
+E 1001-1002 i32
+V p4 i32
+E 1045-1054 i32
+E 1045-1050 i32
+E 1045-1046 i32
+E 1049-1050 i32
+E 1053-1054 i32
+V p5 i32
+E 1065-1078 i32
+E 1065-1074 i32
+E 1065-1070 i32
+E 1065-1066 i32
+E 1069-1070 i32
+E 1073-1074 i32
+E 1077-1078 i32
+V p6 i32
+E 1089-1099 i32
+E 1089-1090 i32
+E 1094-1099 i32
+E 1094-1095 i32
+E 1098-1099 i32
+V p7 i32
+E 1147-1157 i32
+E 1147-1148 i32
+E 1151-1157 i32
+E 1151-1152 i32
+E 1156-1157 i32
+V p8 i32
+E 1205-1214 i32
+E 1205-1206 i32
+E 1209-1214 i32
+E 1209-1210 i32
+E 1213-1214 i32
+V p9 i32
+E 1261-1270 i32
+E 1261-1262 i32
+E 1265-1270 i32
+E 1265-1266 i32
+E 1269-1270 i32
+V q1 bool
+E 1316-1329 bool
+E 1316-1321 bool
+E 1316-1317 i32
+E 1320-1321 i32
+E 1325-1329 bool
+V q2 bool
+E 1384-1399 bool
+E 1384-1390 bool
+E 1384-1385 i32
+E 1389-1390 i32
+E 1394-1399 bool
+V q3 bool
+E 1410-1434 bool
+E 1410-1415 bool
+E 1410-1411 i32
+E 1414-1415 i32
+E 1419-1434 bool
+E 1419-1424 bool
+E 1419-1420 i32
+E 1423-1424 i32
+E 1428-1434 bool
+E 1428-1429 i32
+E 1433-1434 i32
+V q4 bool
+E 1469-1482 bool
+E 1469-1474 i32
+E 1469-1470 i32
+E 1473-1474 i32
+E 1477-1482 i32
+E 1477-1478 i32
+E 1481-1482 i32
+V q5 bool
+E 1539-1549 bool
+E 1539-1544 i32
+E 1539-1540 i32
+E 1543-1544 i32
+E 1548-1549 i32
+E 1610-1652 i32
+E 1610-1647 i32
+E 1610-1642 i32
+E 1610-1637 i32
+E 1610-1632 i32
+E 1610-1627 i32
+E 1610-1622 i32
+E 1610-1617 i32
+E 1610-1612 i32
+E 1615-1617 i32
+E 1620-1622 i32
+E 1625-1627 i32
+E 1630-1632 i32
+E 1635-1637 i32
+E 1640-1642 i32
+E 1645-1647 i32
+E 1650-1652 i32
+D unaries fn(i32, bool) -> i32
+V a i32
+V flag bool
+V u1 i32
+E 1709-1715 i32
+E 1709-1711 i32
+E 1710-1711 i32
+E 1714-1715 i32
+V u2 i32
+E 1776-1783 i32
+E 1778-1783 i32
+E 1778-1779 i32
+E 1782-1783 i32
+V u3 bool
+E 1795-1808 bool
+E 1795-1800 bool
+E 1796-1800 bool
+E 1804-1808 bool
+V u4 i32
+E 1819-1827 i32
+E 1819-1821 i32
+E 1820-1821 i32
+E 1824-1827 i32
+V u5 i32
+E 1838-1842 i32
+E 1840-1842 i32
+E 1841-1842 i32
+E 1854-1871 i32
+E 1854-1866 i32
+E 1854-1861 i32
+E 1854-1856 i32
+E 1859-1861 i32
+E 1864-1866 i32
+E 1869-1871 i32
+D postfixes fn(^Point, ^i32) -> i32
+V p ^Point
+V grid ^i32
+V f1 i32
+E 1933-1944 i32
+E 1933-1937 i32
+E 1933-1935 Point
+E 1933-1934 ^Point
+E 1940-1944 i32
+E 1940-1942 Point
+E 1940-1941 ^Point
+V f2 i32
+E 1955-1972 i32
+E 1955-1962 i32
+E 1955-1959 ^i32
+E 1960-1961 usize
+E 1965-1972 i32
+E 1965-1969 ^i32
+E 1970-1971 usize
+V f3 i32
+E 1983-2002 i32
+E 1983-1998 i32
+E 1983-1986 fn(i32, i32) -> i32
+E 1987-1991 i32
+E 1987-1989 Point
+E 1987-1988 ^Point
+E 1993-1997 i32
+E 1993-1995 Point
+E 1993-1994 ^Point
+E 2001-2002 i32
+V f4 i32
+E 2013-2038 i32
+E 2013-2016 fn(i32, i32) -> i32
+E 2017-2026 i32
+E 2017-2020 fn(i32, i32) -> i32
+E 2021-2022 i32
+E 2024-2025 i32
+E 2028-2037 i32
+E 2028-2031 fn(i32, i32) -> i32
+E 2032-2033 i32
+E 2035-2036 i32
+V f5 i32
+E 2049-2072 i32
+E 2049-2059 i32
+E 2049-2053 fn(i32) -> i32
+E 2054-2058 i32
+E 2054-2056 Point
+E 2054-2055 ^Point
+E 2062-2072 i32
+E 2062-2066 fn(i32) -> i32
+E 2067-2071 i32
+E 2067-2069 Point
+E 2067-2068 ^Point
+E 2084-2106 i32
+E 2084-2101 i32
+E 2084-2096 i32
+E 2084-2091 i32
+E 2084-2086 i32
+E 2089-2091 i32
+E 2094-2096 i32
+E 2099-2101 i32
+E 2104-2106 i32
+D conversions fn(i32) -> i32
+V n i32
+V c1 i64
+E 2155-2182 i64
+E 2155-2167 i64
+E 2165-2166 i32
+E 2170-2182 i64
+E 2180-2181 i32
+V c2 usize
+E 2193-2223 usize
+E 2193-2207 usize
+E 2205-2206 i32
+E 2210-2223 usize
+V c3 usize
+E 2234-2252 usize
+E 2234-2248 usize
+E 2251-2252 usize
+V c4 i32
+E 2263-2281 i32
+E 2273-2280 usize
+E 2273-2275 usize
+E 2278-2280 usize
+E 2293-2311 i32
+E 2293-2295 i32
+E 2298-2311 i32
+E 2308-2310 i64
+D literals fn() -> i32
+V composite Point
+E 2358-2385 Point
+E 2368-2373 i32
+E 2368-2369 i32
+E 2372-2373 i32
+E 2378-2383 i32
+E 2378-2379 i32
+E 2382-2383 i32
+V nested Point
+E 2400-2428 Point
+E 2410-2419 i32
+E 2410-2413 fn(i32, i32) -> i32
+E 2414-2415 i32
+E 2417-2418 i32
+E 2424-2426 i32
+E 2425-2426 i32
+V empty Point
+E 2442-2449 Point
+V text []u8
+E 2462-2492 []u8
+V ch u8
+E 2503-2506 u8
+V yes bool
+E 2518-2522 bool
+E 2534-2599 i32
+E 2534-2582 i32
+E 2534-2566 i32
+E 2534-2556 i32
+E 2534-2545 i32
+E 2534-2543 Point
+E 2548-2556 i32
+E 2548-2554 Point
+E 2559-2566 i32
+E 2559-2564 Point
+E 2569-2582 i32
+E 2579-2581 u8
+E 2585-2599 i32
+E 2595-2598 bool
+D control fn(i32, Shape) -> i32
+V n i32
+V s Shape
+V total i32
+E 2657-2658 i32
+E 2667-2682 bool
+E 2667-2672 bool
+E 2667-2668 i32
+E 2671-2672 i32
+E 2676-2682 bool
+E 2676-2677 i32
+E 2680-2682 i32
+E 2693-2698 i32
+E 2702-2703 i32
+E 2718-2724 bool
+E 2718-2719 i32
+E 2723-2724 i32
+E 2735-2740 i32
+E 2744-2745 i32
+E 2767-2772 i32
+E 2775-2780 i32
+E 2775-2776 i32
+E 2779-2780 i32
+E 2798-2809 bool
+E 2798-2803 i32
+E 2806-2809 i32
+E 2820-2825 i32
+E 2829-2834 i32
+E 2829-2830 i32
+E 2833-2834 i32
+E 2846-2856 bool
+E 2846-2851 i32
+E 2854-2856 i32
+V i i32
+E 2924-2925 i32
+E 2927-2929 i32
+E 2940-2945 i32
+E 2949-2954 i32
+E 2949-2950 i32
+E 2953-2954 i32
+E 2972-2973 Shape
+V r i32
+E 2999-3004 i32
+E 3008-3013 i32
+E 3008-3009 i32
+E 3012-3013 i32
+V w i32
+V h i32
+E 3040-3045 i32
+E 3049-3054 i32
+E 3049-3050 i32
+E 3053-3054 i32
+E 3076-3081 i32
+E 3085-3086 i32
+E 3106-3107 i32
+E 3125-3130 i32
+E 3134-3135 i32
+E 3153-3158 i32
+E 3162-3163 i32
+E 3181-3186 i32
+E 3190-3191 i32
+E 3212-3217 i32
+D types fn()
+V a i32
+V b ^^Point
+V c [4]i32
+V d [2][3]u8
+V e []u8
+V f []u8
+V g fn(i32, i32) -> i32
+V h fn()
+V i ^fn(i32) -> bool
+=== mir -g
+module corpus.expressions
+file f1 "expressions.anv" 26 1 73 75 47 2 78 79 74 72 1 18 11 11 2 1 18 24 25 10 2 1 28 13 2 1 35 17 2 1 63 58 56 56 52 20 24 58 58 56 55 68 26 59 70 70 54 2 1 43 67 19 24 19 15 29 2 1 48 22 28 30 36 34 34 2 1 35 38 41 29 29 30 2 1 26 45 43 21 43 14 16 77 2 1 41 15 1 25 19 23 19 13 22 6 1 24 23 24 18 10 17 6 1 21 23 6 1 14 40 41 32 6 1 14 28 28 28 6 1 17 2 1 16 11 15 14 16 12 11 27 12 24 2 0
+type @Point = struct { i32, i32 } !f1:528 x:550 y:561
+type @Shape = choice { Circle(i32), Rect(i32, i32), Empty() } !f1:571 Circle:593 radius:600 Rect:617 w:622 h:630 Empty:642
+type @Shape.Circle = struct { i32 }
+type @Shape.Rect = struct { i32, i32 }
+str s0 = "escapes: \n \x09 \\ \" \x00 A"
+fn @corpus.expressions.sink(i32) -> i32 { !f1:651
+  slot %0: i32 ; n (param) !662 677-693
+b0:
+  v1 = slotaddr %0 !690
+  v2 = load.i32 v1 !690
+  ret v2 !683
+}
+fn @corpus.expressions.two(i32, i32) -> i32 { !f1:695
+  slot %0: i32 ; a (param) !705 728-748
+  slot %1: i32 ; b (param) !713 728-748
+b0:
+  v1 = slotaddr %0 !741
+  v2 = load.i32 v1 !741
+  v3 = slotaddr %1 !745
+  v4 = load.i32 v3 !745
+  v5 = iadd.i32 v2, v4 !743
+  ret v5 !734
+}
+fn @corpus.expressions.precedence(i32, i32, i32, i32) -> i32 { !f1:813
+  slot %0: i32 ; a (param) !830 869-1654
+  slot %1: i32 ; b (param) !838 869-1654
+  slot %2: i32 ; c (param) !846 869-1654
+  slot %3: i32 ; d (param) !854 869-1654
+  slot %4: i32 ; p1 !875 869-1654
+  slot %5: i32 ; p2 !931 869-1654
+  slot %6: i32 ; p3 !987 869-1654
+  slot %7: i32 ; p4 !1039 869-1654
+  slot %8: i32 ; p5 !1059 869-1654
+  slot %9: i32 ; p6 !1083 869-1654
+  slot %10: i32 ; p7 !1141 869-1654
+  slot %11: i32 ; p8 !1199 869-1654
+  slot %12: i32 ; p9 !1255 869-1654
+  slot %13: bool ; q1 !1310 869-1654
+  slot %14: bool ; q2 !1378 869-1654
+  slot %15: bool ; q3 !1404 869-1654
+  slot %16: bool ; or.tmp
+  slot %17: bool ; and.tmp
+  slot %18: bool ; q4 !1463 869-1654
+  slot %19: bool ; q5 !1533 869-1654
+b0:
+  v1 = slotaddr %0 !881
+  v2 = load.i32 v1 !881
+  v3 = slotaddr %1 !885
+  v4 = load.i32 v3 !885
+  v5 = slotaddr %2 !889
+  v6 = load.i32 v5 !889
+  v7 = imul.i32 v4, v6 !887
+  v8 = iadd.i32 v2, v7 !883
+  v9 = slotaddr %4 !875
+  store v9, v8 !875
+  v10 = slotaddr %0 !937
+  v11 = load.i32 v10 !937
+  v12 = slotaddr %1 !941
+  v13 = load.i32 v12 !941
+  v14 = imul.i32 v11, v13 !939
+  v15 = slotaddr %2 !945
+  v16 = load.i32 v15 !945
+  v17 = iadd.i32 v14, v16 !943
+  v18 = slotaddr %5 !931
+  store v18, v17 !931
+  v19 = slotaddr %0 !993
+  v20 = load.i32 v19 !993
+  v21 = slotaddr %1 !997
+  v22 = load.i32 v21 !997
+  v23 = isub.i32 v20, v22 !995
+  v24 = slotaddr %2 !1001
+  v25 = load.i32 v24 !1001
+  v26 = isub.i32 v23, v25 !999
+  v27 = slotaddr %6 !987
+  store v27, v26 !987
+  v28 = slotaddr %0 !1045
+  v29 = load.i32 v28 !1045
+  v30 = slotaddr %1 !1049
+  v31 = load.i32 v30 !1049
+  v32 = sdiv.i32 v29, v31 !1047
+  v33 = slotaddr %2 !1053
+  v34 = load.i32 v33 !1053
+  v35 = sdiv.i32 v32, v34 !1051
+  v36 = slotaddr %7 !1039
+  store v36, v35 !1039
+  v37 = slotaddr %0 !1065
+  v38 = load.i32 v37 !1065
+  v39 = slotaddr %1 !1069
+  v40 = load.i32 v39 !1069
+  v41 = iadd.i32 v38, v40 !1067
+  v42 = slotaddr %2 !1073
+  v43 = load.i32 v42 !1073
+  v44 = isub.i32 v41, v43 !1071
+  v45 = slotaddr %3 !1077
+  v46 = load.i32 v45 !1077
+  v47 = iadd.i32 v44, v46 !1075
+  v48 = slotaddr %8 !1059
+  store v48, v47 !1059
+  v49 = slotaddr %0 !1089
+  v50 = load.i32 v49 !1089
+  v51 = slotaddr %1 !1094
+  v52 = load.i32 v51 !1094
+  v53 = slotaddr %2 !1098
+  v54 = load.i32 v53 !1098
+  v55 = iadd.i32 v52, v54 !1096
+  v56 = shl.i32 v50, v55 !1091
+  v57 = slotaddr %9 !1083
+  store v57, v56 !1083
+  v58 = slotaddr %0 !1147
+  v59 = load.i32 v58 !1147
+  v60 = slotaddr %1 !1151
+  v61 = load.i32 v60 !1151
+  v62 = slotaddr %2 !1156
+  v63 = load.i32 v62 !1156
+  v64 = shl.i32 v61, v63 !1153
+  v65 = and.i32 v59, v64 !1149
+  v66 = slotaddr %10 !1141
+  store v66, v65 !1141
+  v67 = slotaddr %0 !1205
+  v68 = load.i32 v67 !1205
+  v69 = slotaddr %1 !1209
+  v70 = load.i32 v69 !1209
+  v71 = slotaddr %2 !1213
+  v72 = load.i32 v71 !1213
+  v73 = and.i32 v70, v72 !1211
+  v74 = xor.i32 v68, v73 !1207
+  v75 = slotaddr %11 !1199
+  store v75, v74 !1199
+  v76 = slotaddr %0 !1261
+  v77 = load.i32 v76 !1261
+  v78 = slotaddr %1 !1265
+  v79 = load.i32 v78 !1265
+  v80 = slotaddr %2 !1269
+  v81 = load.i32 v80 !1269
+  v82 = xor.i32 v79, v81 !1267
+  v83 = or.i32 v77, v82 !1263
+  v84 = slotaddr %12 !1255
+  store v84, v83 !1255
+  v85 = slotaddr %0 !1316
+  v86 = load.i32 v85 !1316
+  v87 = slotaddr %1 !1320
+  v88 = load.i32 v87 !1320
+  v89 = icmp.slt v86, v88 !1318
+  v90 = const.bool 1 !1325
+  v91 = icmp.eq v89, v90 !1322
+  v92 = slotaddr %13 !1310
+  store v92, v91 !1310
+  v93 = slotaddr %0 !1384
+  v94 = load.i32 v93 !1384
+  v95 = slotaddr %1 !1389
+  v96 = load.i32 v95 !1389
+  v97 = icmp.eq v94, v96 !1386
+  v98 = const.bool 0 !1394
+  v99 = icmp.ne v97, v98 !1391
+  v100 = slotaddr %14 !1378
+  store v100, v99 !1378
+  v101 = slotaddr %0 !1410
+  v102 = load.i32 v101 !1410
+  v103 = slotaddr %1 !1414
+  v104 = load.i32 v103 !1414
+  v105 = icmp.sgt v102, v104 !1412
+  v106 = slotaddr %16 !1410
+  store v106, v105 !1410
+  condbr v105, b2, b1 !1410
+b1:
+  v107 = slotaddr %0 !1419
+  v108 = load.i32 v107 !1419
+  v109 = slotaddr %2 !1423
+  v110 = load.i32 v109 !1423
+  v111 = icmp.slt v108, v110 !1421
+  v112 = slotaddr %17 !1419
+  store v112, v111 !1419
+  condbr v111, b3, b4 !1419
+b2:
+  v122 = slotaddr %16 !1410
+  v123 = load.bool v122 !1410
+  v124 = slotaddr %15 !1404
+  store v124, v123 !1404
+  v125 = slotaddr %0 !1469
+  v126 = load.i32 v125 !1469
+  v127 = slotaddr %1 !1473
+  v128 = load.i32 v127 !1473
+  v129 = iadd.i32 v126, v128 !1471
+  v130 = slotaddr %2 !1477
+  v131 = load.i32 v130 !1477
+  v132 = slotaddr %3 !1481
+  v133 = load.i32 v132 !1481
+  v134 = imul.i32 v131, v133 !1479
+  v135 = icmp.slt v129, v134 !1475
+  v136 = slotaddr %18 !1463
+  store v136, v135 !1463
+  v137 = slotaddr %0 !1539
+  v138 = load.i32 v137 !1539
+  v139 = slotaddr %1 !1543
+  v140 = load.i32 v139 !1543
+  v141 = or.i32 v138, v140 !1541
+  v142 = slotaddr %2 !1548
+  v143 = load.i32 v142 !1548
+  v144 = icmp.eq v141, v143 !1545
+  v145 = slotaddr %19 !1533
+  store v145, v144 !1533
+  v146 = slotaddr %4 !1610
+  v147 = load.i32 v146 !1610
+  v148 = slotaddr %5 !1615
+  v149 = load.i32 v148 !1615
+  v150 = iadd.i32 v147, v149 !1613
+  v151 = slotaddr %6 !1620
+  v152 = load.i32 v151 !1620
+  v153 = iadd.i32 v150, v152 !1618
+  v154 = slotaddr %7 !1625
+  v155 = load.i32 v154 !1625
+  v156 = iadd.i32 v153, v155 !1623
+  v157 = slotaddr %8 !1630
+  v158 = load.i32 v157 !1630
+  v159 = iadd.i32 v156, v158 !1628
+  v160 = slotaddr %9 !1635
+  v161 = load.i32 v160 !1635
+  v162 = iadd.i32 v159, v161 !1633
+  v163 = slotaddr %10 !1640
+  v164 = load.i32 v163 !1640
+  v165 = iadd.i32 v162, v164 !1638
+  v166 = slotaddr %11 !1645
+  v167 = load.i32 v166 !1645
+  v168 = iadd.i32 v165, v167 !1643
+  v169 = slotaddr %12 !1650
+  v170 = load.i32 v169 !1650
+  v171 = iadd.i32 v168, v170 !1648
+  ret v171 !1603
+b3:
+  v113 = slotaddr %0 !1428
+  v114 = load.i32 v113 !1428
+  v115 = slotaddr %3 !1433
+  v116 = load.i32 v115 !1433
+  v117 = icmp.ne v114, v116 !1430
+  v118 = slotaddr %17 !1419
+  store v118, v117 !1419
+  br b4 !1419
+b4:
+  v119 = slotaddr %17 !1419
+  v120 = load.bool v119 !1419
+  v121 = slotaddr %16 !1410
+  store v121, v120 !1410
+  br b2 !1410
+}
+fn @corpus.expressions.unaries(i32, bool) -> i32 { !f1:1656
+  slot %0: i32 ; a (param) !1670 1697-1873
+  slot %1: bool ; flag (param) !1678 1697-1873
+  slot %2: i32 ; u1 !1703 1697-1873
+  slot %3: i32 ; u2 !1770 1697-1873
+  slot %4: bool ; u3 !1789 1697-1873
+  slot %5: bool ; or.tmp
+  slot %6: i32 ; u4 !1813 1697-1873
+  slot %7: i32 ; u5 !1832 1697-1873
+b0:
+  v1 = slotaddr %0 !1710
+  v2 = load.i32 v1 !1710
+  v3 = const.i32 0 !1709
+  v4 = isub.i32 v3, v2 !1709
+  v5 = const.i32 1 !1714
+  v6 = iadd.i32 v4, v5 !1712
+  v7 = slotaddr %2 !1703
+  store v7, v6 !1703
+  v8 = slotaddr %0 !1778
+  v9 = load.i32 v8 !1778
+  v10 = const.i32 1 !1782
+  v11 = iadd.i32 v9, v10 !1780
+  v12 = const.i32 0 !1776
+  v13 = isub.i32 v12, v11 !1776
+  v14 = slotaddr %3 !1770
+  store v14, v13 !1770
+  v15 = slotaddr %1 !1796
+  v16 = load.bool v15 !1796
+  v17 = const.bool 1 !1795
+  v18 = xor.bool v16, v17 !1795
+  v19 = slotaddr %5 !1795
+  store v19, v18 !1795
+  condbr v18, b2, b1 !1795
+b1:
+  v20 = slotaddr %1 !1804
+  v21 = load.bool v20 !1804
+  v22 = slotaddr %5 !1795
+  store v22, v21 !1795
+  br b2 !1795
+b2:
+  v23 = slotaddr %5 !1795
+  v24 = load.bool v23 !1795
+  v25 = slotaddr %4 !1789
+  store v25, v24 !1789
+  v26 = slotaddr %0 !1820
+  v27 = load.i32 v26 !1820
+  v28 = const.i32 18446744073709551615 !1819
+  v29 = xor.i32 v27, v28 !1819
+  v30 = const.i32 255 !1824
+  v31 = and.i32 v29, v30 !1822
+  v32 = slotaddr %6 !1813
+  store v32, v31 !1813
+  v33 = slotaddr %0 !1841
+  v34 = load.i32 v33 !1841
+  v35 = const.i32 0 !1840
+  v36 = isub.i32 v35, v34 !1840
+  v37 = const.i32 0 !1838
+  v38 = isub.i32 v37, v36 !1838
+  v39 = slotaddr %7 !1832
+  store v39, v38 !1832
+  v40 = slotaddr %2 !1854
+  v41 = load.i32 v40 !1854
+  v42 = slotaddr %3 !1859
+  v43 = load.i32 v42 !1859
+  v44 = iadd.i32 v41, v43 !1857
+  v45 = slotaddr %6 !1864
+  v46 = load.i32 v45 !1864
+  v47 = iadd.i32 v44, v46 !1862
+  v48 = slotaddr %7 !1869
+  v49 = load.i32 v48 !1869
+  v50 = iadd.i32 v47, v49 !1867
+  ret v50 !1847
+}
+fn @corpus.expressions.postfixes(^Point, ^i32) -> i32 { !f1:1875
+  slot %0: ^Point ; p (param) !1891 1921-2108
+  slot %1: ^i32 ; grid (param) !1902 1921-2108
+  slot %2: i32 ; f1 !1927 1921-2108
+  slot %3: i32 ; f2 !1949 1921-2108
+  slot %4: i32 ; f3 !1977 1921-2108
+  slot %5: i32 ; f4 !2007 1921-2108
+  slot %6: i32 ; f5 !2043 1921-2108
+b0:
+  v1 = slotaddr %0 !1933
+  v2 = load.^Point v1 !1933
+  v3 = fieldaddr v2, Point.0 !1936
+  v4 = load.i32 v3 !1933
+  v5 = slotaddr %0 !1940
+  v6 = load.^Point v5 !1940
+  v7 = fieldaddr v6, Point.1 !1943
+  v8 = load.i32 v7 !1940
+  v9 = iadd.i32 v4, v8 !1938
+  v10 = slotaddr %2 !1927
+  store v10, v9 !1927
+  v11 = slotaddr %1 !1955
+  v12 = load.^i32 v11 !1955
+  v13 = const.usize 0 !1960
+  v14 = ptradd.^i32 v12, v13 !1955
+  v15 = load.i32 v14 !1955
+  v16 = slotaddr %1 !1965
+  v17 = load.^i32 v16 !1965
+  v18 = const.usize 1 !1970
+  v19 = ptradd.^i32 v17, v18 !1965
+  v20 = load.i32 v19 !1965
+  v21 = iadd.i32 v15, v20 !1963
+  v22 = slotaddr %3 !1949
+  store v22, v21 !1949
+  v23 = slotaddr %0 !1987
+  v24 = load.^Point v23 !1987
+  v25 = fieldaddr v24, Point.0 !1990
+  v26 = load.i32 v25 !1987
+  v27 = slotaddr %0 !1993
+  v28 = load.^Point v27 !1993
+  v29 = fieldaddr v28, Point.1 !1996
+  v30 = load.i32 v29 !1993
+  v31 = call @corpus.expressions.two(v26, v30) !1983
+  v32 = const.i32 2 !2001
+  v33 = imul.i32 v31, v32 !1999
+  v34 = slotaddr %4 !1977
+  store v34, v33 !1977
+  v35 = const.i32 1 !2021
+  v36 = const.i32 2 !2024
+  v37 = call @corpus.expressions.two(v35, v36) !2017
+  v38 = const.i32 3 !2032
+  v39 = const.i32 4 !2035
+  v40 = call @corpus.expressions.two(v38, v39) !2028
+  v41 = call @corpus.expressions.two(v37, v40) !2013
+  v42 = slotaddr %5 !2007
+  store v42, v41 !2007
+  v43 = slotaddr %0 !2054
+  v44 = load.^Point v43 !2054
+  v45 = fieldaddr v44, Point.0 !2057
+  v46 = load.i32 v45 !2054
+  v47 = call @corpus.expressions.sink(v46) !2049
+  v48 = slotaddr %0 !2067
+  v49 = load.^Point v48 !2067
+  v50 = fieldaddr v49, Point.1 !2070
+  v51 = load.i32 v50 !2067
+  v52 = call @corpus.expressions.sink(v51) !2062
+  v53 = isub.i32 v47, v52 !2060
+  v54 = slotaddr %6 !2043
+  store v54, v53 !2043
+  v55 = slotaddr %2 !2084
+  v56 = load.i32 v55 !2084
+  v57 = slotaddr %3 !2089
+  v58 = load.i32 v57 !2089
+  v59 = iadd.i32 v56, v58 !2087
+  v60 = slotaddr %4 !2094
+  v61 = load.i32 v60 !2094
+  v62 = iadd.i32 v59, v61 !2092
+  v63 = slotaddr %5 !2099
+  v64 = load.i32 v63 !2099
+  v65 = iadd.i32 v62, v64 !2097
+  v66 = slotaddr %6 !2104
+  v67 = load.i32 v66 !2104
+  v68 = iadd.i32 v65, v67 !2102
+  ret v68 !2077
+}
+fn @corpus.expressions.conversions(i32) -> i32 { !f1:2110
+  slot %0: i32 ; n (param) !2128 2143-2313
+  slot %1: i64 ; c1 !2149 2143-2313
+  slot %2: usize ; c2 !2187 2143-2313
+  slot %3: usize ; c3 !2228 2143-2313
+  slot %4: i32 ; c4 !2257 2143-2313
+b0:
+  v1 = slotaddr %0 !2165
+  v2 = load.i32 v1 !2165
+  v3 = cast.int.i64 v2, i32 !2155
+  v4 = const.i32 1 !2180
+  v5 = cast.int.i64 v4, i32 !2170
+  v6 = iadd.i64 v3, v5 !2168
+  v7 = slotaddr %1 !2149
+  store v7, v6 !2149
+  v8 = const.i32 0 !2205
+  v9 = cast.int.usize v8, i32 !2193
+  v10 = sizeof Point !2210
+  v11 = iadd.usize v9, v10 !2208
+  v12 = slotaddr %2 !2187
+  store v12, v11 !2187
+  v13 = sizeof ^Point !2234
+  v14 = const.usize 2 !2251
+  v15 = imul.usize v13, v14 !2249
+  v16 = slotaddr %3 !2228
+  store v16, v15 !2228
+  v17 = slotaddr %2 !2273
+  v18 = load.usize v17 !2273
+  v19 = slotaddr %3 !2278
+  v20 = load.usize v19 !2278
+  v21 = iadd.usize v18, v20 !2276
+  v22 = cast.int.i32 v21, usize !2263
+  v23 = slotaddr %4 !2257
+  store v23, v22 !2257
+  v24 = slotaddr %4 !2293
+  v25 = load.i32 v24 !2293
+  v26 = slotaddr %1 !2308
+  v27 = load.i64 v26 !2308
+  v28 = cast.int.i32 v27, i64 !2298
+  v29 = iadd.i32 v25, v28 !2296
+  ret v29 !2286
+}
+fn @corpus.expressions.literals() -> i32 { !f1:2315
+  slot %0: Point ; composite !2345 2339-2601
+  slot %1: Point ; lit.tmp
+  slot %2: Point ; nested !2390 2339-2601
+  slot %3: Point ; lit.tmp
+  slot %4: Point ; empty !2433 2339-2601
+  slot %5: Point ; lit.tmp
+  slot %6: []u8 ; text !2454 2339-2601
+  slot %7: []u8 ; str.tmp
+  slot %8: u8 ; ch !2497 2339-2601
+  slot %9: bool ; yes !2511 2339-2601
+b0:
+  v1 = slotaddr %1 !2358
+  memzero.Point v1 !2358
+  v2 = fieldaddr v1, Point.0 !2365
+  v3 = const.i32 1 !2368
+  v4 = const.i32 2 !2372
+  v5 = iadd.i32 v3, v4 !2370
+  store v2, v5 !2365
+  v6 = fieldaddr v1, Point.1 !2375
+  v7 = const.i32 3 !2378
+  v8 = const.i32 4 !2382
+  v9 = imul.i32 v7, v8 !2380
+  store v6, v9 !2375
+  v10 = slotaddr %0 !2345
+  memcopy.Point v10, v1 !2345
+  v11 = slotaddr %3 !2400
+  memzero.Point v11 !2400
+  v12 = fieldaddr v11, Point.0 !2407
+  v13 = const.i32 1 !2414
+  v14 = const.i32 2 !2417
+  v15 = call @corpus.expressions.two(v13, v14) !2410
+  store v12, v15 !2407
+  v16 = fieldaddr v11, Point.1 !2421
+  v17 = const.i32 5 !2425
+  v18 = const.i32 0 !2424
+  v19 = isub.i32 v18, v17 !2424
+  store v16, v19 !2421
+  v20 = slotaddr %2 !2390
+  memcopy.Point v20, v11 !2390
+  v21 = slotaddr %5 !2442
+  memzero.Point v21 !2442
+  v22 = slotaddr %4 !2433
+  memcopy.Point v22, v21 !2433
+  v23 = str s0 !2462
+  v24 = slotaddr %7 !2462
+  v25 = fieldaddr v24, []u8.0 !2462
+  store v25, v23 !2462
+  v26 = fieldaddr v24, []u8.1 !2462
+  v27 = const.usize 20 !2462
+  store v26, v27 !2462
+  v28 = slotaddr %6 !2454
+  memcopy.[]u8 v28, v24 !2454
+  v29 = const.u8 90 !2503
+  v30 = slotaddr %8 !2497
+  store v30, v29 !2497
+  v31 = const.bool 1 !2518
+  v32 = slotaddr %9 !2511
+  store v32, v31 !2511
+  v33 = slotaddr %0 !2534
+  v34 = fieldaddr v33, Point.0 !2544
+  v35 = load.i32 v34 !2534
+  v36 = slotaddr %2 !2548
+  v37 = fieldaddr v36, Point.1 !2555
+  v38 = load.i32 v37 !2548
+  v39 = iadd.i32 v35, v38 !2546
+  v40 = slotaddr %4 !2559
+  v41 = fieldaddr v40, Point.0 !2565
+  v42 = load.i32 v41 !2559
+  v43 = iadd.i32 v39, v42 !2557
+  v44 = slotaddr %8 !2579
+  v45 = load.u8 v44 !2579
+  v46 = cast.int.i32 v45, u8 !2569
+  v47 = iadd.i32 v43, v46 !2567
+  v48 = slotaddr %9 !2595
+  v49 = load.bool v48 !2595
+  v50 = cast.boolext.i32 v49 !2585
+  v51 = iadd.i32 v47, v50 !2583
+  ret v51 !2527
+}
+fn @corpus.expressions.control(i32, Shape) -> i32 { !f1:2603
+  slot %0: i32 ; n (param) !2617 2642-3219
+  slot %1: Shape ; s (param) !2625 2642-3219
+  slot %2: i32 ; total !2648 2642-3219
+  slot %3: bool ; and.tmp
+  slot %4: i32 ; i !2919 2915-2960
+  slot %5: i32 ; r !2984 2997-3015
+  slot %6: i32 ; w !3024 3038-3056
+  slot %7: i32 ; h !3024 3038-3056
+b0:
+  v1 = const.i32 0 !2657
+  v2 = slotaddr %2 !2648
+  store v2, v1 !2648
+  v3 = slotaddr %0 !2667
+  v4 = load.i32 v3 !2667
+  v5 = const.i32 0 !2671
+  v6 = icmp.sgt v4, v5 !2669
+  v7 = slotaddr %3 !2667
+  store v7, v6 !2667
+  condbr v6, b1, b2 !2667
+b1:
+  v8 = slotaddr %0 !2676
+  v9 = load.i32 v8 !2676
+  v10 = const.i32 10 !2680
+  v11 = icmp.slt v9, v10 !2678
+  v12 = slotaddr %3 !2667
+  store v12, v11 !2667
+  br b2 !2667
+b2:
+  v13 = slotaddr %3 !2667
+  v14 = load.bool v13 !2667
+  condbr v14, b3, b4 !2664
+b3:
+  v15 = slotaddr %2 !2693
+  v16 = load.i32 v15 !2699
+  v17 = const.i32 1 !2702
+  v18 = iadd.i32 v16, v17 !2699
+  store v15, v18 !2699
+  br b5 !2664
+b4:
+  v19 = slotaddr %0 !2718
+  v20 = load.i32 v19 !2718
+  v21 = const.i32 0 !2723
+  v22 = icmp.eq v20, v21 !2720
+  condbr v22, b6, b7 !2664
+b5:
+  br b9 !2792
+b6:
+  v23 = slotaddr %2 !2735
+  v24 = load.i32 v23 !2741
+  v25 = const.i32 1 !2744
+  v26 = isub.i32 v24, v25 !2741
+  store v23, v26 !2741
+  br b8 !2664
+b7:
+  v27 = slotaddr %2 !2767
+  v28 = slotaddr %0 !2775
+  v29 = load.i32 v28 !2775
+  v30 = const.i32 2 !2779
+  v31 = imul.i32 v29, v30 !2777
+  store v27, v31 !2773
+  br b8 !2664
+b8:
+  br b5 !2664
+b9:
+  v32 = slotaddr %2 !2798
+  v33 = load.i32 v32 !2798
+  v34 = const.i32 100 !2806
+  v35 = icmp.slt v33, v34 !2804
+  condbr v35, b10, b11 !2792
+b10:
+  v36 = slotaddr %2 !2820
+  v37 = load.i32 v36 !2826
+  v38 = slotaddr %0 !2829
+  v39 = load.i32 v38 !2829
+  v40 = const.i32 1 !2833
+  v41 = iadd.i32 v39, v40 !2831
+  v42 = iadd.i32 v37, v41 !2826
+  store v36, v42 !2826
+  v43 = slotaddr %2 !2846
+  v44 = load.i32 v43 !2846
+  v45 = const.i32 50 !2854
+  v46 = icmp.sgt v44, v45 !2852
+  condbr v46, b12, b13 !2843
+b11:
+  v47 = const.i32 0 !2924
+  v48 = slotaddr %4 !2919
+  store v48, v47 !2919
+  v49 = const.i32 10 !2927
+  br b14 !2915
+b12:
+  br b11 !2871
+b13:
+  br b9 !2895
+b14:
+  v50 = slotaddr %4 !2919
+  v51 = load.i32 v50 !2919
+  v52 = icmp.slt v51, v49 !2915
+  condbr v52, b15, b17 !2915
+b15:
+  v53 = slotaddr %2 !2940
+  v54 = load.i32 v53 !2946
+  v55 = slotaddr %4 !2949
+  v56 = load.i32 v55 !2949
+  v57 = const.i32 2 !2953
+  v58 = imul.i32 v56, v57 !2951
+  v59 = iadd.i32 v54, v58 !2946
+  store v53, v59 !2946
+  br b16 !2915
+b16:
+  v60 = slotaddr %4 !2919
+  v61 = load.i32 v60 !2919
+  v62 = const.i32 1 !2919
+  v63 = iadd.i32 v61, v62 !2919
+  store v60, v63 !2919
+  br b14 !2915
+b17:
+  v64 = slotaddr %1 !2972
+  v65 = fieldaddr v64, Shape.0 !2966
+  v66 = load.u32 v65 !2966
+  v67 = const.u32 0 !2984
+  v68 = icmp.eq v66, v67 !2984
+  condbr v68, b19, b20 !2984
+b18:
+  v104 = slotaddr %0 !3106
+  v105 = load.i32 v104 !3106
+  v106 = const.i32 0 !3118
+  v107 = icmp.eq v105, v106 !3118
+  condbr v107, b26, b27 !3118
+b19:
+  v69 = fieldaddr v64, Shape.1 !2984
+  v70 = fieldaddr v69, Shape.Circle.0 !2984
+  v71 = slotaddr %5 !2984
+  v72 = load.i32 v70 !2984
+  store v71, v72 !2984
+  v73 = slotaddr %2 !2999
+  v74 = load.i32 v73 !3005
+  v75 = slotaddr %5 !3008
+  v76 = load.i32 v75 !3008
+  v77 = slotaddr %5 !3012
+  v78 = load.i32 v77 !3012
+  v79 = imul.i32 v76, v78 !3010
+  v80 = iadd.i32 v74, v79 !3005
+  store v73, v80 !3005
+  br b18 !2966
+b20:
+  v81 = const.u32 1 !3024
+  v82 = icmp.eq v66, v81 !3024
+  condbr v82, b21, b22 !3024
+b21:
+  v83 = fieldaddr v64, Shape.1 !3024
+  v84 = fieldaddr v83, Shape.Rect.0 !3024
+  v85 = slotaddr %6 !3024
+  v86 = load.i32 v84 !3024
+  store v85, v86 !3024
+  v87 = fieldaddr v83, Shape.Rect.1 !3024
+  v88 = slotaddr %7 !3024
+  v89 = load.i32 v87 !3024
+  store v88, v89 !3024
+  v90 = slotaddr %2 !3040
+  v91 = load.i32 v90 !3046
+  v92 = slotaddr %6 !3049
+  v93 = load.i32 v92 !3049
+  v94 = slotaddr %7 !3053
+  v95 = load.i32 v94 !3053
+  v96 = imul.i32 v93, v95 !3051
+  v97 = iadd.i32 v91, v96 !3046
+  store v90, v97 !3046
+  br b18 !2966
+b22:
+  v98 = const.u32 2 !3065
+  v99 = icmp.eq v66, v98 !3065
+  condbr v99, b23, b24 !3065
+b23:
+  v100 = slotaddr %2 !3076
+  v101 = load.i32 v100 !3082
+  v102 = const.i32 0 !3085
+  v103 = iadd.i32 v101, v102 !3082
+  store v100, v103 !3082
+  br b18 !2966
+b24:
+  br b18 !2966
+b25:
+  v122 = slotaddr %2 !3212
+  v123 = load.i32 v122 !3212
+  ret v123 !3205
+b26:
+  v108 = slotaddr %2 !3125
+  v109 = load.i32 v108 !3131
+  v110 = const.i32 1 !3134
+  v111 = iadd.i32 v109, v110 !3131
+  store v108, v111 !3131
+  br b25 !3100
+b27:
+  v112 = const.i32 1 !3146
+  v113 = icmp.eq v105, v112 !3146
+  condbr v113, b28, b29 !3146
+b28:
+  v114 = slotaddr %2 !3153
+  v115 = load.i32 v114 !3159
+  v116 = const.i32 2 !3162
+  v117 = iadd.i32 v115, v116 !3159
+  store v114, v117 !3159
+  br b25 !3100
+b29:
+  br b30 !3174
+b30:
+  v118 = slotaddr %2 !3181
+  v119 = load.i32 v118 !3187
+  v120 = const.i32 3 !3190
+  v121 = iadd.i32 v119, v120 !3187
+  store v118, v121 !3187
+  br b25 !3100
+}
+fn @corpus.expressions.types() { !f1:3221
+  slot %0: i32 ; a !3241 3235-3380
+  slot %1: ^^Point ; b !3252 3235-3380
+  slot %2: [4]i32 ; c !3267 3235-3380
+  slot %3: [2][3]u8 ; d !3281 3235-3380
+  slot %4: []u8 ; e !3297 3235-3380
+  slot %5: []u8 ; f !3309 3235-3380
+  slot %6: fn(i32, i32) -> i32 ; g !3320 3235-3380
+  slot %7: fn() ; h !3347 3235-3380
+  slot %8: ^fn(i32) -> bool ; i !3359 3235-3380
+b0:
+  ret !3221
+}
+=== mir -g --checks
+module corpus.expressions
+file f1 "expressions.anv" 26 1 73 75 47 2 78 79 74 72 1 18 11 11 2 1 18 24 25 10 2 1 28 13 2 1 35 17 2 1 63 58 56 56 52 20 24 58 58 56 55 68 26 59 70 70 54 2 1 43 67 19 24 19 15 29 2 1 48 22 28 30 36 34 34 2 1 35 38 41 29 29 30 2 1 26 45 43 21 43 14 16 77 2 1 41 15 1 25 19 23 19 13 22 6 1 24 23 24 18 10 17 6 1 21 23 6 1 14 40 41 32 6 1 14 28 28 28 6 1 17 2 1 16 11 15 14 16 12 11 27 12 24 2 0
+type @Point = struct { i32, i32 } !f1:528 x:550 y:561
+type @Shape = choice { Circle(i32), Rect(i32, i32), Empty() } !f1:571 Circle:593 radius:600 Rect:617 w:622 h:630 Empty:642
+type @Shape.Circle = struct { i32 }
+type @Shape.Rect = struct { i32, i32 }
+str s0 = "corpus.expressions.sink"
+str s1 = "expressions.anv"
+str s2 = "corpus.expressions.two"
+str s3 = "corpus.expressions.precedence"
+str s4 = "corpus.expressions.unaries"
+str s5 = "corpus.expressions.postfixes"
+str s6 = "corpus.expressions.conversions"
+str s7 = "corpus.expressions.literals"
+str s8 = "escapes: \n \x09 \\ \" \x00 A"
+str s9 = "corpus.expressions.control"
+str s10 = "corpus.expressions.types"
+fn @corpus.expressions.sink(i32) -> i32 { !f1:651
+  slot %0: i32 ; n (param) !662 677-693
+  slot %1: Frame ; panic.frame
+b0:
+  v1 = slotaddr %1 !651
+  v2 = globaladdr @std.panic.top !651
+  v3 = load.^Frame v2 !651
+  v4 = fieldaddr v1, Frame.0 !651
+  store v4, v3 !651
+  v5 = str s0 !651
+  v6 = fieldaddr v1, Frame.1 !651
+  store v6, v5 !651
+  v7 = str s1 !651
+  v8 = fieldaddr v1, Frame.2 !651
+  store v8, v7 !651
+  v9 = globaladdr @std.panic.top !651
+  store v9, v1 !651
+  v10 = const.i32 24 !683
+  v11 = fieldaddr v1, Frame.3 !683
+  store v11, v10 !683
+  v12 = const.i32 5 !683
+  v13 = fieldaddr v1, Frame.4 !683
+  store v13, v12 !683
+  v14 = slotaddr %0 !690
+  v15 = load.i32 v14 !690
+  v16 = fieldaddr v1, Frame.0 !683
+  v17 = load.^Frame v16 !683
+  v18 = globaladdr @std.panic.top !683
+  store v18, v17 !683
+  ret v15 !683
+}
+fn @corpus.expressions.two(i32, i32) -> i32 { !f1:695
+  slot %0: i32 ; a (param) !705 728-748
+  slot %1: i32 ; b (param) !713 728-748
+  slot %2: Frame ; panic.frame
+b0:
+  v1 = slotaddr %2 !695
+  v2 = globaladdr @std.panic.top !695
+  v3 = load.^Frame v2 !695
+  v4 = fieldaddr v1, Frame.0 !695
+  store v4, v3 !695
+  v5 = str s2 !695
+  v6 = fieldaddr v1, Frame.1 !695
+  store v6, v5 !695
+  v7 = str s1 !695
+  v8 = fieldaddr v1, Frame.2 !695
+  store v8, v7 !695
+  v9 = globaladdr @std.panic.top !695
+  store v9, v1 !695
+  v10 = const.i32 28 !734
+  v11 = fieldaddr v1, Frame.3 !734
+  store v11, v10 !734
+  v12 = const.i32 5 !734
+  v13 = fieldaddr v1, Frame.4 !734
+  store v13, v12 !734
+  v14 = slotaddr %0 !741
+  v15 = load.i32 v14 !741
+  v16 = slotaddr %1 !745
+  v17 = load.i32 v16 !745
+  v18 = iadd.i32 v15, v17 !743
+  v19 = fieldaddr v1, Frame.0 !734
+  v20 = load.^Frame v19 !734
+  v21 = globaladdr @std.panic.top !734
+  store v21, v20 !734
+  ret v18 !734
+}
+fn @corpus.expressions.precedence(i32, i32, i32, i32) -> i32 { !f1:813
+  slot %0: i32 ; a (param) !830 869-1654
+  slot %1: i32 ; b (param) !838 869-1654
+  slot %2: i32 ; c (param) !846 869-1654
+  slot %3: i32 ; d (param) !854 869-1654
+  slot %4: Frame ; panic.frame
+  slot %5: i32 ; p1 !875 869-1654
+  slot %6: i32 ; p2 !931 869-1654
+  slot %7: i32 ; p3 !987 869-1654
+  slot %8: i32 ; p4 !1039 869-1654
+  slot %9: i32 ; p5 !1059 869-1654
+  slot %10: i32 ; p6 !1083 869-1654
+  slot %11: i32 ; p7 !1141 869-1654
+  slot %12: i32 ; p8 !1199 869-1654
+  slot %13: i32 ; p9 !1255 869-1654
+  slot %14: bool ; q1 !1310 869-1654
+  slot %15: bool ; q2 !1378 869-1654
+  slot %16: bool ; q3 !1404 869-1654
+  slot %17: bool ; or.tmp
+  slot %18: bool ; and.tmp
+  slot %19: bool ; q4 !1463 869-1654
+  slot %20: bool ; q5 !1533 869-1654
+b0:
+  v1 = slotaddr %4 !813
+  v2 = globaladdr @std.panic.top !813
+  v3 = load.^Frame v2 !813
+  v4 = fieldaddr v1, Frame.0 !813
+  store v4, v3 !813
+  v5 = str s3 !813
+  v6 = fieldaddr v1, Frame.1 !813
+  store v6, v5 !813
+  v7 = str s1 !813
+  v8 = fieldaddr v1, Frame.2 !813
+  store v8, v7 !813
+  v9 = globaladdr @std.panic.top !813
+  store v9, v1 !813
+  v10 = const.i32 33 !875
+  v11 = fieldaddr v1, Frame.3 !875
+  store v11, v10 !875
+  v12 = const.i32 5 !875
+  v13 = fieldaddr v1, Frame.4 !875
+  store v13, v12 !875
+  v14 = slotaddr %0 !881
+  v15 = load.i32 v14 !881
+  v16 = slotaddr %1 !885
+  v17 = load.i32 v16 !885
+  v18 = slotaddr %2 !889
+  v19 = load.i32 v18 !889
+  v20 = imul.i32 v17, v19 !887
+  v21 = iadd.i32 v15, v20 !883
+  v22 = slotaddr %5 !875
+  store v22, v21 !875
+  v23 = const.i32 34 !931
+  v24 = fieldaddr v1, Frame.3 !931
+  store v24, v23 !931
+  v25 = const.i32 5 !931
+  v26 = fieldaddr v1, Frame.4 !931
+  store v26, v25 !931
+  v27 = slotaddr %0 !937
+  v28 = load.i32 v27 !937
+  v29 = slotaddr %1 !941
+  v30 = load.i32 v29 !941
+  v31 = imul.i32 v28, v30 !939
+  v32 = slotaddr %2 !945
+  v33 = load.i32 v32 !945
+  v34 = iadd.i32 v31, v33 !943
+  v35 = slotaddr %6 !931
+  store v35, v34 !931
+  v36 = const.i32 35 !987
+  v37 = fieldaddr v1, Frame.3 !987
+  store v37, v36 !987
+  v38 = const.i32 5 !987
+  v39 = fieldaddr v1, Frame.4 !987
+  store v39, v38 !987
+  v40 = slotaddr %0 !993
+  v41 = load.i32 v40 !993
+  v42 = slotaddr %1 !997
+  v43 = load.i32 v42 !997
+  v44 = isub.i32 v41, v43 !995
+  v45 = slotaddr %2 !1001
+  v46 = load.i32 v45 !1001
+  v47 = isub.i32 v44, v46 !999
+  v48 = slotaddr %7 !987
+  store v48, v47 !987
+  v49 = const.i32 36 !1039
+  v50 = fieldaddr v1, Frame.3 !1039
+  store v50, v49 !1039
+  v51 = const.i32 5 !1039
+  v52 = fieldaddr v1, Frame.4 !1039
+  store v52, v51 !1039
+  v53 = slotaddr %0 !1045
+  v54 = load.i32 v53 !1045
+  v55 = slotaddr %1 !1049
+  v56 = load.i32 v55 !1049
+  v57 = const.i32 0 !1047
+  v58 = icmp.eq v56, v57 !1047
+  condbr v58, b1, b2 !1047
+b1:
+  v59 = const.i32 36 !1047
+  v60 = fieldaddr v1, Frame.3 !1047
+  store v60, v59 !1047
+  v61 = const.i32 13 !1047
+  v62 = fieldaddr v1, Frame.4 !1047
+  store v62, v61 !1047
+  call @std.panic.division_failed() !1047
+  unreachable !1047
+b2:
+  v63 = sdiv.i32 v54, v56 !1047
+  v64 = slotaddr %2 !1053
+  v65 = load.i32 v64 !1053
+  v66 = const.i32 0 !1051
+  v67 = icmp.eq v65, v66 !1051
+  condbr v67, b3, b4 !1051
+b3:
+  v68 = const.i32 36 !1051
+  v69 = fieldaddr v1, Frame.3 !1051
+  store v69, v68 !1051
+  v70 = const.i32 17 !1051
+  v71 = fieldaddr v1, Frame.4 !1051
+  store v71, v70 !1051
+  call @std.panic.division_failed() !1051
+  unreachable !1051
+b4:
+  v72 = sdiv.i32 v63, v65 !1051
+  v73 = slotaddr %8 !1039
+  store v73, v72 !1039
+  v74 = const.i32 37 !1059
+  v75 = fieldaddr v1, Frame.3 !1059
+  store v75, v74 !1059
+  v76 = const.i32 5 !1059
+  v77 = fieldaddr v1, Frame.4 !1059
+  store v77, v76 !1059
+  v78 = slotaddr %0 !1065
+  v79 = load.i32 v78 !1065
+  v80 = slotaddr %1 !1069
+  v81 = load.i32 v80 !1069
+  v82 = iadd.i32 v79, v81 !1067
+  v83 = slotaddr %2 !1073
+  v84 = load.i32 v83 !1073
+  v85 = isub.i32 v82, v84 !1071
+  v86 = slotaddr %3 !1077
+  v87 = load.i32 v86 !1077
+  v88 = iadd.i32 v85, v87 !1075
+  v89 = slotaddr %9 !1059
+  store v89, v88 !1059
+  v90 = const.i32 38 !1083
+  v91 = fieldaddr v1, Frame.3 !1083
+  store v91, v90 !1083
+  v92 = const.i32 5 !1083
+  v93 = fieldaddr v1, Frame.4 !1083
+  store v93, v92 !1083
+  v94 = slotaddr %0 !1089
+  v95 = load.i32 v94 !1089
+  v96 = slotaddr %1 !1094
+  v97 = load.i32 v96 !1094
+  v98 = slotaddr %2 !1098
+  v99 = load.i32 v98 !1098
+  v100 = iadd.i32 v97, v99 !1096
+  v101 = shl.i32 v95, v100 !1091
+  v102 = slotaddr %10 !1083
+  store v102, v101 !1083
+  v103 = const.i32 39 !1141
+  v104 = fieldaddr v1, Frame.3 !1141
+  store v104, v103 !1141
+  v105 = const.i32 5 !1141
+  v106 = fieldaddr v1, Frame.4 !1141
+  store v106, v105 !1141
+  v107 = slotaddr %0 !1147
+  v108 = load.i32 v107 !1147
+  v109 = slotaddr %1 !1151
+  v110 = load.i32 v109 !1151
+  v111 = slotaddr %2 !1156
+  v112 = load.i32 v111 !1156
+  v113 = shl.i32 v110, v112 !1153
+  v114 = and.i32 v108, v113 !1149
+  v115 = slotaddr %11 !1141
+  store v115, v114 !1141
+  v116 = const.i32 40 !1199
+  v117 = fieldaddr v1, Frame.3 !1199
+  store v117, v116 !1199
+  v118 = const.i32 5 !1199
+  v119 = fieldaddr v1, Frame.4 !1199
+  store v119, v118 !1199
+  v120 = slotaddr %0 !1205
+  v121 = load.i32 v120 !1205
+  v122 = slotaddr %1 !1209
+  v123 = load.i32 v122 !1209
+  v124 = slotaddr %2 !1213
+  v125 = load.i32 v124 !1213
+  v126 = and.i32 v123, v125 !1211
+  v127 = xor.i32 v121, v126 !1207
+  v128 = slotaddr %12 !1199
+  store v128, v127 !1199
+  v129 = const.i32 41 !1255
+  v130 = fieldaddr v1, Frame.3 !1255
+  store v130, v129 !1255
+  v131 = const.i32 5 !1255
+  v132 = fieldaddr v1, Frame.4 !1255
+  store v132, v131 !1255
+  v133 = slotaddr %0 !1261
+  v134 = load.i32 v133 !1261
+  v135 = slotaddr %1 !1265
+  v136 = load.i32 v135 !1265
+  v137 = slotaddr %2 !1269
+  v138 = load.i32 v137 !1269
+  v139 = xor.i32 v136, v138 !1267
+  v140 = or.i32 v134, v139 !1263
+  v141 = slotaddr %13 !1255
+  store v141, v140 !1255
+  v142 = const.i32 42 !1310
+  v143 = fieldaddr v1, Frame.3 !1310
+  store v143, v142 !1310
+  v144 = const.i32 5 !1310
+  v145 = fieldaddr v1, Frame.4 !1310
+  store v145, v144 !1310
+  v146 = slotaddr %0 !1316
+  v147 = load.i32 v146 !1316
+  v148 = slotaddr %1 !1320
+  v149 = load.i32 v148 !1320
+  v150 = icmp.slt v147, v149 !1318
+  v151 = const.bool 1 !1325
+  v152 = icmp.eq v150, v151 !1322
+  v153 = slotaddr %14 !1310
+  store v153, v152 !1310
+  v154 = const.i32 43 !1378
+  v155 = fieldaddr v1, Frame.3 !1378
+  store v155, v154 !1378
+  v156 = const.i32 5 !1378
+  v157 = fieldaddr v1, Frame.4 !1378
+  store v157, v156 !1378
+  v158 = slotaddr %0 !1384
+  v159 = load.i32 v158 !1384
+  v160 = slotaddr %1 !1389
+  v161 = load.i32 v160 !1389
+  v162 = icmp.eq v159, v161 !1386
+  v163 = const.bool 0 !1394
+  v164 = icmp.ne v162, v163 !1391
+  v165 = slotaddr %15 !1378
+  store v165, v164 !1378
+  v166 = const.i32 44 !1404
+  v167 = fieldaddr v1, Frame.3 !1404
+  store v167, v166 !1404
+  v168 = const.i32 5 !1404
+  v169 = fieldaddr v1, Frame.4 !1404
+  store v169, v168 !1404
+  v170 = slotaddr %0 !1410
+  v171 = load.i32 v170 !1410
+  v172 = slotaddr %1 !1414
+  v173 = load.i32 v172 !1414
+  v174 = icmp.sgt v171, v173 !1412
+  v175 = slotaddr %17 !1410
+  store v175, v174 !1410
+  condbr v174, b6, b5 !1410
+b5:
+  v176 = slotaddr %0 !1419
+  v177 = load.i32 v176 !1419
+  v178 = slotaddr %2 !1423
+  v179 = load.i32 v178 !1423
+  v180 = icmp.slt v177, v179 !1421
+  v181 = slotaddr %18 !1419
+  store v181, v180 !1419
+  condbr v180, b7, b8 !1419
+b6:
+  v191 = slotaddr %17 !1410
+  v192 = load.bool v191 !1410
+  v193 = slotaddr %16 !1404
+  store v193, v192 !1404
+  v194 = const.i32 45 !1463
+  v195 = fieldaddr v1, Frame.3 !1463
+  store v195, v194 !1463
+  v196 = const.i32 5 !1463
+  v197 = fieldaddr v1, Frame.4 !1463
+  store v197, v196 !1463
+  v198 = slotaddr %0 !1469
+  v199 = load.i32 v198 !1469
+  v200 = slotaddr %1 !1473
+  v201 = load.i32 v200 !1473
+  v202 = iadd.i32 v199, v201 !1471
+  v203 = slotaddr %2 !1477
+  v204 = load.i32 v203 !1477
+  v205 = slotaddr %3 !1481
+  v206 = load.i32 v205 !1481
+  v207 = imul.i32 v204, v206 !1479
+  v208 = icmp.slt v202, v207 !1475
+  v209 = slotaddr %19 !1463
+  store v209, v208 !1463
+  v210 = const.i32 46 !1533
+  v211 = fieldaddr v1, Frame.3 !1533
+  store v211, v210 !1533
+  v212 = const.i32 5 !1533
+  v213 = fieldaddr v1, Frame.4 !1533
+  store v213, v212 !1533
+  v214 = slotaddr %0 !1539
+  v215 = load.i32 v214 !1539
+  v216 = slotaddr %1 !1543
+  v217 = load.i32 v216 !1543
+  v218 = or.i32 v215, v217 !1541
+  v219 = slotaddr %2 !1548
+  v220 = load.i32 v219 !1548
+  v221 = icmp.eq v218, v220 !1545
+  v222 = slotaddr %20 !1533
+  store v222, v221 !1533
+  v223 = const.i32 47 !1603
+  v224 = fieldaddr v1, Frame.3 !1603
+  store v224, v223 !1603
+  v225 = const.i32 5 !1603
+  v226 = fieldaddr v1, Frame.4 !1603
+  store v226, v225 !1603
+  v227 = slotaddr %5 !1610
+  v228 = load.i32 v227 !1610
+  v229 = slotaddr %6 !1615
+  v230 = load.i32 v229 !1615
+  v231 = iadd.i32 v228, v230 !1613
+  v232 = slotaddr %7 !1620
+  v233 = load.i32 v232 !1620
+  v234 = iadd.i32 v231, v233 !1618
+  v235 = slotaddr %8 !1625
+  v236 = load.i32 v235 !1625
+  v237 = iadd.i32 v234, v236 !1623
+  v238 = slotaddr %9 !1630
+  v239 = load.i32 v238 !1630
+  v240 = iadd.i32 v237, v239 !1628
+  v241 = slotaddr %10 !1635
+  v242 = load.i32 v241 !1635
+  v243 = iadd.i32 v240, v242 !1633
+  v244 = slotaddr %11 !1640
+  v245 = load.i32 v244 !1640
+  v246 = iadd.i32 v243, v245 !1638
+  v247 = slotaddr %12 !1645
+  v248 = load.i32 v247 !1645
+  v249 = iadd.i32 v246, v248 !1643
+  v250 = slotaddr %13 !1650
+  v251 = load.i32 v250 !1650
+  v252 = iadd.i32 v249, v251 !1648
+  v253 = fieldaddr v1, Frame.0 !1603
+  v254 = load.^Frame v253 !1603
+  v255 = globaladdr @std.panic.top !1603
+  store v255, v254 !1603
+  ret v252 !1603
+b7:
+  v182 = slotaddr %0 !1428
+  v183 = load.i32 v182 !1428
+  v184 = slotaddr %3 !1433
+  v185 = load.i32 v184 !1433
+  v186 = icmp.ne v183, v185 !1430
+  v187 = slotaddr %18 !1419
+  store v187, v186 !1419
+  br b8 !1419
+b8:
+  v188 = slotaddr %18 !1419
+  v189 = load.bool v188 !1419
+  v190 = slotaddr %17 !1410
+  store v190, v189 !1410
+  br b6 !1410
+}
+fn @corpus.expressions.unaries(i32, bool) -> i32 { !f1:1656
+  slot %0: i32 ; a (param) !1670 1697-1873
+  slot %1: bool ; flag (param) !1678 1697-1873
+  slot %2: Frame ; panic.frame
+  slot %3: i32 ; u1 !1703 1697-1873
+  slot %4: i32 ; u2 !1770 1697-1873
+  slot %5: bool ; u3 !1789 1697-1873
+  slot %6: bool ; or.tmp
+  slot %7: i32 ; u4 !1813 1697-1873
+  slot %8: i32 ; u5 !1832 1697-1873
+b0:
+  v1 = slotaddr %2 !1656
+  v2 = globaladdr @std.panic.top !1656
+  v3 = load.^Frame v2 !1656
+  v4 = fieldaddr v1, Frame.0 !1656
+  store v4, v3 !1656
+  v5 = str s4 !1656
+  v6 = fieldaddr v1, Frame.1 !1656
+  store v6, v5 !1656
+  v7 = str s1 !1656
+  v8 = fieldaddr v1, Frame.2 !1656
+  store v8, v7 !1656
+  v9 = globaladdr @std.panic.top !1656
+  store v9, v1 !1656
+  v10 = const.i32 51 !1703
+  v11 = fieldaddr v1, Frame.3 !1703
+  store v11, v10 !1703
+  v12 = const.i32 5 !1703
+  v13 = fieldaddr v1, Frame.4 !1703
+  store v13, v12 !1703
+  v14 = slotaddr %0 !1710
+  v15 = load.i32 v14 !1710
+  v16 = const.i32 0 !1709
+  v17 = isub.i32 v16, v15 !1709
+  v18 = const.i32 1 !1714
+  v19 = iadd.i32 v17, v18 !1712
+  v20 = slotaddr %3 !1703
+  store v20, v19 !1703
+  v21 = const.i32 52 !1770
+  v22 = fieldaddr v1, Frame.3 !1770
+  store v22, v21 !1770
+  v23 = const.i32 5 !1770
+  v24 = fieldaddr v1, Frame.4 !1770
+  store v24, v23 !1770
+  v25 = slotaddr %0 !1778
+  v26 = load.i32 v25 !1778
+  v27 = const.i32 1 !1782
+  v28 = iadd.i32 v26, v27 !1780
+  v29 = const.i32 0 !1776
+  v30 = isub.i32 v29, v28 !1776
+  v31 = slotaddr %4 !1770
+  store v31, v30 !1770
+  v32 = const.i32 53 !1789
+  v33 = fieldaddr v1, Frame.3 !1789
+  store v33, v32 !1789
+  v34 = const.i32 5 !1789
+  v35 = fieldaddr v1, Frame.4 !1789
+  store v35, v34 !1789
+  v36 = slotaddr %1 !1796
+  v37 = load.bool v36 !1796
+  v38 = const.bool 1 !1795
+  v39 = xor.bool v37, v38 !1795
+  v40 = slotaddr %6 !1795
+  store v40, v39 !1795
+  condbr v39, b2, b1 !1795
+b1:
+  v41 = slotaddr %1 !1804
+  v42 = load.bool v41 !1804
+  v43 = slotaddr %6 !1795
+  store v43, v42 !1795
+  br b2 !1795
+b2:
+  v44 = slotaddr %6 !1795
+  v45 = load.bool v44 !1795
+  v46 = slotaddr %5 !1789
+  store v46, v45 !1789
+  v47 = const.i32 54 !1813
+  v48 = fieldaddr v1, Frame.3 !1813
+  store v48, v47 !1813
+  v49 = const.i32 5 !1813
+  v50 = fieldaddr v1, Frame.4 !1813
+  store v50, v49 !1813
+  v51 = slotaddr %0 !1820
+  v52 = load.i32 v51 !1820
+  v53 = const.i32 18446744073709551615 !1819
+  v54 = xor.i32 v52, v53 !1819
+  v55 = const.i32 255 !1824
+  v56 = and.i32 v54, v55 !1822
+  v57 = slotaddr %7 !1813
+  store v57, v56 !1813
+  v58 = const.i32 55 !1832
+  v59 = fieldaddr v1, Frame.3 !1832
+  store v59, v58 !1832
+  v60 = const.i32 5 !1832
+  v61 = fieldaddr v1, Frame.4 !1832
+  store v61, v60 !1832
+  v62 = slotaddr %0 !1841
+  v63 = load.i32 v62 !1841
+  v64 = const.i32 0 !1840
+  v65 = isub.i32 v64, v63 !1840
+  v66 = const.i32 0 !1838
+  v67 = isub.i32 v66, v65 !1838
+  v68 = slotaddr %8 !1832
+  store v68, v67 !1832
+  v69 = const.i32 56 !1847
+  v70 = fieldaddr v1, Frame.3 !1847
+  store v70, v69 !1847
+  v71 = const.i32 5 !1847
+  v72 = fieldaddr v1, Frame.4 !1847
+  store v72, v71 !1847
+  v73 = slotaddr %3 !1854
+  v74 = load.i32 v73 !1854
+  v75 = slotaddr %4 !1859
+  v76 = load.i32 v75 !1859
+  v77 = iadd.i32 v74, v76 !1857
+  v78 = slotaddr %7 !1864
+  v79 = load.i32 v78 !1864
+  v80 = iadd.i32 v77, v79 !1862
+  v81 = slotaddr %8 !1869
+  v82 = load.i32 v81 !1869
+  v83 = iadd.i32 v80, v82 !1867
+  v84 = fieldaddr v1, Frame.0 !1847
+  v85 = load.^Frame v84 !1847
+  v86 = globaladdr @std.panic.top !1847
+  store v86, v85 !1847
+  ret v83 !1847
+}
+fn @corpus.expressions.postfixes(^Point, ^i32) -> i32 { !f1:1875
+  slot %0: ^Point ; p (param) !1891 1921-2108
+  slot %1: ^i32 ; grid (param) !1902 1921-2108
+  slot %2: Frame ; panic.frame
+  slot %3: i32 ; f1 !1927 1921-2108
+  slot %4: i32 ; f2 !1949 1921-2108
+  slot %5: i32 ; f3 !1977 1921-2108
+  slot %6: i32 ; f4 !2007 1921-2108
+  slot %7: i32 ; f5 !2043 1921-2108
+b0:
+  v1 = slotaddr %2 !1875
+  v2 = globaladdr @std.panic.top !1875
+  v3 = load.^Frame v2 !1875
+  v4 = fieldaddr v1, Frame.0 !1875
+  store v4, v3 !1875
+  v5 = str s5 !1875
+  v6 = fieldaddr v1, Frame.1 !1875
+  store v6, v5 !1875
+  v7 = str s1 !1875
+  v8 = fieldaddr v1, Frame.2 !1875
+  store v8, v7 !1875
+  v9 = globaladdr @std.panic.top !1875
+  store v9, v1 !1875
+  v10 = const.i32 60 !1927
+  v11 = fieldaddr v1, Frame.3 !1927
+  store v11, v10 !1927
+  v12 = const.i32 5 !1927
+  v13 = fieldaddr v1, Frame.4 !1927
+  store v13, v12 !1927
+  v14 = slotaddr %0 !1933
+  v15 = load.^Point v14 !1933
+  v16 = cast.ptrtoint.usize v15 !1933
+  v17 = const.usize 0 !1933
+  v18 = icmp.eq v16, v17 !1933
+  condbr v18, b1, b2 !1933
+b1:
+  v19 = const.i32 60 !1933
+  v20 = fieldaddr v1, Frame.3 !1933
+  store v20, v19 !1933
+  v21 = const.i32 11 !1933
+  v22 = fieldaddr v1, Frame.4 !1933
+  store v22, v21 !1933
+  call @std.panic.null_failed() !1933
+  unreachable !1933
+b2:
+  v23 = fieldaddr v15, Point.0 !1936
+  v24 = load.i32 v23 !1933
+  v25 = slotaddr %0 !1940
+  v26 = load.^Point v25 !1940
+  v27 = cast.ptrtoint.usize v26 !1940
+  v28 = const.usize 0 !1940
+  v29 = icmp.eq v27, v28 !1940
+  condbr v29, b3, b4 !1940
+b3:
+  v30 = const.i32 60 !1940
+  v31 = fieldaddr v1, Frame.3 !1940
+  store v31, v30 !1940
+  v32 = const.i32 18 !1940
+  v33 = fieldaddr v1, Frame.4 !1940
+  store v33, v32 !1940
+  call @std.panic.null_failed() !1940
+  unreachable !1940
+b4:
+  v34 = fieldaddr v26, Point.1 !1943
+  v35 = load.i32 v34 !1940
+  v36 = iadd.i32 v24, v35 !1938
+  v37 = slotaddr %3 !1927
+  store v37, v36 !1927
+  v38 = const.i32 61 !1949
+  v39 = fieldaddr v1, Frame.3 !1949
+  store v39, v38 !1949
+  v40 = const.i32 5 !1949
+  v41 = fieldaddr v1, Frame.4 !1949
+  store v41, v40 !1949
+  v42 = slotaddr %1 !1955
+  v43 = load.^i32 v42 !1955
+  v44 = const.usize 0 !1960
+  v45 = cast.ptrtoint.usize v43 !1955
+  v46 = const.usize 0 !1955
+  v47 = icmp.eq v45, v46 !1955
+  condbr v47, b5, b6 !1955
+b5:
+  v48 = const.i32 61 !1955
+  v49 = fieldaddr v1, Frame.3 !1955
+  store v49, v48 !1955
+  v50 = const.i32 11 !1955
+  v51 = fieldaddr v1, Frame.4 !1955
+  store v51, v50 !1955
+  call @std.panic.null_failed() !1955
+  unreachable !1955
+b6:
+  v52 = ptradd.^i32 v43, v44 !1955
+  v53 = load.i32 v52 !1955
+  v54 = slotaddr %1 !1965
+  v55 = load.^i32 v54 !1965
+  v56 = const.usize 1 !1970
+  v57 = cast.ptrtoint.usize v55 !1965
+  v58 = const.usize 0 !1965
+  v59 = icmp.eq v57, v58 !1965
+  condbr v59, b7, b8 !1965
+b7:
+  v60 = const.i32 61 !1965
+  v61 = fieldaddr v1, Frame.3 !1965
+  store v61, v60 !1965
+  v62 = const.i32 21 !1965
+  v63 = fieldaddr v1, Frame.4 !1965
+  store v63, v62 !1965
+  call @std.panic.null_failed() !1965
+  unreachable !1965
+b8:
+  v64 = ptradd.^i32 v55, v56 !1965
+  v65 = load.i32 v64 !1965
+  v66 = iadd.i32 v53, v65 !1963
+  v67 = slotaddr %4 !1949
+  store v67, v66 !1949
+  v68 = const.i32 62 !1977
+  v69 = fieldaddr v1, Frame.3 !1977
+  store v69, v68 !1977
+  v70 = const.i32 5 !1977
+  v71 = fieldaddr v1, Frame.4 !1977
+  store v71, v70 !1977
+  v72 = slotaddr %0 !1987
+  v73 = load.^Point v72 !1987
+  v74 = cast.ptrtoint.usize v73 !1987
+  v75 = const.usize 0 !1987
+  v76 = icmp.eq v74, v75 !1987
+  condbr v76, b9, b10 !1987
+b9:
+  v77 = const.i32 62 !1987
+  v78 = fieldaddr v1, Frame.3 !1987
+  store v78, v77 !1987
+  v79 = const.i32 15 !1987
+  v80 = fieldaddr v1, Frame.4 !1987
+  store v80, v79 !1987
+  call @std.panic.null_failed() !1987
+  unreachable !1987
+b10:
+  v81 = fieldaddr v73, Point.0 !1990
+  v82 = load.i32 v81 !1987
+  v83 = slotaddr %0 !1993
+  v84 = load.^Point v83 !1993
+  v85 = cast.ptrtoint.usize v84 !1993
+  v86 = const.usize 0 !1993
+  v87 = icmp.eq v85, v86 !1993
+  condbr v87, b11, b12 !1993
+b11:
+  v88 = const.i32 62 !1993
+  v89 = fieldaddr v1, Frame.3 !1993
+  store v89, v88 !1993
+  v90 = const.i32 21 !1993
+  v91 = fieldaddr v1, Frame.4 !1993
+  store v91, v90 !1993
+  call @std.panic.null_failed() !1993
+  unreachable !1993
+b12:
+  v92 = fieldaddr v84, Point.1 !1996
+  v93 = load.i32 v92 !1993
+  v94 = const.i32 62 !1983
+  v95 = fieldaddr v1, Frame.3 !1983
+  store v95, v94 !1983
+  v96 = const.i32 11 !1983
+  v97 = fieldaddr v1, Frame.4 !1983
+  store v97, v96 !1983
+  v98 = call @corpus.expressions.two(v82, v93) !1983
+  v99 = const.i32 2 !2001
+  v100 = imul.i32 v98, v99 !1999
+  v101 = slotaddr %5 !1977
+  store v101, v100 !1977
+  v102 = const.i32 63 !2007
+  v103 = fieldaddr v1, Frame.3 !2007
+  store v103, v102 !2007
+  v104 = const.i32 5 !2007
+  v105 = fieldaddr v1, Frame.4 !2007
+  store v105, v104 !2007
+  v106 = const.i32 1 !2021
+  v107 = const.i32 2 !2024
+  v108 = const.i32 63 !2017
+  v109 = fieldaddr v1, Frame.3 !2017
+  store v109, v108 !2017
+  v110 = const.i32 15 !2017
+  v111 = fieldaddr v1, Frame.4 !2017
+  store v111, v110 !2017
+  v112 = call @corpus.expressions.two(v106, v107) !2017
+  v113 = const.i32 3 !2032
+  v114 = const.i32 4 !2035
+  v115 = const.i32 63 !2028
+  v116 = fieldaddr v1, Frame.3 !2028
+  store v116, v115 !2028
+  v117 = const.i32 26 !2028
+  v118 = fieldaddr v1, Frame.4 !2028
+  store v118, v117 !2028
+  v119 = call @corpus.expressions.two(v113, v114) !2028
+  v120 = const.i32 63 !2013
+  v121 = fieldaddr v1, Frame.3 !2013
+  store v121, v120 !2013
+  v122 = const.i32 11 !2013
+  v123 = fieldaddr v1, Frame.4 !2013
+  store v123, v122 !2013
+  v124 = call @corpus.expressions.two(v112, v119) !2013
+  v125 = slotaddr %6 !2007
+  store v125, v124 !2007
+  v126 = const.i32 64 !2043
+  v127 = fieldaddr v1, Frame.3 !2043
+  store v127, v126 !2043
+  v128 = const.i32 5 !2043
+  v129 = fieldaddr v1, Frame.4 !2043
+  store v129, v128 !2043
+  v130 = slotaddr %0 !2054
+  v131 = load.^Point v130 !2054
+  v132 = cast.ptrtoint.usize v131 !2054
+  v133 = const.usize 0 !2054
+  v134 = icmp.eq v132, v133 !2054
+  condbr v134, b13, b14 !2054
+b13:
+  v135 = const.i32 64 !2054
+  v136 = fieldaddr v1, Frame.3 !2054
+  store v136, v135 !2054
+  v137 = const.i32 16 !2054
+  v138 = fieldaddr v1, Frame.4 !2054
+  store v138, v137 !2054
+  call @std.panic.null_failed() !2054
+  unreachable !2054
+b14:
+  v139 = fieldaddr v131, Point.0 !2057
+  v140 = load.i32 v139 !2054
+  v141 = const.i32 64 !2049
+  v142 = fieldaddr v1, Frame.3 !2049
+  store v142, v141 !2049
+  v143 = const.i32 11 !2049
+  v144 = fieldaddr v1, Frame.4 !2049
+  store v144, v143 !2049
+  v145 = call @corpus.expressions.sink(v140) !2049
+  v146 = slotaddr %0 !2067
+  v147 = load.^Point v146 !2067
+  v148 = cast.ptrtoint.usize v147 !2067
+  v149 = const.usize 0 !2067
+  v150 = icmp.eq v148, v149 !2067
+  condbr v150, b15, b16 !2067
+b15:
+  v151 = const.i32 64 !2067
+  v152 = fieldaddr v1, Frame.3 !2067
+  store v152, v151 !2067
+  v153 = const.i32 29 !2067
+  v154 = fieldaddr v1, Frame.4 !2067
+  store v154, v153 !2067
+  call @std.panic.null_failed() !2067
+  unreachable !2067
+b16:
+  v155 = fieldaddr v147, Point.1 !2070
+  v156 = load.i32 v155 !2067
+  v157 = const.i32 64 !2062
+  v158 = fieldaddr v1, Frame.3 !2062
+  store v158, v157 !2062
+  v159 = const.i32 24 !2062
+  v160 = fieldaddr v1, Frame.4 !2062
+  store v160, v159 !2062
+  v161 = call @corpus.expressions.sink(v156) !2062
+  v162 = isub.i32 v145, v161 !2060
+  v163 = slotaddr %7 !2043
+  store v163, v162 !2043
+  v164 = const.i32 65 !2077
+  v165 = fieldaddr v1, Frame.3 !2077
+  store v165, v164 !2077
+  v166 = const.i32 5 !2077
+  v167 = fieldaddr v1, Frame.4 !2077
+  store v167, v166 !2077
+  v168 = slotaddr %3 !2084
+  v169 = load.i32 v168 !2084
+  v170 = slotaddr %4 !2089
+  v171 = load.i32 v170 !2089
+  v172 = iadd.i32 v169, v171 !2087
+  v173 = slotaddr %5 !2094
+  v174 = load.i32 v173 !2094
+  v175 = iadd.i32 v172, v174 !2092
+  v176 = slotaddr %6 !2099
+  v177 = load.i32 v176 !2099
+  v178 = iadd.i32 v175, v177 !2097
+  v179 = slotaddr %7 !2104
+  v180 = load.i32 v179 !2104
+  v181 = iadd.i32 v178, v180 !2102
+  v182 = fieldaddr v1, Frame.0 !2077
+  v183 = load.^Frame v182 !2077
+  v184 = globaladdr @std.panic.top !2077
+  store v184, v183 !2077
+  ret v181 !2077
+}
+fn @corpus.expressions.conversions(i32) -> i32 { !f1:2110
+  slot %0: i32 ; n (param) !2128 2143-2313
+  slot %1: Frame ; panic.frame
+  slot %2: i64 ; c1 !2149 2143-2313
+  slot %3: usize ; c2 !2187 2143-2313
+  slot %4: usize ; c3 !2228 2143-2313
+  slot %5: i32 ; c4 !2257 2143-2313
+b0:
+  v1 = slotaddr %1 !2110
+  v2 = globaladdr @std.panic.top !2110
+  v3 = load.^Frame v2 !2110
+  v4 = fieldaddr v1, Frame.0 !2110
+  store v4, v3 !2110
+  v5 = str s6 !2110
+  v6 = fieldaddr v1, Frame.1 !2110
+  store v6, v5 !2110
+  v7 = str s1 !2110
+  v8 = fieldaddr v1, Frame.2 !2110
+  store v8, v7 !2110
+  v9 = globaladdr @std.panic.top !2110
+  store v9, v1 !2110
+  v10 = const.i32 69 !2149
+  v11 = fieldaddr v1, Frame.3 !2149
+  store v11, v10 !2149
+  v12 = const.i32 5 !2149
+  v13 = fieldaddr v1, Frame.4 !2149
+  store v13, v12 !2149
+  v14 = slotaddr %0 !2165
+  v15 = load.i32 v14 !2165
+  v16 = cast.int.i64 v15, i32 !2155
+  v17 = const.i32 1 !2180
+  v18 = cast.int.i64 v17, i32 !2170
+  v19 = iadd.i64 v16, v18 !2168
+  v20 = slotaddr %2 !2149
+  store v20, v19 !2149
+  v21 = const.i32 70 !2187
+  v22 = fieldaddr v1, Frame.3 !2187
+  store v22, v21 !2187
+  v23 = const.i32 5 !2187
+  v24 = fieldaddr v1, Frame.4 !2187
+  store v24, v23 !2187
+  v25 = const.i32 0 !2205
+  v26 = cast.int.usize v25, i32 !2193
+  v27 = sizeof Point !2210
+  v28 = iadd.usize v26, v27 !2208
+  v29 = slotaddr %3 !2187
+  store v29, v28 !2187
+  v30 = const.i32 71 !2228
+  v31 = fieldaddr v1, Frame.3 !2228
+  store v31, v30 !2228
+  v32 = const.i32 5 !2228
+  v33 = fieldaddr v1, Frame.4 !2228
+  store v33, v32 !2228
+  v34 = sizeof ^Point !2234
+  v35 = const.usize 2 !2251
+  v36 = imul.usize v34, v35 !2249
+  v37 = slotaddr %4 !2228
+  store v37, v36 !2228
+  v38 = const.i32 72 !2257
+  v39 = fieldaddr v1, Frame.3 !2257
+  store v39, v38 !2257
+  v40 = const.i32 5 !2257
+  v41 = fieldaddr v1, Frame.4 !2257
+  store v41, v40 !2257
+  v42 = slotaddr %3 !2273
+  v43 = load.usize v42 !2273
+  v44 = slotaddr %4 !2278
+  v45 = load.usize v44 !2278
+  v46 = iadd.usize v43, v45 !2276
+  v47 = cast.int.i32 v46, usize !2263
+  v48 = slotaddr %5 !2257
+  store v48, v47 !2257
+  v49 = const.i32 73 !2286
+  v50 = fieldaddr v1, Frame.3 !2286
+  store v50, v49 !2286
+  v51 = const.i32 5 !2286
+  v52 = fieldaddr v1, Frame.4 !2286
+  store v52, v51 !2286
+  v53 = slotaddr %5 !2293
+  v54 = load.i32 v53 !2293
+  v55 = slotaddr %2 !2308
+  v56 = load.i64 v55 !2308
+  v57 = cast.int.i32 v56, i64 !2298
+  v58 = iadd.i32 v54, v57 !2296
+  v59 = fieldaddr v1, Frame.0 !2286
+  v60 = load.^Frame v59 !2286
+  v61 = globaladdr @std.panic.top !2286
+  store v61, v60 !2286
+  ret v58 !2286
+}
+fn @corpus.expressions.literals() -> i32 { !f1:2315
+  slot %0: Frame ; panic.frame
+  slot %1: Point ; composite !2345 2339-2601
+  slot %2: Point ; lit.tmp
+  slot %3: Point ; nested !2390 2339-2601
+  slot %4: Point ; lit.tmp
+  slot %5: Point ; empty !2433 2339-2601
+  slot %6: Point ; lit.tmp
+  slot %7: []u8 ; text !2454 2339-2601
+  slot %8: []u8 ; str.tmp
+  slot %9: u8 ; ch !2497 2339-2601
+  slot %10: bool ; yes !2511 2339-2601
+b0:
+  v1 = slotaddr %0 !2315
+  v2 = globaladdr @std.panic.top !2315
+  v3 = load.^Frame v2 !2315
+  v4 = fieldaddr v1, Frame.0 !2315
+  store v4, v3 !2315
+  v5 = str s7 !2315
+  v6 = fieldaddr v1, Frame.1 !2315
+  store v6, v5 !2315
+  v7 = str s1 !2315
+  v8 = fieldaddr v1, Frame.2 !2315
+  store v8, v7 !2315
+  v9 = globaladdr @std.panic.top !2315
+  store v9, v1 !2315
+  v10 = const.i32 77 !2345
+  v11 = fieldaddr v1, Frame.3 !2345
+  store v11, v10 !2345
+  v12 = const.i32 5 !2345
+  v13 = fieldaddr v1, Frame.4 !2345
+  store v13, v12 !2345
+  v14 = slotaddr %2 !2358
+  memzero.Point v14 !2358
+  v15 = fieldaddr v14, Point.0 !2365
+  v16 = const.i32 1 !2368
+  v17 = const.i32 2 !2372
+  v18 = iadd.i32 v16, v17 !2370
+  store v15, v18 !2365
+  v19 = fieldaddr v14, Point.1 !2375
+  v20 = const.i32 3 !2378
+  v21 = const.i32 4 !2382
+  v22 = imul.i32 v20, v21 !2380
+  store v19, v22 !2375
+  v23 = slotaddr %1 !2345
+  memcopy.Point v23, v14 !2345
+  v24 = const.i32 78 !2390
+  v25 = fieldaddr v1, Frame.3 !2390
+  store v25, v24 !2390
+  v26 = const.i32 5 !2390
+  v27 = fieldaddr v1, Frame.4 !2390
+  store v27, v26 !2390
+  v28 = slotaddr %4 !2400
+  memzero.Point v28 !2400
+  v29 = fieldaddr v28, Point.0 !2407
+  v30 = const.i32 1 !2414
+  v31 = const.i32 2 !2417
+  v32 = const.i32 78 !2410
+  v33 = fieldaddr v1, Frame.3 !2410
+  store v33, v32 !2410
+  v34 = const.i32 25 !2410
+  v35 = fieldaddr v1, Frame.4 !2410
+  store v35, v34 !2410
+  v36 = call @corpus.expressions.two(v30, v31) !2410
+  store v29, v36 !2407
+  v37 = fieldaddr v28, Point.1 !2421
+  v38 = const.i32 5 !2425
+  v39 = const.i32 0 !2424
+  v40 = isub.i32 v39, v38 !2424
+  store v37, v40 !2421
+  v41 = slotaddr %3 !2390
+  memcopy.Point v41, v28 !2390
+  v42 = const.i32 79 !2433
+  v43 = fieldaddr v1, Frame.3 !2433
+  store v43, v42 !2433
+  v44 = const.i32 5 !2433
+  v45 = fieldaddr v1, Frame.4 !2433
+  store v45, v44 !2433
+  v46 = slotaddr %6 !2442
+  memzero.Point v46 !2442
+  v47 = slotaddr %5 !2433
+  memcopy.Point v47, v46 !2433
+  v48 = const.i32 80 !2454
+  v49 = fieldaddr v1, Frame.3 !2454
+  store v49, v48 !2454
+  v50 = const.i32 5 !2454
+  v51 = fieldaddr v1, Frame.4 !2454
+  store v51, v50 !2454
+  v52 = str s8 !2462
+  v53 = slotaddr %8 !2462
+  v54 = fieldaddr v53, []u8.0 !2462
+  store v54, v52 !2462
+  v55 = fieldaddr v53, []u8.1 !2462
+  v56 = const.usize 20 !2462
+  store v55, v56 !2462
+  v57 = slotaddr %7 !2454
+  memcopy.[]u8 v57, v53 !2454
+  v58 = const.i32 81 !2497
+  v59 = fieldaddr v1, Frame.3 !2497
+  store v59, v58 !2497
+  v60 = const.i32 5 !2497
+  v61 = fieldaddr v1, Frame.4 !2497
+  store v61, v60 !2497
+  v62 = const.u8 90 !2503
+  v63 = slotaddr %9 !2497
+  store v63, v62 !2497
+  v64 = const.i32 82 !2511
+  v65 = fieldaddr v1, Frame.3 !2511
+  store v65, v64 !2511
+  v66 = const.i32 5 !2511
+  v67 = fieldaddr v1, Frame.4 !2511
+  store v67, v66 !2511
+  v68 = const.bool 1 !2518
+  v69 = slotaddr %10 !2511
+  store v69, v68 !2511
+  v70 = const.i32 83 !2527
+  v71 = fieldaddr v1, Frame.3 !2527
+  store v71, v70 !2527
+  v72 = const.i32 5 !2527
+  v73 = fieldaddr v1, Frame.4 !2527
+  store v73, v72 !2527
+  v74 = slotaddr %1 !2534
+  v75 = fieldaddr v74, Point.0 !2544
+  v76 = load.i32 v75 !2534
+  v77 = slotaddr %3 !2548
+  v78 = fieldaddr v77, Point.1 !2555
+  v79 = load.i32 v78 !2548
+  v80 = iadd.i32 v76, v79 !2546
+  v81 = slotaddr %5 !2559
+  v82 = fieldaddr v81, Point.0 !2565
+  v83 = load.i32 v82 !2559
+  v84 = iadd.i32 v80, v83 !2557
+  v85 = slotaddr %9 !2579
+  v86 = load.u8 v85 !2579
+  v87 = cast.int.i32 v86, u8 !2569
+  v88 = iadd.i32 v84, v87 !2567
+  v89 = slotaddr %10 !2595
+  v90 = load.bool v89 !2595
+  v91 = cast.boolext.i32 v90 !2585
+  v92 = iadd.i32 v88, v91 !2583
+  v93 = fieldaddr v1, Frame.0 !2527
+  v94 = load.^Frame v93 !2527
+  v95 = globaladdr @std.panic.top !2527
+  store v95, v94 !2527
+  ret v92 !2527
+}
+fn @corpus.expressions.control(i32, Shape) -> i32 { !f1:2603
+  slot %0: i32 ; n (param) !2617 2642-3219
+  slot %1: Shape ; s (param) !2625 2642-3219
+  slot %2: Frame ; panic.frame
+  slot %3: i32 ; total !2648 2642-3219
+  slot %4: bool ; and.tmp
+  slot %5: i32 ; i !2919 2915-2960
+  slot %6: i32 ; r !2984 2997-3015
+  slot %7: i32 ; w !3024 3038-3056
+  slot %8: i32 ; h !3024 3038-3056
+b0:
+  v1 = slotaddr %2 !2603
+  v2 = globaladdr @std.panic.top !2603
+  v3 = load.^Frame v2 !2603
+  v4 = fieldaddr v1, Frame.0 !2603
+  store v4, v3 !2603
+  v5 = str s9 !2603
+  v6 = fieldaddr v1, Frame.1 !2603
+  store v6, v5 !2603
+  v7 = str s1 !2603
+  v8 = fieldaddr v1, Frame.2 !2603
+  store v8, v7 !2603
+  v9 = globaladdr @std.panic.top !2603
+  store v9, v1 !2603
+  v10 = const.i32 87 !2648
+  v11 = fieldaddr v1, Frame.3 !2648
+  store v11, v10 !2648
+  v12 = const.i32 5 !2648
+  v13 = fieldaddr v1, Frame.4 !2648
+  store v13, v12 !2648
+  v14 = const.i32 0 !2657
+  v15 = slotaddr %3 !2648
+  store v15, v14 !2648
+  v16 = const.i32 89 !2664
+  v17 = fieldaddr v1, Frame.3 !2664
+  store v17, v16 !2664
+  v18 = const.i32 5 !2664
+  v19 = fieldaddr v1, Frame.4 !2664
+  store v19, v18 !2664
+  v20 = slotaddr %0 !2667
+  v21 = load.i32 v20 !2667
+  v22 = const.i32 0 !2671
+  v23 = icmp.sgt v21, v22 !2669
+  v24 = slotaddr %4 !2667
+  store v24, v23 !2667
+  condbr v23, b1, b2 !2667
+b1:
+  v25 = slotaddr %0 !2676
+  v26 = load.i32 v25 !2676
+  v27 = const.i32 10 !2680
+  v28 = icmp.slt v26, v27 !2678
+  v29 = slotaddr %4 !2667
+  store v29, v28 !2667
+  br b2 !2667
+b2:
+  v30 = slotaddr %4 !2667
+  v31 = load.bool v30 !2667
+  condbr v31, b3, b4 !2664
+b3:
+  v32 = const.i32 90 !2693
+  v33 = fieldaddr v1, Frame.3 !2693
+  store v33, v32 !2693
+  v34 = const.i32 9 !2693
+  v35 = fieldaddr v1, Frame.4 !2693
+  store v35, v34 !2693
+  v36 = slotaddr %3 !2693
+  v37 = load.i32 v36 !2699
+  v38 = const.i32 1 !2702
+  v39 = iadd.i32 v37, v38 !2699
+  store v36, v39 !2699
+  br b5 !2664
+b4:
+  v40 = slotaddr %0 !2718
+  v41 = load.i32 v40 !2718
+  v42 = const.i32 0 !2723
+  v43 = icmp.eq v41, v42 !2720
+  condbr v43, b6, b7 !2664
+b5:
+  v61 = const.i32 97 !2792
+  v62 = fieldaddr v1, Frame.3 !2792
+  store v62, v61 !2792
+  v63 = const.i32 5 !2792
+  v64 = fieldaddr v1, Frame.4 !2792
+  store v64, v63 !2792
+  br b9 !2792
+b6:
+  v44 = const.i32 92 !2735
+  v45 = fieldaddr v1, Frame.3 !2735
+  store v45, v44 !2735
+  v46 = const.i32 9 !2735
+  v47 = fieldaddr v1, Frame.4 !2735
+  store v47, v46 !2735
+  v48 = slotaddr %3 !2735
+  v49 = load.i32 v48 !2741
+  v50 = const.i32 1 !2744
+  v51 = isub.i32 v49, v50 !2741
+  store v48, v51 !2741
+  br b8 !2664
+b7:
+  v52 = const.i32 94 !2767
+  v53 = fieldaddr v1, Frame.3 !2767
+  store v53, v52 !2767
+  v54 = const.i32 9 !2767
+  v55 = fieldaddr v1, Frame.4 !2767
+  store v55, v54 !2767
+  v56 = slotaddr %3 !2767
+  v57 = slotaddr %0 !2775
+  v58 = load.i32 v57 !2775
+  v59 = const.i32 2 !2779
+  v60 = imul.i32 v58, v59 !2777
+  store v56, v60 !2773
+  br b8 !2664
+b8:
+  br b5 !2664
+b9:
+  v65 = const.i32 97 !2798
+  v66 = fieldaddr v1, Frame.3 !2798
+  store v66, v65 !2798
+  v67 = const.i32 11 !2798
+  v68 = fieldaddr v1, Frame.4 !2798
+  store v68, v67 !2798
+  v69 = slotaddr %3 !2798
+  v70 = load.i32 v69 !2798
+  v71 = const.i32 100 !2806
+  v72 = icmp.slt v70, v71 !2804
+  condbr v72, b10, b11 !2792
+b10:
+  v73 = const.i32 98 !2820
+  v74 = fieldaddr v1, Frame.3 !2820
+  store v74, v73 !2820
+  v75 = const.i32 9 !2820
+  v76 = fieldaddr v1, Frame.4 !2820
+  store v76, v75 !2820
+  v77 = slotaddr %3 !2820
+  v78 = load.i32 v77 !2826
+  v79 = slotaddr %0 !2829
+  v80 = load.i32 v79 !2829
+  v81 = const.i32 1 !2833
+  v82 = iadd.i32 v80, v81 !2831
+  v83 = iadd.i32 v78, v82 !2826
+  store v77, v83 !2826
+  v84 = const.i32 99 !2843
+  v85 = fieldaddr v1, Frame.3 !2843
+  store v85, v84 !2843
+  v86 = const.i32 9 !2843
+  v87 = fieldaddr v1, Frame.4 !2843
+  store v87, v86 !2843
+  v88 = slotaddr %3 !2846
+  v89 = load.i32 v88 !2846
+  v90 = const.i32 50 !2854
+  v91 = icmp.sgt v89, v90 !2852
+  condbr v91, b12, b13 !2843
+b11:
+  v100 = const.i32 105 !2915
+  v101 = fieldaddr v1, Frame.3 !2915
+  store v101, v100 !2915
+  v102 = const.i32 5 !2915
+  v103 = fieldaddr v1, Frame.4 !2915
+  store v103, v102 !2915
+  v104 = const.i32 0 !2924
+  v105 = slotaddr %5 !2919
+  store v105, v104 !2919
+  v106 = const.i32 10 !2927
+  br b14 !2915
+b12:
+  v92 = const.i32 100 !2871
+  v93 = fieldaddr v1, Frame.3 !2871
+  store v93, v92 !2871
+  v94 = const.i32 13 !2871
+  v95 = fieldaddr v1, Frame.4 !2871
+  store v95, v94 !2871
+  br b11 !2871
+b13:
+  v96 = const.i32 102 !2895
+  v97 = fieldaddr v1, Frame.3 !2895
+  store v97, v96 !2895
+  v98 = const.i32 9 !2895
+  v99 = fieldaddr v1, Frame.4 !2895
+  store v99, v98 !2895
+  br b9 !2895
+b14:
+  v107 = slotaddr %5 !2919
+  v108 = load.i32 v107 !2919
+  v109 = icmp.slt v108, v106 !2915
+  condbr v109, b15, b17 !2915
+b15:
+  v110 = const.i32 106 !2940
+  v111 = fieldaddr v1, Frame.3 !2940
+  store v111, v110 !2940
+  v112 = const.i32 9 !2940
+  v113 = fieldaddr v1, Frame.4 !2940
+  store v113, v112 !2940
+  v114 = slotaddr %3 !2940
+  v115 = load.i32 v114 !2946
+  v116 = slotaddr %5 !2949
+  v117 = load.i32 v116 !2949
+  v118 = const.i32 2 !2953
+  v119 = imul.i32 v117, v118 !2951
+  v120 = iadd.i32 v115, v119 !2946
+  store v114, v120 !2946
+  br b16 !2915
+b16:
+  v121 = slotaddr %5 !2919
+  v122 = load.i32 v121 !2919
+  v123 = const.i32 1 !2919
+  v124 = iadd.i32 v122, v123 !2919
+  store v121, v124 !2919
+  br b14 !2915
+b17:
+  v125 = const.i32 109 !2966
+  v126 = fieldaddr v1, Frame.3 !2966
+  store v126, v125 !2966
+  v127 = const.i32 5 !2966
+  v128 = fieldaddr v1, Frame.4 !2966
+  store v128, v127 !2966
+  v129 = slotaddr %1 !2972
+  v130 = fieldaddr v129, Shape.0 !2966
+  v131 = load.u32 v130 !2966
+  v132 = const.u32 0 !2984
+  v133 = icmp.eq v131, v132 !2984
+  condbr v133, b19, b20 !2984
+b18:
+  v181 = const.i32 115 !3100
+  v182 = fieldaddr v1, Frame.3 !3100
+  store v182, v181 !3100
+  v183 = const.i32 5 !3100
+  v184 = fieldaddr v1, Frame.4 !3100
+  store v184, v183 !3100
+  v185 = slotaddr %0 !3106
+  v186 = load.i32 v185 !3106
+  v187 = const.i32 0 !3118
+  v188 = icmp.eq v186, v187 !3118
+  condbr v188, b26, b27 !3118
+b19:
+  v134 = fieldaddr v129, Shape.1 !2984
+  v135 = fieldaddr v134, Shape.Circle.0 !2984
+  v136 = slotaddr %6 !2984
+  v137 = load.i32 v135 !2984
+  store v136, v137 !2984
+  v138 = const.i32 110 !2999
+  v139 = fieldaddr v1, Frame.3 !2999
+  store v139, v138 !2999
+  v140 = const.i32 24 !2999
+  v141 = fieldaddr v1, Frame.4 !2999
+  store v141, v140 !2999
+  v142 = slotaddr %3 !2999
+  v143 = load.i32 v142 !3005
+  v144 = slotaddr %6 !3008
+  v145 = load.i32 v144 !3008
+  v146 = slotaddr %6 !3012
+  v147 = load.i32 v146 !3012
+  v148 = imul.i32 v145, v147 !3010
+  v149 = iadd.i32 v143, v148 !3005
+  store v142, v149 !3005
+  br b18 !2966
+b20:
+  v150 = const.u32 1 !3024
+  v151 = icmp.eq v131, v150 !3024
+  condbr v151, b21, b22 !3024
+b21:
+  v152 = fieldaddr v129, Shape.1 !3024
+  v153 = fieldaddr v152, Shape.Rect.0 !3024
+  v154 = slotaddr %7 !3024
+  v155 = load.i32 v153 !3024
+  store v154, v155 !3024
+  v156 = fieldaddr v152, Shape.Rect.1 !3024
+  v157 = slotaddr %8 !3024
+  v158 = load.i32 v156 !3024
+  store v157, v158 !3024
+  v159 = const.i32 111 !3040
+  v160 = fieldaddr v1, Frame.3 !3040
+  store v160, v159 !3040
+  v161 = const.i32 25 !3040
+  v162 = fieldaddr v1, Frame.4 !3040
+  store v162, v161 !3040
+  v163 = slotaddr %3 !3040
+  v164 = load.i32 v163 !3046
+  v165 = slotaddr %7 !3049
+  v166 = load.i32 v165 !3049
+  v167 = slotaddr %8 !3053
+  v168 = load.i32 v167 !3053
+  v169 = imul.i32 v166, v168 !3051
+  v170 = iadd.i32 v164, v169 !3046
+  store v163, v170 !3046
+  br b18 !2966
+b22:
+  v171 = const.u32 2 !3065
+  v172 = icmp.eq v131, v171 !3065
+  condbr v172, b23, b24 !3065
+b23:
+  v173 = const.i32 112 !3076
+  v174 = fieldaddr v1, Frame.3 !3076
+  store v174, v173 !3076
+  v175 = const.i32 20 !3076
+  v176 = fieldaddr v1, Frame.4 !3076
+  store v176, v175 !3076
+  v177 = slotaddr %3 !3076
+  v178 = load.i32 v177 !3082
+  v179 = const.i32 0 !3085
+  v180 = iadd.i32 v178, v179 !3082
+  store v177, v180 !3082
+  br b18 !2966
+b24:
+  br b18 !2966
+b25:
+  v215 = const.i32 121 !3205
+  v216 = fieldaddr v1, Frame.3 !3205
+  store v216, v215 !3205
+  v217 = const.i32 5 !3205
+  v218 = fieldaddr v1, Frame.4 !3205
+  store v218, v217 !3205
+  v219 = slotaddr %3 !3212
+  v220 = load.i32 v219 !3212
+  v221 = fieldaddr v1, Frame.0 !3205
+  v222 = load.^Frame v221 !3205
+  v223 = globaladdr @std.panic.top !3205
+  store v223, v222 !3205
+  ret v220 !3205
+b26:
+  v189 = const.i32 116 !3125
+  v190 = fieldaddr v1, Frame.3 !3125
+  store v190, v189 !3125
+  v191 = const.i32 16 !3125
+  v192 = fieldaddr v1, Frame.4 !3125
+  store v192, v191 !3125
+  v193 = slotaddr %3 !3125
+  v194 = load.i32 v193 !3131
+  v195 = const.i32 1 !3134
+  v196 = iadd.i32 v194, v195 !3131
+  store v193, v196 !3131
+  br b25 !3100
+b27:
+  v197 = const.i32 1 !3146
+  v198 = icmp.eq v186, v197 !3146
+  condbr v198, b28, b29 !3146
+b28:
+  v199 = const.i32 117 !3153
+  v200 = fieldaddr v1, Frame.3 !3153
+  store v200, v199 !3153
+  v201 = const.i32 16 !3153
+  v202 = fieldaddr v1, Frame.4 !3153
+  store v202, v201 !3153
+  v203 = slotaddr %3 !3153
+  v204 = load.i32 v203 !3159
+  v205 = const.i32 2 !3162
+  v206 = iadd.i32 v204, v205 !3159
+  store v203, v206 !3159
+  br b25 !3100
+b29:
+  br b30 !3174
+b30:
+  v207 = const.i32 118 !3181
+  v208 = fieldaddr v1, Frame.3 !3181
+  store v208, v207 !3181
+  v209 = const.i32 16 !3181
+  v210 = fieldaddr v1, Frame.4 !3181
+  store v210, v209 !3181
+  v211 = slotaddr %3 !3181
+  v212 = load.i32 v211 !3187
+  v213 = const.i32 3 !3190
+  v214 = iadd.i32 v212, v213 !3187
+  store v211, v214 !3187
+  br b25 !3100
+}
+fn @corpus.expressions.types() { !f1:3221
+  slot %0: Frame ; panic.frame
+  slot %1: i32 ; a !3241 3235-3380
+  slot %2: ^^Point ; b !3252 3235-3380
+  slot %3: [4]i32 ; c !3267 3235-3380
+  slot %4: [2][3]u8 ; d !3281 3235-3380
+  slot %5: []u8 ; e !3297 3235-3380
+  slot %6: []u8 ; f !3309 3235-3380
+  slot %7: fn(i32, i32) -> i32 ; g !3320 3235-3380
+  slot %8: fn() ; h !3347 3235-3380
+  slot %9: ^fn(i32) -> bool ; i !3359 3235-3380
+b0:
+  v1 = slotaddr %0 !3221
+  v2 = globaladdr @std.panic.top !3221
+  v3 = load.^Frame v2 !3221
+  v4 = fieldaddr v1, Frame.0 !3221
+  store v4, v3 !3221
+  v5 = str s10 !3221
+  v6 = fieldaddr v1, Frame.1 !3221
+  store v6, v5 !3221
+  v7 = str s1 !3221
+  v8 = fieldaddr v1, Frame.2 !3221
+  store v8, v7 !3221
+  v9 = globaladdr @std.panic.top !3221
+  store v9, v1 !3221
+  v10 = const.i32 125 !3241
+  v11 = fieldaddr v1, Frame.3 !3241
+  store v11, v10 !3241
+  v12 = const.i32 5 !3241
+  v13 = fieldaddr v1, Frame.4 !3241
+  store v13, v12 !3241
+  v14 = const.i32 126 !3252
+  v15 = fieldaddr v1, Frame.3 !3252
+  store v15, v14 !3252
+  v16 = const.i32 5 !3252
+  v17 = fieldaddr v1, Frame.4 !3252
+  store v17, v16 !3252
+  v18 = const.i32 127 !3267
+  v19 = fieldaddr v1, Frame.3 !3267
+  store v19, v18 !3267
+  v20 = const.i32 5 !3267
+  v21 = fieldaddr v1, Frame.4 !3267
+  store v21, v20 !3267
+  v22 = const.i32 128 !3281
+  v23 = fieldaddr v1, Frame.3 !3281
+  store v23, v22 !3281
+  v24 = const.i32 5 !3281
+  v25 = fieldaddr v1, Frame.4 !3281
+  store v25, v24 !3281
+  v26 = const.i32 129 !3297
+  v27 = fieldaddr v1, Frame.3 !3297
+  store v27, v26 !3297
+  v28 = const.i32 5 !3297
+  v29 = fieldaddr v1, Frame.4 !3297
+  store v29, v28 !3297
+  v30 = const.i32 130 !3309
+  v31 = fieldaddr v1, Frame.3 !3309
+  store v31, v30 !3309
+  v32 = const.i32 5 !3309
+  v33 = fieldaddr v1, Frame.4 !3309
+  store v33, v32 !3309
+  v34 = const.i32 131 !3320
+  v35 = fieldaddr v1, Frame.3 !3320
+  store v35, v34 !3320
+  v36 = const.i32 5 !3320
+  v37 = fieldaddr v1, Frame.4 !3320
+  store v37, v36 !3320
+  v38 = const.i32 132 !3347
+  v39 = fieldaddr v1, Frame.3 !3347
+  store v39, v38 !3347
+  v40 = const.i32 5 !3347
+  v41 = fieldaddr v1, Frame.4 !3347
+  store v41, v40 !3347
+  v42 = const.i32 133 !3359
+  v43 = fieldaddr v1, Frame.3 !3359
+  store v43, v42 !3359
+  v44 = const.i32 5 !3359
+  v45 = fieldaddr v1, Frame.4 !3359
+  store v45, v44 !3359
+  v46 = fieldaddr v1, Frame.0 !3221
+  v47 = load.^Frame v46 !3221
+  v48 = globaladdr @std.panic.top !3221
+  store v48, v47 !3221
+  ret !3221
+}

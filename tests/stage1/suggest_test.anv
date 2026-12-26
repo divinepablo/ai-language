@@ -1,0 +1,66 @@
+module suggest_test
+
+# suggest.anv: which name an unknown one is taken for.
+
+use std.testing
+use suggest
+
+distance :: fn(a: str, b: str, limit: usize, want: i64) {
+    testing.expect_eq(cast(i64, suggest.edit_distance(a, b, limit)), want, a)
+    testing.expect_eq(cast(i64, suggest.edit_distance(b, a, limit)), want, b)
+}
+
+test_edit_distance :: fn() {
+    distance("", "", 3, 0)
+    distance("count", "count", 3, 0)
+    distance("count", "coun", 3, 1)
+    distance("count", "bcount", 3, 1)
+    distance("count", "mount", 3, 1)
+    distance("count", "conut", 3, 2)  # swapping two letters is two edits
+    distance("kitten", "sitting", 3, 3)
+    distance("", "abc", 3, 3)
+}
+
+# Anything further apart than the limit is one more than the limit.
+test_limit :: fn() {
+    distance("kitten", "sitting", 2, 3)
+    distance("abc", "xyz", 1, 2)
+    distance("a", "abcdefgh", 3, 4)
+}
+
+# The best of a few names for `typed`.
+closest :: fn(typed: str, want: str) {
+    s := suggest.search_for(typed)
+    suggest.consider(&s, "count")
+    suggest.consider(&s, "counter")
+    suggest.consider(&s, "mount")
+    suggest.consider(&s, "at")
+    testing.expect_str(s.best, want, typed)
+}
+
+test_closest_name :: fn() {
+    closest("countr", "count")  # as close to "counter": the smaller name wins
+    closest("countee", "counter")
+    closest("moumt", "mount")
+    closest("somethingelse", "")
+    closest("a", "")  # too short to guess from
+    closest("it", "")
+}
+
+test_order_does_not_matter :: fn() {
+    s := suggest.search_for("abce")
+    suggest.consider(&s, "abcf")
+    suggest.consider(&s, "abcd")
+    testing.expect_str(s.best, "abcd", "the later name is smaller")
+    s = suggest.search_for("abce")
+    suggest.consider(&s, "abcd")
+    suggest.consider(&s, "abcf")
+    testing.expect_str(s.best, "abcd", "the earlier name is smaller")
+}
+
+test_type_names :: fn() {
+    testing.expect_str(suggest.builtin_type_for("int"), "i32", "int")
+    testing.expect_str(suggest.builtin_type_for("double"), "f64", "double")
+    testing.expect_str(suggest.builtin_type_for("size_t"), "usize", "size_t")
+    testing.expect_str(suggest.builtin_type_for("integer"), "", "integer")
+}
