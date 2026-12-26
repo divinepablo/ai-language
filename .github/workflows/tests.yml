@@ -27,6 +27,8 @@ jobs:
           - { name: Windows, os: windows-2025, compiler: clang-cl }
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # bootstrap.snapshot looks at earlier commits
 
       # What the LLVM libraries link to, and a debugger for driver.debug.
       - name: Install packages (Linux)

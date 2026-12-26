@@ -8,8 +8,8 @@ $ python3 playground/server.py
 Anvil playground: http://127.0.0.1:8000/
 ```
 
-It needs a built `anvilc` (found in `build/compiler/`, on `PATH`, or given with
-`--anvilc`), `wasm-ld`, and Python 3.10 or later. There is nothing to install.
+It needs a built `anvilc1` (found in `build/compiler/`, on `PATH`, or given with
+`--anvilc`) with `anvilc` next to it, `wasm-ld`, and Python 3.10 or later. There is nothing to install.
 
 ## How it works
 

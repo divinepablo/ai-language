@@ -124,10 +124,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def find_compiler(given: str | None) -> str:
-    built = HERE.parent / "build" / "compiler" / ("anvilc.exe" if sys.platform == "win32" else "anvilc")
-    found = given or (str(built) if built.exists() else shutil.which("anvilc"))
+    built = HERE.parent / "build" / "compiler" / ("anvilc1.exe" if sys.platform == "win32" else "anvilc1")
+    found = given or (str(built) if built.exists() else shutil.which("anvilc1"))
     if not found or not pathlib.Path(found).exists():
-        sys.exit("cannot find 'anvilc'; build it, put it on PATH, or pass --anvilc")
+        sys.exit("cannot find 'anvilc1'; build it, put it on PATH, or pass --anvilc")
     return str(pathlib.Path(found).resolve())
 
 

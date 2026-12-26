@@ -253,9 +253,9 @@ $ code --install-extension anvil-0.2.0.vsix
 
 | Path                  | Contents                                                    |
 | --------------------- | ----------------------------------------------------------- |
-| `compiler/`           | `anvilc`, the C++20 compiler (`include/anvil/` + `src/`)    |
+| `compiler/`           | `anvilc`: the code generator, and the C++ front end, which is frozen |
 | `stdlib/`             | Anvil standard library, written in Anvil                    |
-| `self-host/`          | `anvilc1`, the compiler written in Anvil                    |
+| `self-host/`          | `anvilc1`, the compiler written in Anvil, where the language is developed |
 | `tests/unit/`         | C++ unit tests (Catch2, vendored in `tests/vendor/`)        |
 | `tests/golden/`       | End-to-end `.anv` programs + expected output                |
 | `tests/bootstrap/`    | Checks that the self-hosted compiler matches `anvilc` and can build itself |

@@ -1553,3 +1553,61 @@ the address of an error's page either, since the address should be final first.
 `private_names`, `pub_syntax` and `pub_missing_brace` in `diagnostics_cases.txt` for what is
 not. The marks in `self-host/` and `tests/` were set where the compiler asked for them;
 tables of constants are public as a whole.
+
+---
+
+## D-0052 — Stage 0 is frozen, and the compiler is built from its own MIR (2026-12-26)
+
+**Status:** accepted; Divine chose the form of the snapshot.
+
+**Context.** The charter (§7) freezes the C++ compiler once Stages 1 and 2 agree, and has the
+Anvil one built "from the last known-good snapshot". There was none: every build compiled
+`self-host/` with Stage 0, so the compiler and the standard library could only use what
+Stage 0 knew, and every feature had to be written twice.
+
+**Decision.** `self-host/snapshot/` holds the compiler as MIR text, one file for each OS layer.
+A build runs `anvilc --from-mir` on the file for its system and compiles `self-host/` with the
+result. Stage 0's front end - lexer, parser, sema, loader, lowering - gets bug fixes only.
+The backend, the reader of MIR text, the driver and the tools are used by every build and
+are not frozen.
+
+- **MIR text rather than programs.** It needs no download and no trust: anyone can make it
+  again and compare. It is also the same whatever `--target` says, so one machine makes the
+  files for every system, and a new system needs no compiler to exist there first. Released
+  programs would have needed one build for each. Keeping Stage 0 as the builder would have
+  meant that `self-host/` and `stdlib/` never use a new feature.
+- **A snapshot is replaced when `self-host/` or `stdlib/` wants a feature it does not know,**
+  and not otherwise. First the feature is added without being used, then
+  `tools/snapshot.py update`, then it may be used.
+- **A snapshot is what the one before it makes of the source it is committed with.**
+  `bootstrap.snapshot` makes it again and compares, for the last change and for every change
+  in a merge, so an edited file fails. The first was made by Stage 0, which ties the chain
+  to a compiler written separately.
+- **MIR text may only change in ways that leave the current snapshot readable,** and the one
+  before it, which the check still reads. An old form can go two snapshots later.
+
+**What this does to the tests.**
+
+- `bootstrap.stages` starts from the snapshot. Stage 1 may now differ from Stage 2 as an
+  object, when the source lowers something differently than the snapshot does; Stages 2 and 3
+  may not, and all three give the same MIR.
+- **The comparisons with Stage 0 stay for the language both have.** A source with a line
+  `# after-freeze` is left out of them, with whatever uses it, and `golden.*` does not run it
+  on Stage 0. In `diagnostics_cases.txt` a name starting with `after_freeze_` does the same.
+- Marking a file in `stdlib/` leaves out nearly every program, and Stage 0 can then no longer
+  compile the tests that use it. Whether Stage 0's front end is still worth keeping is to be
+  decided then. Until then it is a second opinion on most of the language for free.
+
+**Consequences.**
+
+- `anvilc program.anv` accepts the language as of `pub` (D-0051) for good. The `anvil`
+  command, the editor and the REPL already use `anvilc1`; the playground now does too.
+- The three files are 6 MB of text and about 0.4 MB in Git. Replacing them should add about
+  0.1 MB, measured on three earlier versions of the compiler.
+- `bootstrap.snapshot` needs Git history, so the workflow fetches all of it.
+
+**Verification.** `anvilc1` built from the snapshot is the same bytes as the one Stage 0 built.
+The check was tried on a snapshot with one instruction changed, uncommitted, committed, and
+hidden by a proper update after it, and rejects all three. A trial feature, another word for
+`while`, went through all the steps in a scratch copy: using it before the update fails,
+and after it the compiler uses it in its own source and the suite passes.
