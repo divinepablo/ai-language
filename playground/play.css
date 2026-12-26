@@ -1,0 +1,101 @@
+/* The editor and output that play.js makes. The page says how large .play is, and may set
+   the variables. */
+
+.play {
+  --play-text: light-dark(#1c1e21, #e4e4e2);
+  --play-dim: light-dark(#5b626b, #a0a5ab);
+  --play-page: light-dark(#fff, #17181a);
+  --play-panel: light-dark(#f5f6f7, #1f2123);
+  --play-line: light-dark(#dcdfe3, #34373b);
+  --play-accent: light-dark(#9a3b12, #f0a070);
+  --play-string: light-dark(#0a6b3d, #8fd0a5);
+  --play-bad: light-dark(#b3261e, #ff9a92);
+  --play-code: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 3fr 2fr;
+  color: var(--play-text);
+  background: var(--play-page);
+}
+.play *, .play *::before { box-sizing: border-box; margin: 0; }
+.play .bar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--play-line);
+}
+.play :is(button, select) {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--play-line);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--play-panel);
+  font: inherit;
+  cursor: pointer;
+}
+.play .run {
+  min-width: 5rem;
+  border-color: var(--play-accent);
+  color: var(--play-page);
+  background: var(--play-accent);
+  font-weight: 600;
+}
+.play .examples { max-width: 7.5rem; }
+.play .share { margin-left: auto; }
+
+.play .editor {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  overflow: auto;
+  border-right: 1px solid var(--play-line);
+}
+.play .editor:focus-within { box-shadow: inset 0 0 0 1px var(--play-accent); }
+.play :is(pre, textarea) {
+  padding: 0.8rem;
+  border: 0;
+  font: 14px/1.5 var(--play-code);
+  font-variant-ligatures: none; /* `->` is two characters */
+  tab-size: 4;
+  white-space: pre;
+}
+.play .lines {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  color: var(--play-dim);
+  background: var(--play-panel);
+  text-align: right;
+  user-select: none;
+}
+.play .lines .bad { color: var(--play-bad); font-weight: 700; }
+.play .text { position: relative; min-width: max-content; }
+.play .text pre { min-height: 100%; }
+/* What is typed is seen in the coloured copy below it. */
+.play textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  color: transparent;
+  background: transparent;
+  caret-color: var(--play-text);
+}
+.play textarea:focus { outline: 0; }
+.play .text b { color: var(--play-accent); font-weight: 600; }
+.play .text i { color: var(--play-dim); font-style: normal; }
+.play .text u { color: var(--play-string); text-decoration: none; }
+
+.play .output { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.play .output a { color: var(--play-accent); }
+.play .output .note { color: var(--play-dim); }
+.play .output .bad { color: var(--play-bad); }
+
+@media (max-width: 48rem) {
+  .play { grid-template: auto minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); }
+  .play .editor { border-right: 0; border-bottom: 1px solid var(--play-line); }
+}

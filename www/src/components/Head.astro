@@ -1,6 +1,10 @@
 ---
 import Default from '@astrojs/starlight/components/Head.astro';
+// Asked for early, because a font that comes after the first look moves the text.
+import sans from '@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2?url';
+import mono from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 ---
 
 <Default />
+{[sans, mono].map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
 <script src="../run.js"></script>

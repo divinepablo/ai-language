@@ -241,6 +241,11 @@ if(Python3_Interpreter_FOUND)
                  COMMAND "${ANVIL_NODE_EXECUTABLE}"
                          "${CMAKE_CURRENT_SOURCE_DIR}/tool/playground_test.mjs"
                          "${Python3_EXECUTABLE}" $<TARGET_FILE:anvilc>)
+        # The website's playground: the compiler itself in the browser, without LLVM.
+        add_test(NAME tool.browser_compiler
+                 COMMAND "${ANVIL_NODE_EXECUTABLE}"
+                         "${CMAKE_CURRENT_SOURCE_DIR}/tool/browser_compiler_test.mjs"
+                         "${ANVIL_STAGE1}" "${CMAKE_CURRENT_BINARY_DIR}/browser_compiler")
         file(GLOB ANVIL_CROSS_TESTS CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/cross/*.anv")
         foreach(cross_test IN LISTS ANVIL_CROSS_TESTS)

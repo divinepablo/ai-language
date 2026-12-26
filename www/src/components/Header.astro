@@ -3,13 +3,16 @@ import Search from 'virtual:starlight/components/Search';
 import SiteTitle from 'virtual:starlight/components/SiteTitle';
 import SocialIcons from 'virtual:starlight/components/SocialIcons';
 import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import { href } from '../../site.mjs';
 import site from '../generated/site.json';
 
 const inSection = (href: string) => {
 	const { sidebar } = Astro.locals.starlightRoute;
 	return !sidebar.some((entry) => entry.type === 'link' && entry.href === href);
 };
-const onPage = Astro.locals.starlightRoute.hasSidebar;
+// Neither the landing page nor the one for wrong addresses is in a section.
+const { id } = Astro.locals.starlightRoute.entry;
+const onPage = !['', 'index', '404', 'playground'].includes(id);
 ---
 
 <div class="header">
@@ -18,6 +21,7 @@ const onPage = Astro.locals.starlightRoute.hasSidebar;
 		{site.sections.map(({ label, href }) => (
 			<a href={href} aria-current={onPage && inSection(href) ? 'true' : undefined}>{label}</a>
 		))}
+		<a href={href('playground')} aria-current={id === 'playground' ? 'page' : undefined}>Playground</a>
 	</nav>
 	<div class="search"><Search /></div>
 	<div class="right">

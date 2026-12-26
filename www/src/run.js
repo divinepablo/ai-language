@@ -78,6 +78,8 @@ class AnvilRun extends HTMLElement {
 
 customElements.define('anvil-run', AnvilRun);
 
+if (document.querySelector('anvil-playground')) import('./playground.js');
+
 // Error codes are written in capitals, but nobody should have to know.
 const code = location.pathname.match(/^(.*\/errors\/)(e\d{4})\/?$/);
 if (code) location.replace(`${code[1]}${code[2].toUpperCase()}/`);

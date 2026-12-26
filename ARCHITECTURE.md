@@ -126,7 +126,7 @@ module-qualified constants adapt to the expected type (D-0022).
 | Lexer             | `self-host/lexer.anv`     | **done**, differentially verified   |
 | Driver            | `self-host/main.anv`      | **done**, same command line as Stage 0 |
 | Diagnostics       | `self-host/{diag,messages,suggest}.anv` | **done**, output identical to Stage 0's |
-| OS layer          | `self-host/platform/{windows,macos,posix}/` | **done**, tested on all three systems |
+| OS layer          | `self-host/platform/{windows,macos,posix,browser}/` | **done**, tested on all three systems and in Node |
 | Module loader     | `self-host/loader.anv`    | **done**, import order verified     |
 | Parser / AST      | `self-host/{ast,parser}.anv` | **done**, differentially verified |
 | Sema              | `self-host/{types,sema}.anv` | **done**, whole-program           |
@@ -273,6 +273,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build.ps1 ctest --pres
 | `driver.debug`    | Panic messages and traces, debug info through gdb or lldb, and that neither flag leaks into default output |
 | `tool.repl`       | A scripted REPL session: values, redefinition, errors, crashes |
 | `tool.playground` | The playground's server and runtime: every tour example, panics, limits |
+| `tool.browser_compiler` | The website's playground: `anvilc1` as wasm and `playground/codegen.js` give programs that behave as LLVM's do, `anvilc1` itself among them |
 | `docs.*_examples` | Compiles every example in the documents, checks that fragments parse, and runs the programs that show their output |
 | `docs.cli_reference` | `docs/CLI.md` has every command and option that the programs' own help lists |
 | `stage1.<name>`   | The `golden`, `cross`, `driver` and `docs` tests again, debug builds included, with the Stage 1 binary as the compiler (D-0038) |
@@ -313,8 +314,8 @@ sees no LLVM type).
 - **`anvilc -g`** — `debug_info.cpp` turns the spans and slot names in MIR into DWARF, or
   CodeView for MSVC targets. MIR text carries them when `-g` is given (D-0044).
 - **`tools/anvil/docs.cpp`** — the reference page of `anvil doc` (D-0037).
-- **`playground/`** — a Python server that compiles to wasm, and the page and C runtime
-  that run the result in the browser (D-0040).
+- **`playground/`** — an editor page and a C runtime in JavaScript, which runs programs in the browser.
+  A Python server compiles them (D-0040), or on the website `anvilc1` as wasm (D-0053).
 - **`www/`** — the documentation website (D-0048). The `Website` workflow builds the compiler
   from source, because the site needs it for the standard library's reference, the compiler
   output on the error pages and the programs behind the Run buttons.

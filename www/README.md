@@ -63,10 +63,9 @@ GitHub runs these for every pull request, and puts the site online when `main` c
 ## Putting it online
 
 The *Website* workflow deploys to GitHub Pages. The repository needs **Settings → Pages →
-Source: GitHub Actions**. Two variables under **Settings → Secrets and variables → Actions →
-Variables** change what it builds:
+Source: GitHub Actions**. A variable under **Settings → Secrets and variables → Actions →
+Variables** changes what it builds:
 
 | | |
 | --- | --- |
 | `SITE_URL` | the address, if it is not `https://divinepablo.github.io/ai-language` |
-| `PLAYGROUND_URL` | a [playground server](../playground/README.md) that visitors can reach; examples then get a link that opens them there |

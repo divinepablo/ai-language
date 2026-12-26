@@ -1509,8 +1509,7 @@ Material for MkDocs is in maintenance mode.
   `anvil doc --std` writes, so both say what the tools say.
 - **Run buttons need no server.** Every complete example is compiled to WebAssembly when
   the site is built, run once to check its output, and runs in the reader's browser with the
-  playground's runtime. Changing a program still takes a compiler, so it takes the playground
-  (D-0040). `PLAYGROUND_URL` links the examples to one when it is hosted somewhere.
+  playground's runtime. Changing a program takes a compiler; D-0053 brings one.
 - **Every `anvil` block in the documents is checked** by `docs.*_examples`, for all three
   compilers. Fragments, which were skipped before, have to parse. A block that shows a
   mistake names its error with `should_fail=`, and one that cannot be checked says `sketch`.
@@ -1521,3 +1520,25 @@ Material for MkDocs is in maintenance mode.
 [the versioning policy](docs/VERSIONING.md) allows changes at every 0.x, so a version switch
 is due with 0.2: build the tag with `SITE_URL` ending in `/0.1`. The compiler does not print
 the address of an error's page either, since the address should be final first.
+
+---
+
+## D-0053 — The website's playground compiles in the browser (2026-12-26)
+
+**Context.** The site is static files, and D-0040's playground needs a server that compiles
+strangers' programs: something to pay for, keep up and protect. That decision left the
+compiler out of the browser because of LLVM, and expected the self-hosted one to change this.
+
+**Decision.** `anvilc1` is compiled to WebAssembly (0.4 MB, 0.1 MB compressed) and gives MIR.
+`playground/codegen.js` turns MIR into a WebAssembly module, in place of LLVM. Both run in
+the visitor's browser; nothing is sent anywhere.
+
+- **A second code generator** is the price. It is small because MIR is, and because the
+  browser optimises what it gets. `tool.browser_compiler` requires that programs do the same
+  as LLVM's, and that `anvilc1` compiled by it still gives the same MIR.
+- **`self-host/platform/browser`** is a fourth system for `anvilc1`: no processes, and files
+  that the page supplies.
+- **`server.py` stays** for working offline and with the real code generator. Both use the
+  same editor, `play.js`. `PLAYGROUND_URL` is gone: examples link to the site's own page.
+
+**Not covered.** Programs of several files, input, and anything but wasm32.
