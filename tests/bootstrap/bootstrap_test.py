@@ -107,7 +107,8 @@ class Bootstrap:
         self.stage0 = stage0
         self.root = root
         self.workdir = workdir
-        platform = root / "self-host" / "platform" / ("windows" if WINDOWS else "posix")
+        system = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "posix")
+        platform = root / "self-host" / "platform" / system
         # Always ';', on every system. The stages do not live beside stdlib/.
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("ANVIL_")}
         self.env["ANVIL_PATH"] = f"{platform};{root / 'stdlib'}"

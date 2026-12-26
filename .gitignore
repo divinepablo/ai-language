@@ -2,6 +2,9 @@
 build/
 out/
 
+# The LLVM release, from tools/fetch_llvm.py
+/llvm/
+
 # Machine-local CMake configuration (carries the local LLVM_DIR)
 CMakeUserPresets.json
 
