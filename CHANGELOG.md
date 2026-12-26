@@ -5,13 +5,17 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ## Unreleased
 
-This will be 0.1.0, the first numbered release.
+## 0.1.0 — 2026-12-26
+
+The first numbered release.
 
 ### Added
 
 - The language: structs, choices with `match`, arrays, slices, pointers with manual
   memory, function pointers, modules, and calls to C.
 - `anvilc`, which compiles to native code and WebAssembly through LLVM.
+- `anvilc1`, the same compiler written in Anvil, which can compile itself. It leaves code
+  generation to `anvilc`.
 - `anvil`, for everyday work: `new`, `run`, `test`, `check`, `build`, `fmt`, `watch`,
   `repl`, `doc` and `explain`.
 - Projects with an `anvil.toml`, and packages from directories and Git repositories.
