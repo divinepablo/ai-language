@@ -44,7 +44,7 @@ The port now reaches **MIR**: `self-host/{mir,lower}.anv` lowers the typed AST
 to the same three-address form Stage 0 produces, and the differential test
 requires the two to print identically — instruction for instruction, including
 block numbering after unreachable blocks are pruned (D-0025). Float constants
-are the one normalization: Stage 0 prints `%g` and Stage 1 the literal's source
+are the one normalization: Stage 0 prints the shortest exact form and Stage 1 the literal's source
 spelling, so the test compares those two numerically rather than eliding the
 value. Lowering the MIR slice also exposed two bugs in the earlier slices that
 their own dumps could not see — globals folded to `0`, and missing payload

@@ -1,6 +1,7 @@
 #include "anvil/mir/print.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -72,9 +73,14 @@ std::string castName(CastKind kind) {
 
 std::string typeSuffix(TypeRef type) { return type ? sema::typeToString(type) : "?"; }
 
+/// The fewest digits, from six up, that read back as the same value (D-0045). 17 always do.
 std::string fmtFloat(double value) {
     char buf[64];
-    std::snprintf(buf, sizeof buf, "%g", value);
+    for (int digits = 6; digits <= 17; ++digits) {
+        std::snprintf(buf, sizeof buf, "%.*g", digits, value);
+        if (std::strtod(buf, nullptr) == value)
+            break;
+    }
     return buf;
 }
 

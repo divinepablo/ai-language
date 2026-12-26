@@ -1214,9 +1214,9 @@ when two candidates are equally close, since Stage 0 takes them in hash-map orde
 
 **Found in Stage 0, not fixed here.** `--emit=mir` prints floats with six digits,
 so `1.23456789` read back through `--from-mir` is a different number; Stage 1
-prints the literal itself. A constant that uses a later constant folds it as 0.
+prints the literal itself (fixed by D-0045). A constant that uses a later constant folds it as 0.
 Named constants are rejected as array sizes in struct fields and signatures.
-Stage 1 reproduces the last two. (Both were fixed in both stages by D-0041.)
+Stage 1 reproduces the last two. (Those two were fixed in both stages by D-0041.)
 
 ## D-0041 — constants are evaluated when first needed
 
@@ -1330,3 +1330,19 @@ fault, the whole script fails, because the resulting Stage 2 crashes.
 
 **Not decided here.** The charter's next step is to freeze Stage 0 to bug fixes and
 develop the language in `self-host/`. That is the owner's to take.
+
+## D-0045 — float constants in MIR text are exact
+
+**Context.** Stage 0 printed them with `%g`, six digits, so `--emit=mir` followed by
+`--from-mir` turned `3.141592653589793` into `3.14159`. D-0026 made the text a
+serialization, which has to give the value back. Ordinary builds never go through the
+text. Stage 1 prints the literal's source spelling and was already exact.
+
+**Decision.** Stage 0 prints the fewest digits, from six to 17, that read back as the
+same `double`. A constant that six digits describe prints as before, `2` or `1e+06`.
+Always printing 17 would be simpler, but `0.1` would read `0.10000000000000001`.
+
+**Consequences.** `bootstrap.stage1_diff` still compares floats as numbers, because the
+spellings differ, but no longer fails on a literal with more than six digits.
+`golden/float_precision.anv` puts such constants through that test and
+`bootstrap.mir_roundtrip`. `--emit=ast` still prints `%g`: nothing reads it back.

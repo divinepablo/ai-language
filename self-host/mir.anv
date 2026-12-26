@@ -147,7 +147,7 @@ Global :: struct {
     type: u32
     init_is_float: bool
     init_int: u64
-    # Float initializers keep their source spelling: Stage 0 prints %g, and
+    # Float initializers keep their source spelling: Stage 0 prints printf output, and
     # reproducing that formatter would test printf rather than lowering, so
     # the bootstrap diff compares the two numerically (D-0025).
     init: Float
