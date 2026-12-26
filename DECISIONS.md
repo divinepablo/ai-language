@@ -1485,7 +1485,7 @@ for Intel Macs.
 - With `-g`, an executable records the path and time of its object file, which D-0043's
   comparison of executables now leaves out.
 
-**Not covered.** Intel Macs, Linux on ARM64, and debuggers on Windows, where gdb cannot
+**Not covered.** Intel Macs, Linux on ARM64 (covered since D-0049), and debuggers on Windows, where gdb cannot
 read the debug info and the lldb on GitHub's machines does not start.
 
 ---
@@ -1521,3 +1521,29 @@ Material for MkDocs is in maintenance mode.
 [the versioning policy](docs/VERSIONING.md) allows changes at every 0.x, so a version switch
 is due with 0.2: build the tag with `SITE_URL` ending in `/0.1`. The compiler does not print
 the address of an error's page either, since the address should be final first.
+
+---
+
+## D-0049 — Releases come with programs to download (2026-12-26)
+
+**Context.** Installing Anvil meant fetching 2 GB of LLVM and building it.
+
+**Decision.** `.github/workflows/release.yml` builds `anvil`, `anvilc`, `anvilc1`,
+`anvil-lsp` and `anvil-repl` for x86-64 and ARM64 Linux, ARM64 macOS and x86-64 Windows when
+a version tag is pushed, and attaches them to the release.
+
+- **One flat directory, programs beside `stdlib/`.** That is the installed layout both
+  compilers already look for, so nothing in them changed.
+- **File names have no version,** so that `releases/latest/download/...` always works.
+- **Nothing to install but a C toolchain.** zstd, and on Linux zlib and the C++ library, are
+  linked in. `package.py` fails if a program loads any library that the system does not have.
+  The C toolchain stays necessary for linking (D-0015).
+- **Linux is built on Ubuntu 22.04,** in a container. The programs run on glibc 2.35 and
+  newer.
+- **macOS has to be 26 or newer.** The lexer reads floats with `std::from_chars`, which older
+  versions of Apple's C++ library do not have.
+- **Each download is tried before it is attached,** on a machine that did not build it: the
+  tests of the tools run against the unpacked files. Linux uses Debian 12 there.
+- **Nothing is signed.** macOS blocks unsigned programs that a browser downloaded, but not
+  those from `curl`, so the instructions use `curl`. Signing takes a paid Apple account.
+- **The tests also run on ARM64 Linux now.** D-0047 left it out.

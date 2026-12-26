@@ -7,6 +7,9 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 ### Added
 
+- Downloads for Linux on x86-64 and ARM64, macOS on ARM64 and Windows on x86-64. Installing
+  Anvil no longer means building it.
+- Linux on ARM64 is tested like the other systems.
 - A website with all of the documentation, a page for every error code, and examples that run
   in the browser.
 - New documents: a first project from start to finish, a command reference, and guides to

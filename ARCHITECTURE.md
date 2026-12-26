@@ -318,6 +318,9 @@ sees no LLVM type).
 - **`www/`** — the documentation website (D-0048). The `Website` workflow builds the compiler
   from source, because the site needs it for the standard library's reference, the compiler
   output on the error pages and the programs behind the Run buttons.
+- **`tools/release/`** — `package.py` packs a build into the download for its system. The
+  `Release` workflow runs it, tries the result on a fresh machine and attaches it to the
+  release (D-0049).
 - **`tools/anvil-repl/`** — `anvil repl`: MIR from `anvilc1`, run on `backend::JitSession`
   (LLVM ORC; D-0036).
 - **`tools/anvil-lsp/`** — the language server (D-0034). `analysis.cpp` answers from
