@@ -125,7 +125,7 @@ function unescape(text) {
 export function parse(text) {
   const types = new Types();
   const module = { types, strings: [], globals: [], functions: new Map() };
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/); // Windows adds the \r
   for (const line of lines) {
     const declaration = line.match(/^type @(\S+) = (.*)$/);
     if (declaration) types.declare(declaration[1], declaration[2]);
