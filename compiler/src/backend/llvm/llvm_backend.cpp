@@ -467,6 +467,11 @@ private:
             values_[inst.result] = builder_.CreateLoad(llvmType(inst.type), arg(inst, 0));
             return;
         case Op::Store:
+            // A stack overflow can strike while a function fills in its panic frame, and the
+            // signal handler then follows std.panic.top. It must not name a frame that is not
+            // written yet, so nothing may be moved past this store. Costs no instruction.
+            if (arg(inst, 0)->getName() == "std.panic.top")
+                builder_.CreateFence(llvm::AtomicOrdering::Release, llvm::SyncScope::SingleThread);
             builder_.CreateStore(arg(inst, 1), arg(inst, 0));
             return;
         case Op::PtrAdd: {

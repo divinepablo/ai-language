@@ -30,6 +30,7 @@ The first numbered release.
 
 - `anvilc --emit=mir` rounded float constants to six digits, so a program built from that
   text with `--from-mir` computed with other numbers.
+- Running out of stack in the REPL could crash the report of it as well.
 - An integer literal used as a float, as in `x: f64 = 2`, became 0.0 or stopped the
   compiler.
 - A global of function type did not compile.
