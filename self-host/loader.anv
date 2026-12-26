@@ -413,79 +413,81 @@ find_module :: fn(p: ^Program, b: ^buf.ByteBuf, importer_dir: str,
     return empty
 }
 
+# Reports a problem with an import, at its `use` if it has one.
 report_use :: fn(p: ^Program, importer: usize, use_index: u32, id: u32) {
+    if use_index == 0 {
+        diag.error_nowhere(p^.diags, id)
+        return
+    }
     n := p^.arena^.nodes + cast(usize, use_index)
     diag.error(p^.diags, id, cast(u32, importer) + 1, n^.begin, n^.end)
 }
 
 # Loads every module `use`d by unit `index`, depth-first.
 load_imports :: fn(p: ^Program, index: usize) {
-    candidate := buf.new_buf()
     file_index := ast.unit_at(p^.arena, cast(u32, index))^.root
-    file_node := p^.arena^.nodes + cast(usize, file_index)
-    uses := cast(usize, file_node^.aux)
-    i := cast(usize, 0)
-    while i < uses {
-        importer := unit(p, index)
-        src := importer^.bytes.ptr
-        importer_dir := importer^.dir
+    uses := cast(usize, (p^.arena^.nodes + cast(usize, file_index))^.aux)
+    for i in cast(usize, 0)..uses {
         use_index := ast.kid_at(p^.arena, p^.arena^.nodes + cast(usize, file_index), i)
         use_node := p^.arena^.nodes + cast(usize, use_index)
-        begin := use_node^.name_begin
-        len := use_node^.name_len
-
-        found := find_unit(p, src, begin, len)
-        if found != cast(usize, 0) {
-            if unit(p, found - cast(usize, 1))^.loading {
-                diag.arg_window(p^.diags, src, begin, len)
-                report_use(p, index, use_index, messages.M_CYCLIC_IMPORT)
-            }
-            i += cast(usize, 1)
-            continue
-        }
-
-        path := find_module(p, &candidate, importer_dir, src, begin, len)
-        if path.len == cast(usize, 0) {
-            candidate.len = cast(usize, 0)
-            push_module_path(&candidate, src, begin, len, '/')
-            diag.arg_window(p^.diags, src, begin, len)
-            diag.arg_str(p^.diags, buf.view(&candidate))
-            report_use(p, index, use_index, messages.M_NO_SUCH_MODULE)
-            i += cast(usize, 1)
-            continue
-        }
-
-        loaded := load_file(p, path, src, begin, len)
-        if loaded == cast(usize, 0) {
-            i += cast(usize, 1)
-            continue
-        }
-        child := loaded - cast(usize, 1)
-        declared := ast.unit_at(p^.arena, cast(u32, child))
-        if !bytes_equal(declared^.src, declared^.name_begin, declared^.name_len,
-                        src, begin, len) {
-            i_byte := cast(usize, 0)
-            while i_byte < candidate.len {
-                if platform.is_separator(candidate.data[i_byte]) {
-                    candidate.data[i_byte] = '/'
-                }
-                i_byte += cast(usize, 1)
-            }
-            diag.arg_str(p^.diags, buf.view(&candidate))
-            diag.arg_window(p^.diags, declared^.src, declared^.name_begin, declared^.name_len)
-            diag.arg_window(p^.diags, src, begin, len)
-            report_use(p, index, use_index, messages.M_WRONG_MODULE)
-        }
-        load_imports(p, child)
-        unit(p, child)^.loading = false
-        i += cast(usize, 1)
+        load_module(p, index, use_index, unit(p, index)^.bytes.ptr,
+                    use_node^.name_begin, use_node^.name_len)
     }
-    buf.release(&candidate)
 }
 
-# Loads the root file and its imports. Returns false when the root itself
-# could not be read.
-load :: fn(p: ^Program, path: ^u8) -> bool {
+# Loads one module and what it imports, unless that has been done. `use_index`
+# is the `use` in unit `index` that asks for it, 0 when the compiler does.
+load_module :: fn(p: ^Program, index: usize, use_index: u32,
+                  src: ^u8, begin: usize, len: usize) {
+    found := find_unit(p, src, begin, len)
+    if found != 0 {
+        if unit(p, found - 1)^.loading {
+            diag.arg_window(p^.diags, src, begin, len)
+            report_use(p, index, use_index, messages.M_CYCLIC_IMPORT)
+        }
+        return
+    }
+
+    candidate := buf.new_buf()
+    path := find_module(p, &candidate, unit(p, index)^.dir, src, begin, len)
+    if path.len == 0 {
+        candidate.len = 0
+        push_module_path(&candidate, src, begin, len, '/')
+        diag.arg_window(p^.diags, src, begin, len)
+        diag.arg_str(p^.diags, buf.view(&candidate))
+        report_use(p, index, use_index, messages.M_NO_SUCH_MODULE)
+        buf.release(&candidate)
+        return
+    }
+
+    loaded := load_file(p, path, src, begin, len)
+    if loaded == 0 {
+        buf.release(&candidate)
+        return
+    }
+    child := loaded - 1
+    declared := ast.unit_at(p^.arena, cast(u32, child))
+    if !bytes_equal(declared^.src, declared^.name_begin, declared^.name_len,
+                    src, begin, len) {
+        for i in cast(usize, 0)..candidate.len {
+            if platform.is_separator(candidate.data[i]) {
+                candidate.data[i] = '/'
+            }
+        }
+        diag.arg_str(p^.diags, buf.view(&candidate))
+        diag.arg_window(p^.diags, declared^.src, declared^.name_begin, declared^.name_len)
+        diag.arg_window(p^.diags, src, begin, len)
+        report_use(p, index, use_index, messages.M_WRONG_MODULE)
+    }
+    buf.release(&candidate)
+    load_imports(p, child)
+    unit(p, child)^.loading = false
+}
+
+# Loads the root file and its imports, then the module `implicit` as if the root
+# imported it last, unless that is empty. Returns false when the root itself could
+# not be read.
+load :: fn(p: ^Program, path: ^u8, implicit: str) -> bool {
     root_path := cstr(path)
     p^.root_dir = own(dir_of(root_path))
     loaded := load_file(p, root_path, path, cast(usize, 0), cast(usize, 0))
@@ -502,5 +504,8 @@ load :: fn(p: ^Program, path: ^u8) -> bool {
     held^.key_len = declared^.name_len
     held^.loading = false
     load_imports(p, index)
+    if implicit.len > 0 {
+        load_module(p, index, 0, implicit.ptr, 0, implicit.len)
+    }
     return true
 }

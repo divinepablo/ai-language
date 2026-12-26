@@ -57,7 +57,21 @@ if(Python3_Interpreter_FOUND)
                              --anvilc "${anvil_compiler}"
                              --workdir "${work_dir}golden/${golden_name}"
                              "${golden_test}")
+            # Debug builds must not change what a correct program does.
+            add_test(NAME "${prefix}golden_debug.${golden_name}"
+                     COMMAND ${Python3_EXECUTABLE}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/golden/run_golden.py"
+                             --anvilc "${anvil_compiler}"
+                             --workdir "${work_dir}golden_debug/${golden_name}"
+                             "${golden_test}" --flags=-g --flags=--checks)
         endforeach()
+
+        # Located panics and debug info; uses gdb or lldb when there is one.
+        add_test(NAME "${prefix}driver.debug"
+                 COMMAND ${Python3_EXECUTABLE}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/driver/debug_test.py"
+                         --anvilc "${anvil_compiler}"
+                         --workdir "${work_dir}debug")
 
         # The machine-readable diagnostics interface the language server rides on.
         add_test(NAME "${prefix}driver.check_json"
@@ -80,17 +94,6 @@ if(Python3_Interpreter_FOUND)
         endforeach()
     endforeach()
 
-    # Debug builds must not change what a correct program does.
-    foreach(golden_test IN LISTS ANVIL_GOLDEN_TESTS)
-        get_filename_component(golden_name "${golden_test}" NAME_WE)
-        add_test(NAME "golden_debug.${golden_name}"
-                 COMMAND ${Python3_EXECUTABLE}
-                         "${CMAKE_CURRENT_SOURCE_DIR}/golden/run_golden.py"
-                         --anvilc $<TARGET_FILE:anvilc>
-                         --workdir "${CMAKE_CURRENT_BINARY_DIR}/golden_debug/${golden_name}"
-                         "${golden_test}" --flags=-g --flags=--checks)
-    endforeach()
-
     # Architectural guard: no LLVM header may appear outside backend/llvm/.
     add_test(NAME layering
              COMMAND ${Python3_EXECUTABLE}
@@ -106,12 +109,6 @@ if(Python3_Interpreter_FOUND)
                      --registry "${CMAKE_SOURCE_DIR}/DIAGNOSTICS.md"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/explain")
 
-    # Located panics and debug info; uses gdb or lldb when there is one.
-    add_test(NAME driver.debug
-             COMMAND ${Python3_EXECUTABLE}
-                     "${CMAKE_CURRENT_SOURCE_DIR}/driver/debug_test.py"
-                     --anvilc $<TARGET_FILE:anvilc>
-                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/debug")
     if(NOT WIN32)
         add_test(NAME tool.repl
                  COMMAND ${Python3_EXECUTABLE}
@@ -151,6 +148,16 @@ if(Python3_Interpreter_FOUND)
                      --stage1 "${ANVIL_STAGE1}"
                      --root "${CMAKE_SOURCE_DIR}"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/diagnostics")
+
+    # ... and must add the same checks and debug info when asked to (D-0044).
+    add_test(NAME bootstrap.flags
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/bootstrap/flags_test.py"
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --stage1 "${ANVIL_STAGE1}"
+                     --root "${CMAKE_SOURCE_DIR}"
+                     --platform "${ANVIL_STAGE1_PLATFORM_DIR}"
+                     --workdir "${CMAKE_CURRENT_BINARY_DIR}/flags")
 
     # That the binary the stage1.* tests run really is Stage 1, and its driver.
     add_test(NAME bootstrap.stage1_driver

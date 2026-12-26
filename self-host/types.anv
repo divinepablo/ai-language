@@ -72,6 +72,7 @@ Type :: struct {
     # The declaring AST node and its module, 0 for synthesized structs.
     decl: u32
     unit: u32
+    at: usize            # where its name stands in that module's source
 }
 
 # Field of a struct or of a choice case; the name is a pool window.
@@ -79,6 +80,7 @@ Member :: struct {
     name_begin: usize
     name_len: usize
     type: u32
+    at: usize               # where the name stands in the source
 }
 
 CaseInfo :: struct {
@@ -87,6 +89,7 @@ CaseInfo :: struct {
     members: u32
     nmembers: u32
     payload: u32         # synthesized struct of the payload, 0 when empty
+    at: usize            # where the name stands in the source
 }
 
 Table :: struct {

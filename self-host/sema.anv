@@ -2339,6 +2339,7 @@ collect_type :: fn(c: ^Checker, decl_index: u32, kind: u32) {
     n.name_len = d^.name_len
     n.decl = decl_index
     n.unit = c^.cur_unit
+    n.at = d^.name_begin
     id := declare_named(c, SYM_TYPENAME, d)
     type_id := types.add(c^.table, n)
     sym(c, id)^.type = type_id
@@ -2390,6 +2391,7 @@ add_field :: fn(c: ^Checker, field: ^ast.Node) {
     m.name_begin = types.intern_name(c^.table, c^.cur_src,
                                      field^.name_begin, field^.name_len)
     m.name_len = field^.name_len
+    m.at = field^.name_begin
     m.type = resolve_type(c, kid(c, field, cast(usize, 0)))
     types.add_member(c^.table, m)
 }
@@ -2445,6 +2447,7 @@ resolve_choice :: fn(c: ^Checker, decl_index: u32) {
         ci.name_begin = types.intern_name(c^.table, c^.cur_src,
                                           one^.name_begin, one^.name_len)
         ci.name_len = one^.name_len
+        ci.at = one^.name_begin
         ci.members = member_begin
         ci.nmembers = one^.nkids
         if one^.nkids > 0 {

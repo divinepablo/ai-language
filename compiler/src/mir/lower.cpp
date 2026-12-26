@@ -1358,7 +1358,8 @@ private:
         if (!instrument_ || terminated())
             return;
         TypeRef type = runtime_.top->type;
-        store(topAddr(span), load(frameField("parent", span), type, span), type, span);
+        ValueId parent = load(frameField("parent", span), type, span);
+        store(topAddr(span), parent, type, span);
     }
 
     /// Records where execution is, for the trace of a panic further down.
