@@ -32,10 +32,12 @@ find_package(LLVM 22.1 REQUIRED CONFIG)
 message(STATUS "Building against LLVM ${LLVM_PACKAGE_VERSION} (${LLVM_DIR})")
 
 # The macOS release's libraries hold LLVM bitcode, not machine code, and Apple's linker
-# reads only the bitcode of its own, older LLVM. The release's linker reads it. Programs
-# share what it generates through the cache.
+# reads only the bitcode of its own, older LLVM. The release's linker reads it. The bitcode
+# has been optimized already, and doing it again takes many minutes, so the linker only
+# generates code. Programs share the result through the cache.
 if(APPLE AND EXISTS "${LLVM_TOOLS_BINARY_DIR}/ld64.lld")
     add_link_options("--ld-path=${LLVM_TOOLS_BINARY_DIR}/ld64.lld"
+                     "LINKER:--lto-O0,--lto-CGO2"
                      "LINKER:-cache_path_lto,${CMAKE_BINARY_DIR}/lto-cache")
 endif()
 
