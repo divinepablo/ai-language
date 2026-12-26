@@ -133,6 +133,37 @@ anvil-run a { font-size: var(--sl-text-sm); }
 anvil-run .note { color: var(--sl-color-gray-3); }
 anvil-run .bad { color: var(--sl-color-red-high); }
 
+/* --- The playground ------------------------------------------------------------------- */
+
+main:has(anvil-playground) { --sl-content-width: 96rem; }
+main:has(anvil-playground) .sl-markdown-content > :is(h2, p) { max-width: 46rem; }
+.sl-markdown-content anvil-playground {
+  display: block;
+  height: max(24rem, 100dvh - 17rem);
+  margin-top: 0;
+  overflow: hidden;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 6px;
+  background: var(--code-background);
+}
+.sl-markdown-content anvil-playground.play {
+  --play-text: var(--sl-color-gray-1);
+  --play-dim: var(--sl-color-gray-3);
+  --play-page: var(--code-background);
+  --play-panel: var(--sl-color-gray-6);
+  --play-line: var(--sl-color-hairline-light);
+  --play-accent: var(--sl-color-text-accent);
+  --play-code: var(--__sl-font-mono);
+  display: grid;
+  font-size: var(--sl-text-sm);
+}
+.sl-markdown-content anvil-playground * { margin: 0; }
+anvil-playground .run {
+  border-color: var(--sl-color-accent);
+  color: #fff;
+  background: var(--sl-color-accent);
+}
+
 /* --- The landing page ----------------------------------------------------------------- */
 
 .landing { --gap: clamp(1.5rem, 4vw, 3.5rem); }

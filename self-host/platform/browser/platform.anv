@@ -1,0 +1,53 @@
+module platform
+
+# The Stage 1 driver's OS layer for WebAssembly, where there are no processes and
+# playground/compiler.js supplies the files. It has the functions of
+# platform/posix/platform.anv. The compiler never gets as far as running a code
+# generator here: the playground asks for MIR.
+
+use std.buf
+
+SEPARATOR :: 47                 # '/'
+
+write :: extern fn(fd: i32, data: ^u8, count: usize) -> isize
+
+exe_suffix :: fn() -> str {
+    return ""
+}
+
+is_separator :: fn(c: u8) -> bool {
+    return c == '/'
+}
+
+ends_open :: fn(dir: str) -> bool {
+    return is_separator(dir[dir.len - 1])
+}
+
+write_stderr :: fn(s: str) {
+    write(2, s.ptr, s.len)
+}
+
+# Unknown, so the standard library is found through ANVIL_PATH.
+executable_path :: fn(out: ^buf.ByteBuf) -> bool {
+    return false
+}
+
+# Every file has one path.
+real_path :: fn(path: ^u8, out: ^buf.ByteBuf) {
+    i := 0
+    while path[i] != 0 {
+        buf.push(out, path[i])
+        i += 1
+    }
+}
+
+temp_file :: fn(out: ^buf.ByteBuf) -> bool {
+    return false
+}
+
+set_env :: fn(assignment: ^u8) {
+}
+
+run :: fn(argv: ^^u8) -> i32 {
+    return -1
+}

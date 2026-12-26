@@ -23,7 +23,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 TOUR = HERE.parent / "docs" / "TOUR.md"
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/play.css": ("play.css", "text/css; charset=utf-8"),
     "/play.js": ("play.js", "text/javascript; charset=utf-8"),
+    "/local.js": ("local.js", "text/javascript; charset=utf-8"),
     "/runtime.js": ("runtime.js", "text/javascript; charset=utf-8"),
     "/worker.js": ("worker.js", "text/javascript; charset=utf-8"),
 }
@@ -87,7 +89,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'")
+                         "default-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
