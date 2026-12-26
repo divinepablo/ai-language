@@ -167,7 +167,7 @@ def works(debugger: str) -> bool:
     """Being installed is not enough. On Windows, gdb reads DWARF and not the CodeView that
     Anvil writes there, and lldb needs one exact Python version: without it, it fails or
     waits forever on a message box."""
-    if shutil.which(debugger) is None or (debugger == "gdb" and platform.system() == "Windows"):
+    if shutil.which(debugger) is None or (debugger == "gdb" and sys.platform == "win32"):
         return False
     try:
         return subprocess.run([debugger, "--version"], capture_output=True,
