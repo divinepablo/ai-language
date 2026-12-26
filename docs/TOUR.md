@@ -5,7 +5,7 @@ whole program with its real output, so you can paste it into a file and change t
 Every program here is compiled and run by the test suite.
 
 You need the `anvil` command on your `PATH`
-([how to build it](../README.md#building-windows-host)). Save a program under its
+([how to build it](../README.md#building)). Save a program under its
 module's name and run it:
 
 ```console

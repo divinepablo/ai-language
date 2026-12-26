@@ -94,14 +94,18 @@ if(Python3_Interpreter_FOUND)
 
         # Every Anvil example in the documentation must still compile, and print what
         # it says, so it cannot rot silently as the language changes.
-        foreach(document GUIDE TOUR COMING_FROM_C)
-            string(TOLOWER "${document}" document_name)
+        foreach(document README.md LANGUAGE_REFERENCE.md DECISIONS.md docs/GUIDE.md
+                docs/TOUR.md docs/COMING_FROM_C.md docs/FIRST_PROJECT.md docs/TESTING.md
+                docs/DEBUGGING.md docs/CROSS_COMPILING.md docs/C_INTEROP.md
+                www/content/index.mdx)
+            get_filename_component(document_name "${document}" NAME_WE)
+            string(TOLOWER "${document_name}" document_name)
             add_test(NAME "${prefix}docs.${document_name}_examples"
                      COMMAND ${Python3_EXECUTABLE}
                              "${CMAKE_CURRENT_SOURCE_DIR}/docs/guide_examples_test.py"
                              --anvilc "${anvil_compiler}"
-                             --guide "${CMAKE_SOURCE_DIR}/docs/${document}.md"
-                             --workdir "${work_dir}docs/${document}")
+                             --guide "${CMAKE_SOURCE_DIR}/${document}"
+                             --workdir "${work_dir}docs/${document_name}")
         endforeach()
     endforeach()
 
@@ -136,6 +140,14 @@ if(Python3_Interpreter_FOUND)
                      --anvilc $<TARGET_FILE:anvilc>
                      --registry "${CMAKE_SOURCE_DIR}/DIAGNOSTICS.md"
                      --workdir "${CMAKE_CURRENT_BINARY_DIR}/explain")
+
+    # The command reference has every command and option that the programs' own help has.
+    add_test(NAME docs.cli_reference
+             COMMAND ${Python3_EXECUTABLE}
+                     "${CMAKE_CURRENT_SOURCE_DIR}/docs/cli_reference_test.py"
+                     --anvil $<TARGET_FILE:anvil>
+                     --anvilc $<TARGET_FILE:anvilc>
+                     --reference "${CMAKE_SOURCE_DIR}/docs/CLI.md")
 
     if(NOT WIN32)
         add_test(NAME tool.repl

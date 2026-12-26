@@ -1490,6 +1490,40 @@ read the debug info and the lldb on GitHub's machines does not start.
 
 ---
 
+## D-0048 — The website is made from the repository's Markdown (2026-12-26)
+
+**Context.** The documentation is good to read on GitHub once you know which file you want.
+A newcomer does not, and nobody can search it or link to an error code.
+
+**Decision.** `www/` holds a static site built with **Astro Starlight** (0.43, on Astro 7).
+It is maintained, takes our TextMate grammar as it is, has search that works offline, and
+needs no JavaScript for reading. mdBook would need a second definition of the highlighting,
+Docusaurus and VitePress bring a JavaScript framework to pages that are only text, and
+Material for MkDocs is in maintenance mode.
+
+- **Documents stay plain Markdown in `docs/` and the root.** `www/content-map.yaml` says
+  which becomes which page. A script adds what the site needs, splits long documents, and
+  turns links between files into links between pages. Its output is not committed. Only the
+  pages that make no sense on GitHub, such as the landing page, live in `www/content/`.
+- **Error pages come from `codes.def`** and the library's reference from the page that
+  `anvil doc --std` writes, so both say what the tools say.
+- **Run buttons need no server.** Every complete example is compiled to WebAssembly when
+  the site is built, run once to check its output, and runs in the reader's browser with the
+  playground's runtime. Changing a program still takes a compiler, so it takes the playground
+  (D-0040). `PLAYGROUND_URL` links the examples to one when it is hosted somewhere.
+- **Every `anvil` block in the documents is checked** by `docs.*_examples`, for all three
+  compilers. Fragments, which were skipped before, have to parse. A block that shows a
+  mistake names its error with `should_fail=`, and one that cannot be checked says `sketch`.
+- **GitHub Pages** hosts it. The `Website` workflow builds the compiler from source, as
+  there are no released binaries to fetch.
+
+**Not yet.** One version is documented, the one on `main`. There is a single release, and
+[the versioning policy](docs/VERSIONING.md) allows changes at every 0.x, so a version switch
+is due with 0.2: build the tag with `SITE_URL` ending in `/0.1`. The compiler does not print
+the address of an error's page either, since the address should be final first.
+
+---
+
 ## D-0050 — Stage 1 has tests of its own (2026-12-26)
 
 **Context.** `unit_tests` links Stage 0's C++ code. What was known about Stage 1's front end
