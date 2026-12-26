@@ -1,0 +1,8 @@
+module parts .
+    spaced
+
+four: i32 = 4
+
+three :: fn() -> i32 {
+    return 3
+}

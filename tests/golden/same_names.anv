@@ -1,0 +1,38 @@
+module same_names
+
+# expect-stdout: 42
+# expect-stdout: 7
+# expect-stdout: 12
+# expect-exit: 3
+
+# Two modules may each declare a `Node` and a `Shape`. MIR text has one namespace
+# for all types, and has to keep them apart (D-0044).
+
+use std.io
+use modules.namesake
+
+Node :: struct {
+    x: i32
+}
+
+Shape :: choice {
+    Line(length: f64, node: Node)
+    Box(side: i32)
+}
+
+size :: fn(s: Shape) -> i32 {
+    match s {
+        Line(length, n) -> { return cast(i32, length) + n.x }
+        Box(side) -> { return side }
+    }
+    return 0
+}
+
+main :: fn() -> i32 {
+    theirs := namesake.node(40, 2)
+    io.println_i64(namesake.total(namesake.boxed(theirs)))
+    io.println_i64(cast(i64, size(Shape.Line(5.0, Node{ x: 2 }))))
+    io.println_i64(cast(i64, size(Shape.Box(12))))
+    ours := Node{ x: 3 }
+    return ours.x
+}

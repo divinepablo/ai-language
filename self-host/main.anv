@@ -75,6 +75,8 @@ Options :: struct {
     link_args: Args
     keep_temps: bool
     from_mir: bool
+    debug_info: bool        # -g
+    checks: bool            # --checks
 }
 
 # What parsing the command line decided to do next.
@@ -208,11 +210,13 @@ parse_args :: fn(o: ^Options, argc: i32, argv: ^^u8) -> i32 {
             o^.from_mir = true
             continue
         }
-        # Debug info needs source positions, which MIR text does not carry, and the
-        # checks are inserted while lowering, which only Stage 0 does (D-0042).
-        if same(arg, "-g") || same(arg, "--checks") {
-            complain("'", arg, "' is not supported by the Stage 1 compiler; use Stage 0's anvilc")
-            return EXIT_BAD
+        if same(arg, "-g") {
+            o^.debug_info = true
+            continue
+        }
+        if same(arg, "--checks") {
+            o^.checks = true
+            continue
         }
         if starts_with(arg, "--diagnostics=") {
             format := after(arg, 14)
@@ -253,6 +257,10 @@ parse_args :: fn(o: ^Options, argc: i32, argv: ^^u8) -> i32 {
             return EXIT_BAD
         }
         o^.input = arg
+    }
+    if o^.checks && o^.from_mir {
+        complain("--checks needs Anvil source, not MIR text", "", "")
+        return EXIT_BAD
     }
     if o^.input.len == 0 {
         complain("no input file", "", "")
@@ -405,6 +413,7 @@ generate :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
         if !is_null(o^.target_arg) { push_arg(&args, o^.target_arg) }
         if !is_null(o^.opt_level) { push_arg(&args, o^.opt_level) }
         if !is_null(o^.diagnostics) { push_arg(&args, o^.diagnostics) }
+        if o^.debug_info { push_arg(&args, "-g") }
         if o^.keep_temps { push_arg(&args, "--keep-temps") }
         i := cast(usize, 0)
         while i < o^.link_args.count {
@@ -535,12 +544,16 @@ compile_program :: fn(o: ^Options, arena: ^ast.Arena, d: ^diag.Engine) -> i32 {
     }
 
     m := mir.new_module()
-    lw := lower.new_lowerer(&m, arena, &ck, &table)
+    lw := lower.new_lowerer(&m, arena, &ck, &table, o^.checks)
     lower.run(&lw)
     if d^.errors > 0 {
         return 1
     }
-    mir.print_module(&m, &table)
+    sources: ^diag.Engine           # null: no positions in the text (D-0044)
+    if o^.debug_info {
+        sources = d
+    }
+    mir.print_module(&m, &table, sources)
     if o^.emit == EMIT_MIR {
         return write_dump(o)
     }
@@ -553,7 +566,11 @@ compile :: fn(o: ^Options, d: ^diag.Engine) -> i32 {
     }
     arena := ast.new_arena()
     program := loader.new_program(&arena, d)
-    loaded := loader.load(&program, o^.input.ptr)
+    implicit := ""
+    if o^.checks {
+        implicit = lower.runtime_module()
+    }
+    loaded := loader.load(&program, o^.input.ptr, implicit)
     if !loaded || d^.errors > 0 {
         return 1
     }

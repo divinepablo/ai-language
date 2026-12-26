@@ -1,0 +1,29 @@
+module modules.namesake
+
+# The same type names as in same_names.anv, for other types (D-0044).
+
+Node :: struct {
+    a: i64
+    b: i64
+}
+
+Shape :: choice {
+    Box(node: Node)
+    Line(from: i64, to: i64)
+}
+
+node :: fn(a: i64, b: i64) -> Node {
+    return Node{ a: a, b: b }
+}
+
+boxed :: fn(n: Node) -> Shape {
+    return Shape.Box(n)
+}
+
+total :: fn(s: Shape) -> i64 {
+    match s {
+        Box(n) -> { return n.a + n.b }
+        Line(from, to) -> { return to - from }
+    }
+    return 0
+}

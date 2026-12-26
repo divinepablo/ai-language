@@ -63,6 +63,8 @@ Type :: struct {
     # names are synthesized ("Shape.Circle" is not contiguous anywhere).
     name_begin: usize
     name_len: usize
+    mark: u32            # printed after the name as "'<mark>" unless 0; set by
+                         # the MIR printer, where names have to be distinct
     members: u32         # K_STRUCT: window into the member list
     nmembers: u32
     cases: u32           # K_CHOICE: window into the case list
@@ -70,6 +72,7 @@ Type :: struct {
     # The declaring AST node and its module, 0 for synthesized structs.
     decl: u32
     unit: u32
+    at: usize            # where its name stands in that module's source
 }
 
 # Field of a struct or of a choice case; the name is a pool window.
@@ -77,6 +80,7 @@ Member :: struct {
     name_begin: usize
     name_len: usize
     type: u32
+    at: usize               # where the name stands in the source
 }
 
 CaseInfo :: struct {
@@ -85,6 +89,7 @@ CaseInfo :: struct {
     members: u32
     nmembers: u32
     payload: u32         # synthesized struct of the payload, 0 when empty
+    at: usize            # where the name stands in the source
 }
 
 Table :: struct {
@@ -521,6 +526,10 @@ write_type :: fn(t: ^Table, id: u32, b: ^buf.ByteBuf) {
     }
     # struct and choice print as their declared name
     buf.push_str(b, pool_name(t, e^.name_begin, e^.name_len))
+    if e^.mark != 0 {
+        buf.push(b, '\'')
+        sink.write_u64(b, cast(u64, e^.mark))
+    }
 }
 
 # A name in the table's pool, as a str; valid until the next name is added.

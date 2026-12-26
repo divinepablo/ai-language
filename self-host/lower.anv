@@ -13,6 +13,7 @@ module lower
 # buffers of the module being lowered; a name reached through a symbol may live
 # in another module's, so it is always read through the symbol's own unit.
 
+use std.buf
 use std.mem
 use diag
 use messages
@@ -44,15 +45,47 @@ Lowerer :: struct {
     loop_depth: usize
     loop_cap: usize
 
+    # The innermost block around the statement being lowered.
+    scope_begin: usize
+    scope_end: usize
+
+    checks: bool              # --checks was given
+    instrument: bool          # and the current module gets them
+    runtime: Runtime
+    frame: u32                # the current function's Frame, when instrumented
+    line_starts: ^usize       # of the current module, when instrumented
+    line_count: usize
+    # The position the frame holds, as far as this block knows. Line 0: none.
+    marked_line: usize
+    marked_col: usize
+    marked_block: u32
+}
+
+# The parts of runtime_module() that checks use; see stdlib/std/panic.anv. All
+# but the first two are symbols.
+Runtime :: struct {
+    unit: u32
+    frame_type: u32
+    top: u32
+    install: u32
+    index_failed: u32
+    null_failed: u32
+    division_failed: u32
+}
+
+# The module that `--checks` adds to every program.
+runtime_module :: fn() -> str {
+    return "std.panic"
 }
 
 new_lowerer :: fn(m: ^mir.Module, arena: ^ast.Arena, ck: ^sema.Checker,
-                  table: ^types.Table) -> Lowerer {
+                  table: ^types.Table, checks: bool) -> Lowerer {
     l: Lowerer
     l.m = m
     l.arena = arena
     l.ck = ck
     l.table = table
+    l.checks = checks
     l.slot_of_cap = ck^.sym_count + cast(usize, 64)
     l.slot_of = cast(^u32, mem.alloc_zeroed(l.slot_of_cap * sizeof(u32)))
     l.loop_cap = cast(usize, 32)
@@ -66,6 +99,7 @@ release :: fn(l: ^Lowerer) {
     mem.free(cast(^u8, l^.slot_of))
     mem.free(cast(^u8, l^.loop_continue))
     mem.free(cast(^u8, l^.loop_break))
+    mem.free(cast(^u8, l^.line_starts))
 }
 
 # Points the lowerer at one module, and the checker with it: `sizeof` resolves
@@ -145,9 +179,10 @@ emit :: fn(l: ^Lowerer, n: mir.Inst) -> u32 {
     return id
 }
 
-blank :: fn(op: u32) -> mir.Inst {
+blank :: fn(op: u32, at: usize) -> mir.Inst {
     n: mir.Inst
     n.op = op
+    n.at = at
     return n
 }
 
@@ -160,14 +195,14 @@ emit_terminator :: fn(l: ^Lowerer, n: mir.Inst) {
     l^.cur = new_block(l)
 }
 
-emit_br :: fn(l: ^Lowerer, target: u32) {
-    n := blank(mir.OP_BR)
+emit_br :: fn(l: ^Lowerer, target: u32, at: usize) {
+    n := blank(mir.OP_BR, at)
     n.target0 = target
     emit_terminator(l, n)
 }
 
-emit_cond_br :: fn(l: ^Lowerer, cond: u32, then_block: u32, else_block: u32) {
-    n := blank(mir.OP_COND_BR)
+emit_cond_br :: fn(l: ^Lowerer, cond: u32, then_block: u32, else_block: u32, at: usize) {
+    n := blank(mir.OP_COND_BR, at)
     n.args = cast(u32, l^.m^.arg_count)
     mir.add_arg(l^.m, cond)
     n.nargs = 1
@@ -176,8 +211,8 @@ emit_cond_br :: fn(l: ^Lowerer, cond: u32, then_block: u32, else_block: u32) {
     emit_terminator(l, n)
 }
 
-emit_value :: fn(l: ^Lowerer, op: u32, type_id: u32, a: u32, b: u32, count: u32) -> u32 {
-    n := blank(op)
+emit_value :: fn(l: ^Lowerer, op: u32, type_id: u32, a: u32, b: u32, count: u32, at: usize) -> u32 {
+    n := blank(op, at)
     n.type = type_id
     n.result = new_value(l)
     n.args = cast(u32, l^.m^.arg_count)
@@ -192,8 +227,8 @@ emit_value :: fn(l: ^Lowerer, op: u32, type_id: u32, a: u32, b: u32, count: u32)
     return n.result
 }
 
-const_int :: fn(l: ^Lowerer, type_id: u32, value: u64) -> u32 {
-    n := blank(mir.OP_CONST_INT)
+const_int :: fn(l: ^Lowerer, type_id: u32, value: u64, at: usize) -> u32 {
+    n := blank(mir.OP_CONST_INT, at)
     n.type = type_id
     n.result = new_value(l)
     n.imm = value
@@ -202,8 +237,8 @@ const_int :: fn(l: ^Lowerer, type_id: u32, value: u64) -> u32 {
 }
 
 # `lit` is the literal's spelling, in whichever module wrote it.
-const_float :: fn(l: ^Lowerer, type_id: u32, lit: mir.Float) -> u32 {
-    n := blank(mir.OP_CONST_FLOAT)
+const_float :: fn(l: ^Lowerer, type_id: u32, lit: mir.Float, at: usize) -> u32 {
+    n := blank(mir.OP_CONST_FLOAT, at)
     n.type = type_id
     n.result = new_value(l)
     n.lit = lit
@@ -211,9 +246,9 @@ const_float :: fn(l: ^Lowerer, type_id: u32, lit: mir.Float) -> u32 {
     return n.result
 }
 
-slot_addr :: fn(l: ^Lowerer, slot: u32) -> u32 {
+slot_addr :: fn(l: ^Lowerer, slot: u32, at: usize) -> u32 {
     slot_type := (l^.m^.slots + l^.slot_base + cast(usize, slot))^.type
-    n := blank(mir.OP_SLOT_ADDR)
+    n := blank(mir.OP_SLOT_ADDR, at)
     n.type = types.pointer_to(l^.table, slot_type)
     n.result = new_value(l)
     n.imm = cast(u64, slot)
@@ -221,8 +256,8 @@ slot_addr :: fn(l: ^Lowerer, slot: u32) -> u32 {
     return n.result
 }
 
-store :: fn(l: ^Lowerer, addr: u32, value: u32, value_type: u32) {
-    n := blank(mir.OP_STORE)
+store :: fn(l: ^Lowerer, addr: u32, value: u32, value_type: u32, at: usize) {
+    n := blank(mir.OP_STORE, at)
     n.type = value_type
     n.args = cast(u32, l^.m^.arg_count)
     mir.add_arg(l^.m, addr)
@@ -231,12 +266,12 @@ store :: fn(l: ^Lowerer, addr: u32, value: u32, value_type: u32) {
     emit(l, n)
 }
 
-load :: fn(l: ^Lowerer, addr: u32, type_id: u32) -> u32 {
-    return emit_value(l, mir.OP_LOAD, type_id, addr, 0, 1)
+load :: fn(l: ^Lowerer, addr: u32, type_id: u32, at: usize) -> u32 {
+    return emit_value(l, mir.OP_LOAD, type_id, addr, 0, 1, at)
 }
 
-mem_copy :: fn(l: ^Lowerer, dst: u32, src: u32, type_id: u32) {
-    n := blank(mir.OP_MEM_COPY)
+mem_copy :: fn(l: ^Lowerer, dst: u32, src: u32, type_id: u32, at: usize) {
+    n := blank(mir.OP_MEM_COPY, at)
     n.type = type_id
     n.args = cast(u32, l^.m^.arg_count)
     mir.add_arg(l^.m, dst)
@@ -245,8 +280,8 @@ mem_copy :: fn(l: ^Lowerer, dst: u32, src: u32, type_id: u32) {
     emit(l, n)
 }
 
-mem_zero :: fn(l: ^Lowerer, ptr: u32, type_id: u32) {
-    n := blank(mir.OP_MEM_ZERO)
+mem_zero :: fn(l: ^Lowerer, ptr: u32, type_id: u32, at: usize) {
+    n := blank(mir.OP_MEM_ZERO, at)
     n.type = type_id
     n.args = cast(u32, l^.m^.arg_count)
     mir.add_arg(l^.m, ptr)
@@ -254,8 +289,9 @@ mem_zero :: fn(l: ^Lowerer, ptr: u32, type_id: u32) {
     emit(l, n)
 }
 
-field_addr :: fn(l: ^Lowerer, base: u32, owner: u32, index: u32, field_type: u32) -> u32 {
-    n := blank(mir.OP_FIELD_ADDR)
+field_addr :: fn(l: ^Lowerer, base: u32, owner: u32, index: u32, field_type: u32,
+               at: usize) -> u32 {
+    n := blank(mir.OP_FIELD_ADDR, at)
     n.type = types.pointer_to(l^.table, field_type)
     n.aux_type = owner
     n.result = new_value(l)
@@ -268,12 +304,14 @@ field_addr :: fn(l: ^Lowerer, base: u32, owner: u32, index: u32, field_type: u32
 }
 
 # Adds a slot to the current function. `name_src` lets a slot be named from a
-# literal ("and.tmp") rather than the source.
+# literal ("and.tmp") rather than the source; such a slot has no position.
 add_slot :: fn(l: ^Lowerer, name_src: ^u8, name_begin: usize, name_len: usize,
                type_id: u32) -> u32 {
     s: mir.Slot
     s.name = mir.text_of(name_src, name_begin, name_len)
     s.type = type_id
+    s.scope_begin = l^.scope_begin
+    s.scope_end = l^.scope_end
     mir.add_slot(l^.m, s)
     f := func_ptr(l)
     index := f^.nslots
@@ -281,8 +319,13 @@ add_slot :: fn(l: ^Lowerer, name_src: ^u8, name_begin: usize, name_len: usize,
     return index
 }
 
-named_slot :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
-    return add_slot(l, l^.src, n^.name_begin, n^.name_len, type_id)
+# A slot for a variable, declared at `at`.
+named_slot :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32, at: usize) -> u32 {
+    index := add_slot(l, l^.src, n^.name_begin, n^.name_len, type_id)
+    s := l^.m^.slots + l^.slot_base + cast(usize, index)
+    s^.in_source = true
+    s^.at = at
+    return index
 }
 
 temp_slot :: fn(l: ^Lowerer, label: str, type_id: u32) -> u32 {
@@ -298,13 +341,13 @@ load_or_addr :: fn(l: ^Lowerer, index: u32, type_id: u32) -> u32 {
     if is_aggregate(l, type_id) {
         return addr
     }
-    return load(l, addr, type_id)
+    return load(l, addr, type_id, node(l, index)^.begin)
 }
 
 lower_string_lit :: fn(l: ^Lowerer, index: u32, type_id: u32) -> u32 {
     n := node(l, index)
     byte_ptr := types.pointer_to(l^.table, types.TY_U8)
-    s := blank(mir.OP_CONST_STRING)
+    s := blank(mir.OP_CONST_STRING, n^.begin)
     s.type = byte_ptr
     s.result = new_value(l)
     s.imm = mir.intern_string(l^.m, l^.lexer_text, n^.name_begin, n^.name_len)
@@ -315,12 +358,12 @@ lower_string_lit :: fn(l: ^Lowerer, index: u32, type_id: u32) -> u32 {
         return data
     }
     slot := temp_slot(l, "str.tmp", type_id)
-    base := slot_addr(l, slot)
-    ptr_field := field_addr(l, base, type_id, 0, byte_ptr)
-    store(l, ptr_field, data, byte_ptr)
-    len_field := field_addr(l, base, type_id, 1, types.TY_USIZE)
-    store(l, len_field, const_int(l, types.TY_USIZE, cast(u64, n^.name_len)),
-          types.TY_USIZE)
+    base := slot_addr(l, slot, n^.begin)
+    ptr_field := field_addr(l, base, type_id, 0, byte_ptr, n^.begin)
+    store(l, ptr_field, data, byte_ptr, n^.begin)
+    len_field := field_addr(l, base, type_id, 1, types.TY_USIZE, n^.begin)
+    store(l, len_field, const_int(l, types.TY_USIZE, cast(u64, n^.name_len), n^.begin),
+          types.TY_USIZE, n^.begin)
     return base
 }
 
@@ -332,12 +375,12 @@ lower_symbol_value :: fn(l: ^Lowerer, sym_id: u32, index: u32, type_id: u32) -> 
             # which need not be the one using the constant.
             init := kid(l, node(l, s^.decl_node), cast(usize, 0))
             home := ast.unit_at(l^.arena, s^.unit)^.src
-            return const_float(l, type_id, float_of(l, home, init))
+            return const_float(l, type_id, float_of(l, home, init), node(l, index)^.begin)
         }
-        return const_int(l, type_id, s^.const_int)
+        return const_int(l, type_id, s^.const_int, node(l, index)^.begin)
     }
     if s^.kind == sema.SYM_FN {
-        n := blank(mir.OP_FN_ADDR)
+        n := blank(mir.OP_FN_ADDR, node(l, index)^.begin)
         n.type = type_id
         n.result = new_value(l)
         n.sym = link_name(l, sym_id)
@@ -387,16 +430,16 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
     k := n^.kind
 
     if k == ast.N_INT {
-        return const_int(l, type_id, n^.int_value)
+        return const_int(l, type_id, n^.int_value, n^.begin)
     }
     if k == ast.N_CHAR {
-        return const_int(l, type_id, n^.int_value)
+        return const_int(l, type_id, n^.int_value, n^.begin)
     }
     if k == ast.N_BOOL {
-        return const_int(l, type_id, cast(u64, n^.aux))
+        return const_int(l, type_id, cast(u64, n^.aux), n^.begin)
     }
     if k == ast.N_FLOAT {
-        return const_float(l, type_id, float_of(l, l^.src, index))
+        return const_float(l, type_id, float_of(l, l^.src, index), n^.begin)
     }
     if k == ast.N_STR {
         return lower_string_lit(l, index, type_id)
@@ -404,7 +447,7 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
     if k == ast.N_IDENT {
         sym_id := sym_of(l, index)
         if sym_id == 0 {
-            return const_int(l, type_id, cast(u64, 0))
+            return const_int(l, type_id, cast(u64, 0), n^.begin)
         }
         return lower_symbol_value(l, sym_id, index, type_id)
     }
@@ -423,7 +466,7 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
     if k == ast.N_FIELD {
         ref := choice_case_of(l, index)
         if ref != 0 {
-            return lower_choice_construct(l, index, ref, 0, cast(usize, 0))
+            return lower_choice_construct(l, index, ref, 0, cast(usize, 0), n^.begin)
         }
         # A module-qualified name (io.print, io.MAX): sema resolved the whole
         # expression to a symbol, so it is treated like an identifier.
@@ -438,7 +481,7 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
     }
     if k == ast.N_SIZEOF {
         measured := sema.resolve_type(l^.ck, kid(l, n, cast(usize, 0)))
-        s := blank(mir.OP_SIZE_OF)
+        s := blank(mir.OP_SIZE_OF, n^.begin)
         s.type = type_id
         s.aux_type = measured
         s.result = new_value(l)
@@ -448,7 +491,7 @@ lower_expr :: fn(l: ^Lowerer, index: u32) -> u32 {
     if k == ast.N_STRUCTLIT {
         return lower_struct_lit(l, n, type_id)
     }
-    return const_int(l, type_id, cast(u64, 0))
+    return const_int(l, type_id, cast(u64, 0), n^.begin)
 }
 
 lower_unary :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
@@ -456,27 +499,31 @@ lower_unary :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
     op := n^.aux
 
     if op == 3 {
+        # `&a[a.len]` is a valid end pointer, although `a[a.len]` is no element.
+        if node(l, operand_index)^.kind == ast.N_INDEX {
+            return lower_index_address(l, operand_index, true)
+        }
         return lower_address(l, operand_index)
     }
     if op == 0 {
         operand := lower_expr(l, operand_index)
         if types.is_float(type_id) {
-            return emit_value(l, mir.OP_FNEG, type_id, operand, 0, 1)
+            return emit_value(l, mir.OP_FNEG, type_id, operand, 0, 1, n^.begin)
         }
-        zero := const_int(l, type_id, cast(u64, 0))
-        return emit_value(l, mir.OP_ISUB, type_id, zero, operand, 2)
+        zero := const_int(l, type_id, cast(u64, 0), n^.begin)
+        return emit_value(l, mir.OP_ISUB, type_id, zero, operand, 2, n^.begin)
     }
     if op == 1 {
         operand := lower_expr(l, operand_index)
-        one := const_int(l, type_id, cast(u64, 1))
-        return emit_value(l, mir.OP_XOR, type_id, operand, one, 2)
+        one := const_int(l, type_id, cast(u64, 1), n^.begin)
+        return emit_value(l, mir.OP_XOR, type_id, operand, one, 2, n^.begin)
     }
     operand := lower_expr(l, operand_index)
-    ones := const_int(l, type_id, cast(u64, 18446744073709551615))
-    return emit_value(l, mir.OP_XOR, type_id, operand, ones, 2)
+    ones := const_int(l, type_id, cast(u64, 18446744073709551615), n^.begin)
+    return emit_value(l, mir.OP_XOR, type_id, operand, ones, 2, n^.begin)
 }
 
-emit_compare :: fn(l: ^Lowerer, op: u32, operand_type: u32, lhs: u32, rhs: u32) -> u32 {
+emit_compare :: fn(l: ^Lowerer, op: u32, operand_type: u32, lhs: u32, rhs: u32, at: usize) -> u32 {
     flt := types.is_float(operand_type)
     signd := types.is_signed(operand_type)
 
@@ -499,7 +546,7 @@ emit_compare :: fn(l: ^Lowerer, op: u32, operand_type: u32, lhs: u32, rhs: u32) 
         if flt || signd { pred = mir.PRED_SGE }
     }
 
-    c := blank(mir.OP_ICMP)
+    c := blank(mir.OP_ICMP, at)
     if flt {
         c.op = mir.OP_FCMP
     }
@@ -515,16 +562,16 @@ emit_compare :: fn(l: ^Lowerer, op: u32, operand_type: u32, lhs: u32, rhs: u32) 
 }
 
 apply_binary :: fn(l: ^Lowerer, op: u32, lhs_type: u32, rhs_type: u32,
-                   lhs: u32, rhs: u32) -> u32 {
+                   lhs: u32, rhs: u32, at: usize) -> u32 {
     # Pointer arithmetic scales by the pointee size.
     if types.at(l^.table, lhs_type)^.kind == types.K_POINTER {
         if op == 0 || op == 1 {
             offset := rhs
             if op == 1 {
-                zero := const_int(l, rhs_type, cast(u64, 0))
-                offset = emit_value(l, mir.OP_ISUB, rhs_type, zero, rhs, 2)
+                zero := const_int(l, rhs_type, cast(u64, 0), at)
+                offset = emit_value(l, mir.OP_ISUB, rhs_type, zero, rhs, 2, at)
             }
-            return emit_value(l, mir.OP_PTR_ADD, lhs_type, lhs, offset, 2)
+            return emit_value(l, mir.OP_PTR_ADD, lhs_type, lhs, offset, 2, at)
         }
     }
 
@@ -534,50 +581,52 @@ apply_binary :: fn(l: ^Lowerer, op: u32, lhs_type: u32, rhs_type: u32,
     if op == 0 {
         chosen: u32 = mir.OP_IADD
         if flt { chosen = mir.OP_FADD }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2)
+        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
     }
     if op == 1 {
         chosen: u32 = mir.OP_ISUB
         if flt { chosen = mir.OP_FSUB }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2)
+        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
     }
     if op == 2 {
         chosen: u32 = mir.OP_IMUL
         if flt { chosen = mir.OP_FMUL }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2)
+        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
     }
     if op == 3 {
         chosen: u32 = mir.OP_UDIV
         if flt { chosen = mir.OP_FDIV }
         if !flt && signd { chosen = mir.OP_SDIV }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2)
+        if !flt { check_divisor(l, rhs, rhs_type, at) }
+        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
     }
     if op == 4 {
         chosen: u32 = mir.OP_UREM
         if signd { chosen = mir.OP_SREM }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2)
+        check_divisor(l, rhs, rhs_type, at)
+        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
     }
     if op == 13 {
-        return emit_value(l, mir.OP_AND, lhs_type, lhs, rhs, 2)
+        return emit_value(l, mir.OP_AND, lhs_type, lhs, rhs, 2, at)
     }
     if op == 14 {
-        return emit_value(l, mir.OP_OR, lhs_type, lhs, rhs, 2)
+        return emit_value(l, mir.OP_OR, lhs_type, lhs, rhs, 2, at)
     }
     if op == 15 {
-        return emit_value(l, mir.OP_XOR, lhs_type, lhs, rhs, 2)
+        return emit_value(l, mir.OP_XOR, lhs_type, lhs, rhs, 2, at)
     }
     if op == 16 {
-        return emit_value(l, mir.OP_SHL, lhs_type, lhs, rhs, 2)
+        return emit_value(l, mir.OP_SHL, lhs_type, lhs, rhs, 2, at)
     }
     if op == 17 {
         chosen: u32 = mir.OP_LSHR
         if signd { chosen = mir.OP_ASHR }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2)
+        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
     }
     if op >= 5 && op <= 10 {
-        return emit_compare(l, op, lhs_type, lhs, rhs)
+        return emit_compare(l, op, lhs_type, lhs, rhs, at)
     }
-    return const_int(l, lhs_type, cast(u64, 0))
+    return const_int(l, lhs_type, cast(u64, 0), at)
 }
 
 # `&&` / `||` via a temporary slot, so the right operand is genuinely skipped.
@@ -590,26 +639,26 @@ lower_short_circuit :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
     slot := temp_slot(l, label, type_id)
 
     lhs := lower_expr(l, kid(l, n, cast(usize, 0)))
-    addr := slot_addr(l, slot)
-    store(l, addr, lhs, type_id)
+    addr := slot_addr(l, slot, n^.begin)
+    store(l, addr, lhs, type_id, n^.begin)
 
     rhs_block := new_block(l)
     merge_block := new_block(l)
     if is_and {
-        emit_cond_br(l, lhs, rhs_block, merge_block)
+        emit_cond_br(l, lhs, rhs_block, merge_block, n^.begin)
     } else {
-        emit_cond_br(l, lhs, merge_block, rhs_block)
+        emit_cond_br(l, lhs, merge_block, rhs_block, n^.begin)
     }
 
     l^.cur = rhs_block
     rhs := lower_expr(l, kid(l, n, cast(usize, 1)))
-    rhs_addr := slot_addr(l, slot)
-    store(l, rhs_addr, rhs, type_id)
-    emit_br(l, merge_block)
+    rhs_addr := slot_addr(l, slot, n^.begin)
+    store(l, rhs_addr, rhs, type_id, n^.begin)
+    emit_br(l, merge_block, n^.begin)
 
     l^.cur = merge_block
-    merge_addr := slot_addr(l, slot)
-    return load(l, merge_addr, type_id)
+    merge_addr := slot_addr(l, slot, n^.begin)
+    return load(l, merge_addr, type_id, n^.begin)
 }
 
 lower_binary :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
@@ -620,7 +669,8 @@ lower_binary :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
     rhs_index := kid(l, n, cast(usize, 1))
     lhs := lower_expr(l, lhs_index)
     rhs := lower_expr(l, rhs_index)
-    return apply_binary(l, n^.aux, type_of(l, lhs_index), type_of(l, rhs_index), lhs, rhs)
+    return apply_binary(l, n^.aux, type_of(l, lhs_index), type_of(l, rhs_index), lhs, rhs,
+                        n^.qual_begin)
 }
 
 cast_kind_for :: fn(l: ^Lowerer, from: u32, to: u32) -> u32 {
@@ -666,28 +716,36 @@ cast_kind_for :: fn(l: ^Lowerer, from: u32, to: u32) -> u32 {
     return mir.CAST_INT
 }
 
-lower_cast :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
-    value_index := kid(l, n, cast(usize, 1))
-    from := type_of(l, value_index)
-    value := lower_expr(l, value_index)
-    c := blank(mir.OP_CAST)
-    c.type = type_id
+convert :: fn(l: ^Lowerer, value: u32, from: u32, to: u32, at: usize) -> u32 {
+    c := blank(mir.OP_CAST, at)
+    c.type = to
     c.aux_type = from
     c.result = new_value(l)
     c.args = cast(u32, l^.m^.arg_count)
     mir.add_arg(l^.m, value)
     c.nargs = 1
-    c.cast_kind = cast_kind_for(l, from, type_id)
+    # A function's address converts as a pointer's does.
+    if types.at(l^.table, from)^.kind == types.K_FN {
+        c.cast_kind = mir.CAST_PTRTOINT
+    } else {
+        c.cast_kind = cast_kind_for(l, from, to)
+    }
     emit(l, c)
     return c.result
 }
 
+lower_cast :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
+    value_index := kid(l, n, cast(usize, 1))
+    value := lower_expr(l, value_index)
+    return convert(l, value, type_of(l, value_index), type_id, n^.begin)
+}
+
 lower_struct_lit :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
     slot := temp_slot(l, "lit.tmp", type_id)
-    base := slot_addr(l, slot)
+    base := slot_addr(l, slot, n^.begin)
     # Unmentioned fields are zero, and the temp is reused across loop
     # iterations, so clear it on every evaluation.
-    mem_zero(l, base, type_id)
+    mem_zero(l, base, type_id, n^.begin)
     # An index, not a pointer into the table: lowering a value can intern a
     # type, and that may move the table's array.
     members := cast(usize, types.at(l^.table, type_id)^.members)
@@ -698,12 +756,12 @@ lower_struct_lit :: fn(l: ^Lowerer, n: ^ast.Node, type_id: u32) -> u32 {
                                       field^.name_begin, field^.name_len)
         if slot_index != 0 {
             member := l^.table^.members + members + cast(usize, slot_index - 1)
-            ptr := field_addr(l, base, type_id, slot_index - 1, member^.type)
+            ptr := field_addr(l, base, type_id, slot_index - 1, member^.type, field^.name_begin)
             value := lower_expr(l, kid(l, field, cast(usize, 0)))
             if is_aggregate(l, member^.type) {
-                mem_copy(l, ptr, value, member^.type)
+                mem_copy(l, ptr, value, member^.type, field^.name_begin)
             } else {
-                store(l, ptr, value, member^.type)
+                store(l, ptr, value, member^.type, field^.name_begin)
             }
         }
         i += cast(usize, 1)
@@ -740,32 +798,33 @@ choice_type_of :: fn(l: ^Lowerer, index: u32) -> u32 {
 
 # Builds a choice value: zero the storage, store the tag, then the payload.
 lower_choice_construct :: fn(l: ^Lowerer, field_index: u32, case_slot: u32,
-                             call_node: u32, nargs: usize) -> u32 {
+                             call_node: u32, nargs: usize, at: usize) -> u32 {
     choice_id := choice_type_of(l, field_index)
     slot := temp_slot(l, "choice.tmp", choice_id)
-    base := slot_addr(l, slot)
-    mem_zero(l, base, choice_id)
+    base := slot_addr(l, slot, at)
+    mem_zero(l, base, choice_id, at)
 
-    tag_ptr := field_addr(l, base, choice_id, 0, types.TY_U32)
-    store(l, tag_ptr, const_int(l, types.TY_U32, cast(u64, case_slot - 1)), types.TY_U32)
+    tag_ptr := field_addr(l, base, choice_id, 0, types.TY_U32, at)
+    store(l, tag_ptr, const_int(l, types.TY_U32, cast(u64, case_slot - 1), at), types.TY_U32, at)
 
     e := types.at(l^.table, choice_id)
     ci := l^.table^.cases + cast(usize, e^.cases) + cast(usize, case_slot - 1)
     if ci^.nmembers > 0 {
         if nargs > cast(usize, 0) {
             payload := ci^.payload
-            payload_ptr := field_addr(l, base, choice_id, 1, payload)
+            payload_ptr := field_addr(l, base, choice_id, 1, payload, at)
             call := node(l, call_node)
             i := cast(usize, 0)
             while i < nargs {
                 if i < cast(usize, ci^.nmembers) {
                     member := l^.table^.members + cast(usize, ci^.members) + i
-                    ptr := field_addr(l, payload_ptr, payload, cast(u32, i), member^.type)
+                    arg_at := node(l, kid(l, call, i + cast(usize, 1)))^.begin
+                    ptr := field_addr(l, payload_ptr, payload, cast(u32, i), member^.type, arg_at)
                     value := lower_expr(l, kid(l, call, i + cast(usize, 1)))
                     if is_aggregate(l, member^.type) {
-                        mem_copy(l, ptr, value, member^.type)
+                        mem_copy(l, ptr, value, member^.type, arg_at)
                     } else {
-                        store(l, ptr, value, member^.type)
+                        store(l, ptr, value, member^.type, arg_at)
                     }
                 }
                 i += cast(usize, 1)
@@ -781,7 +840,7 @@ lower_call :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
     ref := choice_case_of(l, callee_index)
     if ref != 0 {
         return lower_choice_construct(l, callee_index, ref, index,
-                                      cast(usize, n^.nkids) - cast(usize, 1))
+                                      cast(usize, n^.nkids) - cast(usize, 1), n^.begin)
     }
 
     direct := cast(u32, 0)
@@ -796,8 +855,10 @@ lower_call :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
     # instructions that append operands of their own, so the call's window can
     # only be laid down once every argument is evaluated.
     mark := l^.m^.scratch_count
+    callee: u32
     if direct == 0 {
-        mir.push_scratch(l^.m, lower_expr(l, callee_index))
+        callee = lower_expr(l, callee_index)
+        mir.push_scratch(l^.m, callee)
     }
 
     i := cast(usize, 1)
@@ -808,16 +869,21 @@ lower_call :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
         if is_aggregate(l, arg_type) {
             # Caller-copy: the callee owns the storage it is handed.
             copy_slot := temp_slot(l, "arg.tmp", arg_type)
-            copy_addr := slot_addr(l, copy_slot)
-            mem_copy(l, copy_addr, value, arg_type)
+            copy_addr := slot_addr(l, copy_slot, node(l, arg_index)^.begin)
+            mem_copy(l, copy_addr, value, arg_type,
+                     node(l, arg_index)^.begin)
             value = copy_addr
         }
         mir.push_scratch(l^.m, value)
         i += cast(usize, 1)
     }
+    if direct == 0 {
+        check_pointer(l, callee, type_of(l, callee_index), n^.begin)
+    }
+    mark_place(l, n^.begin)     # the arguments may have made calls of their own
     span := mir.take_scratch(l^.m, mark)
 
-    c := blank(mir.OP_CALL_DIRECT)
+    c := blank(mir.OP_CALL_DIRECT, n^.begin)
     if direct == 0 {
         c.op = mir.OP_CALL_INDIRECT
         c.aux_type = type_of(l, callee_index)
@@ -839,8 +905,8 @@ lower_call :: fn(l: ^Lowerer, n: ^ast.Node, index: u32, type_id: u32) -> u32 {
 # For aggregate subexpressions the rvalue already IS an address, which keeps
 # this uniform with lower_expr.
 
-global_addr :: fn(l: ^Lowerer, sym_id: u32) -> u32 {
-    g := blank(mir.OP_GLOBAL_ADDR)
+global_addr :: fn(l: ^Lowerer, sym_id: u32, at: usize) -> u32 {
+    g := blank(mir.OP_GLOBAL_ADDR, at)
     g.type = types.pointer_to(l^.table, sema.sym(l^.ck, sym_id)^.type)
     g.result = new_value(l)
     g.sym = link_name(l, sym_id)
@@ -855,22 +921,25 @@ lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
     if k == ast.N_IDENT {
         sym_id := sym_of(l, index)
         if sym_id == 0 {
-            return const_int(l, types.TY_USIZE, cast(u64, 0))
+            return const_int(l, types.TY_USIZE, cast(u64, 0), n^.begin)
         }
         mapped := l^.slot_of[cast(usize, sym_id)]
         if mapped != 0 {
-            return slot_addr(l, mapped - 1)
+            return slot_addr(l, mapped - 1, n^.begin)
         }
-        return global_addr(l, sym_id)
+        return global_addr(l, sym_id, n^.begin)
     }
     if k == ast.N_DEREF {
-        return lower_expr(l, kid(l, n, cast(usize, 0)))
+        operand := kid(l, n, cast(usize, 0))
+        pointer := lower_expr(l, operand)       # its value IS the address
+        check_pointer(l, pointer, type_of(l, operand), n^.begin)
+        return pointer
     }
     if k == ast.N_FIELD {
         # A module-qualified global is addressed directly.
         member_sym := sym_of(l, index)
         if member_sym != 0 {
-            return global_addr(l, member_sym)
+            return global_addr(l, member_sym, n^.begin)
         }
         base_index := kid(l, n, cast(usize, 0))
         base_type := type_of(l, base_index)
@@ -879,9 +948,9 @@ lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
             element := types.at(l^.table, base_type)^.element
             if sema.name_is(l^.ck, l^.src, n^.name_begin, n^.name_len, "ptr") {
                 return field_addr(l, base, base_type, 0,
-                                  types.pointer_to(l^.table, element))
+                                  types.pointer_to(l^.table, element), n^.name_begin)
             }
-            return field_addr(l, base, base_type, 1, types.TY_USIZE)
+            return field_addr(l, base, base_type, 1, types.TY_USIZE, n^.name_begin)
         }
         slot_index := sema.find_member(l^.ck, l^.src, base_type,
                                       n^.name_begin, n^.name_len)
@@ -890,37 +959,290 @@ lower_address :: fn(l: ^Lowerer, index: u32) -> u32 {
         }
         e := types.at(l^.table, base_type)
         member := l^.table^.members + cast(usize, e^.members) + cast(usize, slot_index - 1)
-        return field_addr(l, base, base_type, slot_index - 1, member^.type)
+        return field_addr(l, base, base_type, slot_index - 1, member^.type, n^.name_begin)
     }
     if k == ast.N_INDEX {
-        base_index := kid(l, n, cast(usize, 0))
-        base_type := type_of(l, base_index)
-        bk := types.at(l^.table, base_type)^.kind
-
-        if bk == types.K_POINTER {
-            base := lower_expr(l, base_index)
-            idx := lower_expr(l, kid(l, n, cast(usize, 1)))
-            return emit_value(l, mir.OP_PTR_ADD, base_type, base, idx, 2)
-        }
-        if bk == types.K_ARRAY {
-            base := lower_expr(l, base_index)
-            idx := lower_expr(l, kid(l, n, cast(usize, 1)))
-            element_ptr := types.pointer_to(l^.table,
-                                            types.at(l^.table, base_type)^.element)
-            return emit_value(l, mir.OP_PTR_ADD, element_ptr, base, idx, 2)
-        }
-        # slice: load the data pointer out of the header first
-        base := lower_expr(l, base_index)
-        element_ptr := types.pointer_to(l^.table, types.at(l^.table, base_type)^.element)
-        ptr_field := field_addr(l, base, base_type, 0, element_ptr)
-        data := load(l, ptr_field, element_ptr)
-        idx := lower_expr(l, kid(l, n, cast(usize, 1)))
-        return emit_value(l, mir.OP_PTR_ADD, element_ptr, data, idx, 2)
+        return lower_index_address(l, index, false)
     }
     # The checker only lets assignable expressions get this far.
     diag.error(l^.ck^.diags, messages.M_NOT_ADDRESSABLE, l^.ck^.cur_unit + 1,
                n^.begin, n^.end)
-    return const_int(l, types.TY_USIZE, cast(u64, 0))
+    return const_int(l, types.TY_USIZE, cast(u64, 0), n^.begin)
+}
+
+lower_index_address :: fn(l: ^Lowerer, index: u32, allow_end: bool) -> u32 {
+    n := node(l, index)
+    base_index := kid(l, n, 0)
+    index_index := kid(l, n, 1)
+    index_type := type_of(l, index_index)
+    base_type := type_of(l, base_index)
+    kind := types.at(l^.table, base_type)^.kind
+
+    if kind == types.K_POINTER {
+        base := lower_expr(l, base_index)
+        idx := lower_expr(l, index_index)
+        check_pointer(l, base, base_type, n^.begin)
+        return emit_value(l, mir.OP_PTR_ADD, base_type, base, idx, 2, n^.begin)
+    }
+    element_ptr := types.pointer_to(l^.table, types.at(l^.table, base_type)^.element)
+    base := lower_expr(l, base_index)           # array storage, or a slice's header
+    if kind == types.K_ARRAY {
+        idx := lower_expr(l, index_index)
+        if l^.instrument {
+            len := const_int(l, types.TY_U64, types.at(l^.table, base_type)^.array_size,
+                             n^.begin)
+            check_index(l, idx, index_type, len, allow_end, n^.begin)
+        }
+        return emit_value(l, mir.OP_PTR_ADD, element_ptr, base, idx, 2, n^.begin)
+    }
+    ptr_field := field_addr(l, base, base_type, 0, element_ptr, n^.begin)
+    data := load(l, ptr_field, element_ptr, n^.begin)
+    idx := lower_expr(l, index_index)
+    if l^.instrument {
+        len_field := field_addr(l, base, base_type, 1, types.TY_USIZE, n^.begin)
+        len := load(l, len_field, types.TY_USIZE, n^.begin)
+        wide := convert(l, len, types.TY_USIZE, types.TY_U64, n^.begin)
+        check_index(l, idx, index_type, wide, allow_end, n^.begin)
+    }
+    return emit_value(l, mir.OP_PTR_ADD, element_ptr, data, idx, 2, n^.begin)
+}
+
+# --- checks (D-0035) -------------------------------------------------------
+# Nothing here emits anything unless the module is instrumented.
+
+find_runtime :: fn(l: ^Lowerer) {
+    name := runtime_module()
+    for i in cast(usize, 0)..l^.arena^.unit_count {
+        u := ast.unit_at(l^.arena, cast(u32, i))
+        if sema.name_is(l^.ck, u^.src, u^.name_begin, u^.name_len, name) {
+            l^.runtime.unit = cast(u32, i)
+        }
+    }
+    r := &l^.runtime
+    r^.top = runtime_symbol(l, ast.N_GLOBAL, "top")
+    r^.install = runtime_symbol(l, ast.N_FN, "install")
+    r^.index_failed = runtime_symbol(l, ast.N_FN, "index_failed")
+    r^.null_failed = runtime_symbol(l, ast.N_FN, "null_failed")
+    r^.division_failed = runtime_symbol(l, ast.N_FN, "division_failed")
+    r^.frame_type = types.at(l^.table, sema.sym(l^.ck, r^.top)^.type)^.element
+}
+
+runtime_symbol :: fn(l: ^Lowerer, kind: u32, name: str) -> u32 {
+    u := ast.unit_at(l^.arena, l^.runtime.unit)
+    file := node(l, u^.root)
+    for i in cast(usize, 0)..cast(usize, file^.nkids) {
+        decl := kid(l, file, i)
+        if node(l, decl)^.kind != kind {
+            continue
+        }
+        if kind == ast.N_GLOBAL {
+            decl = kid(l, node(l, decl), 0)
+        }
+        n := node(l, decl)
+        if sema.name_is(l^.ck, u^.src, n^.name_begin, n^.name_len, name) {
+            return sym_of(l, decl)
+        }
+    }
+    return 0
+}
+
+# Where each line of the current module starts.
+index_lines :: fn(l: ^Lowerer) {
+    file := l^.ck^.diags^.files + cast(usize, l^.ck^.cur_unit)
+    lines := cast(usize, 1)
+    for i in cast(usize, 0)..file^.len {
+        if file^.src[i] == '\n' {
+            lines += 1
+        }
+    }
+    mem.free(cast(^u8, l^.line_starts))
+    l^.line_starts = cast(^usize, mem.alloc_zeroed(lines * sizeof(usize)))
+    l^.line_count = 1
+    for i in cast(usize, 0)..file^.len {
+        if file^.src[i] == '\n' {
+            l^.line_starts[l^.line_count] = i + 1
+            l^.line_count += 1
+        }
+    }
+}
+
+# The index of the line that holds an offset.
+line_at :: fn(l: ^Lowerer, at: usize) -> usize {
+    low := cast(usize, 0)
+    high := l^.line_count
+    while high - low > 1 {
+        middle := low + (high - low) / 2
+        if l^.line_starts[middle] <= at {
+            low = middle
+        } else {
+            high = middle
+        }
+    }
+    return low
+}
+
+frame_field :: fn(l: ^Lowerer, name: str, at: usize) -> u32 {
+    owner := l^.runtime.frame_type
+    index := sema.find_member(l^.ck, name.ptr, owner, 0, name.len) - 1
+    members := cast(usize, types.at(l^.table, owner)^.members)
+    member := l^.table^.members + members + cast(usize, index)
+    return field_addr(l, l^.frame, owner, index, member^.type, at)
+}
+
+top_type :: fn(l: ^Lowerer) -> u32 {
+    return sema.sym(l^.ck, l^.runtime.top)^.type
+}
+
+# Calls a function of the runtime with the arguments pushed since `args_mark`.
+call_runtime :: fn(l: ^Lowerer, sym_id: u32, args_mark: usize, at: usize) {
+    span := mir.take_scratch(l^.m, args_mark)
+    c := blank(mir.OP_CALL_DIRECT, at)
+    c.type = types.TY_VOID
+    c.sym = link_name(l, sym_id)
+    c.args = span.begin
+    c.nargs = span.count
+    emit(l, c)
+}
+
+const_string :: fn(l: ^Lowerer, text: str, at: usize) -> u32 {
+    s := blank(mir.OP_CONST_STRING, at)
+    s.type = types.pointer_to(l^.table, types.TY_U8)
+    s.result = new_value(l)
+    s.imm = mir.intern_string(l^.m, text.ptr, 0, text.len)
+    emit(l, s)
+    return s.result
+}
+
+push_text :: fn(b: ^buf.ByteBuf, t: mir.Text) {
+    s: str
+    s.ptr = t.src + t.begin
+    s.len = t.len
+    buf.push_str(b, s)
+}
+
+push_frame :: fn(l: ^Lowerer, at: usize) {
+    byte_ptr := types.pointer_to(l^.table, types.TY_U8)
+    l^.frame = slot_addr(l, temp_slot(l, "panic.frame", l^.runtime.frame_type), at)
+
+    parent := load(l, global_addr(l, l^.runtime.top, at), top_type(l), at)
+    store(l, frame_field(l, "parent", at), parent, top_type(l), at)
+
+    link := func_ptr(l)^.name
+    name := buf.new_buf()
+    if link.owner.len > 0 {
+        push_text(&name, link.owner)
+        buf.push(&name, '.')
+    }
+    push_text(&name, link.name)
+    function := const_string(l, buf.view(&name), at)
+    store(l, frame_field(l, "function", at), function, byte_ptr, at)
+    path := (l^.ck^.diags^.files + cast(usize, l^.ck^.cur_unit))^.name
+    file := const_string(l, path, at)
+    store(l, frame_field(l, "file", at), file, byte_ptr, at)
+
+    store(l, global_addr(l, l^.runtime.top, at), l^.frame, top_type(l), at)
+    l^.marked_line = 0
+    if name.len == 4 && link.owner.len == 0 &&
+       sema.name_is(l^.ck, link.name.src, link.name.begin, link.name.len, "main") {
+        call_runtime(l, l^.runtime.install, l^.m^.scratch_count, at)
+    }
+    buf.release(&name)
+}
+
+pop_frame :: fn(l: ^Lowerer, at: usize) {
+    if !l^.instrument || terminated(l) {
+        return
+    }
+    parent := load(l, frame_field(l, "parent", at), top_type(l), at)
+    store(l, global_addr(l, l^.runtime.top, at), parent, top_type(l), at)
+}
+
+# Records where execution is, for the trace of a panic further down.
+mark_place :: fn(l: ^Lowerer, at: usize) {
+    if !l^.instrument {
+        return
+    }
+    index := line_at(l, at)
+    line := index + 1
+    col := at - l^.line_starts[index] + 1
+    if l^.marked_block == l^.cur && l^.marked_line == line && l^.marked_col == col {
+        return
+    }
+    l^.marked_line = line
+    l^.marked_col = col
+    l^.marked_block = l^.cur
+    line_value := const_int(l, types.TY_I32, cast(u64, line), at)
+    store(l, frame_field(l, "line", at), line_value, types.TY_I32, at)
+    col_value := const_int(l, types.TY_I32, cast(u64, col), at)
+    store(l, frame_field(l, "col", at), col_value, types.TY_I32, at)
+}
+
+# Continues only if `failed` is false; otherwise calls the runtime, which does
+# not come back, with the arguments pushed since `args_mark`.
+fail_if :: fn(l: ^Lowerer, failed: u32, handler: u32, args_mark: usize, at: usize) {
+    # The passing block is only reached from here, so what the frame holds
+    # carries over.
+    still_marked := l^.marked_block == l^.cur
+    line := l^.marked_line
+    col := l^.marked_col
+    fail_block := new_block(l)
+    ok_block := new_block(l)
+    emit_cond_br(l, failed, fail_block, ok_block, at)
+
+    l^.cur = fail_block
+    mark_place(l, at)
+    call_runtime(l, handler, args_mark, at)
+    emit_terminator(l, blank(mir.OP_UNREACHABLE, at))
+
+    l^.cur = ok_block
+    l^.marked_line = line
+    l^.marked_col = col
+    l^.marked_block = fail_block
+    if still_marked {
+        l^.marked_block = ok_block
+    }
+}
+
+check_index :: fn(l: ^Lowerer, index: u32, index_type: u32, len: u32, allow_end: bool,
+                  at: usize) {
+    # As unsigned 64-bit numbers, negative indexes are out of bounds too.
+    wide := convert(l, index, index_type, types.TY_U64, at)
+    comparison: u32 = 10                        # >=
+    if allow_end {
+        comparison = 9                          # >
+    }
+    failed := emit_compare(l, comparison, types.TY_U64, wide, len, at)
+    negative: u32
+    if types.is_signed(index_type) {
+        zero := const_int(l, index_type, 0, at)
+        negative = emit_compare(l, 7, index_type, index, zero, at)
+    } else {
+        negative = const_int(l, types.TY_BOOL, 0, at)
+    }
+    args_mark := l^.m^.scratch_count
+    mir.push_scratch(l^.m, wide)
+    mir.push_scratch(l^.m, len)
+    mir.push_scratch(l^.m, negative)
+    fail_if(l, failed, l^.runtime.index_failed, args_mark, at)
+}
+
+check_pointer :: fn(l: ^Lowerer, pointer: u32, type_id: u32, at: usize) {
+    if !l^.instrument {
+        return
+    }
+    address := convert(l, pointer, type_id, types.TY_USIZE, at)
+    zero := const_int(l, types.TY_USIZE, 0, at)
+    failed := emit_compare(l, 5, types.TY_USIZE, address, zero, at)
+    fail_if(l, failed, l^.runtime.null_failed, l^.m^.scratch_count, at)
+}
+
+check_divisor :: fn(l: ^Lowerer, divisor: u32, type_id: u32, at: usize) {
+    if !l^.instrument {
+        return
+    }
+    zero := const_int(l, type_id, 0, at)
+    failed := emit_compare(l, 5, type_id, divisor, zero, at)
+    fail_if(l, failed, l^.runtime.division_failed, l^.m^.scratch_count, at)
 }
 
 # --- statements ------------------------------------------------------------
@@ -948,13 +1270,24 @@ pop_loop :: fn(l: ^Lowerer) {
     l^.loop_depth -= cast(usize, 1)
 }
 
+# Variables declared from here on are known in `n`.
+enter_scope :: fn(l: ^Lowerer, n: ^ast.Node) {
+    l^.scope_begin = n^.begin
+    l^.scope_end = n^.end
+}
+
 lower_block_stmts :: fn(l: ^Lowerer, index: u32) {
     b := node(l, index)
+    outer_begin := l^.scope_begin
+    outer_end := l^.scope_end
+    enter_scope(l, b)
     i := cast(usize, 0)
     while i < cast(usize, b^.nkids) {
         lower_stmt(l, kid(l, b, i))
         i += cast(usize, 1)
     }
+    l^.scope_begin = outer_begin
+    l^.scope_end = outer_end
 }
 
 lower_var :: fn(l: ^Lowerer, index: u32) {
@@ -964,7 +1297,7 @@ lower_var :: fn(l: ^Lowerer, index: u32) {
         return
     }
     type_id := sema.sym(l^.ck, sym_id)^.type
-    slot := named_slot(l, n, type_id)
+    slot := named_slot(l, n, type_id, n^.name_begin)
     l^.slot_of[cast(usize, sym_id)] = slot + 1
 
     init := kid(l, n, cast(usize, 1))
@@ -972,11 +1305,11 @@ lower_var :: fn(l: ^Lowerer, index: u32) {
         return                                # slots are zeroed at entry
     }
     value := lower_expr(l, init)
-    addr := slot_addr(l, slot)
+    addr := slot_addr(l, slot, n^.name_begin)
     if is_aggregate(l, type_id) {
-        mem_copy(l, addr, value, type_id)
+        mem_copy(l, addr, value, type_id, n^.name_begin)
     } else {
-        store(l, addr, value, type_id)
+        store(l, addr, value, type_id, n^.name_begin)
     }
 }
 
@@ -990,21 +1323,21 @@ lower_assign :: fn(l: ^Lowerer, index: u32) {
     if n^.aux == token.K_ASSIGN {
         value := lower_expr(l, value_index)
         if is_aggregate(l, target_type) {
-            mem_copy(l, addr, value, target_type)
+            mem_copy(l, addr, value, target_type, n^.qual_begin)
         } else {
-            store(l, addr, value, target_type)
+            store(l, addr, value, target_type, n^.qual_begin)
         }
         return
     }
 
-    old := load(l, addr, target_type)
+    old := load(l, addr, target_type, n^.qual_begin)
     rhs := lower_expr(l, value_index)
     updated := apply_binary(l, compound_op(n^.aux), target_type,
-                            type_of(l, value_index), old, rhs)
-    store(l, addr, updated, target_type)
+                            type_of(l, value_index), old, rhs, n^.qual_begin)
+    store(l, addr, updated, target_type, n^.qual_begin)
 }
 
-lower_if :: fn(l: ^Lowerer, index: u32) {
+lower_if :: fn(l: ^Lowerer, index: u32, at: usize) {
     n := node(l, index)
     cond := lower_expr(l, kid(l, n, cast(usize, 0)))
     then_block := new_block(l)
@@ -1013,23 +1346,23 @@ lower_if :: fn(l: ^Lowerer, index: u32) {
 
     otherwise := kid(l, n, cast(usize, 2))
     if otherwise != 0 {
-        emit_cond_br(l, cond, then_block, else_block)
+        emit_cond_br(l, cond, then_block, else_block, at)
     } else {
-        emit_cond_br(l, cond, then_block, merge_block)
+        emit_cond_br(l, cond, then_block, merge_block, at)
     }
 
     l^.cur = then_block
     lower_block_stmts(l, kid(l, n, cast(usize, 1)))
-    emit_br(l, merge_block)
+    emit_br(l, merge_block, at)
 
     if otherwise != 0 {
         l^.cur = else_block
         if node(l, otherwise)^.kind == ast.N_IF {
-            lower_if(l, otherwise)
+            lower_if(l, otherwise, at)
         } else {
             lower_block_stmts(l, otherwise)
         }
-        emit_br(l, merge_block)
+        emit_br(l, merge_block, at)
     }
 
     l^.cur = merge_block
@@ -1041,17 +1374,18 @@ lower_while :: fn(l: ^Lowerer, index: u32) {
     body_block := new_block(l)
     exit_block := new_block(l)
 
-    emit_br(l, cond_block)
+    emit_br(l, cond_block, n^.begin)
 
     l^.cur = cond_block
+    mark_place(l, node(l, kid(l, n, 0))^.begin)
     cond := lower_expr(l, kid(l, n, cast(usize, 0)))
-    emit_cond_br(l, cond, body_block, exit_block)
+    emit_cond_br(l, cond, body_block, exit_block, n^.begin)
 
     l^.cur = body_block
     push_loop(l, cond_block, exit_block)
     lower_block_stmts(l, kid(l, n, cast(usize, 1)))
     pop_loop(l)
-    emit_br(l, cond_block)
+    emit_br(l, cond_block, n^.begin)
 
     l^.cur = exit_block
 }
@@ -1063,12 +1397,15 @@ lower_for :: fn(l: ^Lowerer, index: u32) {
         return
     }
     index_type := sema.sym(l^.ck, sym_id)^.type
-    slot := named_slot(l, n, index_type)
+    outer_begin := l^.scope_begin
+    outer_end := l^.scope_end
+    enter_scope(l, n)
+    slot := named_slot(l, n, index_type, n^.name_begin)
     l^.slot_of[cast(usize, sym_id)] = slot + 1
 
     begin := lower_expr(l, kid(l, n, cast(usize, 0)))
-    var_addr := slot_addr(l, slot)
-    store(l, var_addr, begin, index_type)
+    var_addr := slot_addr(l, slot, n^.name_begin)
+    store(l, var_addr, begin, index_type, n^.name_begin)
     # The bound is evaluated once, in a block that dominates the loop.
     bound := lower_expr(l, kid(l, n, cast(usize, 1)))
 
@@ -1077,16 +1414,16 @@ lower_for :: fn(l: ^Lowerer, index: u32) {
     step_block := new_block(l)
     exit_block := new_block(l)
 
-    emit_br(l, cond_block)
+    emit_br(l, cond_block, n^.begin)
 
     l^.cur = cond_block
-    cur_addr := slot_addr(l, slot)
-    cur_value := load(l, cur_addr, index_type)
+    cur_addr := slot_addr(l, slot, n^.name_begin)
+    cur_value := load(l, cur_addr, index_type, n^.name_begin)
     pred: u32 = mir.PRED_ULT
     if types.is_signed(index_type) {
         pred = mir.PRED_SLT
     }
-    c := blank(mir.OP_ICMP)
+    c := blank(mir.OP_ICMP, n^.begin)
     c.type = types.TY_BOOL
     c.result = new_value(l)
     c.args = cast(u32, l^.m^.arg_count)
@@ -1095,23 +1432,25 @@ lower_for :: fn(l: ^Lowerer, index: u32) {
     c.nargs = 2
     c.pred = pred
     emit(l, c)
-    emit_cond_br(l, c.result, body_block, exit_block)
+    emit_cond_br(l, c.result, body_block, exit_block, n^.begin)
 
     l^.cur = body_block
     push_loop(l, step_block, exit_block)
     lower_block_stmts(l, kid(l, n, cast(usize, 2)))
     pop_loop(l)
-    emit_br(l, step_block)
+    emit_br(l, step_block, n^.begin)
 
     l^.cur = step_block
-    step_addr := slot_addr(l, slot)
-    step_value := load(l, step_addr, index_type)
-    one := const_int(l, index_type, cast(u64, 1))
-    next := emit_value(l, mir.OP_IADD, index_type, step_value, one, 2)
-    store(l, step_addr, next, index_type)
-    emit_br(l, cond_block)
+    step_addr := slot_addr(l, slot, n^.name_begin)
+    step_value := load(l, step_addr, index_type, n^.name_begin)
+    one := const_int(l, index_type, cast(u64, 1), n^.name_begin)
+    next := emit_value(l, mir.OP_IADD, index_type, step_value, one, 2, n^.name_begin)
+    store(l, step_addr, next, index_type, n^.name_begin)
+    emit_br(l, cond_block, n^.begin)
 
     l^.cur = exit_block
+    l^.scope_begin = outer_begin
+    l^.scope_end = outer_end
 }
 
 lower_match :: fn(l: ^Lowerer, index: u32) {
@@ -1124,8 +1463,8 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
     discriminant := cast(u32, 0)
     if on_choice {
         scrutinee_ptr = lower_expr(l, scrutinee_index)
-        tag_ptr := field_addr(l, scrutinee_ptr, st, 0, types.TY_U32)
-        discriminant = load(l, tag_ptr, types.TY_U32)
+        tag_ptr := field_addr(l, scrutinee_ptr, st, 0, types.TY_U32, n^.begin)
+        discriminant = load(l, tag_ptr, types.TY_U32, n^.begin)
     } else {
         discriminant = lower_expr(l, scrutinee_index)
     }
@@ -1142,11 +1481,11 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
         case_slot := cast(u32, 0)
 
         if pattern^.kind == ast.N_PATWILD {
-            emit_br(l, arm_block)
+            emit_br(l, arm_block, pattern^.begin)
         }
         if pattern^.kind == ast.N_PATINT {
-            expected := const_int(l, st, pattern^.int_value)
-            c := blank(mir.OP_ICMP)
+            expected := const_int(l, st, pattern^.int_value, pattern^.begin)
+            c := blank(mir.OP_ICMP, pattern^.begin)
             c.type = types.TY_BOOL
             c.result = new_value(l)
             c.args = cast(u32, l^.m^.arg_count)
@@ -1155,7 +1494,7 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
             c.nargs = 2
             c.pred = mir.PRED_EQ
             emit(l, c)
-            emit_cond_br(l, c.result, arm_block, next_block)
+            emit_cond_br(l, c.result, arm_block, next_block, pattern^.begin)
         }
         if pattern^.kind == ast.N_PATCASE {
             case_slot = sema.find_case(l^.ck, l^.src, st,
@@ -1164,8 +1503,8 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
             if case_slot != 0 {
                 tag = cast(u64, case_slot - 1)
             }
-            expected := const_int(l, types.TY_U32, tag)
-            c := blank(mir.OP_ICMP)
+            expected := const_int(l, types.TY_U32, tag, pattern^.begin)
+            c := blank(mir.OP_ICMP, pattern^.begin)
             c.type = types.TY_BOOL
             c.result = new_value(l)
             c.args = cast(u32, l^.m^.arg_count)
@@ -1174,16 +1513,19 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
             c.nargs = 2
             c.pred = mir.PRED_EQ
             emit(l, c)
-            emit_cond_br(l, c.result, arm_block, next_block)
+            emit_cond_br(l, c.result, arm_block, next_block, pattern^.begin)
         }
 
         l^.cur = arm_block
+        outer_begin := l^.scope_begin
+        outer_end := l^.scope_end
+        enter_scope(l, node(l, kid(l, arm, 1)))
         if case_slot != 0 {
             if pattern^.nkids > 0 {
                 e := types.at(l^.table, st)
                 ci := l^.table^.cases + cast(usize, e^.cases) + cast(usize, case_slot - 1)
                 payload := ci^.payload
-                payload_ptr := field_addr(l, scrutinee_ptr, st, 1, payload)
+                payload_ptr := field_addr(l, scrutinee_ptr, st, 1, payload, pattern^.begin)
                 j := cast(usize, 0)
                 while j < cast(usize, pattern^.nkids) {
                     if j < cast(usize, ci^.nmembers) {
@@ -1193,18 +1535,18 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
                         if binder_sym != 0 {
                             binder_sym += cast(u32, j)
                         }
-                        binder_slot := named_slot(l, binder, member^.type)
+                        binder_slot := named_slot(l, binder, member^.type, pattern^.begin)
                         if binder_sym != 0 {
                             l^.slot_of[cast(usize, binder_sym)] = binder_slot + 1
                         }
                         field_ptr := field_addr(l, payload_ptr, payload, cast(u32, j),
-                                                member^.type)
-                        binder_addr := slot_addr(l, binder_slot)
+                                                member^.type, pattern^.begin)
+                        binder_addr := slot_addr(l, binder_slot, pattern^.begin)
                         if is_aggregate(l, member^.type) {
-                            mem_copy(l, binder_addr, field_ptr, member^.type)
+                            mem_copy(l, binder_addr, field_ptr, member^.type, pattern^.begin)
                         } else {
-                            value := load(l, field_ptr, member^.type)
-                            store(l, binder_addr, value, member^.type)
+                            value := load(l, field_ptr, member^.type, pattern^.begin)
+                            store(l, binder_addr, value, member^.type, pattern^.begin)
                         }
                     }
                     j += cast(usize, 1)
@@ -1212,7 +1554,9 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
             }
         }
         lower_block_stmts(l, kid(l, arm, cast(usize, 1)))
-        emit_br(l, end_block)
+        l^.scope_begin = outer_begin
+        l^.scope_end = outer_end
+        emit_br(l, end_block, n^.begin)
 
         l^.cur = next_block
         i += cast(usize, 1)
@@ -1220,13 +1564,14 @@ lower_match :: fn(l: ^Lowerer, index: u32) {
 
     # Sema's exhaustiveness rules make a fall-through unreachable, but the
     # block still needs a terminator.
-    emit_br(l, end_block)
+    emit_br(l, end_block, n^.begin)
     l^.cur = end_block
 }
 
 lower_stmt :: fn(l: ^Lowerer, index: u32) {
     n := node(l, index)
     k := n^.kind
+    mark_place(l, n^.begin)
 
     if k == ast.N_EXPRSTMT {
         lower_expr(l, kid(l, n, cast(usize, 0)))
@@ -1243,11 +1588,13 @@ lower_stmt :: fn(l: ^Lowerer, index: u32) {
     if k == ast.N_RETURN {
         value := kid(l, n, cast(usize, 0))
         if value == 0 {
-            emit_terminator(l, blank(mir.OP_RET_VOID))
+            pop_frame(l, n^.begin)
+            emit_terminator(l, blank(mir.OP_RET_VOID, n^.begin))
             return
         }
         result := lower_expr(l, value)
-        r := blank(mir.OP_RET)
+        pop_frame(l, n^.begin)
+        r := blank(mir.OP_RET, n^.begin)
         r.type = type_of(l, value)
         r.args = cast(u32, l^.m^.arg_count)
         mir.add_arg(l^.m, result)
@@ -1256,7 +1603,7 @@ lower_stmt :: fn(l: ^Lowerer, index: u32) {
         return
     }
     if k == ast.N_IF {
-        lower_if(l, index)
+        lower_if(l, index, n^.begin)
         return
     }
     if k == ast.N_WHILE {
@@ -1269,13 +1616,13 @@ lower_stmt :: fn(l: ^Lowerer, index: u32) {
     }
     if k == ast.N_BREAK {
         if l^.loop_depth > cast(usize, 0) {
-            emit_br(l, l^.loop_break[l^.loop_depth - cast(usize, 1)])
+            emit_br(l, l^.loop_break[l^.loop_depth - cast(usize, 1)], n^.begin)
         }
         return
     }
     if k == ast.N_CONTINUE {
         if l^.loop_depth > cast(usize, 0) {
-            emit_br(l, l^.loop_continue[l^.loop_depth - cast(usize, 1)])
+            emit_br(l, l^.loop_continue[l^.loop_depth - cast(usize, 1)], n^.begin)
         }
         return
     }
@@ -1395,6 +1742,8 @@ lower_global :: fn(l: ^Lowerer, decl_index: u32) {
             g.init = float_of(l, l^.src, init)
         }
     }
+    g.unit = s^.unit
+    g.at = node(l, var_index)^.name_begin
     mir.add_global(l^.m, g)
 }
 
@@ -1411,6 +1760,8 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
     f.name = link_name(l, sym_id)
     f.type = s^.type
     f.is_extern = is_extern
+    f.unit = s^.unit
+    f.at = d^.name_begin
     f.nparams = cast(u32, d^.nkids) - 2
     f.slots = cast(u32, l^.m^.slot_count)
     f.blocks = cast(u32, l^.m^.block_count)
@@ -1431,6 +1782,8 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
     }
 
     l^.cur = new_block(l)
+    body := node(l, kid(l, d, cast(usize, 1)))
+    enter_scope(l, body)
 
     # Parameter slots come first and in order, so slot i is parameter i.
     p := cast(usize, 2)
@@ -1442,14 +1795,17 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
         if param_sym != 0 {
             param_type = sema.sym(l^.ck, param_sym)^.type
         }
-        slot := named_slot(l, param, param_type)
+        slot := named_slot(l, param, param_type, param^.name_begin)
         if param_sym != 0 {
             l^.slot_of[cast(usize, param_sym)] = slot + 1
         }
         p += cast(usize, 1)
     }
 
-    body := node(l, kid(l, d, cast(usize, 1)))
+    if l^.instrument {
+        push_frame(l, d^.name_begin)
+    }
+
     stmt := cast(usize, 0)
     while stmt < cast(usize, body^.nkids) {
         lower_stmt(l, kid(l, body, stmt))
@@ -1472,10 +1828,11 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
         if !closed {
             saved := l^.cur
             l^.cur = cast(u32, b)
+            pop_frame(l, d^.name_begin)
             if returns_void {
-                emit(l, blank(mir.OP_RET_VOID))
+                emit(l, blank(mir.OP_RET_VOID, d^.name_begin))
             } else {
-                emit(l, blank(mir.OP_UNREACHABLE))
+                emit(l, blank(mir.OP_UNREACHABLE, d^.name_begin))
             }
             l^.cur = saved
         }
@@ -1489,6 +1846,9 @@ lower_function :: fn(l: ^Lowerer, decl_index: u32) {
 # Lowers one module's declarations of one kind.
 lower_decls :: fn(l: ^Lowerer, unit: u32, kind: u32) {
     enter_module(l, unit)
+    if l^.instrument {
+        index_lines(l)
+    }
     f := node(l, ast.unit_at(l^.arena, unit)^.root)
     i := cast(usize, f^.aux)                  # skip the `use` children
     while i < cast(usize, f^.nkids) {
@@ -1516,8 +1876,13 @@ run :: fn(l: ^Lowerer) {
         lower_decls(l, cast(u32, i), ast.N_GLOBAL)
         i += cast(usize, 1)
     }
+    if l^.checks {
+        find_runtime(l)
+    }
     i = cast(usize, 0)
     while i < units {
+        # The runtime reports failures; it cannot depend on itself.
+        l^.instrument = l^.checks && cast(u32, i) != l^.runtime.unit
         lower_decls(l, cast(u32, i), ast.N_FN)
         i += cast(usize, 1)
     }

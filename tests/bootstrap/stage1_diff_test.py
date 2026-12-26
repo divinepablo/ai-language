@@ -27,7 +27,8 @@ The corpus under tests/bootstrap/corpus/ holds inputs the real sources do not
 reach. Some of it does not parse (`1..5`, `5.`) — that is intentional, and is
 why token emission happens before the parser runs.
 
-What invalid programs print is compared by diagnostics_test.py.
+What invalid programs print is compared by diagnostics_test.py, and what `-g` and
+`--checks` add by flags_test.py.
 
 Usage: stage1_diff_test.py --anvilc <stage0> --stage1 <stage1> --root <repo>
                            --platform <dir>
@@ -48,16 +49,17 @@ FLOAT = re.compile(r"\(float [^)]*\)")
 
 # `fconst.f64 2` / `global @m.x: f64 = 2.5`: the operand is a float Stage 0
 # printed with %g and Stage 1 printed verbatim from the source.
-FCONST = re.compile(r"^(\s*v\d+ = fconst\.f(?:32|64) )(\S+)$")
-FLOAT_GLOBAL = re.compile(r"^(global @\S+: f(?:32|64) = )(\S+)$")
+# With -g a position follows it.
+FCONST = re.compile(r"^(\s*v\d+ = fconst\.f(?:32|64) )(\S+)( !\S+)?$")
+FLOAT_GLOBAL = re.compile(r"^(global @\S+: f(?:32|64) = )(\S+)( !\S+)?$")
 
 
 def float_operand(line: str):
-    """Splits a line carrying a float operand into (prefix, value)."""
+    """Splits a line carrying a float operand into (the rest, value)."""
     for pattern in (FCONST, FLOAT_GLOBAL):
         found = pattern.match(line)
         if found:
-            return found.group(1), found.group(2)
+            return (found.group(1), found.group(3)), found.group(2)
     return None
 
 
