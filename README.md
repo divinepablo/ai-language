@@ -315,3 +315,8 @@ $ code --install-extension anvil-0.2.0.vsix
 
 Naming note: "Anvil" / `.anv` / `anvilc` are the project's working names (kept from
 the charter — see D-0001 in [DECISIONS.md](DECISIONS.md)).
+
+## License
+
+Anvil is under the [MIT license](LICENSE). The downloads also contain LLVM and a few other
+libraries, whose licenses are in [THIRD_PARTY_LICENSES.txt](tools/release/THIRD_PARTY_LICENSES.txt).

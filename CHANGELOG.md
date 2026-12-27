@@ -18,6 +18,7 @@ version numbers promise. For the reasons behind changes, see [DECISIONS.md](DECI
 
 - Downloads for Linux on x86-64 and ARM64, macOS on ARM64 and Windows on x86-64. Installing
   Anvil no longer means building it.
+- Anvil has a license, MIT.
 - Linux on ARM64 is tested like the other systems.
 - A website with all of the documentation, a page for every error code, and examples that run
   in the browser.

@@ -4,6 +4,7 @@
   "description": "Errors as you type, go to definition, types on hover, completion and highlighting for the Anvil programming language (.anv)",
   "version": "0.2.0",
   "publisher": "anvil-lang",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/divinepablo/ai-language.git",
