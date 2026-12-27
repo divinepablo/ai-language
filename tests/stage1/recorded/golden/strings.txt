@@ -491,45 +491,46 @@ b0:
   v31 = fieldaddr v30, []u8.0 !993
   v32 = load.^u8 v31 !984
   v33 = const.i32 7 !999
-  v34 = ptradd.^u8 v32, v33 !997
-  store v29, v34 !982
-  v35 = slotaddr %4 !1005
-  v36 = fieldaddr v35, []u8.1 !1010
-  v37 = slotaddr %0 !1016
-  v38 = fieldaddr v37, []u8.1 !1025
-  v39 = load.usize v38 !1016
-  v40 = const.usize 7 !1031
-  v41 = isub.usize v39, v40 !1029
-  store v36, v41 !1014
-  v42 = slotaddr %2 !1037
-  v43 = load.i32 v42 !1043
-  v44 = slotaddr %4 !1054
-  v45 = slotaddr %5 !1054
-  memcopy.[]u8 v45, v44 !1054
-  v46 = call @strings.count_l(v45) !1046
-  v47 = iadd.i32 v43, v46 !1043
-  store v42, v47 !1043
-  v48 = slotaddr %2 !1089
-  v49 = load.i32 v48 !1095
-  v50 = slotaddr %4 !1108
-  v51 = fieldaddr v50, []u8.1 !1113
-  v52 = load.usize v51 !1108
-  v53 = cast.int.i32 v52, usize !1098
-  v54 = iadd.i32 v49, v53 !1095
-  store v48, v54 !1095
-  v55 = slotaddr %0 !1152
-  v56 = slotaddr %6 !1152
-  memcopy.[]u8 v56, v55 !1152
-  call @strings.print_str(v56) !1142
-  v57 = str s0 !1225
-  v58 = call @puts(v57) !1220
-  v59 = slotaddr %2 !1305
-  v60 = load.i32 v59 !1305
-  v61 = const.i32 256 !1313
-  v62 = srem.i32 v60, v61 !1311
-  v63 = const.i32 75 !1319
-  v64 = isub.i32 v62, v63 !1317
-  ret v64 !1298
+  v34 = cast.int.isize v33, i32 !997
+  v35 = ptradd.^u8 v32, v34 !997
+  store v29, v35 !982
+  v36 = slotaddr %4 !1005
+  v37 = fieldaddr v36, []u8.1 !1010
+  v38 = slotaddr %0 !1016
+  v39 = fieldaddr v38, []u8.1 !1025
+  v40 = load.usize v39 !1016
+  v41 = const.usize 7 !1031
+  v42 = isub.usize v40, v41 !1029
+  store v37, v42 !1014
+  v43 = slotaddr %2 !1037
+  v44 = load.i32 v43 !1043
+  v45 = slotaddr %4 !1054
+  v46 = slotaddr %5 !1054
+  memcopy.[]u8 v46, v45 !1054
+  v47 = call @strings.count_l(v46) !1046
+  v48 = iadd.i32 v44, v47 !1043
+  store v43, v48 !1043
+  v49 = slotaddr %2 !1089
+  v50 = load.i32 v49 !1095
+  v51 = slotaddr %4 !1108
+  v52 = fieldaddr v51, []u8.1 !1113
+  v53 = load.usize v52 !1108
+  v54 = cast.int.i32 v53, usize !1098
+  v55 = iadd.i32 v50, v54 !1095
+  store v49, v55 !1095
+  v56 = slotaddr %0 !1152
+  v57 = slotaddr %6 !1152
+  memcopy.[]u8 v57, v56 !1152
+  call @strings.print_str(v57) !1142
+  v58 = str s0 !1225
+  v59 = call @puts(v58) !1220
+  v60 = slotaddr %2 !1305
+  v61 = load.i32 v60 !1305
+  v62 = const.i32 256 !1313
+  v63 = srem.i32 v61, v62 !1311
+  v64 = const.i32 75 !1319
+  v65 = isub.i32 v63, v64 !1317
+  ret v65 !1298
 }
 === mir -g --checks
 module strings
@@ -875,102 +876,103 @@ b2:
   v78 = fieldaddr v77, []u8.0 !993
   v79 = load.^u8 v78 !984
   v80 = const.i32 7 !999
-  v81 = ptradd.^u8 v79, v80 !997
-  store v76, v81 !982
-  v82 = const.i32 41 !1005
-  v83 = fieldaddr v1, Frame.3 !1005
-  store v83, v82 !1005
-  v84 = const.i32 5 !1005
-  v85 = fieldaddr v1, Frame.4 !1005
-  store v85, v84 !1005
-  v86 = slotaddr %5 !1005
-  v87 = fieldaddr v86, []u8.1 !1010
-  v88 = slotaddr %1 !1016
-  v89 = fieldaddr v88, []u8.1 !1025
-  v90 = load.usize v89 !1016
-  v91 = const.usize 7 !1031
-  v92 = isub.usize v90, v91 !1029
-  store v87, v92 !1014
-  v93 = const.i32 42 !1037
-  v94 = fieldaddr v1, Frame.3 !1037
-  store v94, v93 !1037
-  v95 = const.i32 5 !1037
-  v96 = fieldaddr v1, Frame.4 !1037
-  store v96, v95 !1037
-  v97 = slotaddr %3 !1037
-  v98 = load.i32 v97 !1043
-  v99 = slotaddr %5 !1054
-  v100 = slotaddr %6 !1054
-  memcopy.[]u8 v100, v99 !1054
-  v101 = const.i32 42 !1046
-  v102 = fieldaddr v1, Frame.3 !1046
-  store v102, v101 !1046
-  v103 = const.i32 14 !1046
-  v104 = fieldaddr v1, Frame.4 !1046
-  store v104, v103 !1046
-  v105 = call @strings.count_l(v100) !1046
-  v106 = iadd.i32 v98, v105 !1043
-  store v97, v106 !1043
-  v107 = const.i32 43 !1089
-  v108 = fieldaddr v1, Frame.3 !1089
-  store v108, v107 !1089
-  v109 = const.i32 5 !1089
-  v110 = fieldaddr v1, Frame.4 !1089
-  store v110, v109 !1089
-  v111 = slotaddr %3 !1089
-  v112 = load.i32 v111 !1095
-  v113 = slotaddr %5 !1108
-  v114 = fieldaddr v113, []u8.1 !1113
-  v115 = load.usize v114 !1108
-  v116 = cast.int.i32 v115, usize !1098
-  v117 = iadd.i32 v112, v116 !1095
-  store v111, v117 !1095
-  v118 = const.i32 45 !1142
-  v119 = fieldaddr v1, Frame.3 !1142
-  store v119, v118 !1142
-  v120 = const.i32 5 !1142
-  v121 = fieldaddr v1, Frame.4 !1142
-  store v121, v120 !1142
-  v122 = slotaddr %1 !1152
-  v123 = slotaddr %7 !1152
-  memcopy.[]u8 v123, v122 !1152
-  call @strings.print_str(v123) !1142
-  v124 = const.i32 47 !1220
-  v125 = fieldaddr v1, Frame.3 !1220
-  store v125, v124 !1220
-  v126 = const.i32 5 !1220
-  v127 = fieldaddr v1, Frame.4 !1220
-  store v127, v126 !1220
-  v128 = str s4 !1225
-  v129 = call @puts(v128) !1220
-  v130 = const.i32 49 !1298
-  v131 = fieldaddr v1, Frame.3 !1298
-  store v131, v130 !1298
-  v132 = const.i32 5 !1298
-  v133 = fieldaddr v1, Frame.4 !1298
-  store v133, v132 !1298
-  v134 = slotaddr %3 !1305
-  v135 = load.i32 v134 !1305
-  v136 = const.i32 256 !1313
-  v137 = const.i32 0 !1311
-  v138 = icmp.eq v136, v137 !1311
-  condbr v138, b3, b4 !1311
+  v81 = cast.int.isize v80, i32 !997
+  v82 = ptradd.^u8 v79, v81 !997
+  store v76, v82 !982
+  v83 = const.i32 41 !1005
+  v84 = fieldaddr v1, Frame.3 !1005
+  store v84, v83 !1005
+  v85 = const.i32 5 !1005
+  v86 = fieldaddr v1, Frame.4 !1005
+  store v86, v85 !1005
+  v87 = slotaddr %5 !1005
+  v88 = fieldaddr v87, []u8.1 !1010
+  v89 = slotaddr %1 !1016
+  v90 = fieldaddr v89, []u8.1 !1025
+  v91 = load.usize v90 !1016
+  v92 = const.usize 7 !1031
+  v93 = isub.usize v91, v92 !1029
+  store v88, v93 !1014
+  v94 = const.i32 42 !1037
+  v95 = fieldaddr v1, Frame.3 !1037
+  store v95, v94 !1037
+  v96 = const.i32 5 !1037
+  v97 = fieldaddr v1, Frame.4 !1037
+  store v97, v96 !1037
+  v98 = slotaddr %3 !1037
+  v99 = load.i32 v98 !1043
+  v100 = slotaddr %5 !1054
+  v101 = slotaddr %6 !1054
+  memcopy.[]u8 v101, v100 !1054
+  v102 = const.i32 42 !1046
+  v103 = fieldaddr v1, Frame.3 !1046
+  store v103, v102 !1046
+  v104 = const.i32 14 !1046
+  v105 = fieldaddr v1, Frame.4 !1046
+  store v105, v104 !1046
+  v106 = call @strings.count_l(v101) !1046
+  v107 = iadd.i32 v99, v106 !1043
+  store v98, v107 !1043
+  v108 = const.i32 43 !1089
+  v109 = fieldaddr v1, Frame.3 !1089
+  store v109, v108 !1089
+  v110 = const.i32 5 !1089
+  v111 = fieldaddr v1, Frame.4 !1089
+  store v111, v110 !1089
+  v112 = slotaddr %3 !1089
+  v113 = load.i32 v112 !1095
+  v114 = slotaddr %5 !1108
+  v115 = fieldaddr v114, []u8.1 !1113
+  v116 = load.usize v115 !1108
+  v117 = cast.int.i32 v116, usize !1098
+  v118 = iadd.i32 v113, v117 !1095
+  store v112, v118 !1095
+  v119 = const.i32 45 !1142
+  v120 = fieldaddr v1, Frame.3 !1142
+  store v120, v119 !1142
+  v121 = const.i32 5 !1142
+  v122 = fieldaddr v1, Frame.4 !1142
+  store v122, v121 !1142
+  v123 = slotaddr %1 !1152
+  v124 = slotaddr %7 !1152
+  memcopy.[]u8 v124, v123 !1152
+  call @strings.print_str(v124) !1142
+  v125 = const.i32 47 !1220
+  v126 = fieldaddr v1, Frame.3 !1220
+  store v126, v125 !1220
+  v127 = const.i32 5 !1220
+  v128 = fieldaddr v1, Frame.4 !1220
+  store v128, v127 !1220
+  v129 = str s4 !1225
+  v130 = call @puts(v129) !1220
+  v131 = const.i32 49 !1298
+  v132 = fieldaddr v1, Frame.3 !1298
+  store v132, v131 !1298
+  v133 = const.i32 5 !1298
+  v134 = fieldaddr v1, Frame.4 !1298
+  store v134, v133 !1298
+  v135 = slotaddr %3 !1305
+  v136 = load.i32 v135 !1305
+  v137 = const.i32 256 !1313
+  v138 = const.i32 0 !1311
+  v139 = icmp.eq v137, v138 !1311
+  condbr v139, b3, b4 !1311
 b3:
-  v139 = const.i32 49 !1311
-  v140 = fieldaddr v1, Frame.3 !1311
-  store v140, v139 !1311
-  v141 = const.i32 18 !1311
-  v142 = fieldaddr v1, Frame.4 !1311
-  store v142, v141 !1311
+  v140 = const.i32 49 !1311
+  v141 = fieldaddr v1, Frame.3 !1311
+  store v141, v140 !1311
+  v142 = const.i32 18 !1311
+  v143 = fieldaddr v1, Frame.4 !1311
+  store v143, v142 !1311
   call @std.panic.division_failed() !1311
   unreachable !1311
 b4:
-  v143 = srem.i32 v135, v136 !1311
-  v144 = const.i32 75 !1319
-  v145 = isub.i32 v143, v144 !1317
-  v146 = fieldaddr v1, Frame.0 !1298
-  v147 = load.^Frame v146 !1298
-  v148 = globaladdr @std.panic.top !1298
-  store v148, v147 !1298
-  ret v145 !1298
+  v144 = srem.i32 v136, v137 !1311
+  v145 = const.i32 75 !1319
+  v146 = isub.i32 v144, v145 !1317
+  v147 = fieldaddr v1, Frame.0 !1298
+  v148 = load.^Frame v147 !1298
+  v149 = globaladdr @std.panic.top !1298
+  store v149, v148 !1298
+  ret v146 !1298
 }

@@ -634,112 +634,113 @@ b2:
   v26 = slotaddr %6 !1142
   v27 = slotaddr %7 !1147
   v28 = load.i32 v27 !1147
-  v29 = ptradd.^Point v26, v28 !1142
-  v30 = slotaddr %8 !1152
-  memzero.Point v30 !1152
-  v31 = fieldaddr v30, Point.0 !1159
-  v32 = slotaddr %7 !1162
-  v33 = load.i32 v32 !1162
-  store v31, v33 !1159
-  v34 = fieldaddr v30, Point.1 !1165
-  v35 = slotaddr %7 !1168
-  v36 = load.i32 v35 !1168
-  v37 = const.i32 2 !1172
-  v38 = imul.i32 v36, v37 !1170
-  store v34, v38 !1165
-  memcopy.Point v29, v30 !1150
+  v29 = cast.int.isize v28, i32 !1142
+  v30 = ptradd.^Point v26, v29 !1142
+  v31 = slotaddr %8 !1152
+  memzero.Point v31 !1152
+  v32 = fieldaddr v31, Point.0 !1159
+  v33 = slotaddr %7 !1162
+  v34 = load.i32 v33 !1162
+  store v32, v34 !1159
+  v35 = fieldaddr v31, Point.1 !1165
+  v36 = slotaddr %7 !1168
+  v37 = load.i32 v36 !1168
+  v38 = const.i32 2 !1172
+  v39 = imul.i32 v37, v38 !1170
+  store v35, v39 !1165
+  memcopy.Point v30, v31 !1150
   br b3 !1118
 b3:
-  v39 = slotaddr %7 !1122
-  v40 = load.i32 v39 !1122
-  v41 = const.i32 1 !1122
-  v42 = iadd.i32 v40, v41 !1122
-  store v39, v42 !1122
+  v40 = slotaddr %7 !1122
+  v41 = load.i32 v40 !1122
+  v42 = const.i32 1 !1122
+  v43 = iadd.i32 v41, v42 !1122
+  store v40, v43 !1122
   br b1 !1118
 b4:
-  v43 = slotaddr %6 !1191
-  v44 = const.usize 2 !1196
-  v45 = ptradd.^Point v43, v44 !1191
-  v46 = fieldaddr v45, Point.0 !1199
-  v47 = load.i32 v46 !1191
-  v48 = slotaddr %6 !1203
-  v49 = const.usize 2 !1208
-  v50 = ptradd.^Point v48, v49 !1203
-  v51 = fieldaddr v50, Point.1 !1211
-  v52 = load.i32 v51 !1203
-  v53 = iadd.i32 v47, v52 !1201
-  v54 = slotaddr %9 !1186
-  store v54, v53 !1186
-  v55 = slotaddr %3 !1242
-  v56 = slotaddr %10 !1234
-  memcopy.Point v56, v55 !1234
-  v57 = slotaddr %10 !1291
-  v58 = fieldaddr v57, Point.0 !1296
-  v59 = const.i32 100 !1300
-  store v58, v59 !1298
-  v60 = slotaddr %1 !1350
-  v61 = load.i32 v60 !1350
-  v62 = const.i32 48 !1355
-  v63 = icmp.eq v61, v62 !1352
-  v64 = slotaddr %13 !1350
-  store v64, v63 !1350
-  condbr v63, b5, b6 !1350
+  v44 = slotaddr %6 !1191
+  v45 = const.usize 2 !1196
+  v46 = ptradd.^Point v44, v45 !1191
+  v47 = fieldaddr v46, Point.0 !1199
+  v48 = load.i32 v47 !1191
+  v49 = slotaddr %6 !1203
+  v50 = const.usize 2 !1208
+  v51 = ptradd.^Point v49, v50 !1203
+  v52 = fieldaddr v51, Point.1 !1211
+  v53 = load.i32 v52 !1203
+  v54 = iadd.i32 v48, v53 !1201
+  v55 = slotaddr %9 !1186
+  store v55, v54 !1186
+  v56 = slotaddr %3 !1242
+  v57 = slotaddr %10 !1234
+  memcopy.Point v57, v56 !1234
+  v58 = slotaddr %10 !1291
+  v59 = fieldaddr v58, Point.0 !1296
+  v60 = const.i32 100 !1300
+  store v59, v60 !1298
+  v61 = slotaddr %1 !1350
+  v62 = load.i32 v61 !1350
+  v63 = const.i32 48 !1355
+  v64 = icmp.eq v62, v63 !1352
+  v65 = slotaddr %13 !1350
+  store v65, v64 !1350
+  condbr v64, b5, b6 !1350
 b5:
-  v65 = slotaddr %3 !1361
-  v66 = fieldaddr v65, Point.0 !1368
-  v67 = load.i32 v66 !1361
-  v68 = const.i32 5 !1373
-  v69 = icmp.eq v67, v68 !1370
-  v70 = slotaddr %13 !1350
-  store v70, v69 !1350
+  v66 = slotaddr %3 !1361
+  v67 = fieldaddr v66, Point.0 !1368
+  v68 = load.i32 v67 !1361
+  v69 = const.i32 5 !1373
+  v70 = icmp.eq v68, v69 !1370
+  v71 = slotaddr %13 !1350
+  store v71, v70 !1350
   br b6 !1350
 b6:
-  v71 = slotaddr %13 !1350
-  v72 = load.bool v71 !1350
-  v73 = slotaddr %12 !1350
-  store v73, v72 !1350
-  condbr v72, b7, b8 !1350
+  v72 = slotaddr %13 !1350
+  v73 = load.bool v72 !1350
+  v74 = slotaddr %12 !1350
+  store v74, v73 !1350
+  condbr v73, b7, b8 !1350
 b7:
-  v74 = slotaddr %3 !1378
-  v75 = fieldaddr v74, Point.1 !1385
-  v76 = load.i32 v75 !1378
-  v77 = const.i32 7 !1390
-  v78 = icmp.eq v76, v77 !1387
-  v79 = slotaddr %12 !1350
-  store v79, v78 !1350
+  v75 = slotaddr %3 !1378
+  v76 = fieldaddr v75, Point.1 !1385
+  v77 = load.i32 v76 !1378
+  v78 = const.i32 7 !1390
+  v79 = icmp.eq v77, v78 !1387
+  v80 = slotaddr %12 !1350
+  store v80, v79 !1350
   br b8 !1350
 b8:
-  v80 = slotaddr %12 !1350
-  v81 = load.bool v80 !1350
-  v82 = slotaddr %11 !1350
-  store v82, v81 !1350
-  condbr v81, b9, b10 !1350
+  v81 = slotaddr %12 !1350
+  v82 = load.bool v81 !1350
+  v83 = slotaddr %11 !1350
+  store v83, v82 !1350
+  condbr v82, b9, b10 !1350
 b9:
-  v83 = slotaddr %9 !1395
-  v84 = load.i32 v83 !1395
-  v85 = const.i32 6 !1400
-  v86 = icmp.eq v84, v85 !1397
-  v87 = slotaddr %11 !1350
-  store v87, v86 !1350
+  v84 = slotaddr %9 !1395
+  v85 = load.i32 v84 !1395
+  v86 = const.i32 6 !1400
+  v87 = icmp.eq v85, v86 !1397
+  v88 = slotaddr %11 !1350
+  store v88, v87 !1350
   br b10 !1350
 b10:
-  v88 = slotaddr %11 !1350
-  v89 = load.bool v88 !1350
-  condbr v89, b11, b12 !1347
+  v89 = slotaddr %11 !1350
+  v90 = load.bool v89 !1350
+  condbr v90, b11, b12 !1347
 b11:
-  v90 = str s0 !1417
-  v91 = call @puts(v90) !1412
+  v91 = str s0 !1417
+  v92 = call @puts(v91) !1412
   br b12 !1347
 b12:
-  v92 = slotaddr %1 !1450
-  v93 = load.i32 v92 !1450
-  v94 = slotaddr %3 !1454
-  v95 = fieldaddr v94, Point.0 !1461
-  v96 = load.i32 v95 !1454
-  v97 = iadd.i32 v93, v96 !1452
-  v98 = slotaddr %3 !1465
-  v99 = fieldaddr v98, Point.1 !1472
-  v100 = load.i32 v99 !1465
-  v101 = iadd.i32 v97, v100 !1463
-  ret v101 !1443
+  v93 = slotaddr %1 !1450
+  v94 = load.i32 v93 !1450
+  v95 = slotaddr %3 !1454
+  v96 = fieldaddr v95, Point.0 !1461
+  v97 = load.i32 v96 !1454
+  v98 = iadd.i32 v94, v97 !1452
+  v99 = slotaddr %3 !1465
+  v100 = fieldaddr v99, Point.1 !1472
+  v101 = load.i32 v100 !1465
+  v102 = iadd.i32 v98, v101 !1463
+  ret v102 !1443
 }

@@ -561,15 +561,40 @@ emit_compare :: fn(l: ^Lowerer, op: u32, operand_type: u32, lhs: u32, rhs: u32, 
     return c.result
 }
 
+# The type that an offset from a pointer is widened to: the backend sign-extends
+# it, which is wrong for an unsigned one.
+offset_type :: fn(type_id: u32) -> u32 {
+    if type_id >= types.TY_I8 && type_id <= types.TY_I32 { return types.TY_ISIZE }
+    if type_id >= types.TY_U8 && type_id <= types.TY_U32 { return types.TY_USIZE }
+    return type_id
+}
+
+widen_offset :: fn(l: ^Lowerer, offset: u32, type_id: u32, at: usize) -> u32 {
+    wide := offset_type(type_id)
+    if wide == type_id {
+        return offset
+    }
+    return convert(l, offset, type_id, wide, at)
+}
+
+# The two operands of a shift can have different types in Anvil, but not in MIR.
+shift_count :: fn(l: ^Lowerer, count: u32, from: u32, to: u32, at: usize) -> u32 {
+    if from == to {
+        return count
+    }
+    return convert(l, count, from, to, at)
+}
+
 apply_binary :: fn(l: ^Lowerer, op: u32, lhs_type: u32, rhs_type: u32,
                    lhs: u32, rhs: u32, at: usize) -> u32 {
     # Pointer arithmetic scales by the pointee size.
     if types.at(l^.table, lhs_type)^.kind == types.K_POINTER {
         if op == 0 || op == 1 {
-            offset := rhs
+            offset := widen_offset(l, rhs, rhs_type, at)
             if op == 1 {
-                zero := const_int(l, rhs_type, cast(u64, 0), at)
-                offset = emit_value(l, mir.OP_ISUB, rhs_type, zero, rhs, 2, at)
+                wide := offset_type(rhs_type)
+                zero := const_int(l, wide, cast(u64, 0), at)
+                offset = emit_value(l, mir.OP_ISUB, wide, zero, offset, 2, at)
             }
             return emit_value(l, mir.OP_PTR_ADD, lhs_type, lhs, offset, 2, at)
         }
@@ -616,12 +641,14 @@ apply_binary :: fn(l: ^Lowerer, op: u32, lhs_type: u32, rhs_type: u32,
         return emit_value(l, mir.OP_XOR, lhs_type, lhs, rhs, 2, at)
     }
     if op == 16 {
-        return emit_value(l, mir.OP_SHL, lhs_type, lhs, rhs, 2, at)
+        count := shift_count(l, rhs, rhs_type, lhs_type, at)
+        return emit_value(l, mir.OP_SHL, lhs_type, lhs, count, 2, at)
     }
     if op == 17 {
         chosen: u32 = mir.OP_LSHR
         if signd { chosen = mir.OP_ASHR }
-        return emit_value(l, chosen, lhs_type, lhs, rhs, 2, at)
+        count := shift_count(l, rhs, rhs_type, lhs_type, at)
+        return emit_value(l, chosen, lhs_type, lhs, count, 2, at)
     }
     if op >= 5 && op <= 10 {
         return emit_compare(l, op, lhs_type, lhs, rhs, at)
@@ -982,6 +1009,7 @@ lower_index_address :: fn(l: ^Lowerer, index: u32, allow_end: bool) -> u32 {
         base := lower_expr(l, base_index)
         idx := lower_expr(l, index_index)
         check_pointer(l, base, base_type, n^.begin)
+        idx = widen_offset(l, idx, index_type, n^.begin)
         return emit_value(l, mir.OP_PTR_ADD, base_type, base, idx, 2, n^.begin)
     }
     element_ptr := types.pointer_to(l^.table, types.at(l^.table, base_type)^.element)
@@ -993,6 +1021,7 @@ lower_index_address :: fn(l: ^Lowerer, index: u32, allow_end: bool) -> u32 {
                              n^.begin)
             check_index(l, idx, index_type, len, allow_end, n^.begin)
         }
+        idx = widen_offset(l, idx, index_type, n^.begin)
         return emit_value(l, mir.OP_PTR_ADD, element_ptr, base, idx, 2, n^.begin)
     }
     ptr_field := field_addr(l, base, base_type, 0, element_ptr, n^.begin)
@@ -1004,6 +1033,7 @@ lower_index_address :: fn(l: ^Lowerer, index: u32, allow_end: bool) -> u32 {
         wide := convert(l, len, types.TY_USIZE, types.TY_U64, n^.begin)
         check_index(l, idx, index_type, wide, allow_end, n^.begin)
     }
+    idx = widen_offset(l, idx, index_type, n^.begin)
     return emit_value(l, mir.OP_PTR_ADD, element_ptr, data, idx, 2, n^.begin)
 }
 

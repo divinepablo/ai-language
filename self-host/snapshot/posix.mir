@@ -1731,850 +1731,853 @@ b6:
   v28 = load.^^u8 v27
   v29 = slotaddr %6
   v30 = load.i32 v29
-  v31 = ptradd.^^u8 v28, v30
-  v32 = load.^u8 v31
-  v33 = slotaddr %7
-  store v33, v32
+  v31 = cast.int.isize v30, i32
+  v32 = ptradd.^^u8 v28, v31
+  v33 = load.^u8 v32
   v34 = slotaddr %7
-  v35 = load.^u8 v34
-  v36 = call @loader.cstr(v35)
-  v37 = slotaddr %8
-  memcopy.[]u8 v37, v36
-  v38 = slotaddr %6
-  v39 = load.i32 v38
-  v40 = const.i32 1
-  v41 = iadd.i32 v39, v40
-  store v38, v41
-  v42 = slotaddr %8
-  v43 = slotaddr %10
-  memcopy.[]u8 v43, v42
-  v44 = str s31
-  v45 = slotaddr %11
-  v46 = fieldaddr v45, []u8.0
-  store v46, v44
-  v47 = fieldaddr v45, []u8.1
-  v48 = const.usize 2
-  store v47, v48
-  v49 = slotaddr %12
-  memcopy.[]u8 v49, v45
-  v50 = call @main.same(v43, v49)
-  v51 = slotaddr %9
-  store v51, v50
-  condbr v50, b9, b8
+  store v34, v33
+  v35 = slotaddr %7
+  v36 = load.^u8 v35
+  v37 = call @loader.cstr(v36)
+  v38 = slotaddr %8
+  memcopy.[]u8 v38, v37
+  v39 = slotaddr %6
+  v40 = load.i32 v39
+  v41 = const.i32 1
+  v42 = iadd.i32 v40, v41
+  store v39, v42
+  v43 = slotaddr %8
+  v44 = slotaddr %10
+  memcopy.[]u8 v44, v43
+  v45 = str s31
+  v46 = slotaddr %11
+  v47 = fieldaddr v46, []u8.0
+  store v47, v45
+  v48 = fieldaddr v46, []u8.1
+  v49 = const.usize 2
+  store v48, v49
+  v50 = slotaddr %12
+  memcopy.[]u8 v50, v46
+  v51 = call @main.same(v44, v50)
+  v52 = slotaddr %9
+  store v52, v51
+  condbr v51, b9, b8
 b7:
-  v500 = slotaddr %0
-  v501 = load.^Options v500
-  v502 = fieldaddr v501, Options.13
-  v503 = load.bool v502
-  v504 = slotaddr %115
-  store v504, v503
-  condbr v503, b60, b61
+  v503 = slotaddr %0
+  v504 = load.^Options v503
+  v505 = fieldaddr v504, Options.13
+  v506 = load.bool v505
+  v507 = slotaddr %115
+  store v507, v506
+  condbr v506, b60, b61
 b8:
-  v52 = slotaddr %8
-  v53 = slotaddr %13
-  memcopy.[]u8 v53, v52
-  v54 = str s32
-  v55 = slotaddr %14
-  v56 = fieldaddr v55, []u8.0
-  store v56, v54
-  v57 = fieldaddr v55, []u8.1
-  v58 = const.usize 6
-  store v57, v58
-  v59 = slotaddr %15
-  memcopy.[]u8 v59, v55
-  v60 = call @main.same(v53, v59)
-  v61 = slotaddr %9
-  store v61, v60
+  v53 = slotaddr %8
+  v54 = slotaddr %13
+  memcopy.[]u8 v54, v53
+  v55 = str s32
+  v56 = slotaddr %14
+  v57 = fieldaddr v56, []u8.0
+  store v57, v55
+  v58 = fieldaddr v56, []u8.1
+  v59 = const.usize 6
+  store v58, v59
+  v60 = slotaddr %15
+  memcopy.[]u8 v60, v56
+  v61 = call @main.same(v54, v60)
+  v62 = slotaddr %9
+  store v62, v61
   br b9
 b9:
-  v62 = slotaddr %9
-  v63 = load.bool v62
-  condbr v63, b10, b11
+  v63 = slotaddr %9
+  v64 = load.bool v63
+  condbr v64, b10, b11
 b10:
   call @main.usage()
-  v64 = const.i32 1
-  ret v64
+  v65 = const.i32 1
+  ret v65
 b11:
-  v65 = slotaddr %8
-  v66 = slotaddr %16
-  memcopy.[]u8 v66, v65
-  v67 = str s33
-  v68 = slotaddr %17
-  v69 = fieldaddr v68, []u8.0
-  store v69, v67
-  v70 = fieldaddr v68, []u8.1
-  v71 = const.usize 9
-  store v70, v71
-  v72 = slotaddr %18
-  memcopy.[]u8 v72, v68
-  v73 = call @main.same(v66, v72)
-  condbr v73, b12, b13
+  v66 = slotaddr %8
+  v67 = slotaddr %16
+  memcopy.[]u8 v67, v66
+  v68 = str s33
+  v69 = slotaddr %17
+  v70 = fieldaddr v69, []u8.0
+  store v70, v68
+  v71 = fieldaddr v69, []u8.1
+  v72 = const.usize 9
+  store v71, v72
+  v73 = slotaddr %18
+  memcopy.[]u8 v73, v69
+  v74 = call @main.same(v67, v73)
+  condbr v74, b12, b13
 b12:
-  v74 = str s34
-  v75 = slotaddr %19
-  v76 = fieldaddr v75, []u8.0
-  store v76, v74
-  v77 = fieldaddr v75, []u8.1
-  v78 = const.usize 46
-  store v77, v78
-  v79 = slotaddr %20
-  memcopy.[]u8 v79, v75
-  call @std.io.print(v79)
-  v80 = str s35
-  v81 = slotaddr %21
-  v82 = fieldaddr v81, []u8.0
-  store v82, v80
-  v83 = fieldaddr v81, []u8.1
-  v84 = const.usize 16
-  store v83, v84
-  v85 = slotaddr %22
-  memcopy.[]u8 v85, v81
-  call @std.io.print(v85)
-  v86 = const.i32 3
-  ret v86
+  v75 = str s34
+  v76 = slotaddr %19
+  v77 = fieldaddr v76, []u8.0
+  store v77, v75
+  v78 = fieldaddr v76, []u8.1
+  v79 = const.usize 46
+  store v78, v79
+  v80 = slotaddr %20
+  memcopy.[]u8 v80, v76
+  call @std.io.print(v80)
+  v81 = str s35
+  v82 = slotaddr %21
+  v83 = fieldaddr v82, []u8.0
+  store v83, v81
+  v84 = fieldaddr v82, []u8.1
+  v85 = const.usize 16
+  store v84, v85
+  v86 = slotaddr %22
+  memcopy.[]u8 v86, v82
+  call @std.io.print(v86)
+  v87 = const.i32 3
+  ret v87
 b13:
-  v87 = slotaddr %8
-  v88 = slotaddr %23
-  memcopy.[]u8 v88, v87
-  v89 = str s36
-  v90 = slotaddr %24
-  v91 = fieldaddr v90, []u8.0
-  store v91, v89
-  v92 = fieldaddr v90, []u8.1
-  v93 = const.usize 15
-  store v92, v93
-  v94 = slotaddr %25
-  memcopy.[]u8 v94, v90
-  v95 = call @main.same(v88, v94)
-  condbr v95, b14, b15
+  v88 = slotaddr %8
+  v89 = slotaddr %23
+  memcopy.[]u8 v89, v88
+  v90 = str s36
+  v91 = slotaddr %24
+  v92 = fieldaddr v91, []u8.0
+  store v92, v90
+  v93 = fieldaddr v91, []u8.1
+  v94 = const.usize 15
+  store v93, v94
+  v95 = slotaddr %25
+  memcopy.[]u8 v95, v91
+  v96 = call @main.same(v89, v95)
+  condbr v96, b14, b15
 b14:
-  v96 = const.i32 3
-  ret v96
+  v97 = const.i32 3
+  ret v97
 b15:
-  v97 = slotaddr %8
-  v98 = slotaddr %26
-  memcopy.[]u8 v98, v97
-  v99 = str s37
-  v100 = slotaddr %27
-  v101 = fieldaddr v100, []u8.0
-  store v101, v99
-  v102 = fieldaddr v100, []u8.1
-  v103 = const.usize 2
-  store v102, v103
-  v104 = slotaddr %28
-  memcopy.[]u8 v104, v100
-  v105 = call @main.same(v98, v104)
-  condbr v105, b16, b17
+  v98 = slotaddr %8
+  v99 = slotaddr %26
+  memcopy.[]u8 v99, v98
+  v100 = str s37
+  v101 = slotaddr %27
+  v102 = fieldaddr v101, []u8.0
+  store v102, v100
+  v103 = fieldaddr v101, []u8.1
+  v104 = const.usize 2
+  store v103, v104
+  v105 = slotaddr %28
+  memcopy.[]u8 v105, v101
+  v106 = call @main.same(v99, v105)
+  condbr v106, b16, b17
 b16:
-  v106 = slotaddr %6
-  v107 = load.i32 v106
-  v108 = slotaddr %1
-  v109 = load.i32 v108
-  v110 = icmp.sge v107, v109
-  condbr v110, b18, b19
+  v107 = slotaddr %6
+  v108 = load.i32 v107
+  v109 = slotaddr %1
+  v110 = load.i32 v109
+  v111 = icmp.sge v108, v110
+  condbr v111, b18, b19
 b17:
-  v144 = slotaddr %8
-  v145 = slotaddr %35
-  memcopy.[]u8 v145, v144
-  v146 = str s40
-  v147 = slotaddr %36
-  v148 = fieldaddr v147, []u8.0
-  store v148, v146
-  v149 = fieldaddr v147, []u8.1
-  v150 = const.usize 6
-  store v149, v150
-  v151 = slotaddr %37
-  memcopy.[]u8 v151, v147
-  v152 = call @main.same(v145, v151)
-  condbr v152, b20, b21
+  v146 = slotaddr %8
+  v147 = slotaddr %35
+  memcopy.[]u8 v147, v146
+  v148 = str s40
+  v149 = slotaddr %36
+  v150 = fieldaddr v149, []u8.0
+  store v150, v148
+  v151 = fieldaddr v149, []u8.1
+  v152 = const.usize 6
+  store v151, v152
+  v153 = slotaddr %37
+  memcopy.[]u8 v153, v149
+  v154 = call @main.same(v147, v153)
+  condbr v154, b20, b21
 b18:
-  v111 = str s38
-  v112 = slotaddr %29
-  v113 = fieldaddr v112, []u8.0
-  store v113, v111
-  v114 = fieldaddr v112, []u8.1
-  v115 = const.usize 18
-  store v114, v115
-  v116 = slotaddr %30
-  memcopy.[]u8 v116, v112
-  v117 = str s39
-  v118 = slotaddr %31
-  v119 = fieldaddr v118, []u8.0
-  store v119, v117
-  v120 = fieldaddr v118, []u8.1
-  v121 = const.usize 0
-  store v120, v121
-  v122 = slotaddr %32
-  memcopy.[]u8 v122, v118
-  v123 = str s39
-  v124 = slotaddr %33
-  v125 = fieldaddr v124, []u8.0
-  store v125, v123
-  v126 = fieldaddr v124, []u8.1
-  v127 = const.usize 0
-  store v126, v127
-  v128 = slotaddr %34
-  memcopy.[]u8 v128, v124
-  call @main.complain(v116, v122, v128)
-  v129 = const.i32 2
-  ret v129
+  v112 = str s38
+  v113 = slotaddr %29
+  v114 = fieldaddr v113, []u8.0
+  store v114, v112
+  v115 = fieldaddr v113, []u8.1
+  v116 = const.usize 18
+  store v115, v116
+  v117 = slotaddr %30
+  memcopy.[]u8 v117, v113
+  v118 = str s39
+  v119 = slotaddr %31
+  v120 = fieldaddr v119, []u8.0
+  store v120, v118
+  v121 = fieldaddr v119, []u8.1
+  v122 = const.usize 0
+  store v121, v122
+  v123 = slotaddr %32
+  memcopy.[]u8 v123, v119
+  v124 = str s39
+  v125 = slotaddr %33
+  v126 = fieldaddr v125, []u8.0
+  store v126, v124
+  v127 = fieldaddr v125, []u8.1
+  v128 = const.usize 0
+  store v127, v128
+  v129 = slotaddr %34
+  memcopy.[]u8 v129, v125
+  call @main.complain(v117, v123, v129)
+  v130 = const.i32 2
+  ret v130
 b19:
-  v130 = slotaddr %0
-  v131 = load.^Options v130
-  v132 = fieldaddr v131, Options.1
-  v133 = slotaddr %2
-  v134 = load.^^u8 v133
-  v135 = slotaddr %6
-  v136 = load.i32 v135
-  v137 = ptradd.^^u8 v134, v136
-  v138 = load.^u8 v137
-  v139 = call @loader.cstr(v138)
-  memcopy.[]u8 v132, v139
-  v140 = slotaddr %6
-  v141 = load.i32 v140
-  v142 = const.i32 1
-  v143 = iadd.i32 v141, v142
-  store v140, v143
+  v131 = slotaddr %0
+  v132 = load.^Options v131
+  v133 = fieldaddr v132, Options.1
+  v134 = slotaddr %2
+  v135 = load.^^u8 v134
+  v136 = slotaddr %6
+  v137 = load.i32 v136
+  v138 = cast.int.isize v137, i32
+  v139 = ptradd.^^u8 v135, v138
+  v140 = load.^u8 v139
+  v141 = call @loader.cstr(v140)
+  memcopy.[]u8 v133, v141
+  v142 = slotaddr %6
+  v143 = load.i32 v142
+  v144 = const.i32 1
+  v145 = iadd.i32 v143, v144
+  store v142, v145
   br b5
 b20:
-  v153 = slotaddr %6
-  v154 = load.i32 v153
-  v155 = slotaddr %1
+  v155 = slotaddr %6
   v156 = load.i32 v155
-  v157 = icmp.sge v154, v156
-  condbr v157, b22, b23
+  v157 = slotaddr %1
+  v158 = load.i32 v157
+  v159 = icmp.sge v156, v158
+  condbr v159, b22, b23
 b21:
-  v190 = slotaddr %8
-  v191 = slotaddr %44
-  memcopy.[]u8 v191, v190
-  v192 = str s42
-  v193 = slotaddr %45
-  v194 = fieldaddr v193, []u8.0
-  store v194, v192
-  v195 = fieldaddr v193, []u8.1
-  v196 = const.usize 12
-  store v195, v196
-  v197 = slotaddr %46
-  memcopy.[]u8 v197, v193
-  v198 = call @main.same(v191, v197)
-  condbr v198, b24, b25
+  v193 = slotaddr %8
+  v194 = slotaddr %44
+  memcopy.[]u8 v194, v193
+  v195 = str s42
+  v196 = slotaddr %45
+  v197 = fieldaddr v196, []u8.0
+  store v197, v195
+  v198 = fieldaddr v196, []u8.1
+  v199 = const.usize 12
+  store v198, v199
+  v200 = slotaddr %46
+  memcopy.[]u8 v200, v196
+  v201 = call @main.same(v194, v200)
+  condbr v201, b24, b25
 b22:
-  v158 = str s41
-  v159 = slotaddr %38
-  v160 = fieldaddr v159, []u8.0
-  store v160, v158
-  v161 = fieldaddr v159, []u8.1
-  v162 = const.usize 27
-  store v161, v162
-  v163 = slotaddr %39
-  memcopy.[]u8 v163, v159
-  v164 = str s39
-  v165 = slotaddr %40
-  v166 = fieldaddr v165, []u8.0
-  store v166, v164
-  v167 = fieldaddr v165, []u8.1
-  v168 = const.usize 0
-  store v167, v168
-  v169 = slotaddr %41
-  memcopy.[]u8 v169, v165
-  v170 = str s39
-  v171 = slotaddr %42
-  v172 = fieldaddr v171, []u8.0
-  store v172, v170
-  v173 = fieldaddr v171, []u8.1
-  v174 = const.usize 0
-  store v173, v174
-  v175 = slotaddr %43
-  memcopy.[]u8 v175, v171
-  call @main.complain(v163, v169, v175)
-  v176 = const.i32 2
-  ret v176
+  v160 = str s41
+  v161 = slotaddr %38
+  v162 = fieldaddr v161, []u8.0
+  store v162, v160
+  v163 = fieldaddr v161, []u8.1
+  v164 = const.usize 27
+  store v163, v164
+  v165 = slotaddr %39
+  memcopy.[]u8 v165, v161
+  v166 = str s39
+  v167 = slotaddr %40
+  v168 = fieldaddr v167, []u8.0
+  store v168, v166
+  v169 = fieldaddr v167, []u8.1
+  v170 = const.usize 0
+  store v169, v170
+  v171 = slotaddr %41
+  memcopy.[]u8 v171, v167
+  v172 = str s39
+  v173 = slotaddr %42
+  v174 = fieldaddr v173, []u8.0
+  store v174, v172
+  v175 = fieldaddr v173, []u8.1
+  v176 = const.usize 0
+  store v175, v176
+  v177 = slotaddr %43
+  memcopy.[]u8 v177, v173
+  call @main.complain(v165, v171, v177)
+  v178 = const.i32 2
+  ret v178
 b23:
-  v177 = slotaddr %0
-  v178 = load.^Options v177
-  v179 = fieldaddr v178, Options.9
-  v180 = slotaddr %2
-  v181 = load.^^u8 v180
-  v182 = slotaddr %6
-  v183 = load.i32 v182
-  v184 = ptradd.^^u8 v181, v183
-  v185 = load.^u8 v184
-  call @main.push_arg(v179, v185)
-  v186 = slotaddr %6
-  v187 = load.i32 v186
-  v188 = const.i32 1
-  v189 = iadd.i32 v187, v188
-  store v186, v189
+  v179 = slotaddr %0
+  v180 = load.^Options v179
+  v181 = fieldaddr v180, Options.9
+  v182 = slotaddr %2
+  v183 = load.^^u8 v182
+  v184 = slotaddr %6
+  v185 = load.i32 v184
+  v186 = cast.int.isize v185, i32
+  v187 = ptradd.^^u8 v183, v186
+  v188 = load.^u8 v187
+  call @main.push_arg(v181, v188)
+  v189 = slotaddr %6
+  v190 = load.i32 v189
+  v191 = const.i32 1
+  v192 = iadd.i32 v190, v191
+  store v189, v192
   br b5
 b24:
-  v199 = slotaddr %0
-  v200 = load.^Options v199
-  v201 = fieldaddr v200, Options.10
-  v202 = const.bool 1
-  store v201, v202
+  v202 = slotaddr %0
+  v203 = load.^Options v202
+  v204 = fieldaddr v203, Options.10
+  v205 = const.bool 1
+  store v204, v205
   br b5
 b25:
-  v203 = slotaddr %8
-  v204 = slotaddr %47
-  memcopy.[]u8 v204, v203
-  v205 = str s43
-  v206 = slotaddr %48
-  v207 = fieldaddr v206, []u8.0
-  store v207, v205
-  v208 = fieldaddr v206, []u8.1
-  v209 = const.usize 7
-  store v208, v209
-  v210 = slotaddr %49
-  memcopy.[]u8 v210, v206
-  v211 = call @main.same(v204, v210)
-  condbr v211, b26, b27
+  v206 = slotaddr %8
+  v207 = slotaddr %47
+  memcopy.[]u8 v207, v206
+  v208 = str s43
+  v209 = slotaddr %48
+  v210 = fieldaddr v209, []u8.0
+  store v210, v208
+  v211 = fieldaddr v209, []u8.1
+  v212 = const.usize 7
+  store v211, v212
+  v213 = slotaddr %49
+  memcopy.[]u8 v213, v209
+  v214 = call @main.same(v207, v213)
+  condbr v214, b26, b27
 b26:
-  v212 = slotaddr %0
-  v213 = load.^Options v212
-  v214 = fieldaddr v213, Options.5
-  v215 = const.bool 1
-  store v214, v215
+  v215 = slotaddr %0
+  v216 = load.^Options v215
+  v217 = fieldaddr v216, Options.5
+  v218 = const.bool 1
+  store v217, v218
   br b5
 b27:
-  v216 = slotaddr %8
-  v217 = slotaddr %50
-  memcopy.[]u8 v217, v216
-  v218 = str s44
-  v219 = slotaddr %51
-  v220 = fieldaddr v219, []u8.0
-  store v220, v218
-  v221 = fieldaddr v219, []u8.1
-  v222 = const.usize 10
-  store v221, v222
-  v223 = slotaddr %52
-  memcopy.[]u8 v223, v219
-  v224 = call @main.same(v217, v223)
-  condbr v224, b28, b29
+  v219 = slotaddr %8
+  v220 = slotaddr %50
+  memcopy.[]u8 v220, v219
+  v221 = str s44
+  v222 = slotaddr %51
+  v223 = fieldaddr v222, []u8.0
+  store v223, v221
+  v224 = fieldaddr v222, []u8.1
+  v225 = const.usize 10
+  store v224, v225
+  v226 = slotaddr %52
+  memcopy.[]u8 v226, v222
+  v227 = call @main.same(v220, v226)
+  condbr v227, b28, b29
 b28:
-  v225 = slotaddr %0
-  v226 = load.^Options v225
-  v227 = fieldaddr v226, Options.11
-  v228 = const.bool 1
-  store v227, v228
+  v228 = slotaddr %0
+  v229 = load.^Options v228
+  v230 = fieldaddr v229, Options.11
+  v231 = const.bool 1
+  store v230, v231
   br b5
 b29:
-  v229 = slotaddr %8
-  v230 = slotaddr %53
-  memcopy.[]u8 v230, v229
-  v231 = str s45
-  v232 = slotaddr %54
-  v233 = fieldaddr v232, []u8.0
-  store v233, v231
-  v234 = fieldaddr v232, []u8.1
-  v235 = const.usize 2
-  store v234, v235
-  v236 = slotaddr %55
-  memcopy.[]u8 v236, v232
-  v237 = call @main.same(v230, v236)
-  condbr v237, b30, b31
+  v232 = slotaddr %8
+  v233 = slotaddr %53
+  memcopy.[]u8 v233, v232
+  v234 = str s45
+  v235 = slotaddr %54
+  v236 = fieldaddr v235, []u8.0
+  store v236, v234
+  v237 = fieldaddr v235, []u8.1
+  v238 = const.usize 2
+  store v237, v238
+  v239 = slotaddr %55
+  memcopy.[]u8 v239, v235
+  v240 = call @main.same(v233, v239)
+  condbr v240, b30, b31
 b30:
-  v238 = slotaddr %0
-  v239 = load.^Options v238
-  v240 = fieldaddr v239, Options.12
-  v241 = const.bool 1
-  store v240, v241
+  v241 = slotaddr %0
+  v242 = load.^Options v241
+  v243 = fieldaddr v242, Options.12
+  v244 = const.bool 1
+  store v243, v244
   br b5
 b31:
-  v242 = slotaddr %8
-  v243 = slotaddr %56
-  memcopy.[]u8 v243, v242
-  v244 = str s46
-  v245 = slotaddr %57
-  v246 = fieldaddr v245, []u8.0
-  store v246, v244
-  v247 = fieldaddr v245, []u8.1
-  v248 = const.usize 8
-  store v247, v248
-  v249 = slotaddr %58
-  memcopy.[]u8 v249, v245
-  v250 = call @main.same(v243, v249)
-  condbr v250, b32, b33
+  v245 = slotaddr %8
+  v246 = slotaddr %56
+  memcopy.[]u8 v246, v245
+  v247 = str s46
+  v248 = slotaddr %57
+  v249 = fieldaddr v248, []u8.0
+  store v249, v247
+  v250 = fieldaddr v248, []u8.1
+  v251 = const.usize 8
+  store v250, v251
+  v252 = slotaddr %58
+  memcopy.[]u8 v252, v248
+  v253 = call @main.same(v246, v252)
+  condbr v253, b32, b33
 b32:
-  v251 = slotaddr %0
-  v252 = load.^Options v251
-  v253 = fieldaddr v252, Options.13
-  v254 = const.bool 1
-  store v253, v254
+  v254 = slotaddr %0
+  v255 = load.^Options v254
+  v256 = fieldaddr v255, Options.13
+  v257 = const.bool 1
+  store v256, v257
   br b5
 b33:
-  v255 = slotaddr %8
-  v256 = slotaddr %59
-  memcopy.[]u8 v256, v255
-  v257 = str s47
-  v258 = slotaddr %60
-  v259 = fieldaddr v258, []u8.0
-  store v259, v257
-  v260 = fieldaddr v258, []u8.1
-  v261 = const.usize 14
-  store v260, v261
-  v262 = slotaddr %61
-  memcopy.[]u8 v262, v258
-  v263 = call @main.starts_with(v256, v262)
-  condbr v263, b34, b35
+  v258 = slotaddr %8
+  v259 = slotaddr %59
+  memcopy.[]u8 v259, v258
+  v260 = str s47
+  v261 = slotaddr %60
+  v262 = fieldaddr v261, []u8.0
+  store v262, v260
+  v263 = fieldaddr v261, []u8.1
+  v264 = const.usize 14
+  store v263, v264
+  v265 = slotaddr %61
+  memcopy.[]u8 v265, v261
+  v266 = call @main.starts_with(v259, v265)
+  condbr v266, b34, b35
 b34:
-  v264 = slotaddr %8
-  v265 = slotaddr %63
-  memcopy.[]u8 v265, v264
-  v266 = const.usize 14
-  v267 = call @main.after(v265, v266)
-  v268 = slotaddr %62
+  v267 = slotaddr %8
+  v268 = slotaddr %63
   memcopy.[]u8 v268, v267
-  v269 = slotaddr %0
-  v270 = load.^Options v269
-  v271 = fieldaddr v270, Options.4
-  v272 = slotaddr %62
-  v273 = slotaddr %64
-  memcopy.[]u8 v273, v272
-  v274 = str s48
-  v275 = slotaddr %65
-  v276 = fieldaddr v275, []u8.0
-  store v276, v274
-  v277 = fieldaddr v275, []u8.1
-  v278 = const.usize 4
-  store v277, v278
-  v279 = slotaddr %66
-  memcopy.[]u8 v279, v275
-  v280 = call @main.same(v273, v279)
-  store v271, v280
-  v281 = slotaddr %0
-  v282 = load.^Options v281
-  v283 = fieldaddr v282, Options.4
-  v284 = load.bool v283
-  v285 = const.bool 1
-  v286 = xor.bool v284, v285
-  v287 = slotaddr %67
-  store v287, v286
-  condbr v286, b36, b37
+  v269 = const.usize 14
+  v270 = call @main.after(v268, v269)
+  v271 = slotaddr %62
+  memcopy.[]u8 v271, v270
+  v272 = slotaddr %0
+  v273 = load.^Options v272
+  v274 = fieldaddr v273, Options.4
+  v275 = slotaddr %62
+  v276 = slotaddr %64
+  memcopy.[]u8 v276, v275
+  v277 = str s48
+  v278 = slotaddr %65
+  v279 = fieldaddr v278, []u8.0
+  store v279, v277
+  v280 = fieldaddr v278, []u8.1
+  v281 = const.usize 4
+  store v280, v281
+  v282 = slotaddr %66
+  memcopy.[]u8 v282, v278
+  v283 = call @main.same(v276, v282)
+  store v274, v283
+  v284 = slotaddr %0
+  v285 = load.^Options v284
+  v286 = fieldaddr v285, Options.4
+  v287 = load.bool v286
+  v288 = const.bool 1
+  v289 = xor.bool v287, v288
+  v290 = slotaddr %67
+  store v290, v289
+  condbr v289, b36, b37
 b35:
-  v322 = slotaddr %8
-  v323 = slotaddr %76
-  memcopy.[]u8 v323, v322
-  v324 = str s52
-  v325 = slotaddr %77
-  v326 = fieldaddr v325, []u8.0
-  store v326, v324
-  v327 = fieldaddr v325, []u8.1
-  v328 = const.usize 7
-  store v327, v328
-  v329 = slotaddr %78
-  memcopy.[]u8 v329, v325
-  v330 = call @main.starts_with(v323, v329)
-  condbr v330, b40, b41
+  v325 = slotaddr %8
+  v326 = slotaddr %76
+  memcopy.[]u8 v326, v325
+  v327 = str s52
+  v328 = slotaddr %77
+  v329 = fieldaddr v328, []u8.0
+  store v329, v327
+  v330 = fieldaddr v328, []u8.1
+  v331 = const.usize 7
+  store v330, v331
+  v332 = slotaddr %78
+  memcopy.[]u8 v332, v328
+  v333 = call @main.starts_with(v326, v332)
+  condbr v333, b40, b41
 b36:
-  v288 = slotaddr %62
-  v289 = slotaddr %68
-  memcopy.[]u8 v289, v288
-  v290 = str s49
-  v291 = slotaddr %69
-  v292 = fieldaddr v291, []u8.0
-  store v292, v290
-  v293 = fieldaddr v291, []u8.1
-  v294 = const.usize 4
-  store v293, v294
-  v295 = slotaddr %70
-  memcopy.[]u8 v295, v291
-  v296 = call @main.same(v289, v295)
-  v297 = const.bool 1
-  v298 = xor.bool v296, v297
-  v299 = slotaddr %67
-  store v299, v298
+  v291 = slotaddr %62
+  v292 = slotaddr %68
+  memcopy.[]u8 v292, v291
+  v293 = str s49
+  v294 = slotaddr %69
+  v295 = fieldaddr v294, []u8.0
+  store v295, v293
+  v296 = fieldaddr v294, []u8.1
+  v297 = const.usize 4
+  store v296, v297
+  v298 = slotaddr %70
+  memcopy.[]u8 v298, v294
+  v299 = call @main.same(v292, v298)
+  v300 = const.bool 1
+  v301 = xor.bool v299, v300
+  v302 = slotaddr %67
+  store v302, v301
   br b37
 b37:
-  v300 = slotaddr %67
-  v301 = load.bool v300
-  condbr v301, b38, b39
+  v303 = slotaddr %67
+  v304 = load.bool v303
+  condbr v304, b38, b39
 b38:
-  v302 = str s50
-  v303 = slotaddr %71
-  v304 = fieldaddr v303, []u8.0
-  store v304, v302
-  v305 = fieldaddr v303, []u8.1
-  v306 = const.usize 28
-  store v305, v306
-  v307 = slotaddr %72
-  memcopy.[]u8 v307, v303
-  v308 = slotaddr %62
-  v309 = slotaddr %73
-  memcopy.[]u8 v309, v308
-  v310 = str s51
-  v311 = slotaddr %74
-  v312 = fieldaddr v311, []u8.0
-  store v312, v310
-  v313 = fieldaddr v311, []u8.1
-  v314 = const.usize 1
-  store v313, v314
-  v315 = slotaddr %75
-  memcopy.[]u8 v315, v311
-  call @main.complain(v307, v309, v315)
-  v316 = const.i32 2
-  ret v316
+  v305 = str s50
+  v306 = slotaddr %71
+  v307 = fieldaddr v306, []u8.0
+  store v307, v305
+  v308 = fieldaddr v306, []u8.1
+  v309 = const.usize 28
+  store v308, v309
+  v310 = slotaddr %72
+  memcopy.[]u8 v310, v306
+  v311 = slotaddr %62
+  v312 = slotaddr %73
+  memcopy.[]u8 v312, v311
+  v313 = str s51
+  v314 = slotaddr %74
+  v315 = fieldaddr v314, []u8.0
+  store v315, v313
+  v316 = fieldaddr v314, []u8.1
+  v317 = const.usize 1
+  store v316, v317
+  v318 = slotaddr %75
+  memcopy.[]u8 v318, v314
+  call @main.complain(v310, v312, v318)
+  v319 = const.i32 2
+  ret v319
 b39:
-  v317 = slotaddr %0
-  v318 = load.^Options v317
-  v319 = fieldaddr v318, Options.7
-  v320 = slotaddr %7
-  v321 = load.^u8 v320
-  store v319, v321
+  v320 = slotaddr %0
+  v321 = load.^Options v320
+  v322 = fieldaddr v321, Options.7
+  v323 = slotaddr %7
+  v324 = load.^u8 v323
+  store v322, v324
   br b5
 b40:
-  v331 = slotaddr %8
-  v332 = slotaddr %80
-  memcopy.[]u8 v332, v331
-  v333 = const.usize 7
-  v334 = call @main.after(v332, v333)
-  v335 = slotaddr %81
+  v334 = slotaddr %8
+  v335 = slotaddr %80
   memcopy.[]u8 v335, v334
-  v336 = call @main.emit_kind(v335)
-  v337 = slotaddr %79
-  store v337, v336
-  v338 = slotaddr %79
-  v339 = load.i32 v338
-  v340 = const.i32 0
-  v341 = icmp.slt v339, v340
-  condbr v341, b42, b43
+  v336 = const.usize 7
+  v337 = call @main.after(v335, v336)
+  v338 = slotaddr %81
+  memcopy.[]u8 v338, v337
+  v339 = call @main.emit_kind(v338)
+  v340 = slotaddr %79
+  store v340, v339
+  v341 = slotaddr %79
+  v342 = load.i32 v341
+  v343 = const.i32 0
+  v344 = icmp.slt v342, v343
+  condbr v344, b42, b43
 b41:
-  v366 = slotaddr %8
-  v367 = slotaddr %88
-  memcopy.[]u8 v367, v366
-  v368 = str s54
-  v369 = slotaddr %89
-  v370 = fieldaddr v369, []u8.0
-  store v370, v368
-  v371 = fieldaddr v369, []u8.1
-  v372 = const.usize 10
-  store v371, v372
-  v373 = slotaddr %90
-  memcopy.[]u8 v373, v369
-  v374 = call @main.starts_with(v367, v373)
-  condbr v374, b44, b45
+  v369 = slotaddr %8
+  v370 = slotaddr %88
+  memcopy.[]u8 v370, v369
+  v371 = str s54
+  v372 = slotaddr %89
+  v373 = fieldaddr v372, []u8.0
+  store v373, v371
+  v374 = fieldaddr v372, []u8.1
+  v375 = const.usize 10
+  store v374, v375
+  v376 = slotaddr %90
+  memcopy.[]u8 v376, v372
+  v377 = call @main.starts_with(v370, v376)
+  condbr v377, b44, b45
 b42:
-  v342 = str s53
-  v343 = slotaddr %82
-  v344 = fieldaddr v343, []u8.0
-  store v344, v342
-  v345 = fieldaddr v343, []u8.1
-  v346 = const.usize 21
-  store v345, v346
-  v347 = slotaddr %83
-  memcopy.[]u8 v347, v343
-  v348 = slotaddr %8
-  v349 = slotaddr %84
-  memcopy.[]u8 v349, v348
-  v350 = const.usize 7
-  v351 = call @main.after(v349, v350)
-  v352 = slotaddr %85
+  v345 = str s53
+  v346 = slotaddr %82
+  v347 = fieldaddr v346, []u8.0
+  store v347, v345
+  v348 = fieldaddr v346, []u8.1
+  v349 = const.usize 21
+  store v348, v349
+  v350 = slotaddr %83
+  memcopy.[]u8 v350, v346
+  v351 = slotaddr %8
+  v352 = slotaddr %84
   memcopy.[]u8 v352, v351
-  v353 = str s51
-  v354 = slotaddr %86
-  v355 = fieldaddr v354, []u8.0
-  store v355, v353
-  v356 = fieldaddr v354, []u8.1
-  v357 = const.usize 1
-  store v356, v357
-  v358 = slotaddr %87
-  memcopy.[]u8 v358, v354
-  call @main.complain(v347, v352, v358)
-  v359 = const.i32 2
-  ret v359
+  v353 = const.usize 7
+  v354 = call @main.after(v352, v353)
+  v355 = slotaddr %85
+  memcopy.[]u8 v355, v354
+  v356 = str s51
+  v357 = slotaddr %86
+  v358 = fieldaddr v357, []u8.0
+  store v358, v356
+  v359 = fieldaddr v357, []u8.1
+  v360 = const.usize 1
+  store v359, v360
+  v361 = slotaddr %87
+  memcopy.[]u8 v361, v357
+  call @main.complain(v350, v355, v361)
+  v362 = const.i32 2
+  ret v362
 b43:
-  v360 = slotaddr %0
-  v361 = load.^Options v360
-  v362 = fieldaddr v361, Options.3
-  v363 = slotaddr %79
-  v364 = load.i32 v363
-  v365 = cast.int.u32 v364, i32
-  store v362, v365
+  v363 = slotaddr %0
+  v364 = load.^Options v363
+  v365 = fieldaddr v364, Options.3
+  v366 = slotaddr %79
+  v367 = load.i32 v366
+  v368 = cast.int.u32 v367, i32
+  store v365, v368
   br b5
 b44:
-  v375 = slotaddr %0
-  v376 = load.^Options v375
-  v377 = fieldaddr v376, Options.14
-  v378 = slotaddr %8
-  v379 = slotaddr %91
-  memcopy.[]u8 v379, v378
-  v380 = const.usize 10
-  v381 = call @main.after(v379, v380)
-  memcopy.[]u8 v377, v381
+  v378 = slotaddr %0
+  v379 = load.^Options v378
+  v380 = fieldaddr v379, Options.14
+  v381 = slotaddr %8
+  v382 = slotaddr %91
+  memcopy.[]u8 v382, v381
+  v383 = const.usize 10
+  v384 = call @main.after(v382, v383)
+  memcopy.[]u8 v380, v384
   br b5
 b45:
-  v382 = slotaddr %8
-  v383 = slotaddr %92
-  memcopy.[]u8 v383, v382
-  v384 = str s55
-  v385 = slotaddr %93
-  v386 = fieldaddr v385, []u8.0
-  store v386, v384
-  v387 = fieldaddr v385, []u8.1
-  v388 = const.usize 9
-  store v387, v388
-  v389 = slotaddr %94
-  memcopy.[]u8 v389, v385
-  v390 = call @main.starts_with(v383, v389)
-  condbr v390, b46, b47
+  v385 = slotaddr %8
+  v386 = slotaddr %92
+  memcopy.[]u8 v386, v385
+  v387 = str s55
+  v388 = slotaddr %93
+  v389 = fieldaddr v388, []u8.0
+  store v389, v387
+  v390 = fieldaddr v388, []u8.1
+  v391 = const.usize 9
+  store v390, v391
+  v392 = slotaddr %94
+  memcopy.[]u8 v392, v388
+  v393 = call @main.starts_with(v386, v392)
+  condbr v393, b46, b47
 b46:
-  v391 = slotaddr %0
-  v392 = load.^Options v391
-  v393 = fieldaddr v392, Options.2
-  v394 = slotaddr %8
-  v395 = slotaddr %95
-  memcopy.[]u8 v395, v394
-  v396 = const.usize 9
-  v397 = call @main.after(v395, v396)
-  memcopy.[]u8 v393, v397
-  v398 = slotaddr %0
-  v399 = load.^Options v398
-  v400 = fieldaddr v399, Options.8
-  v401 = slotaddr %7
-  v402 = load.^u8 v401
-  store v400, v402
+  v394 = slotaddr %0
+  v395 = load.^Options v394
+  v396 = fieldaddr v395, Options.2
+  v397 = slotaddr %8
+  v398 = slotaddr %95
+  memcopy.[]u8 v398, v397
+  v399 = const.usize 9
+  v400 = call @main.after(v398, v399)
+  memcopy.[]u8 v396, v400
+  v401 = slotaddr %0
+  v402 = load.^Options v401
+  v403 = fieldaddr v402, Options.8
+  v404 = slotaddr %7
+  v405 = load.^u8 v404
+  store v403, v405
   br b5
 b47:
-  v403 = slotaddr %8
-  v404 = fieldaddr v403, []u8.1
-  v405 = load.usize v404
-  v406 = const.usize 3
-  v407 = icmp.eq v405, v406
-  v408 = slotaddr %96
-  store v408, v407
-  condbr v407, b48, b49
+  v406 = slotaddr %8
+  v407 = fieldaddr v406, []u8.1
+  v408 = load.usize v407
+  v409 = const.usize 3
+  v410 = icmp.eq v408, v409
+  v411 = slotaddr %96
+  store v411, v410
+  condbr v410, b48, b49
 b48:
-  v409 = slotaddr %8
-  v410 = slotaddr %97
-  memcopy.[]u8 v410, v409
-  v411 = str s56
-  v412 = slotaddr %98
-  v413 = fieldaddr v412, []u8.0
-  store v413, v411
-  v414 = fieldaddr v412, []u8.1
-  v415 = const.usize 2
-  store v414, v415
-  v416 = slotaddr %99
-  memcopy.[]u8 v416, v412
-  v417 = call @main.starts_with(v410, v416)
-  v418 = slotaddr %96
-  store v418, v417
+  v412 = slotaddr %8
+  v413 = slotaddr %97
+  memcopy.[]u8 v413, v412
+  v414 = str s56
+  v415 = slotaddr %98
+  v416 = fieldaddr v415, []u8.0
+  store v416, v414
+  v417 = fieldaddr v415, []u8.1
+  v418 = const.usize 2
+  store v417, v418
+  v419 = slotaddr %99
+  memcopy.[]u8 v419, v415
+  v420 = call @main.starts_with(v413, v419)
+  v421 = slotaddr %96
+  store v421, v420
   br b49
 b49:
-  v419 = slotaddr %96
-  v420 = load.bool v419
-  condbr v420, b50, b51
+  v422 = slotaddr %96
+  v423 = load.bool v422
+  condbr v423, b50, b51
 b50:
-  v421 = slotaddr %8
-  v422 = fieldaddr v421, []u8.0
-  v423 = load.^u8 v422
-  v424 = const.usize 2
-  v425 = ptradd.^u8 v423, v424
-  v426 = load.u8 v425
-  v427 = const.u8 48
-  v428 = icmp.uge v426, v427
-  v429 = slotaddr %100
-  store v429, v428
-  condbr v428, b52, b53
+  v424 = slotaddr %8
+  v425 = fieldaddr v424, []u8.0
+  v426 = load.^u8 v425
+  v427 = const.usize 2
+  v428 = ptradd.^u8 v426, v427
+  v429 = load.u8 v428
+  v430 = const.u8 48
+  v431 = icmp.uge v429, v430
+  v432 = slotaddr %100
+  store v432, v431
+  condbr v431, b52, b53
 b51:
-  v446 = slotaddr %8
-  v447 = slotaddr %101
-  memcopy.[]u8 v447, v446
-  v448 = str s57
-  v449 = slotaddr %102
-  v450 = fieldaddr v449, []u8.0
-  store v450, v448
-  v451 = fieldaddr v449, []u8.1
-  v452 = const.usize 1
-  store v451, v452
-  v453 = slotaddr %103
-  memcopy.[]u8 v453, v449
-  v454 = call @main.starts_with(v447, v453)
-  condbr v454, b56, b57
+  v449 = slotaddr %8
+  v450 = slotaddr %101
+  memcopy.[]u8 v450, v449
+  v451 = str s57
+  v452 = slotaddr %102
+  v453 = fieldaddr v452, []u8.0
+  store v453, v451
+  v454 = fieldaddr v452, []u8.1
+  v455 = const.usize 1
+  store v454, v455
+  v456 = slotaddr %103
+  memcopy.[]u8 v456, v452
+  v457 = call @main.starts_with(v450, v456)
+  condbr v457, b56, b57
 b52:
-  v430 = slotaddr %8
-  v431 = fieldaddr v430, []u8.0
-  v432 = load.^u8 v431
-  v433 = const.usize 2
-  v434 = ptradd.^u8 v432, v433
-  v435 = load.u8 v434
-  v436 = const.u8 51
-  v437 = icmp.ule v435, v436
-  v438 = slotaddr %100
-  store v438, v437
+  v433 = slotaddr %8
+  v434 = fieldaddr v433, []u8.0
+  v435 = load.^u8 v434
+  v436 = const.usize 2
+  v437 = ptradd.^u8 v435, v436
+  v438 = load.u8 v437
+  v439 = const.u8 51
+  v440 = icmp.ule v438, v439
+  v441 = slotaddr %100
+  store v441, v440
   br b53
 b53:
-  v439 = slotaddr %100
-  v440 = load.bool v439
-  condbr v440, b54, b55
+  v442 = slotaddr %100
+  v443 = load.bool v442
+  condbr v443, b54, b55
 b54:
-  v441 = slotaddr %0
-  v442 = load.^Options v441
-  v443 = fieldaddr v442, Options.6
-  v444 = slotaddr %7
-  v445 = load.^u8 v444
-  store v443, v445
+  v444 = slotaddr %0
+  v445 = load.^Options v444
+  v446 = fieldaddr v445, Options.6
+  v447 = slotaddr %7
+  v448 = load.^u8 v447
+  store v446, v448
   br b5
 b55:
   br b51
 b56:
-  v455 = str s58
-  v456 = slotaddr %104
-  v457 = fieldaddr v456, []u8.0
-  store v457, v455
-  v458 = fieldaddr v456, []u8.1
-  v459 = const.usize 16
-  store v458, v459
-  v460 = slotaddr %105
-  memcopy.[]u8 v460, v456
-  v461 = slotaddr %8
-  v462 = slotaddr %106
-  memcopy.[]u8 v462, v461
-  v463 = str s51
-  v464 = slotaddr %107
-  v465 = fieldaddr v464, []u8.0
-  store v465, v463
-  v466 = fieldaddr v464, []u8.1
-  v467 = const.usize 1
-  store v466, v467
-  v468 = slotaddr %108
-  memcopy.[]u8 v468, v464
-  call @main.complain(v460, v462, v468)
-  v469 = const.i32 2
-  ret v469
+  v458 = str s58
+  v459 = slotaddr %104
+  v460 = fieldaddr v459, []u8.0
+  store v460, v458
+  v461 = fieldaddr v459, []u8.1
+  v462 = const.usize 16
+  store v461, v462
+  v463 = slotaddr %105
+  memcopy.[]u8 v463, v459
+  v464 = slotaddr %8
+  v465 = slotaddr %106
+  memcopy.[]u8 v465, v464
+  v466 = str s51
+  v467 = slotaddr %107
+  v468 = fieldaddr v467, []u8.0
+  store v468, v466
+  v469 = fieldaddr v467, []u8.1
+  v470 = const.usize 1
+  store v469, v470
+  v471 = slotaddr %108
+  memcopy.[]u8 v471, v467
+  call @main.complain(v463, v465, v471)
+  v472 = const.i32 2
+  ret v472
 b57:
-  v470 = slotaddr %0
-  v471 = load.^Options v470
-  v472 = fieldaddr v471, Options.0
-  v473 = fieldaddr v472, []u8.1
-  v474 = load.usize v473
-  v475 = const.usize 0
-  v476 = icmp.ugt v474, v475
-  condbr v476, b58, b59
+  v473 = slotaddr %0
+  v474 = load.^Options v473
+  v475 = fieldaddr v474, Options.0
+  v476 = fieldaddr v475, []u8.1
+  v477 = load.usize v476
+  v478 = const.usize 0
+  v479 = icmp.ugt v477, v478
+  condbr v479, b58, b59
 b58:
-  v477 = str s59
-  v478 = slotaddr %109
-  v479 = fieldaddr v478, []u8.0
-  store v479, v477
-  v480 = fieldaddr v478, []u8.1
-  v481 = const.usize 32
-  store v480, v481
-  v482 = slotaddr %110
-  memcopy.[]u8 v482, v478
-  v483 = str s39
-  v484 = slotaddr %111
-  v485 = fieldaddr v484, []u8.0
-  store v485, v483
-  v486 = fieldaddr v484, []u8.1
-  v487 = const.usize 0
-  store v486, v487
-  v488 = slotaddr %112
-  memcopy.[]u8 v488, v484
-  v489 = str s39
-  v490 = slotaddr %113
-  v491 = fieldaddr v490, []u8.0
-  store v491, v489
-  v492 = fieldaddr v490, []u8.1
-  v493 = const.usize 0
-  store v492, v493
-  v494 = slotaddr %114
-  memcopy.[]u8 v494, v490
-  call @main.complain(v482, v488, v494)
-  v495 = const.i32 2
-  ret v495
+  v480 = str s59
+  v481 = slotaddr %109
+  v482 = fieldaddr v481, []u8.0
+  store v482, v480
+  v483 = fieldaddr v481, []u8.1
+  v484 = const.usize 32
+  store v483, v484
+  v485 = slotaddr %110
+  memcopy.[]u8 v485, v481
+  v486 = str s39
+  v487 = slotaddr %111
+  v488 = fieldaddr v487, []u8.0
+  store v488, v486
+  v489 = fieldaddr v487, []u8.1
+  v490 = const.usize 0
+  store v489, v490
+  v491 = slotaddr %112
+  memcopy.[]u8 v491, v487
+  v492 = str s39
+  v493 = slotaddr %113
+  v494 = fieldaddr v493, []u8.0
+  store v494, v492
+  v495 = fieldaddr v493, []u8.1
+  v496 = const.usize 0
+  store v495, v496
+  v497 = slotaddr %114
+  memcopy.[]u8 v497, v493
+  call @main.complain(v485, v491, v497)
+  v498 = const.i32 2
+  ret v498
 b59:
-  v496 = slotaddr %0
-  v497 = load.^Options v496
-  v498 = fieldaddr v497, Options.0
-  v499 = slotaddr %8
-  memcopy.[]u8 v498, v499
+  v499 = slotaddr %0
+  v500 = load.^Options v499
+  v501 = fieldaddr v500, Options.0
+  v502 = slotaddr %8
+  memcopy.[]u8 v501, v502
   br b5
 b60:
-  v505 = slotaddr %0
-  v506 = load.^Options v505
-  v507 = fieldaddr v506, Options.11
-  v508 = load.bool v507
-  v509 = slotaddr %115
-  store v509, v508
+  v508 = slotaddr %0
+  v509 = load.^Options v508
+  v510 = fieldaddr v509, Options.11
+  v511 = load.bool v510
+  v512 = slotaddr %115
+  store v512, v511
   br b61
 b61:
-  v510 = slotaddr %115
-  v511 = load.bool v510
-  condbr v511, b62, b63
+  v513 = slotaddr %115
+  v514 = load.bool v513
+  condbr v514, b62, b63
 b62:
-  v512 = str s60
-  v513 = slotaddr %116
-  v514 = fieldaddr v513, []u8.0
-  store v514, v512
-  v515 = fieldaddr v513, []u8.1
-  v516 = const.usize 41
-  store v515, v516
-  v517 = slotaddr %117
-  memcopy.[]u8 v517, v513
-  v518 = str s39
-  v519 = slotaddr %118
-  v520 = fieldaddr v519, []u8.0
-  store v520, v518
-  v521 = fieldaddr v519, []u8.1
-  v522 = const.usize 0
-  store v521, v522
-  v523 = slotaddr %119
-  memcopy.[]u8 v523, v519
-  v524 = str s39
-  v525 = slotaddr %120
-  v526 = fieldaddr v525, []u8.0
-  store v526, v524
-  v527 = fieldaddr v525, []u8.1
-  v528 = const.usize 0
-  store v527, v528
-  v529 = slotaddr %121
-  memcopy.[]u8 v529, v525
-  call @main.complain(v517, v523, v529)
-  v530 = const.i32 2
-  ret v530
+  v515 = str s60
+  v516 = slotaddr %116
+  v517 = fieldaddr v516, []u8.0
+  store v517, v515
+  v518 = fieldaddr v516, []u8.1
+  v519 = const.usize 41
+  store v518, v519
+  v520 = slotaddr %117
+  memcopy.[]u8 v520, v516
+  v521 = str s39
+  v522 = slotaddr %118
+  v523 = fieldaddr v522, []u8.0
+  store v523, v521
+  v524 = fieldaddr v522, []u8.1
+  v525 = const.usize 0
+  store v524, v525
+  v526 = slotaddr %119
+  memcopy.[]u8 v526, v522
+  v527 = str s39
+  v528 = slotaddr %120
+  v529 = fieldaddr v528, []u8.0
+  store v529, v527
+  v530 = fieldaddr v528, []u8.1
+  v531 = const.usize 0
+  store v530, v531
+  v532 = slotaddr %121
+  memcopy.[]u8 v532, v528
+  call @main.complain(v520, v526, v532)
+  v533 = const.i32 2
+  ret v533
 b63:
-  v531 = slotaddr %0
-  v532 = load.^Options v531
-  v533 = fieldaddr v532, Options.0
-  v534 = fieldaddr v533, []u8.1
-  v535 = load.usize v534
-  v536 = const.usize 0
-  v537 = icmp.eq v535, v536
-  condbr v537, b64, b65
+  v534 = slotaddr %0
+  v535 = load.^Options v534
+  v536 = fieldaddr v535, Options.0
+  v537 = fieldaddr v536, []u8.1
+  v538 = load.usize v537
+  v539 = const.usize 0
+  v540 = icmp.eq v538, v539
+  condbr v540, b64, b65
 b64:
-  v538 = str s61
-  v539 = slotaddr %122
-  v540 = fieldaddr v539, []u8.0
-  store v540, v538
-  v541 = fieldaddr v539, []u8.1
-  v542 = const.usize 13
-  store v541, v542
-  v543 = slotaddr %123
-  memcopy.[]u8 v543, v539
-  v544 = str s39
-  v545 = slotaddr %124
-  v546 = fieldaddr v545, []u8.0
-  store v546, v544
-  v547 = fieldaddr v545, []u8.1
-  v548 = const.usize 0
-  store v547, v548
-  v549 = slotaddr %125
-  memcopy.[]u8 v549, v545
-  v550 = str s39
-  v551 = slotaddr %126
-  v552 = fieldaddr v551, []u8.0
-  store v552, v550
-  v553 = fieldaddr v551, []u8.1
-  v554 = const.usize 0
-  store v553, v554
-  v555 = slotaddr %127
-  memcopy.[]u8 v555, v551
-  call @main.complain(v543, v549, v555)
+  v541 = str s61
+  v542 = slotaddr %122
+  v543 = fieldaddr v542, []u8.0
+  store v543, v541
+  v544 = fieldaddr v542, []u8.1
+  v545 = const.usize 13
+  store v544, v545
+  v546 = slotaddr %123
+  memcopy.[]u8 v546, v542
+  v547 = str s39
+  v548 = slotaddr %124
+  v549 = fieldaddr v548, []u8.0
+  store v549, v547
+  v550 = fieldaddr v548, []u8.1
+  v551 = const.usize 0
+  store v550, v551
+  v552 = slotaddr %125
+  memcopy.[]u8 v552, v548
+  v553 = str s39
+  v554 = slotaddr %126
+  v555 = fieldaddr v554, []u8.0
+  store v555, v553
+  v556 = fieldaddr v554, []u8.1
+  v557 = const.usize 0
+  store v556, v557
+  v558 = slotaddr %127
+  memcopy.[]u8 v558, v554
+  call @main.complain(v546, v552, v558)
   call @main.usage()
-  v556 = const.i32 2
-  ret v556
+  v559 = const.i32 2
+  ret v559
 b65:
-  v557 = const.i32 0
-  ret v557
+  v560 = const.i32 0
+  ret v560
 }
 fn @main.derived_output(^Options, ^ByteBuf) {
   slot %0: ^Options ; o (param)
@@ -3426,30 +3429,31 @@ b2:
   v10 = load.^^u8 v9
   v11 = slotaddr %4
   v12 = load.i32 v11
-  v13 = ptradd.^^u8 v10, v12
-  v14 = load.^u8 v13
-  call @main.push_arg(v8, v14)
-  v15 = slotaddr %4
-  v16 = load.i32 v15
-  v17 = const.i32 1
-  v18 = iadd.i32 v16, v17
-  store v15, v18
+  v13 = cast.int.isize v12, i32
+  v14 = ptradd.^^u8 v10, v13
+  v15 = load.^u8 v14
+  call @main.push_arg(v8, v15)
+  v16 = slotaddr %4
+  v17 = load.i32 v16
+  v18 = const.i32 1
+  v19 = iadd.i32 v17, v18
+  store v16, v19
   br b1
 b3:
-  v19 = slotaddr %3
-  v20 = slotaddr %2
-  v21 = load.^Engine v20
-  v22 = call @main.run_backend(v19, v21)
-  v23 = slotaddr %5
-  store v23, v22
-  v24 = slotaddr %3
-  v25 = fieldaddr v24, Args.0
-  v26 = load.^^u8 v25
-  v27 = cast.ptrcast.^u8 v26
-  call @free(v27)
-  v28 = slotaddr %5
-  v29 = load.i32 v28
-  ret v29
+  v20 = slotaddr %3
+  v21 = slotaddr %2
+  v22 = load.^Engine v21
+  v23 = call @main.run_backend(v20, v22)
+  v24 = slotaddr %5
+  store v24, v23
+  v25 = slotaddr %3
+  v26 = fieldaddr v25, Args.0
+  v27 = load.^^u8 v26
+  v28 = cast.ptrcast.^u8 v27
+  call @free(v28)
+  v29 = slotaddr %5
+  v30 = load.i32 v29
+  ret v30
 }
 fn @main.print_escaped(^u8, usize) {
   slot %0: ^u8 ; text (param)
@@ -4331,36 +4335,37 @@ b4:
   v57 = load.^^u8 v56
   v58 = slotaddr %6
   v59 = load.i32 v58
-  v60 = ptradd.^^u8 v57, v59
-  v61 = load.^u8 v60
-  v62 = call @loader.cstr(v61)
-  v63 = slotaddr %8
-  memcopy.[]u8 v63, v62
-  v64 = slotaddr %6
-  v65 = load.i32 v64
-  v66 = const.i32 1
-  v67 = iadd.i32 v65, v66
-  store v64, v67
-  v68 = slotaddr %8
-  v69 = slotaddr %9
-  memcopy.[]u8 v69, v68
-  v70 = str s84
-  v71 = slotaddr %10
-  v72 = fieldaddr v71, []u8.0
-  store v72, v70
-  v73 = fieldaddr v71, []u8.1
-  v74 = const.usize 5
-  store v73, v74
-  v75 = slotaddr %11
-  memcopy.[]u8 v75, v71
-  v76 = call @main.starts_with(v69, v75)
-  condbr v76, b8, b9
+  v60 = cast.int.isize v59, i32
+  v61 = ptradd.^^u8 v57, v60
+  v62 = load.^u8 v61
+  v63 = call @loader.cstr(v62)
+  v64 = slotaddr %8
+  memcopy.[]u8 v64, v63
+  v65 = slotaddr %6
+  v66 = load.i32 v65
+  v67 = const.i32 1
+  v68 = iadd.i32 v66, v67
+  store v65, v68
+  v69 = slotaddr %8
+  v70 = slotaddr %9
+  memcopy.[]u8 v70, v69
+  v71 = str s84
+  v72 = slotaddr %10
+  v73 = fieldaddr v72, []u8.0
+  store v73, v71
+  v74 = fieldaddr v72, []u8.1
+  v75 = const.usize 5
+  store v74, v75
+  v76 = slotaddr %11
+  memcopy.[]u8 v76, v72
+  v77 = call @main.starts_with(v70, v76)
+  condbr v77, b8, b9
 b5:
-  v179 = slotaddr %4
-  v180 = load.bool v179
-  v181 = const.bool 1
-  v182 = xor.bool v180, v181
-  condbr v182, b22, b23
+  v182 = slotaddr %4
+  v183 = load.bool v182
+  v184 = const.bool 1
+  v185 = xor.bool v183, v184
+  condbr v185, b22, b23
 b6:
   v51 = slotaddr %4
   v52 = load.bool v51
@@ -4372,191 +4377,193 @@ b7:
   v55 = load.bool v54
   condbr v55, b4, b5
 b8:
-  v77 = slotaddr %3
-  v78 = fieldaddr v77, Request.2
-  v79 = const.usize 0
-  store v78, v79
-  v80 = const.i32 5
-  v81 = cast.int.usize v80, i32
-  v82 = slotaddr %12
-  store v82, v81
-  v83 = slotaddr %8
-  v84 = fieldaddr v83, []u8.1
-  v85 = load.usize v84
+  v78 = slotaddr %3
+  v79 = fieldaddr v78, Request.2
+  v80 = const.usize 0
+  store v79, v80
+  v81 = const.i32 5
+  v82 = cast.int.usize v81, i32
+  v83 = slotaddr %12
+  store v83, v82
+  v84 = slotaddr %8
+  v85 = fieldaddr v84, []u8.1
+  v86 = load.usize v85
   br b11
 b9:
-  v126 = slotaddr %8
-  v127 = slotaddr %15
-  memcopy.[]u8 v127, v126
-  v128 = str s85
-  v129 = slotaddr %16
-  v130 = fieldaddr v129, []u8.0
-  store v130, v128
-  v131 = fieldaddr v129, []u8.1
-  v132 = const.usize 9
-  store v131, v132
-  v133 = slotaddr %17
-  memcopy.[]u8 v133, v129
-  v134 = call @main.same(v127, v133)
-  v135 = slotaddr %14
-  store v135, v134
-  condbr v134, b17, b18
+  v127 = slotaddr %8
+  v128 = slotaddr %15
+  memcopy.[]u8 v128, v127
+  v129 = str s85
+  v130 = slotaddr %16
+  v131 = fieldaddr v130, []u8.0
+  store v131, v129
+  v132 = fieldaddr v130, []u8.1
+  v133 = const.usize 9
+  store v132, v133
+  v134 = slotaddr %17
+  memcopy.[]u8 v134, v130
+  v135 = call @main.same(v128, v134)
+  v136 = slotaddr %14
+  store v136, v135
+  condbr v135, b17, b18
 b10:
   br b3
 b11:
-  v86 = slotaddr %12
-  v87 = load.usize v86
-  v88 = icmp.ult v87, v85
-  condbr v88, b12, b14
+  v87 = slotaddr %12
+  v88 = load.usize v87
+  v89 = icmp.ult v88, v86
+  condbr v89, b12, b14
 b12:
-  v89 = slotaddr %4
   v90 = slotaddr %4
-  v91 = load.bool v90
-  v92 = slotaddr %13
-  store v92, v91
-  condbr v91, b15, b16
+  v91 = slotaddr %4
+  v92 = load.bool v91
+  v93 = slotaddr %13
+  store v93, v92
+  condbr v92, b15, b16
 b13:
-  v122 = slotaddr %12
-  v123 = load.usize v122
-  v124 = const.usize 1
-  v125 = iadd.usize v123, v124
-  store v122, v125
+  v123 = slotaddr %12
+  v124 = load.usize v123
+  v125 = const.usize 1
+  v126 = iadd.usize v124, v125
+  store v123, v126
   br b11
 b14:
   br b10
 b15:
-  v93 = slotaddr %8
-  v94 = fieldaddr v93, []u8.0
-  v95 = load.^u8 v94
-  v96 = slotaddr %12
-  v97 = load.usize v96
-  v98 = ptradd.^u8 v95, v97
-  v99 = load.u8 v98
-  v100 = call @lexer.is_digit(v99)
-  v101 = slotaddr %13
-  store v101, v100
+  v94 = slotaddr %8
+  v95 = fieldaddr v94, []u8.0
+  v96 = load.^u8 v95
+  v97 = slotaddr %12
+  v98 = load.usize v97
+  v99 = ptradd.^u8 v96, v98
+  v100 = load.u8 v99
+  v101 = call @lexer.is_digit(v100)
+  v102 = slotaddr %13
+  store v102, v101
   br b16
 b16:
-  v102 = slotaddr %13
-  v103 = load.bool v102
-  store v89, v103
-  v104 = slotaddr %3
-  v105 = fieldaddr v104, Request.2
-  v106 = slotaddr %3
-  v107 = fieldaddr v106, Request.2
-  v108 = load.usize v107
-  v109 = const.usize 10
-  v110 = imul.usize v108, v109
-  v111 = slotaddr %8
-  v112 = fieldaddr v111, []u8.0
-  v113 = load.^u8 v112
-  v114 = slotaddr %12
-  v115 = load.usize v114
-  v116 = ptradd.^u8 v113, v115
-  v117 = load.u8 v116
-  v118 = cast.int.usize v117, u8
-  v119 = iadd.usize v110, v118
-  v120 = const.usize 48
-  v121 = isub.usize v119, v120
-  store v105, v121
+  v103 = slotaddr %13
+  v104 = load.bool v103
+  store v90, v104
+  v105 = slotaddr %3
+  v106 = fieldaddr v105, Request.2
+  v107 = slotaddr %3
+  v108 = fieldaddr v107, Request.2
+  v109 = load.usize v108
+  v110 = const.usize 10
+  v111 = imul.usize v109, v110
+  v112 = slotaddr %8
+  v113 = fieldaddr v112, []u8.0
+  v114 = load.^u8 v113
+  v115 = slotaddr %12
+  v116 = load.usize v115
+  v117 = ptradd.^u8 v114, v116
+  v118 = load.u8 v117
+  v119 = cast.int.usize v118, u8
+  v120 = iadd.usize v111, v119
+  v121 = const.usize 48
+  v122 = isub.usize v120, v121
+  store v106, v122
   br b13
 b17:
-  v136 = slotaddr %6
-  v137 = load.i32 v136
-  v138 = const.i32 1
-  v139 = iadd.i32 v137, v138
-  v140 = slotaddr %0
-  v141 = load.i32 v140
-  v142 = icmp.slt v139, v141
-  v143 = slotaddr %14
-  store v143, v142
+  v137 = slotaddr %6
+  v138 = load.i32 v137
+  v139 = const.i32 1
+  v140 = iadd.i32 v138, v139
+  v141 = slotaddr %0
+  v142 = load.i32 v141
+  v143 = icmp.slt v140, v142
+  v144 = slotaddr %14
+  store v144, v143
   br b18
 b18:
-  v144 = slotaddr %14
-  v145 = load.bool v144
-  condbr v145, b19, b20
+  v145 = slotaddr %14
+  v146 = load.bool v145
+  condbr v146, b19, b20
 b19:
-  v146 = slotaddr %3
-  v147 = fieldaddr v146, Request.3
-  v148 = load.^Overlay v147
-  v149 = slotaddr %3
-  v150 = fieldaddr v149, Request.4
-  v151 = load.usize v150
-  v152 = ptradd.^Overlay v148, v151
-  v153 = slotaddr %1
-  v154 = load.^^u8 v153
-  v155 = slotaddr %6
-  v156 = load.i32 v155
-  v157 = ptradd.^^u8 v154, v156
-  v158 = load.^u8 v157
-  v159 = slotaddr %1
-  v160 = load.^^u8 v159
-  v161 = slotaddr %6
-  v162 = load.i32 v161
-  v163 = const.i32 1
-  v164 = iadd.i32 v162, v163
-  v165 = ptradd.^^u8 v160, v164
-  v166 = load.^u8 v165
-  v167 = call @loader.new_overlay(v158, v166)
-  memcopy.Overlay v152, v167
-  v168 = slotaddr %3
-  v169 = fieldaddr v168, Request.4
-  v170 = load.usize v169
-  v171 = const.usize 1
-  v172 = iadd.usize v170, v171
-  store v169, v172
-  v173 = slotaddr %6
-  v174 = load.i32 v173
-  v175 = const.i32 2
-  v176 = iadd.i32 v174, v175
-  store v173, v176
+  v147 = slotaddr %3
+  v148 = fieldaddr v147, Request.3
+  v149 = load.^Overlay v148
+  v150 = slotaddr %3
+  v151 = fieldaddr v150, Request.4
+  v152 = load.usize v151
+  v153 = ptradd.^Overlay v149, v152
+  v154 = slotaddr %1
+  v155 = load.^^u8 v154
+  v156 = slotaddr %6
+  v157 = load.i32 v156
+  v158 = cast.int.isize v157, i32
+  v159 = ptradd.^^u8 v155, v158
+  v160 = load.^u8 v159
+  v161 = slotaddr %1
+  v162 = load.^^u8 v161
+  v163 = slotaddr %6
+  v164 = load.i32 v163
+  v165 = const.i32 1
+  v166 = iadd.i32 v164, v165
+  v167 = cast.int.isize v166, i32
+  v168 = ptradd.^^u8 v162, v167
+  v169 = load.^u8 v168
+  v170 = call @loader.new_overlay(v160, v169)
+  memcopy.Overlay v153, v170
+  v171 = slotaddr %3
+  v172 = fieldaddr v171, Request.4
+  v173 = load.usize v172
+  v174 = const.usize 1
+  v175 = iadd.usize v173, v174
+  store v172, v175
+  v176 = slotaddr %6
+  v177 = load.i32 v176
+  v178 = const.i32 2
+  v179 = iadd.i32 v177, v178
+  store v176, v179
   br b21
 b20:
-  v177 = slotaddr %4
-  v178 = const.bool 0
-  store v177, v178
+  v180 = slotaddr %4
+  v181 = const.bool 0
+  store v180, v181
   br b21
 b21:
   br b10
 b22:
-  v183 = str s86
-  v184 = slotaddr %18
-  v185 = fieldaddr v184, []u8.0
-  store v185, v183
-  v186 = fieldaddr v184, []u8.1
-  v187 = const.usize 50
-  store v186, v187
-  v188 = slotaddr %19
-  memcopy.[]u8 v188, v184
-  v189 = str s87
-  v190 = slotaddr %20
-  v191 = fieldaddr v190, []u8.0
-  store v191, v189
-  v192 = fieldaddr v190, []u8.1
-  v193 = const.usize 32
-  store v192, v193
-  v194 = slotaddr %21
-  memcopy.[]u8 v194, v190
-  v195 = str s39
-  v196 = slotaddr %22
-  v197 = fieldaddr v196, []u8.0
-  store v197, v195
-  v198 = fieldaddr v196, []u8.1
-  v199 = const.usize 0
-  store v198, v199
-  v200 = slotaddr %23
-  memcopy.[]u8 v200, v196
-  call @main.complain(v188, v194, v200)
-  v201 = const.i32 2
-  ret v201
+  v186 = str s86
+  v187 = slotaddr %18
+  v188 = fieldaddr v187, []u8.0
+  store v188, v186
+  v189 = fieldaddr v187, []u8.1
+  v190 = const.usize 50
+  store v189, v190
+  v191 = slotaddr %19
+  memcopy.[]u8 v191, v187
+  v192 = str s87
+  v193 = slotaddr %20
+  v194 = fieldaddr v193, []u8.0
+  store v194, v192
+  v195 = fieldaddr v193, []u8.1
+  v196 = const.usize 32
+  store v195, v196
+  v197 = slotaddr %21
+  memcopy.[]u8 v197, v193
+  v198 = str s39
+  v199 = slotaddr %22
+  v200 = fieldaddr v199, []u8.0
+  store v200, v198
+  v201 = fieldaddr v199, []u8.1
+  v202 = const.usize 0
+  store v201, v202
+  v203 = slotaddr %23
+  memcopy.[]u8 v203, v199
+  call @main.complain(v191, v197, v203)
+  v204 = const.i32 2
+  ret v204
 b23:
-  v202 = slotaddr %3
-  v203 = slotaddr %2
-  v204 = load.^Engine v203
-  call @query.run(v202, v204)
+  v205 = slotaddr %3
+  v206 = slotaddr %2
+  v207 = load.^Engine v206
+  call @query.run(v205, v207)
   call @sink.to_stdout()
-  v205 = const.i32 0
-  ret v205
+  v208 = const.i32 0
+  ret v208
 }
 fn @main.generates(^Options) -> bool {
   slot %0: ^Options ; o (param)
@@ -14248,58 +14255,62 @@ b1:
   v20 = icmp.ult v15, v19
   condbr v20, b2, b3
 b2:
-  v21 = slotaddr %2
-  v22 = fieldaddr v21, []u8.0
-  v23 = load.^u8 v22
-  v24 = slotaddr %2
-  v25 = fieldaddr v24, []u8.1
+  v21 = slotaddr %0
+  v22 = load.^File v21
+  v23 = fieldaddr v22, File.1
+  v24 = load.^u8 v23
+  v25 = slotaddr %1
   v26 = load.usize v25
-  v27 = ptradd.^u8 v23, v26
-  v28 = load.u8 v27
-  v29 = const.u8 10
-  v30 = icmp.eq v28, v29
-  condbr v30, b4, b5
+  v27 = slotaddr %2
+  v28 = fieldaddr v27, []u8.1
+  v29 = load.usize v28
+  v30 = iadd.usize v26, v29
+  v31 = ptradd.^u8 v24, v30
+  v32 = load.u8 v31
+  v33 = const.u8 10
+  v34 = icmp.eq v32, v33
+  condbr v34, b4, b5
 b3:
-  v36 = slotaddr %2
-  v37 = fieldaddr v36, []u8.1
-  v38 = load.usize v37
-  v39 = const.usize 0
-  v40 = icmp.ugt v38, v39
-  condbr v40, b6, b7
+  v40 = slotaddr %2
+  v41 = fieldaddr v40, []u8.1
+  v42 = load.usize v41
+  v43 = const.usize 0
+  v44 = icmp.ugt v42, v43
+  condbr v44, b6, b7
 b4:
   br b3
 b5:
-  v31 = slotaddr %2
-  v32 = fieldaddr v31, []u8.1
-  v33 = load.usize v32
-  v34 = const.usize 1
-  v35 = iadd.usize v33, v34
-  store v32, v35
+  v35 = slotaddr %2
+  v36 = fieldaddr v35, []u8.1
+  v37 = load.usize v36
+  v38 = const.usize 1
+  v39 = iadd.usize v37, v38
+  store v36, v39
   br b1
 b6:
-  v41 = slotaddr %2
-  v42 = fieldaddr v41, []u8.0
-  v43 = load.^u8 v42
-  v44 = slotaddr %2
-  v45 = fieldaddr v44, []u8.1
-  v46 = load.usize v45
-  v47 = const.usize 1
-  v48 = isub.usize v46, v47
-  v49 = ptradd.^u8 v43, v48
-  v50 = load.u8 v49
-  v51 = const.u8 13
-  v52 = icmp.eq v50, v51
-  condbr v52, b8, b9
+  v45 = slotaddr %2
+  v46 = fieldaddr v45, []u8.0
+  v47 = load.^u8 v46
+  v48 = slotaddr %2
+  v49 = fieldaddr v48, []u8.1
+  v50 = load.usize v49
+  v51 = const.usize 1
+  v52 = isub.usize v50, v51
+  v53 = ptradd.^u8 v47, v52
+  v54 = load.u8 v53
+  v55 = const.u8 13
+  v56 = icmp.eq v54, v55
+  condbr v56, b8, b9
 b7:
-  v58 = slotaddr %2
-  ret v58
+  v62 = slotaddr %2
+  ret v62
 b8:
-  v53 = slotaddr %2
-  v54 = fieldaddr v53, []u8.1
-  v55 = load.usize v54
-  v56 = const.usize 1
-  v57 = isub.usize v55, v56
-  store v54, v57
+  v57 = slotaddr %2
+  v58 = fieldaddr v57, []u8.1
+  v59 = load.usize v58
+  v60 = const.usize 1
+  v61 = isub.usize v59, v60
+  store v58, v61
   br b9
 b9:
   br b7
@@ -27303,31 +27314,33 @@ b3:
   v22 = load.^u8 v21
   v23 = slotaddr %4
   v24 = load.i32 v23
-  v25 = ptradd.^u8 v22, v24
-  v26 = load.u8 v25
-  v27 = const.u8 0
-  v28 = icmp.ne v26, v27
-  condbr v28, b4, b5
+  v25 = cast.int.isize v24, i32
+  v26 = ptradd.^u8 v22, v25
+  v27 = load.u8 v26
+  v28 = const.u8 0
+  v29 = icmp.ne v27, v28
+  condbr v29, b4, b5
 b4:
-  v29 = slotaddr %1
-  v30 = load.^ByteBuf v29
-  v31 = slotaddr %3
-  v32 = load.^u8 v31
-  v33 = slotaddr %4
-  v34 = load.i32 v33
-  v35 = ptradd.^u8 v32, v34
-  v36 = load.u8 v35
-  call @std.buf.push(v30, v36)
-  v37 = slotaddr %4
-  v38 = load.i32 v37
-  v39 = const.i32 1
-  v40 = iadd.i32 v38, v39
-  store v37, v40
+  v30 = slotaddr %1
+  v31 = load.^ByteBuf v30
+  v32 = slotaddr %3
+  v33 = load.^u8 v32
+  v34 = slotaddr %4
+  v35 = load.i32 v34
+  v36 = cast.int.isize v35, i32
+  v37 = ptradd.^u8 v33, v36
+  v38 = load.u8 v37
+  call @std.buf.push(v31, v38)
+  v39 = slotaddr %4
+  v40 = load.i32 v39
+  v41 = const.i32 1
+  v42 = iadd.i32 v40, v41
+  store v39, v42
   br b3
 b5:
-  v41 = slotaddr %2
-  v42 = load.^u8 v41
-  call @free(v42)
+  v43 = slotaddr %2
+  v44 = load.^u8 v43
+  call @free(v44)
   ret
 }
 fn @platform.temp_file(^ByteBuf) -> bool {
@@ -27375,78 +27388,80 @@ b2:
   store v22, v21
   br b4
 b3:
-  v43 = slotaddr %0
-  v44 = load.^ByteBuf v43
-  v45 = str s611
-  v46 = slotaddr %5
-  v47 = fieldaddr v46, []u8.0
-  store v47, v45
-  v48 = fieldaddr v46, []u8.1
-  v49 = const.usize 10
-  store v48, v49
-  v50 = slotaddr %6
-  memcopy.[]u8 v50, v46
-  call @std.buf.push_str(v44, v50)
-  v51 = slotaddr %0
-  v52 = load.^ByteBuf v51
-  v53 = const.u8 0
-  call @std.buf.push(v52, v53)
-  v54 = slotaddr %0
-  v55 = load.^ByteBuf v54
-  v56 = fieldaddr v55, ByteBuf.1
-  v57 = load.usize v56
-  v58 = const.usize 1
-  v59 = isub.usize v57, v58
-  store v56, v59
-  v60 = slotaddr %0
-  v61 = load.^ByteBuf v60
-  v62 = fieldaddr v61, ByteBuf.0
-  v63 = load.^u8 v62
-  v64 = call @mkstemp(v63)
-  v65 = slotaddr %7
-  store v65, v64
-  v66 = slotaddr %7
-  v67 = load.i32 v66
-  v68 = const.i32 0
-  v69 = icmp.slt v67, v68
-  condbr v69, b7, b8
+  v45 = slotaddr %0
+  v46 = load.^ByteBuf v45
+  v47 = str s611
+  v48 = slotaddr %5
+  v49 = fieldaddr v48, []u8.0
+  store v49, v47
+  v50 = fieldaddr v48, []u8.1
+  v51 = const.usize 10
+  store v50, v51
+  v52 = slotaddr %6
+  memcopy.[]u8 v52, v48
+  call @std.buf.push_str(v46, v52)
+  v53 = slotaddr %0
+  v54 = load.^ByteBuf v53
+  v55 = const.u8 0
+  call @std.buf.push(v54, v55)
+  v56 = slotaddr %0
+  v57 = load.^ByteBuf v56
+  v58 = fieldaddr v57, ByteBuf.1
+  v59 = load.usize v58
+  v60 = const.usize 1
+  v61 = isub.usize v59, v60
+  store v58, v61
+  v62 = slotaddr %0
+  v63 = load.^ByteBuf v62
+  v64 = fieldaddr v63, ByteBuf.0
+  v65 = load.^u8 v64
+  v66 = call @mkstemp(v65)
+  v67 = slotaddr %7
+  store v67, v66
+  v68 = slotaddr %7
+  v69 = load.i32 v68
+  v70 = const.i32 0
+  v71 = icmp.slt v69, v70
+  condbr v71, b7, b8
 b4:
   v23 = slotaddr %1
   v24 = load.^u8 v23
   v25 = slotaddr %4
   v26 = load.i32 v25
-  v27 = ptradd.^u8 v24, v26
-  v28 = load.u8 v27
-  v29 = const.u8 0
-  v30 = icmp.ne v28, v29
-  condbr v30, b5, b6
+  v27 = cast.int.isize v26, i32
+  v28 = ptradd.^u8 v24, v27
+  v29 = load.u8 v28
+  v30 = const.u8 0
+  v31 = icmp.ne v29, v30
+  condbr v31, b5, b6
 b5:
-  v31 = slotaddr %0
-  v32 = load.^ByteBuf v31
-  v33 = slotaddr %1
-  v34 = load.^u8 v33
-  v35 = slotaddr %4
-  v36 = load.i32 v35
-  v37 = ptradd.^u8 v34, v36
-  v38 = load.u8 v37
-  call @std.buf.push(v32, v38)
-  v39 = slotaddr %4
-  v40 = load.i32 v39
-  v41 = const.i32 1
-  v42 = iadd.i32 v40, v41
-  store v39, v42
+  v32 = slotaddr %0
+  v33 = load.^ByteBuf v32
+  v34 = slotaddr %1
+  v35 = load.^u8 v34
+  v36 = slotaddr %4
+  v37 = load.i32 v36
+  v38 = cast.int.isize v37, i32
+  v39 = ptradd.^u8 v35, v38
+  v40 = load.u8 v39
+  call @std.buf.push(v33, v40)
+  v41 = slotaddr %4
+  v42 = load.i32 v41
+  v43 = const.i32 1
+  v44 = iadd.i32 v42, v43
+  store v41, v44
   br b4
 b6:
   br b3
 b7:
-  v70 = const.bool 0
-  ret v70
+  v72 = const.bool 0
+  ret v72
 b8:
-  v71 = slotaddr %7
-  v72 = load.i32 v71
-  v73 = call @close(v72)
-  v74 = const.bool 1
-  ret v74
+  v73 = slotaddr %7
+  v74 = load.i32 v73
+  v75 = call @close(v74)
+  v76 = const.bool 1
+  ret v76
 }
 fn @platform.set_env(^u8) {
   slot %0: ^u8 ; assignment (param)
@@ -40205,6 +40220,128 @@ b28:
   v134 = load.u32 v133
   ret v134
 }
+fn @lower.offset_type(u32) -> u32 {
+  slot %0: u32 ; type_id (param)
+  slot %1: bool ; and.tmp
+  slot %2: bool ; and.tmp
+b0:
+  v1 = slotaddr %0
+  v2 = load.u32 v1
+  v3 = const.u32 3
+  v4 = icmp.uge v2, v3
+  v5 = slotaddr %1
+  store v5, v4
+  condbr v4, b1, b2
+b1:
+  v6 = slotaddr %0
+  v7 = load.u32 v6
+  v8 = const.u32 5
+  v9 = icmp.ule v7, v8
+  v10 = slotaddr %1
+  store v10, v9
+  br b2
+b2:
+  v11 = slotaddr %1
+  v12 = load.bool v11
+  condbr v12, b3, b4
+b3:
+  v13 = const.u32 15
+  ret v13
+b4:
+  v14 = slotaddr %0
+  v15 = load.u32 v14
+  v16 = const.u32 7
+  v17 = icmp.uge v15, v16
+  v18 = slotaddr %2
+  store v18, v17
+  condbr v17, b5, b6
+b5:
+  v19 = slotaddr %0
+  v20 = load.u32 v19
+  v21 = const.u32 9
+  v22 = icmp.ule v20, v21
+  v23 = slotaddr %2
+  store v23, v22
+  br b6
+b6:
+  v24 = slotaddr %2
+  v25 = load.bool v24
+  condbr v25, b7, b8
+b7:
+  v26 = const.u32 14
+  ret v26
+b8:
+  v27 = slotaddr %0
+  v28 = load.u32 v27
+  ret v28
+}
+fn @lower.widen_offset(^Lowerer, u32, u32, usize) -> u32 {
+  slot %0: ^Lowerer ; l (param)
+  slot %1: u32 ; offset (param)
+  slot %2: u32 ; type_id (param)
+  slot %3: usize ; at (param)
+  slot %4: u32 ; wide
+b0:
+  v1 = slotaddr %2
+  v2 = load.u32 v1
+  v3 = call @lower.offset_type(v2)
+  v4 = slotaddr %4
+  store v4, v3
+  v5 = slotaddr %4
+  v6 = load.u32 v5
+  v7 = slotaddr %2
+  v8 = load.u32 v7
+  v9 = icmp.eq v6, v8
+  condbr v9, b1, b2
+b1:
+  v10 = slotaddr %1
+  v11 = load.u32 v10
+  ret v11
+b2:
+  v12 = slotaddr %0
+  v13 = load.^Lowerer v12
+  v14 = slotaddr %1
+  v15 = load.u32 v14
+  v16 = slotaddr %2
+  v17 = load.u32 v16
+  v18 = slotaddr %4
+  v19 = load.u32 v18
+  v20 = slotaddr %3
+  v21 = load.usize v20
+  v22 = call @lower.convert(v13, v15, v17, v19, v21)
+  ret v22
+}
+fn @lower.shift_count(^Lowerer, u32, u32, u32, usize) -> u32 {
+  slot %0: ^Lowerer ; l (param)
+  slot %1: u32 ; count (param)
+  slot %2: u32 ; from (param)
+  slot %3: u32 ; to (param)
+  slot %4: usize ; at (param)
+b0:
+  v1 = slotaddr %2
+  v2 = load.u32 v1
+  v3 = slotaddr %3
+  v4 = load.u32 v3
+  v5 = icmp.eq v2, v4
+  condbr v5, b1, b2
+b1:
+  v6 = slotaddr %1
+  v7 = load.u32 v6
+  ret v7
+b2:
+  v8 = slotaddr %0
+  v9 = load.^Lowerer v8
+  v10 = slotaddr %1
+  v11 = load.u32 v10
+  v12 = slotaddr %2
+  v13 = load.u32 v12
+  v14 = slotaddr %3
+  v15 = load.u32 v14
+  v16 = slotaddr %4
+  v17 = load.usize v16
+  v18 = call @lower.convert(v9, v11, v13, v15, v17)
+  ret v18
+}
 fn @lower.apply_binary(^Lowerer, u32, u32, u32, u32, u32, usize) -> u32 {
   slot %0: ^Lowerer ; l (param)
   slot %1: u32 ; op (param)
@@ -40215,17 +40352,20 @@ fn @lower.apply_binary(^Lowerer, u32, u32, u32, u32, u32, usize) -> u32 {
   slot %6: usize ; at (param)
   slot %7: bool ; or.tmp
   slot %8: u32 ; offset
-  slot %9: u32 ; zero
-  slot %10: bool ; flt
-  slot %11: bool ; signd
-  slot %12: u32 ; chosen
+  slot %9: u32 ; wide
+  slot %10: u32 ; zero
+  slot %11: bool ; flt
+  slot %12: bool ; signd
   slot %13: u32 ; chosen
   slot %14: u32 ; chosen
   slot %15: u32 ; chosen
-  slot %16: bool ; and.tmp
-  slot %17: u32 ; chosen
+  slot %16: u32 ; chosen
+  slot %17: bool ; and.tmp
   slot %18: u32 ; chosen
-  slot %19: bool ; and.tmp
+  slot %19: u32 ; count
+  slot %20: u32 ; chosen
+  slot %21: u32 ; count
+  slot %22: bool ; and.tmp
 b0:
   v1 = slotaddr %0
   v2 = load.^Lowerer v1
@@ -40248,21 +40388,21 @@ b1:
   store v16, v15
   condbr v15, b4, b3
 b2:
-  v68 = slotaddr %2
-  v69 = load.u32 v68
-  v70 = call @types.is_float(v69)
-  v71 = slotaddr %10
-  store v71, v70
-  v72 = slotaddr %2
-  v73 = load.u32 v72
-  v74 = call @types.is_signed(v73)
-  v75 = slotaddr %11
-  store v75, v74
-  v76 = slotaddr %1
-  v77 = load.u32 v76
-  v78 = const.u32 0
-  v79 = icmp.eq v77, v78
-  condbr v79, b9, b10
+  v79 = slotaddr %2
+  v80 = load.u32 v79
+  v81 = call @types.is_float(v80)
+  v82 = slotaddr %11
+  store v82, v81
+  v83 = slotaddr %2
+  v84 = load.u32 v83
+  v85 = call @types.is_signed(v84)
+  v86 = slotaddr %12
+  store v86, v85
+  v87 = slotaddr %1
+  v88 = load.u32 v87
+  v89 = const.u32 0
+  v90 = icmp.eq v88, v89
+  condbr v90, b9, b10
 b3:
   v17 = slotaddr %1
   v18 = load.u32 v17
@@ -40276,437 +40416,475 @@ b4:
   v23 = load.bool v22
   condbr v23, b5, b6
 b5:
-  v24 = slotaddr %5
-  v25 = load.u32 v24
-  v26 = slotaddr %8
-  store v26, v25
-  v27 = slotaddr %1
-  v28 = load.u32 v27
-  v29 = const.u32 1
-  v30 = icmp.eq v28, v29
-  condbr v30, b7, b8
+  v24 = slotaddr %0
+  v25 = load.^Lowerer v24
+  v26 = slotaddr %5
+  v27 = load.u32 v26
+  v28 = slotaddr %3
+  v29 = load.u32 v28
+  v30 = slotaddr %6
+  v31 = load.usize v30
+  v32 = call @lower.widen_offset(v25, v27, v29, v31)
+  v33 = slotaddr %8
+  store v33, v32
+  v34 = slotaddr %1
+  v35 = load.u32 v34
+  v36 = const.u32 1
+  v37 = icmp.eq v35, v36
+  condbr v37, b7, b8
 b6:
   br b2
 b7:
-  v31 = slotaddr %0
-  v32 = load.^Lowerer v31
-  v33 = slotaddr %3
-  v34 = load.u32 v33
-  v35 = const.i32 0
-  v36 = cast.int.u64 v35, i32
-  v37 = slotaddr %6
-  v38 = load.usize v37
-  v39 = call @lower.const_int(v32, v34, v36, v38)
-  v40 = slotaddr %9
-  store v40, v39
-  v41 = slotaddr %8
+  v38 = slotaddr %3
+  v39 = load.u32 v38
+  v40 = call @lower.offset_type(v39)
+  v41 = slotaddr %9
+  store v41, v40
   v42 = slotaddr %0
   v43 = load.^Lowerer v42
-  v44 = const.u32 4
-  v45 = slotaddr %3
-  v46 = load.u32 v45
-  v47 = slotaddr %9
-  v48 = load.u32 v47
-  v49 = slotaddr %5
-  v50 = load.u32 v49
-  v51 = const.u32 2
-  v52 = slotaddr %6
-  v53 = load.usize v52
-  v54 = call @lower.emit_value(v43, v44, v46, v48, v50, v51, v53)
-  store v41, v54
+  v44 = slotaddr %9
+  v45 = load.u32 v44
+  v46 = const.i32 0
+  v47 = cast.int.u64 v46, i32
+  v48 = slotaddr %6
+  v49 = load.usize v48
+  v50 = call @lower.const_int(v43, v45, v47, v49)
+  v51 = slotaddr %10
+  store v51, v50
+  v52 = slotaddr %8
+  v53 = slotaddr %0
+  v54 = load.^Lowerer v53
+  v55 = const.u32 4
+  v56 = slotaddr %9
+  v57 = load.u32 v56
+  v58 = slotaddr %10
+  v59 = load.u32 v58
+  v60 = slotaddr %8
+  v61 = load.u32 v60
+  v62 = const.u32 2
+  v63 = slotaddr %6
+  v64 = load.usize v63
+  v65 = call @lower.emit_value(v54, v55, v57, v59, v61, v62, v64)
+  store v52, v65
   br b8
 b8:
-  v55 = slotaddr %0
-  v56 = load.^Lowerer v55
-  v57 = const.u32 29
-  v58 = slotaddr %2
-  v59 = load.u32 v58
-  v60 = slotaddr %4
-  v61 = load.u32 v60
-  v62 = slotaddr %8
-  v63 = load.u32 v62
-  v64 = const.u32 2
-  v65 = slotaddr %6
-  v66 = load.usize v65
-  v67 = call @lower.emit_value(v56, v57, v59, v61, v63, v64, v66)
-  ret v67
+  v66 = slotaddr %0
+  v67 = load.^Lowerer v66
+  v68 = const.u32 29
+  v69 = slotaddr %2
+  v70 = load.u32 v69
+  v71 = slotaddr %4
+  v72 = load.u32 v71
+  v73 = slotaddr %8
+  v74 = load.u32 v73
+  v75 = const.u32 2
+  v76 = slotaddr %6
+  v77 = load.usize v76
+  v78 = call @lower.emit_value(v67, v68, v70, v72, v74, v75, v77)
+  ret v78
 b9:
-  v80 = const.u32 3
-  v81 = slotaddr %12
-  store v81, v80
-  v82 = slotaddr %10
-  v83 = load.bool v82
-  condbr v83, b11, b12
+  v91 = const.u32 3
+  v92 = slotaddr %13
+  store v92, v91
+  v93 = slotaddr %11
+  v94 = load.bool v93
+  condbr v94, b11, b12
 b10:
-  v100 = slotaddr %1
-  v101 = load.u32 v100
-  v102 = const.u32 1
-  v103 = icmp.eq v101, v102
-  condbr v103, b13, b14
+  v111 = slotaddr %1
+  v112 = load.u32 v111
+  v113 = const.u32 1
+  v114 = icmp.eq v112, v113
+  condbr v114, b13, b14
 b11:
-  v84 = slotaddr %12
-  v85 = const.u32 10
-  store v84, v85
+  v95 = slotaddr %13
+  v96 = const.u32 10
+  store v95, v96
   br b12
 b12:
-  v86 = slotaddr %0
-  v87 = load.^Lowerer v86
-  v88 = slotaddr %12
-  v89 = load.u32 v88
-  v90 = slotaddr %2
-  v91 = load.u32 v90
-  v92 = slotaddr %4
-  v93 = load.u32 v92
-  v94 = slotaddr %5
-  v95 = load.u32 v94
-  v96 = const.u32 2
-  v97 = slotaddr %6
-  v98 = load.usize v97
-  v99 = call @lower.emit_value(v87, v89, v91, v93, v95, v96, v98)
-  ret v99
+  v97 = slotaddr %0
+  v98 = load.^Lowerer v97
+  v99 = slotaddr %13
+  v100 = load.u32 v99
+  v101 = slotaddr %2
+  v102 = load.u32 v101
+  v103 = slotaddr %4
+  v104 = load.u32 v103
+  v105 = slotaddr %5
+  v106 = load.u32 v105
+  v107 = const.u32 2
+  v108 = slotaddr %6
+  v109 = load.usize v108
+  v110 = call @lower.emit_value(v98, v100, v102, v104, v106, v107, v109)
+  ret v110
 b13:
-  v104 = const.u32 4
-  v105 = slotaddr %13
-  store v105, v104
-  v106 = slotaddr %10
-  v107 = load.bool v106
-  condbr v107, b15, b16
+  v115 = const.u32 4
+  v116 = slotaddr %14
+  store v116, v115
+  v117 = slotaddr %11
+  v118 = load.bool v117
+  condbr v118, b15, b16
 b14:
-  v124 = slotaddr %1
-  v125 = load.u32 v124
-  v126 = const.u32 2
-  v127 = icmp.eq v125, v126
-  condbr v127, b17, b18
+  v135 = slotaddr %1
+  v136 = load.u32 v135
+  v137 = const.u32 2
+  v138 = icmp.eq v136, v137
+  condbr v138, b17, b18
 b15:
-  v108 = slotaddr %13
-  v109 = const.u32 11
-  store v108, v109
+  v119 = slotaddr %14
+  v120 = const.u32 11
+  store v119, v120
   br b16
 b16:
-  v110 = slotaddr %0
-  v111 = load.^Lowerer v110
-  v112 = slotaddr %13
-  v113 = load.u32 v112
-  v114 = slotaddr %2
-  v115 = load.u32 v114
-  v116 = slotaddr %4
-  v117 = load.u32 v116
-  v118 = slotaddr %5
-  v119 = load.u32 v118
-  v120 = const.u32 2
-  v121 = slotaddr %6
-  v122 = load.usize v121
-  v123 = call @lower.emit_value(v111, v113, v115, v117, v119, v120, v122)
-  ret v123
+  v121 = slotaddr %0
+  v122 = load.^Lowerer v121
+  v123 = slotaddr %14
+  v124 = load.u32 v123
+  v125 = slotaddr %2
+  v126 = load.u32 v125
+  v127 = slotaddr %4
+  v128 = load.u32 v127
+  v129 = slotaddr %5
+  v130 = load.u32 v129
+  v131 = const.u32 2
+  v132 = slotaddr %6
+  v133 = load.usize v132
+  v134 = call @lower.emit_value(v122, v124, v126, v128, v130, v131, v133)
+  ret v134
 b17:
-  v128 = const.u32 5
-  v129 = slotaddr %14
-  store v129, v128
-  v130 = slotaddr %10
-  v131 = load.bool v130
-  condbr v131, b19, b20
+  v139 = const.u32 5
+  v140 = slotaddr %15
+  store v140, v139
+  v141 = slotaddr %11
+  v142 = load.bool v141
+  condbr v142, b19, b20
 b18:
-  v148 = slotaddr %1
-  v149 = load.u32 v148
-  v150 = const.u32 3
-  v151 = icmp.eq v149, v150
-  condbr v151, b21, b22
+  v159 = slotaddr %1
+  v160 = load.u32 v159
+  v161 = const.u32 3
+  v162 = icmp.eq v160, v161
+  condbr v162, b21, b22
 b19:
-  v132 = slotaddr %14
-  v133 = const.u32 12
-  store v132, v133
+  v143 = slotaddr %15
+  v144 = const.u32 12
+  store v143, v144
   br b20
 b20:
-  v134 = slotaddr %0
-  v135 = load.^Lowerer v134
-  v136 = slotaddr %14
-  v137 = load.u32 v136
-  v138 = slotaddr %2
-  v139 = load.u32 v138
-  v140 = slotaddr %4
-  v141 = load.u32 v140
-  v142 = slotaddr %5
-  v143 = load.u32 v142
-  v144 = const.u32 2
-  v145 = slotaddr %6
-  v146 = load.usize v145
-  v147 = call @lower.emit_value(v135, v137, v139, v141, v143, v144, v146)
-  ret v147
+  v145 = slotaddr %0
+  v146 = load.^Lowerer v145
+  v147 = slotaddr %15
+  v148 = load.u32 v147
+  v149 = slotaddr %2
+  v150 = load.u32 v149
+  v151 = slotaddr %4
+  v152 = load.u32 v151
+  v153 = slotaddr %5
+  v154 = load.u32 v153
+  v155 = const.u32 2
+  v156 = slotaddr %6
+  v157 = load.usize v156
+  v158 = call @lower.emit_value(v146, v148, v150, v152, v154, v155, v157)
+  ret v158
 b21:
-  v152 = const.u32 7
-  v153 = slotaddr %15
-  store v153, v152
-  v154 = slotaddr %10
-  v155 = load.bool v154
-  condbr v155, b23, b24
+  v163 = const.u32 7
+  v164 = slotaddr %16
+  store v164, v163
+  v165 = slotaddr %11
+  v166 = load.bool v165
+  condbr v166, b23, b24
 b22:
-  v196 = slotaddr %1
-  v197 = load.u32 v196
-  v198 = const.u32 4
-  v199 = icmp.eq v197, v198
-  condbr v199, b31, b32
+  v207 = slotaddr %1
+  v208 = load.u32 v207
+  v209 = const.u32 4
+  v210 = icmp.eq v208, v209
+  condbr v210, b31, b32
 b23:
-  v156 = slotaddr %15
-  v157 = const.u32 13
-  store v156, v157
+  v167 = slotaddr %16
+  v168 = const.u32 13
+  store v167, v168
   br b24
 b24:
-  v158 = slotaddr %10
-  v159 = load.bool v158
-  v160 = const.bool 1
-  v161 = xor.bool v159, v160
-  v162 = slotaddr %16
-  store v162, v161
-  condbr v161, b25, b26
+  v169 = slotaddr %11
+  v170 = load.bool v169
+  v171 = const.bool 1
+  v172 = xor.bool v170, v171
+  v173 = slotaddr %17
+  store v173, v172
+  condbr v172, b25, b26
 b25:
-  v163 = slotaddr %11
-  v164 = load.bool v163
-  v165 = slotaddr %16
-  store v165, v164
+  v174 = slotaddr %12
+  v175 = load.bool v174
+  v176 = slotaddr %17
+  store v176, v175
   br b26
 b26:
-  v166 = slotaddr %16
-  v167 = load.bool v166
-  condbr v167, b27, b28
+  v177 = slotaddr %17
+  v178 = load.bool v177
+  condbr v178, b27, b28
 b27:
-  v168 = slotaddr %15
-  v169 = const.u32 6
-  store v168, v169
+  v179 = slotaddr %16
+  v180 = const.u32 6
+  store v179, v180
   br b28
 b28:
-  v170 = slotaddr %10
-  v171 = load.bool v170
-  v172 = const.bool 1
-  v173 = xor.bool v171, v172
-  condbr v173, b29, b30
+  v181 = slotaddr %11
+  v182 = load.bool v181
+  v183 = const.bool 1
+  v184 = xor.bool v182, v183
+  condbr v184, b29, b30
 b29:
-  v174 = slotaddr %0
-  v175 = load.^Lowerer v174
-  v176 = slotaddr %5
-  v177 = load.u32 v176
-  v178 = slotaddr %3
-  v179 = load.u32 v178
-  v180 = slotaddr %6
-  v181 = load.usize v180
-  call @lower.check_divisor(v175, v177, v179, v181)
+  v185 = slotaddr %0
+  v186 = load.^Lowerer v185
+  v187 = slotaddr %5
+  v188 = load.u32 v187
+  v189 = slotaddr %3
+  v190 = load.u32 v189
+  v191 = slotaddr %6
+  v192 = load.usize v191
+  call @lower.check_divisor(v186, v188, v190, v192)
   br b30
 b30:
-  v182 = slotaddr %0
-  v183 = load.^Lowerer v182
-  v184 = slotaddr %15
-  v185 = load.u32 v184
-  v186 = slotaddr %2
-  v187 = load.u32 v186
-  v188 = slotaddr %4
-  v189 = load.u32 v188
-  v190 = slotaddr %5
-  v191 = load.u32 v190
-  v192 = const.u32 2
-  v193 = slotaddr %6
-  v194 = load.usize v193
-  v195 = call @lower.emit_value(v183, v185, v187, v189, v191, v192, v194)
-  ret v195
+  v193 = slotaddr %0
+  v194 = load.^Lowerer v193
+  v195 = slotaddr %16
+  v196 = load.u32 v195
+  v197 = slotaddr %2
+  v198 = load.u32 v197
+  v199 = slotaddr %4
+  v200 = load.u32 v199
+  v201 = slotaddr %5
+  v202 = load.u32 v201
+  v203 = const.u32 2
+  v204 = slotaddr %6
+  v205 = load.usize v204
+  v206 = call @lower.emit_value(v194, v196, v198, v200, v202, v203, v205)
+  ret v206
 b31:
-  v200 = const.u32 9
-  v201 = slotaddr %17
-  store v201, v200
-  v202 = slotaddr %11
-  v203 = load.bool v202
-  condbr v203, b33, b34
+  v211 = const.u32 9
+  v212 = slotaddr %18
+  store v212, v211
+  v213 = slotaddr %12
+  v214 = load.bool v213
+  condbr v214, b33, b34
 b32:
-  v228 = slotaddr %1
-  v229 = load.u32 v228
-  v230 = const.u32 13
-  v231 = icmp.eq v229, v230
-  condbr v231, b35, b36
+  v239 = slotaddr %1
+  v240 = load.u32 v239
+  v241 = const.u32 13
+  v242 = icmp.eq v240, v241
+  condbr v242, b35, b36
 b33:
-  v204 = slotaddr %17
-  v205 = const.u32 8
-  store v204, v205
+  v215 = slotaddr %18
+  v216 = const.u32 8
+  store v215, v216
   br b34
 b34:
-  v206 = slotaddr %0
-  v207 = load.^Lowerer v206
-  v208 = slotaddr %5
-  v209 = load.u32 v208
-  v210 = slotaddr %3
-  v211 = load.u32 v210
-  v212 = slotaddr %6
-  v213 = load.usize v212
-  call @lower.check_divisor(v207, v209, v211, v213)
-  v214 = slotaddr %0
-  v215 = load.^Lowerer v214
-  v216 = slotaddr %17
-  v217 = load.u32 v216
-  v218 = slotaddr %2
-  v219 = load.u32 v218
-  v220 = slotaddr %4
-  v221 = load.u32 v220
-  v222 = slotaddr %5
-  v223 = load.u32 v222
-  v224 = const.u32 2
-  v225 = slotaddr %6
-  v226 = load.usize v225
-  v227 = call @lower.emit_value(v215, v217, v219, v221, v223, v224, v226)
-  ret v227
+  v217 = slotaddr %0
+  v218 = load.^Lowerer v217
+  v219 = slotaddr %5
+  v220 = load.u32 v219
+  v221 = slotaddr %3
+  v222 = load.u32 v221
+  v223 = slotaddr %6
+  v224 = load.usize v223
+  call @lower.check_divisor(v218, v220, v222, v224)
+  v225 = slotaddr %0
+  v226 = load.^Lowerer v225
+  v227 = slotaddr %18
+  v228 = load.u32 v227
+  v229 = slotaddr %2
+  v230 = load.u32 v229
+  v231 = slotaddr %4
+  v232 = load.u32 v231
+  v233 = slotaddr %5
+  v234 = load.u32 v233
+  v235 = const.u32 2
+  v236 = slotaddr %6
+  v237 = load.usize v236
+  v238 = call @lower.emit_value(v226, v228, v230, v232, v234, v235, v237)
+  ret v238
 b35:
-  v232 = slotaddr %0
-  v233 = load.^Lowerer v232
-  v234 = const.u32 15
-  v235 = slotaddr %2
-  v236 = load.u32 v235
-  v237 = slotaddr %4
-  v238 = load.u32 v237
-  v239 = slotaddr %5
-  v240 = load.u32 v239
-  v241 = const.u32 2
-  v242 = slotaddr %6
-  v243 = load.usize v242
-  v244 = call @lower.emit_value(v233, v234, v236, v238, v240, v241, v243)
-  ret v244
+  v243 = slotaddr %0
+  v244 = load.^Lowerer v243
+  v245 = const.u32 15
+  v246 = slotaddr %2
+  v247 = load.u32 v246
+  v248 = slotaddr %4
+  v249 = load.u32 v248
+  v250 = slotaddr %5
+  v251 = load.u32 v250
+  v252 = const.u32 2
+  v253 = slotaddr %6
+  v254 = load.usize v253
+  v255 = call @lower.emit_value(v244, v245, v247, v249, v251, v252, v254)
+  ret v255
 b36:
-  v245 = slotaddr %1
-  v246 = load.u32 v245
-  v247 = const.u32 14
-  v248 = icmp.eq v246, v247
-  condbr v248, b37, b38
-b37:
-  v249 = slotaddr %0
-  v250 = load.^Lowerer v249
-  v251 = const.u32 16
-  v252 = slotaddr %2
-  v253 = load.u32 v252
-  v254 = slotaddr %4
-  v255 = load.u32 v254
-  v256 = slotaddr %5
+  v256 = slotaddr %1
   v257 = load.u32 v256
-  v258 = const.u32 2
-  v259 = slotaddr %6
-  v260 = load.usize v259
-  v261 = call @lower.emit_value(v250, v251, v253, v255, v257, v258, v260)
-  ret v261
+  v258 = const.u32 14
+  v259 = icmp.eq v257, v258
+  condbr v259, b37, b38
+b37:
+  v260 = slotaddr %0
+  v261 = load.^Lowerer v260
+  v262 = const.u32 16
+  v263 = slotaddr %2
+  v264 = load.u32 v263
+  v265 = slotaddr %4
+  v266 = load.u32 v265
+  v267 = slotaddr %5
+  v268 = load.u32 v267
+  v269 = const.u32 2
+  v270 = slotaddr %6
+  v271 = load.usize v270
+  v272 = call @lower.emit_value(v261, v262, v264, v266, v268, v269, v271)
+  ret v272
 b38:
-  v262 = slotaddr %1
-  v263 = load.u32 v262
-  v264 = const.u32 15
-  v265 = icmp.eq v263, v264
-  condbr v265, b39, b40
-b39:
-  v266 = slotaddr %0
-  v267 = load.^Lowerer v266
-  v268 = const.u32 17
-  v269 = slotaddr %2
-  v270 = load.u32 v269
-  v271 = slotaddr %4
-  v272 = load.u32 v271
-  v273 = slotaddr %5
+  v273 = slotaddr %1
   v274 = load.u32 v273
-  v275 = const.u32 2
-  v276 = slotaddr %6
-  v277 = load.usize v276
-  v278 = call @lower.emit_value(v267, v268, v270, v272, v274, v275, v277)
-  ret v278
+  v275 = const.u32 15
+  v276 = icmp.eq v274, v275
+  condbr v276, b39, b40
+b39:
+  v277 = slotaddr %0
+  v278 = load.^Lowerer v277
+  v279 = const.u32 17
+  v280 = slotaddr %2
+  v281 = load.u32 v280
+  v282 = slotaddr %4
+  v283 = load.u32 v282
+  v284 = slotaddr %5
+  v285 = load.u32 v284
+  v286 = const.u32 2
+  v287 = slotaddr %6
+  v288 = load.usize v287
+  v289 = call @lower.emit_value(v278, v279, v281, v283, v285, v286, v288)
+  ret v289
 b40:
-  v279 = slotaddr %1
-  v280 = load.u32 v279
-  v281 = const.u32 16
-  v282 = icmp.eq v280, v281
-  condbr v282, b41, b42
-b41:
-  v283 = slotaddr %0
-  v284 = load.^Lowerer v283
-  v285 = const.u32 18
-  v286 = slotaddr %2
-  v287 = load.u32 v286
-  v288 = slotaddr %4
-  v289 = load.u32 v288
-  v290 = slotaddr %5
+  v290 = slotaddr %1
   v291 = load.u32 v290
-  v292 = const.u32 2
-  v293 = slotaddr %6
-  v294 = load.usize v293
-  v295 = call @lower.emit_value(v284, v285, v287, v289, v291, v292, v294)
-  ret v295
-b42:
-  v296 = slotaddr %1
+  v292 = const.u32 16
+  v293 = icmp.eq v291, v292
+  condbr v293, b41, b42
+b41:
+  v294 = slotaddr %0
+  v295 = load.^Lowerer v294
+  v296 = slotaddr %5
   v297 = load.u32 v296
-  v298 = const.u32 17
-  v299 = icmp.eq v297, v298
-  condbr v299, b43, b44
-b43:
-  v300 = const.u32 19
-  v301 = slotaddr %18
-  store v301, v300
-  v302 = slotaddr %11
-  v303 = load.bool v302
-  condbr v303, b45, b46
-b44:
-  v320 = slotaddr %1
-  v321 = load.u32 v320
-  v322 = const.u32 5
-  v323 = icmp.uge v321, v322
-  v324 = slotaddr %19
-  store v324, v323
-  condbr v323, b47, b48
-b45:
-  v304 = slotaddr %18
-  v305 = const.u32 20
-  store v304, v305
-  br b46
-b46:
+  v298 = slotaddr %3
+  v299 = load.u32 v298
+  v300 = slotaddr %2
+  v301 = load.u32 v300
+  v302 = slotaddr %6
+  v303 = load.usize v302
+  v304 = call @lower.shift_count(v295, v297, v299, v301, v303)
+  v305 = slotaddr %19
+  store v305, v304
   v306 = slotaddr %0
   v307 = load.^Lowerer v306
-  v308 = slotaddr %18
-  v309 = load.u32 v308
-  v310 = slotaddr %2
-  v311 = load.u32 v310
-  v312 = slotaddr %4
-  v313 = load.u32 v312
-  v314 = slotaddr %5
-  v315 = load.u32 v314
-  v316 = const.u32 2
-  v317 = slotaddr %6
-  v318 = load.usize v317
-  v319 = call @lower.emit_value(v307, v309, v311, v313, v315, v316, v318)
-  ret v319
+  v308 = const.u32 18
+  v309 = slotaddr %2
+  v310 = load.u32 v309
+  v311 = slotaddr %4
+  v312 = load.u32 v311
+  v313 = slotaddr %19
+  v314 = load.u32 v313
+  v315 = const.u32 2
+  v316 = slotaddr %6
+  v317 = load.usize v316
+  v318 = call @lower.emit_value(v307, v308, v310, v312, v314, v315, v317)
+  ret v318
+b42:
+  v319 = slotaddr %1
+  v320 = load.u32 v319
+  v321 = const.u32 17
+  v322 = icmp.eq v320, v321
+  condbr v322, b43, b44
+b43:
+  v323 = const.u32 19
+  v324 = slotaddr %20
+  store v324, v323
+  v325 = slotaddr %12
+  v326 = load.bool v325
+  condbr v326, b45, b46
+b44:
+  v355 = slotaddr %1
+  v356 = load.u32 v355
+  v357 = const.u32 5
+  v358 = icmp.uge v356, v357
+  v359 = slotaddr %22
+  store v359, v358
+  condbr v358, b47, b48
+b45:
+  v327 = slotaddr %20
+  v328 = const.u32 20
+  store v327, v328
+  br b46
+b46:
+  v329 = slotaddr %0
+  v330 = load.^Lowerer v329
+  v331 = slotaddr %5
+  v332 = load.u32 v331
+  v333 = slotaddr %3
+  v334 = load.u32 v333
+  v335 = slotaddr %2
+  v336 = load.u32 v335
+  v337 = slotaddr %6
+  v338 = load.usize v337
+  v339 = call @lower.shift_count(v330, v332, v334, v336, v338)
+  v340 = slotaddr %21
+  store v340, v339
+  v341 = slotaddr %0
+  v342 = load.^Lowerer v341
+  v343 = slotaddr %20
+  v344 = load.u32 v343
+  v345 = slotaddr %2
+  v346 = load.u32 v345
+  v347 = slotaddr %4
+  v348 = load.u32 v347
+  v349 = slotaddr %21
+  v350 = load.u32 v349
+  v351 = const.u32 2
+  v352 = slotaddr %6
+  v353 = load.usize v352
+  v354 = call @lower.emit_value(v342, v344, v346, v348, v350, v351, v353)
+  ret v354
 b47:
-  v325 = slotaddr %1
-  v326 = load.u32 v325
-  v327 = const.u32 10
-  v328 = icmp.ule v326, v327
-  v329 = slotaddr %19
-  store v329, v328
+  v360 = slotaddr %1
+  v361 = load.u32 v360
+  v362 = const.u32 10
+  v363 = icmp.ule v361, v362
+  v364 = slotaddr %22
+  store v364, v363
   br b48
 b48:
-  v330 = slotaddr %19
-  v331 = load.bool v330
-  condbr v331, b49, b50
+  v365 = slotaddr %22
+  v366 = load.bool v365
+  condbr v366, b49, b50
 b49:
-  v332 = slotaddr %0
-  v333 = load.^Lowerer v332
-  v334 = slotaddr %1
-  v335 = load.u32 v334
-  v336 = slotaddr %2
-  v337 = load.u32 v336
-  v338 = slotaddr %4
-  v339 = load.u32 v338
-  v340 = slotaddr %5
-  v341 = load.u32 v340
-  v342 = slotaddr %6
-  v343 = load.usize v342
-  v344 = call @lower.emit_compare(v333, v335, v337, v339, v341, v343)
-  ret v344
+  v367 = slotaddr %0
+  v368 = load.^Lowerer v367
+  v369 = slotaddr %1
+  v370 = load.u32 v369
+  v371 = slotaddr %2
+  v372 = load.u32 v371
+  v373 = slotaddr %4
+  v374 = load.u32 v373
+  v375 = slotaddr %5
+  v376 = load.u32 v375
+  v377 = slotaddr %6
+  v378 = load.usize v377
+  v379 = call @lower.emit_compare(v368, v370, v372, v374, v376, v378)
+  ret v379
 b50:
-  v345 = slotaddr %0
-  v346 = load.^Lowerer v345
-  v347 = slotaddr %2
-  v348 = load.u32 v347
-  v349 = const.i32 0
-  v350 = cast.int.u64 v349, i32
-  v351 = slotaddr %6
-  v352 = load.usize v351
-  v353 = call @lower.const_int(v346, v348, v350, v352)
-  ret v353
+  v380 = slotaddr %0
+  v381 = load.^Lowerer v380
+  v382 = slotaddr %2
+  v383 = load.u32 v382
+  v384 = const.i32 0
+  v385 = cast.int.u64 v384, i32
+  v386 = slotaddr %6
+  v387 = load.usize v386
+  v388 = call @lower.const_int(v381, v383, v385, v387)
+  ret v388
 }
 fn @lower.lower_short_circuit(^Lowerer, ^Node, u32) -> u32 {
   slot %0: ^Lowerer ; l (param)
@@ -42987,233 +43165,272 @@ b1:
   v67 = fieldaddr v66, Node.4
   v68 = load.usize v67
   call @lower.check_pointer(v60, v62, v64, v68)
-  v69 = slotaddr %0
-  v70 = load.^Lowerer v69
-  v71 = const.u32 29
-  v72 = slotaddr %7
+  v69 = slotaddr %10
+  v70 = slotaddr %0
+  v71 = load.^Lowerer v70
+  v72 = slotaddr %10
   v73 = load.u32 v72
-  v74 = slotaddr %9
+  v74 = slotaddr %6
   v75 = load.u32 v74
-  v76 = slotaddr %10
-  v77 = load.u32 v76
-  v78 = const.u32 2
-  v79 = slotaddr %3
-  v80 = load.^Node v79
-  v81 = fieldaddr v80, Node.4
-  v82 = load.usize v81
-  v83 = call @lower.emit_value(v70, v71, v73, v75, v77, v78, v82)
-  ret v83
+  v76 = slotaddr %3
+  v77 = load.^Node v76
+  v78 = fieldaddr v77, Node.4
+  v79 = load.usize v78
+  v80 = call @lower.widen_offset(v71, v73, v75, v79)
+  store v69, v80
+  v81 = slotaddr %0
+  v82 = load.^Lowerer v81
+  v83 = const.u32 29
+  v84 = slotaddr %7
+  v85 = load.u32 v84
+  v86 = slotaddr %9
+  v87 = load.u32 v86
+  v88 = slotaddr %10
+  v89 = load.u32 v88
+  v90 = const.u32 2
+  v91 = slotaddr %3
+  v92 = load.^Node v91
+  v93 = fieldaddr v92, Node.4
+  v94 = load.usize v93
+  v95 = call @lower.emit_value(v82, v83, v85, v87, v89, v90, v94)
+  ret v95
 b2:
-  v84 = slotaddr %0
-  v85 = load.^Lowerer v84
-  v86 = fieldaddr v85, Lowerer.3
-  v87 = load.^Table v86
-  v88 = slotaddr %0
-  v89 = load.^Lowerer v88
-  v90 = fieldaddr v89, Lowerer.3
-  v91 = load.^Table v90
-  v92 = slotaddr %7
-  v93 = load.u32 v92
-  v94 = call @types.at(v91, v93)
-  v95 = fieldaddr v94, Type.2
-  v96 = load.u32 v95
-  v97 = call @types.pointer_to(v87, v96)
-  v98 = slotaddr %11
-  store v98, v97
-  v99 = slotaddr %0
-  v100 = load.^Lowerer v99
-  v101 = slotaddr %4
-  v102 = load.u32 v101
-  v103 = call @lower.lower_expr(v100, v102)
-  v104 = slotaddr %12
-  store v104, v103
-  v105 = slotaddr %8
-  v106 = load.u32 v105
-  v107 = const.u32 4
-  v108 = icmp.eq v106, v107
-  condbr v108, b3, b4
+  v96 = slotaddr %0
+  v97 = load.^Lowerer v96
+  v98 = fieldaddr v97, Lowerer.3
+  v99 = load.^Table v98
+  v100 = slotaddr %0
+  v101 = load.^Lowerer v100
+  v102 = fieldaddr v101, Lowerer.3
+  v103 = load.^Table v102
+  v104 = slotaddr %7
+  v105 = load.u32 v104
+  v106 = call @types.at(v103, v105)
+  v107 = fieldaddr v106, Type.2
+  v108 = load.u32 v107
+  v109 = call @types.pointer_to(v99, v108)
+  v110 = slotaddr %11
+  store v110, v109
+  v111 = slotaddr %0
+  v112 = load.^Lowerer v111
+  v113 = slotaddr %4
+  v114 = load.u32 v113
+  v115 = call @lower.lower_expr(v112, v114)
+  v116 = slotaddr %12
+  store v116, v115
+  v117 = slotaddr %8
+  v118 = load.u32 v117
+  v119 = const.u32 4
+  v120 = icmp.eq v118, v119
+  condbr v120, b3, b4
 b3:
-  v109 = slotaddr %0
-  v110 = load.^Lowerer v109
-  v111 = slotaddr %5
-  v112 = load.u32 v111
-  v113 = call @lower.lower_expr(v110, v112)
-  v114 = slotaddr %13
-  store v114, v113
-  v115 = slotaddr %0
-  v116 = load.^Lowerer v115
-  v117 = fieldaddr v116, Lowerer.20
-  v118 = load.bool v117
-  condbr v118, b5, b6
+  v121 = slotaddr %0
+  v122 = load.^Lowerer v121
+  v123 = slotaddr %5
+  v124 = load.u32 v123
+  v125 = call @lower.lower_expr(v122, v124)
+  v126 = slotaddr %13
+  store v126, v125
+  v127 = slotaddr %0
+  v128 = load.^Lowerer v127
+  v129 = fieldaddr v128, Lowerer.20
+  v130 = load.bool v129
+  condbr v130, b5, b6
 b4:
-  v166 = slotaddr %0
-  v167 = load.^Lowerer v166
-  v168 = slotaddr %12
-  v169 = load.u32 v168
-  v170 = slotaddr %7
-  v171 = load.u32 v170
-  v172 = const.u32 0
-  v173 = slotaddr %11
-  v174 = load.u32 v173
-  v175 = slotaddr %3
-  v176 = load.^Node v175
-  v177 = fieldaddr v176, Node.4
-  v178 = load.usize v177
-  v179 = call @lower.field_addr(v167, v169, v171, v172, v174, v178)
-  v180 = slotaddr %15
-  store v180, v179
-  v181 = slotaddr %0
-  v182 = load.^Lowerer v181
-  v183 = slotaddr %15
-  v184 = load.u32 v183
-  v185 = slotaddr %11
-  v186 = load.u32 v185
-  v187 = slotaddr %3
-  v188 = load.^Node v187
-  v189 = fieldaddr v188, Node.4
-  v190 = load.usize v189
-  v191 = call @lower.load(v182, v184, v186, v190)
-  v192 = slotaddr %16
-  store v192, v191
-  v193 = slotaddr %0
-  v194 = load.^Lowerer v193
-  v195 = slotaddr %5
-  v196 = load.u32 v195
-  v197 = call @lower.lower_expr(v194, v196)
-  v198 = slotaddr %17
-  store v198, v197
-  v199 = slotaddr %0
-  v200 = load.^Lowerer v199
-  v201 = fieldaddr v200, Lowerer.20
-  v202 = load.bool v201
-  condbr v202, b7, b8
-b5:
-  v119 = slotaddr %0
-  v120 = load.^Lowerer v119
-  v121 = const.u32 10
-  v122 = slotaddr %0
-  v123 = load.^Lowerer v122
-  v124 = fieldaddr v123, Lowerer.3
-  v125 = load.^Table v124
-  v126 = slotaddr %7
-  v127 = load.u32 v126
-  v128 = call @types.at(v125, v127)
-  v129 = fieldaddr v128, Type.3
-  v130 = load.u64 v129
-  v131 = slotaddr %3
-  v132 = load.^Node v131
-  v133 = fieldaddr v132, Node.4
-  v134 = load.usize v133
-  v135 = call @lower.const_int(v120, v121, v130, v134)
-  v136 = slotaddr %14
-  store v136, v135
-  v137 = slotaddr %0
-  v138 = load.^Lowerer v137
-  v139 = slotaddr %13
-  v140 = load.u32 v139
-  v141 = slotaddr %6
-  v142 = load.u32 v141
-  v143 = slotaddr %14
-  v144 = load.u32 v143
-  v145 = slotaddr %2
-  v146 = load.bool v145
-  v147 = slotaddr %3
-  v148 = load.^Node v147
-  v149 = fieldaddr v148, Node.4
-  v150 = load.usize v149
-  call @lower.check_index(v138, v140, v142, v144, v146, v150)
-  br b6
-b6:
-  v151 = slotaddr %0
-  v152 = load.^Lowerer v151
-  v153 = const.u32 29
-  v154 = slotaddr %11
-  v155 = load.u32 v154
-  v156 = slotaddr %12
-  v157 = load.u32 v156
-  v158 = slotaddr %13
-  v159 = load.u32 v158
-  v160 = const.u32 2
-  v161 = slotaddr %3
-  v162 = load.^Node v161
-  v163 = fieldaddr v162, Node.4
-  v164 = load.usize v163
-  v165 = call @lower.emit_value(v152, v153, v155, v157, v159, v160, v164)
-  ret v165
-b7:
-  v203 = slotaddr %0
-  v204 = load.^Lowerer v203
-  v205 = slotaddr %12
-  v206 = load.u32 v205
-  v207 = slotaddr %7
+  v190 = slotaddr %0
+  v191 = load.^Lowerer v190
+  v192 = slotaddr %12
+  v193 = load.u32 v192
+  v194 = slotaddr %7
+  v195 = load.u32 v194
+  v196 = const.u32 0
+  v197 = slotaddr %11
+  v198 = load.u32 v197
+  v199 = slotaddr %3
+  v200 = load.^Node v199
+  v201 = fieldaddr v200, Node.4
+  v202 = load.usize v201
+  v203 = call @lower.field_addr(v191, v193, v195, v196, v198, v202)
+  v204 = slotaddr %15
+  store v204, v203
+  v205 = slotaddr %0
+  v206 = load.^Lowerer v205
+  v207 = slotaddr %15
   v208 = load.u32 v207
-  v209 = const.u32 1
-  v210 = const.u32 14
+  v209 = slotaddr %11
+  v210 = load.u32 v209
   v211 = slotaddr %3
   v212 = load.^Node v211
   v213 = fieldaddr v212, Node.4
   v214 = load.usize v213
-  v215 = call @lower.field_addr(v204, v206, v208, v209, v210, v214)
-  v216 = slotaddr %18
+  v215 = call @lower.load(v206, v208, v210, v214)
+  v216 = slotaddr %16
   store v216, v215
   v217 = slotaddr %0
   v218 = load.^Lowerer v217
-  v219 = slotaddr %18
+  v219 = slotaddr %5
   v220 = load.u32 v219
-  v221 = const.u32 14
-  v222 = slotaddr %3
-  v223 = load.^Node v222
-  v224 = fieldaddr v223, Node.4
-  v225 = load.usize v224
-  v226 = call @lower.load(v218, v220, v221, v225)
-  v227 = slotaddr %19
-  store v227, v226
-  v228 = slotaddr %0
-  v229 = load.^Lowerer v228
-  v230 = slotaddr %19
-  v231 = load.u32 v230
-  v232 = const.u32 14
-  v233 = const.u32 10
-  v234 = slotaddr %3
-  v235 = load.^Node v234
-  v236 = fieldaddr v235, Node.4
-  v237 = load.usize v236
-  v238 = call @lower.convert(v229, v231, v232, v233, v237)
-  v239 = slotaddr %20
-  store v239, v238
-  v240 = slotaddr %0
-  v241 = load.^Lowerer v240
-  v242 = slotaddr %17
-  v243 = load.u32 v242
-  v244 = slotaddr %6
-  v245 = load.u32 v244
-  v246 = slotaddr %20
-  v247 = load.u32 v246
-  v248 = slotaddr %2
-  v249 = load.bool v248
-  v250 = slotaddr %3
-  v251 = load.^Node v250
-  v252 = fieldaddr v251, Node.4
-  v253 = load.usize v252
-  call @lower.check_index(v241, v243, v245, v247, v249, v253)
+  v221 = call @lower.lower_expr(v218, v220)
+  v222 = slotaddr %17
+  store v222, v221
+  v223 = slotaddr %0
+  v224 = load.^Lowerer v223
+  v225 = fieldaddr v224, Lowerer.20
+  v226 = load.bool v225
+  condbr v226, b7, b8
+b5:
+  v131 = slotaddr %0
+  v132 = load.^Lowerer v131
+  v133 = const.u32 10
+  v134 = slotaddr %0
+  v135 = load.^Lowerer v134
+  v136 = fieldaddr v135, Lowerer.3
+  v137 = load.^Table v136
+  v138 = slotaddr %7
+  v139 = load.u32 v138
+  v140 = call @types.at(v137, v139)
+  v141 = fieldaddr v140, Type.3
+  v142 = load.u64 v141
+  v143 = slotaddr %3
+  v144 = load.^Node v143
+  v145 = fieldaddr v144, Node.4
+  v146 = load.usize v145
+  v147 = call @lower.const_int(v132, v133, v142, v146)
+  v148 = slotaddr %14
+  store v148, v147
+  v149 = slotaddr %0
+  v150 = load.^Lowerer v149
+  v151 = slotaddr %13
+  v152 = load.u32 v151
+  v153 = slotaddr %6
+  v154 = load.u32 v153
+  v155 = slotaddr %14
+  v156 = load.u32 v155
+  v157 = slotaddr %2
+  v158 = load.bool v157
+  v159 = slotaddr %3
+  v160 = load.^Node v159
+  v161 = fieldaddr v160, Node.4
+  v162 = load.usize v161
+  call @lower.check_index(v150, v152, v154, v156, v158, v162)
+  br b6
+b6:
+  v163 = slotaddr %13
+  v164 = slotaddr %0
+  v165 = load.^Lowerer v164
+  v166 = slotaddr %13
+  v167 = load.u32 v166
+  v168 = slotaddr %6
+  v169 = load.u32 v168
+  v170 = slotaddr %3
+  v171 = load.^Node v170
+  v172 = fieldaddr v171, Node.4
+  v173 = load.usize v172
+  v174 = call @lower.widen_offset(v165, v167, v169, v173)
+  store v163, v174
+  v175 = slotaddr %0
+  v176 = load.^Lowerer v175
+  v177 = const.u32 29
+  v178 = slotaddr %11
+  v179 = load.u32 v178
+  v180 = slotaddr %12
+  v181 = load.u32 v180
+  v182 = slotaddr %13
+  v183 = load.u32 v182
+  v184 = const.u32 2
+  v185 = slotaddr %3
+  v186 = load.^Node v185
+  v187 = fieldaddr v186, Node.4
+  v188 = load.usize v187
+  v189 = call @lower.emit_value(v176, v177, v179, v181, v183, v184, v188)
+  ret v189
+b7:
+  v227 = slotaddr %0
+  v228 = load.^Lowerer v227
+  v229 = slotaddr %12
+  v230 = load.u32 v229
+  v231 = slotaddr %7
+  v232 = load.u32 v231
+  v233 = const.u32 1
+  v234 = const.u32 14
+  v235 = slotaddr %3
+  v236 = load.^Node v235
+  v237 = fieldaddr v236, Node.4
+  v238 = load.usize v237
+  v239 = call @lower.field_addr(v228, v230, v232, v233, v234, v238)
+  v240 = slotaddr %18
+  store v240, v239
+  v241 = slotaddr %0
+  v242 = load.^Lowerer v241
+  v243 = slotaddr %18
+  v244 = load.u32 v243
+  v245 = const.u32 14
+  v246 = slotaddr %3
+  v247 = load.^Node v246
+  v248 = fieldaddr v247, Node.4
+  v249 = load.usize v248
+  v250 = call @lower.load(v242, v244, v245, v249)
+  v251 = slotaddr %19
+  store v251, v250
+  v252 = slotaddr %0
+  v253 = load.^Lowerer v252
+  v254 = slotaddr %19
+  v255 = load.u32 v254
+  v256 = const.u32 14
+  v257 = const.u32 10
+  v258 = slotaddr %3
+  v259 = load.^Node v258
+  v260 = fieldaddr v259, Node.4
+  v261 = load.usize v260
+  v262 = call @lower.convert(v253, v255, v256, v257, v261)
+  v263 = slotaddr %20
+  store v263, v262
+  v264 = slotaddr %0
+  v265 = load.^Lowerer v264
+  v266 = slotaddr %17
+  v267 = load.u32 v266
+  v268 = slotaddr %6
+  v269 = load.u32 v268
+  v270 = slotaddr %20
+  v271 = load.u32 v270
+  v272 = slotaddr %2
+  v273 = load.bool v272
+  v274 = slotaddr %3
+  v275 = load.^Node v274
+  v276 = fieldaddr v275, Node.4
+  v277 = load.usize v276
+  call @lower.check_index(v265, v267, v269, v271, v273, v277)
   br b8
 b8:
-  v254 = slotaddr %0
-  v255 = load.^Lowerer v254
-  v256 = const.u32 29
-  v257 = slotaddr %11
-  v258 = load.u32 v257
-  v259 = slotaddr %16
-  v260 = load.u32 v259
-  v261 = slotaddr %17
-  v262 = load.u32 v261
-  v263 = const.u32 2
-  v264 = slotaddr %3
-  v265 = load.^Node v264
-  v266 = fieldaddr v265, Node.4
-  v267 = load.usize v266
-  v268 = call @lower.emit_value(v255, v256, v258, v260, v262, v263, v267)
-  ret v268
+  v278 = slotaddr %17
+  v279 = slotaddr %0
+  v280 = load.^Lowerer v279
+  v281 = slotaddr %17
+  v282 = load.u32 v281
+  v283 = slotaddr %6
+  v284 = load.u32 v283
+  v285 = slotaddr %3
+  v286 = load.^Node v285
+  v287 = fieldaddr v286, Node.4
+  v288 = load.usize v287
+  v289 = call @lower.widen_offset(v280, v282, v284, v288)
+  store v278, v289
+  v290 = slotaddr %0
+  v291 = load.^Lowerer v290
+  v292 = const.u32 29
+  v293 = slotaddr %11
+  v294 = load.u32 v293
+  v295 = slotaddr %16
+  v296 = load.u32 v295
+  v297 = slotaddr %17
+  v298 = load.u32 v297
+  v299 = const.u32 2
+  v300 = slotaddr %3
+  v301 = load.^Node v300
+  v302 = fieldaddr v301, Node.4
+  v303 = load.usize v302
+  v304 = call @lower.emit_value(v291, v292, v294, v296, v298, v299, v303)
+  ret v304
 }
 fn @lower.find_runtime(^Lowerer) {
   slot %0: ^Lowerer ; l (param)
@@ -51928,125 +52145,127 @@ b8:
   v61 = load.^bool v60
   v62 = slotaddr %2
   v63 = load.u32 v62
-  v64 = ptradd.^bool v61, v63
-  v65 = load.bool v64
-  condbr v65, b9, b10
+  v64 = cast.int.usize v63, u32
+  v65 = ptradd.^bool v61, v64
+  v66 = load.bool v65
+  condbr v66, b9, b10
 b9:
-  v66 = const.bool 0
-  ret v66
+  v67 = const.bool 0
+  ret v67
 b10:
-  v67 = slotaddr %0
-  v68 = load.^Checker v67
-  v69 = fieldaddr v68, Checker.21
-  v70 = load.^bool v69
-  v71 = slotaddr %2
-  v72 = load.u32 v71
-  v73 = ptradd.^bool v70, v72
-  v74 = const.bool 1
-  store v73, v74
-  v75 = slotaddr %0
-  v76 = load.^Checker v75
-  v77 = slotaddr %1
-  v78 = load.u32 v77
-  v79 = call @sema.sym(v76, v78)
-  v80 = slotaddr %9
-  store v80, v79
-  v81 = slotaddr %0
-  v82 = load.^Checker v81
-  v83 = fieldaddr v82, Checker.0
-  v84 = load.^Arena v83
-  v85 = slotaddr %9
-  v86 = load.^Symbol v85
-  v87 = fieldaddr v86, Symbol.5
-  v88 = load.u32 v87
-  v89 = call @ast.unit_at(v84, v88)
-  v90 = slotaddr %10
-  store v90, v89
-  v91 = slotaddr %0
-  v92 = load.^Checker v91
-  v93 = fieldaddr v92, Checker.31
-  v94 = load.^Engine v93
-  v95 = slotaddr %9
-  v96 = load.^Symbol v95
-  v97 = fieldaddr v96, Symbol.1
-  v98 = load.^u8 v97
-  v99 = slotaddr %9
-  v100 = load.^Symbol v99
-  v101 = fieldaddr v100, Symbol.2
-  v102 = load.usize v101
-  v103 = slotaddr %9
-  v104 = load.^Symbol v103
-  v105 = fieldaddr v104, Symbol.3
-  v106 = load.usize v105
-  call @diag.arg_window(v94, v98, v102, v106)
-  v107 = slotaddr %0
-  v108 = load.^Checker v107
-  v109 = fieldaddr v108, Checker.31
-  v110 = load.^Engine v109
-  v111 = slotaddr %10
-  v112 = load.^Unit v111
-  v113 = fieldaddr v112, Unit.0
-  v114 = load.^u8 v113
-  v115 = slotaddr %10
-  v116 = load.^Unit v115
-  v117 = fieldaddr v116, Unit.3
-  v118 = load.usize v117
-  v119 = slotaddr %10
-  v120 = load.^Unit v119
-  v121 = fieldaddr v120, Unit.4
-  v122 = load.usize v121
-  call @diag.arg_window(v110, v114, v118, v122)
-  v123 = slotaddr %0
-  v124 = load.^Checker v123
-  v125 = const.u32 20501
-  v126 = slotaddr %3
-  v127 = load.usize v126
-  v128 = slotaddr %4
+  v68 = slotaddr %0
+  v69 = load.^Checker v68
+  v70 = fieldaddr v69, Checker.21
+  v71 = load.^bool v70
+  v72 = slotaddr %2
+  v73 = load.u32 v72
+  v74 = cast.int.usize v73, u32
+  v75 = ptradd.^bool v71, v74
+  v76 = const.bool 1
+  store v75, v76
+  v77 = slotaddr %0
+  v78 = load.^Checker v77
+  v79 = slotaddr %1
+  v80 = load.u32 v79
+  v81 = call @sema.sym(v78, v80)
+  v82 = slotaddr %9
+  store v82, v81
+  v83 = slotaddr %0
+  v84 = load.^Checker v83
+  v85 = fieldaddr v84, Checker.0
+  v86 = load.^Arena v85
+  v87 = slotaddr %9
+  v88 = load.^Symbol v87
+  v89 = fieldaddr v88, Symbol.5
+  v90 = load.u32 v89
+  v91 = call @ast.unit_at(v86, v90)
+  v92 = slotaddr %10
+  store v92, v91
+  v93 = slotaddr %0
+  v94 = load.^Checker v93
+  v95 = fieldaddr v94, Checker.31
+  v96 = load.^Engine v95
+  v97 = slotaddr %9
+  v98 = load.^Symbol v97
+  v99 = fieldaddr v98, Symbol.1
+  v100 = load.^u8 v99
+  v101 = slotaddr %9
+  v102 = load.^Symbol v101
+  v103 = fieldaddr v102, Symbol.2
+  v104 = load.usize v103
+  v105 = slotaddr %9
+  v106 = load.^Symbol v105
+  v107 = fieldaddr v106, Symbol.3
+  v108 = load.usize v107
+  call @diag.arg_window(v96, v100, v104, v108)
+  v109 = slotaddr %0
+  v110 = load.^Checker v109
+  v111 = fieldaddr v110, Checker.31
+  v112 = load.^Engine v111
+  v113 = slotaddr %10
+  v114 = load.^Unit v113
+  v115 = fieldaddr v114, Unit.0
+  v116 = load.^u8 v115
+  v117 = slotaddr %10
+  v118 = load.^Unit v117
+  v119 = fieldaddr v118, Unit.3
+  v120 = load.usize v119
+  v121 = slotaddr %10
+  v122 = load.^Unit v121
+  v123 = fieldaddr v122, Unit.4
+  v124 = load.usize v123
+  call @diag.arg_window(v112, v116, v120, v124)
+  v125 = slotaddr %0
+  v126 = load.^Checker v125
+  v127 = const.u32 20501
+  v128 = slotaddr %3
   v129 = load.usize v128
-  call @sema.fail(v124, v125, v127, v129)
-  v130 = slotaddr %0
-  v131 = load.^Checker v130
-  v132 = const.u32 100110
-  call @sema.help(v131, v132)
-  v133 = slotaddr %0
-  v134 = load.^Checker v133
-  v135 = fieldaddr v134, Checker.31
-  v136 = load.^Engine v135
-  v137 = slotaddr %9
-  v138 = load.^Symbol v137
-  v139 = fieldaddr v138, Symbol.1
-  v140 = load.^u8 v139
-  v141 = slotaddr %9
-  v142 = load.^Symbol v141
-  v143 = fieldaddr v142, Symbol.2
-  v144 = load.usize v143
-  v145 = slotaddr %9
-  v146 = load.^Symbol v145
-  v147 = fieldaddr v146, Symbol.3
-  v148 = load.usize v147
-  call @diag.arg_window(v136, v140, v144, v148)
-  v149 = slotaddr %0
-  v150 = load.^Checker v149
-  v151 = fieldaddr v150, Checker.31
-  v152 = load.^Engine v151
-  v153 = const.u32 100005
-  v154 = slotaddr %9
-  v155 = load.^Symbol v154
-  v156 = fieldaddr v155, Symbol.5
-  v157 = load.u32 v156
-  v158 = const.u32 1
-  v159 = iadd.u32 v157, v158
-  v160 = slotaddr %9
-  v161 = load.^Symbol v160
-  v162 = fieldaddr v161, Symbol.6
-  v163 = load.usize v162
-  v164 = slotaddr %9
-  v165 = load.^Symbol v164
-  v166 = fieldaddr v165, Symbol.7
-  v167 = load.usize v166
-  call @diag.note(v152, v153, v159, v163, v167)
-  v168 = const.bool 0
-  ret v168
+  v130 = slotaddr %4
+  v131 = load.usize v130
+  call @sema.fail(v126, v127, v129, v131)
+  v132 = slotaddr %0
+  v133 = load.^Checker v132
+  v134 = const.u32 100110
+  call @sema.help(v133, v134)
+  v135 = slotaddr %0
+  v136 = load.^Checker v135
+  v137 = fieldaddr v136, Checker.31
+  v138 = load.^Engine v137
+  v139 = slotaddr %9
+  v140 = load.^Symbol v139
+  v141 = fieldaddr v140, Symbol.1
+  v142 = load.^u8 v141
+  v143 = slotaddr %9
+  v144 = load.^Symbol v143
+  v145 = fieldaddr v144, Symbol.2
+  v146 = load.usize v145
+  v147 = slotaddr %9
+  v148 = load.^Symbol v147
+  v149 = fieldaddr v148, Symbol.3
+  v150 = load.usize v149
+  call @diag.arg_window(v138, v142, v146, v150)
+  v151 = slotaddr %0
+  v152 = load.^Checker v151
+  v153 = fieldaddr v152, Checker.31
+  v154 = load.^Engine v153
+  v155 = const.u32 100005
+  v156 = slotaddr %9
+  v157 = load.^Symbol v156
+  v158 = fieldaddr v157, Symbol.5
+  v159 = load.u32 v158
+  v160 = const.u32 1
+  v161 = iadd.u32 v159, v160
+  v162 = slotaddr %9
+  v163 = load.^Symbol v162
+  v164 = fieldaddr v163, Symbol.6
+  v165 = load.usize v164
+  v166 = slotaddr %9
+  v167 = load.^Symbol v166
+  v168 = fieldaddr v167, Symbol.7
+  v169 = load.usize v168
+  call @diag.note(v154, v155, v161, v165, v169)
+  v170 = const.bool 0
+  ret v170
 }
 fn @sema.require_public_name(^Checker, u32, u32, ^Node) -> bool {
   slot %0: ^Checker ; c (param)
@@ -78574,8 +78793,8 @@ b7:
   v39 = xor.bool v37, v38
   condbr v39, b9, b10
 b8:
-  v52 = slotaddr %1
-  ret v52
+  v53 = slotaddr %1
+  ret v53
 b9:
   br b8
 b10:
@@ -78585,14 +78804,15 @@ b10:
   v43 = fieldaddr v42, []u8.0
   v44 = load.^u8 v43
   v45 = const.i32 1
-  v46 = ptradd.^u8 v44, v45
-  store v41, v46
-  v47 = slotaddr %1
-  v48 = fieldaddr v47, []u8.1
-  v49 = load.usize v48
-  v50 = const.usize 1
-  v51 = isub.usize v49, v50
-  store v48, v51
+  v46 = cast.int.isize v45, i32
+  v47 = ptradd.^u8 v44, v46
+  store v41, v47
+  v48 = slotaddr %1
+  v49 = fieldaddr v48, []u8.1
+  v50 = load.usize v49
+  v51 = const.usize 1
+  v52 = isub.usize v50, v51
+  store v49, v52
   br b6
 }
 fn @query.write_span(^Query, usize, usize) {
