@@ -80,6 +80,7 @@ def main() -> int:
             if foreign := foreign_libraries(root / file):
                 sys.exit(f"{file} needs {', '.join(foreign)}, which users may not have")
         shutil.copytree(args.source / "stdlib", root / "stdlib")
+        shutil.copy2(pathlib.Path(__file__).parents[2] / "LICENSE", root)
         shutil.copy2(pathlib.Path(__file__).with_name("THIRD_PARTY_LICENSES.txt"), root)
         (root / "README.txt").write_text(README.format(version=version), encoding="utf-8")
         print(shutil.make_archive(str(args.output / name),
